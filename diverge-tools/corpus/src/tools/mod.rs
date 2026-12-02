@@ -5,6 +5,7 @@ mod determination;
 mod determine;
 mod get;
 mod revisions;
+mod verify;
 
 use std::sync::Arc;
 
@@ -17,7 +18,7 @@ use crate::failure::Failure;
 use crate::corpus::State;
 
 /// Every tool's name, in the order they are listed.
-pub const NAMES: [&str; 5] = [admit::NAME, get::NAME, revisions::NAME, determine::NAME, determination::NAME];
+pub const NAMES: [&str; 6] = [admit::NAME, get::NAME, revisions::NAME, determine::NAME, determination::NAME, verify::NAME];
 
 /// Every tool, as `tools/list` states them.
 pub fn all() -> Vec<Tool> {
@@ -27,6 +28,7 @@ pub fn all() -> Vec<Tool> {
         tool::<revisions::Parameters>(revisions::NAME, revisions::DESCRIPTION),
         tool::<determine::Parameters>(determine::NAME, determine::DESCRIPTION),
         tool::<determination::Parameters>(determination::NAME, determination::DESCRIPTION),
+        tool::<verify::Parameters>(verify::NAME, verify::DESCRIPTION),
     ]
 }
 
@@ -39,6 +41,7 @@ pub async fn call(name: &str, state: &State, arguments: JsonObject, who: &str) -
         revisions::NAME => revisions::call(state, parameters(arguments)?).await,
         determine::NAME => determine::call(state, who, parameters(arguments)?).await,
         determination::NAME => determination::call(state, parameters(arguments)?).await,
+        verify::NAME => verify::call(state, parameters(arguments)?).await,
         _ => Err(Failure::Parameters(format!("no tool named {name}"))),
     }
 }

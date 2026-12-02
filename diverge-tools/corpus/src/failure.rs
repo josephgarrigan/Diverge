@@ -15,6 +15,10 @@ pub enum Failure {
     /// The daemon attested no caller this tool can read: a receipt
     /// names who acted, and a request that names itself is nobody.
     NoCaller,
+    /// The caller may reach the tool but not write to it: the corpus's
+    /// arguments name who may admit and who may determine, and this
+    /// caller is not among them.
+    Forbidden(String),
     /// The database could not be reached, or refused a statement.
     Store(String),
 }
@@ -25,6 +29,7 @@ impl fmt::Display for Failure {
             Failure::Parameters(why) => write!(f, "the parameters are not what this tool takes: {why}"),
             Failure::NoEntry(what) => write!(f, "the corpus holds no {what}"),
             Failure::NoCaller => write!(f, "the daemon attested no caller for this request, so there is no one to record"),
+            Failure::Forbidden(why) => write!(f, "{why}"),
             Failure::Store(why) => write!(f, "the corpus could not be read or written: {why}"),
         }
     }

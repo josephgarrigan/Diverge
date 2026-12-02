@@ -95,7 +95,7 @@ mod tests {
     /// registered".
     #[test]
     fn the_domain_is_checked_before_the_registration_is() {
-        let bad = Arguments { domain: "KB".to_string() };
+        let bad = Arguments { domain: "KB".to_string(), admit_callers: Vec::new(), determine_callers: Vec::new() };
         assert!(bad.checked().is_err());
     }
 }

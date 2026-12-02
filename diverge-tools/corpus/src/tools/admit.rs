@@ -5,8 +5,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::arguments::Arguments;
-use crate::failure::Failure;
 use crate::corpus::State;
+use crate::failure::Failure;
 use crate::register;
 use crate::store;
 
@@ -31,9 +31,12 @@ pub struct Parameters {
     pub frontmatter: Value,
 }
 
-/// Admit the revision.
+/// Admit the revision, if this caller may write.
 pub async fn call(state: &State, who: &str, parameters: Parameters) -> Result<Value, Failure> {
     let arguments: &Arguments = register::registered().ok_or_else(|| Failure::Parameters("the corpus is not registered yet".to_string()))?;
+    if !arguments.may_admit(who) {
+        return Err(Failure::Forbidden(format!("{who} may read this corpus but not admit into it: the corpus names who may")));
+    }
     let frontmatter = match parameters.frontmatter {
         Value::Object(_) => parameters.frontmatter,
         Value::Null => json!({}),
