@@ -1,0 +1,36 @@
+[package]
+name = "diverge-tool-corpus"
+version = "0.1.0"
+edition = "2024"
+authors = ["Diverge <admin@diverge.network>"]
+description = "A corpus kept in the tool's own compartment: every admission a revision, every determination a receipt"
+license = "MIT"
+repository = "https://github.com/divergenetwork/Diverge"
+homepage = "https://diverge.network"
+publish = false
+
+[[bin]]
+name = "corpus"
+path = "src/main.rs"
+
+[dependencies]
+# The SDK, by path: the container's contract with the proxy beside it
+# (registration, the compartment's database).
+diverge-sdk = { path = "../../diverge-sdk-rs" }
+# The program's door: an HTTP server on the loopback the proxy dials,
+# `/register`, and the MCP server at `/mcp`.
+axum = { version = "0.8.9" }
+# The MCP server, over Streamable HTTP.
+rmcp = { version = "3.11.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
+# Each tool's parameters state their own JSON Schema; `--schema`
+# states the arguments'.
+schemars = { version = "1.2.3" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154" }
+# The corpus: the tool's own compartment, through the proxy's loopback
+# pgwire. `sha2` chains a revision to the one before it.
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "chrono", "json"] }
+chrono = { version = "0.4.45", default-features = false, features = ["std", "serde", "clock"] }
+sha2 = { version = "0.10.9", default-features = false }
+# The runtime under the listener and the lazily made pool.
+tokio = { version = "1.54.1", default-features = false, features = ["net", "rt-multi-thread", "sync"] }
