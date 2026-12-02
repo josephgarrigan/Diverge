@@ -32,19 +32,21 @@ impl Store {
     /// `template` compartment: one corpus serves every agent that
     /// declares the tool.
     ///
-    /// # The one override, and that it is a test's
+    /// # The one override, and that a deployed image cannot have it
     ///
-    /// `CORPUS_TEST_DATABASE_URL` exists so the program runs outside a
-    /// container, where there is no proxy to hand out a URL. A deployed
-    /// image never sets it: set it and the proxy's compartment, with
-    /// its role and its search path, is bypassed for whatever the
-    /// environment names.
+    /// `CORPUS_TEST_DATABASE_URL` lets the program run outside a
+    /// container, where there is no proxy to hand out a URL. It is read
+    /// only when the crate is built with the non-default
+    /// `test-database-url` feature, which the Containerfile and any
+    /// release build do not enable — so in a deployed image the variable
+    /// does not exist, and the compartment the daemon injected is the
+    /// only database there is.
     pub async fn pool(&self, client: &Client) -> Result<&PgPool, Failure> {
         self.pool
             .get_or_try_init(|| async {
-                let url = match std::env::var("CORPUS_TEST_DATABASE_URL") {
-                    Ok(url) => url,
-                    Err(_) => client.postgres_url(diverge_sdk::container_proxy::inside::Database::Template),
+                let url = match test_database_url() {
+                    Some(url) => url,
+                    None => client.postgres_url(diverge_sdk::container_proxy::inside::Database::Template),
                 };
                 let pool = PgPoolOptions::new().max_connections(4).connect(&url).await?;
                 schema::ensure(&pool).await?;
@@ -52,6 +54,23 @@ impl Store {
             })
             .await
     }
+}
+
+/// Whether a test build may name a database the proxy did not hand out.
+///
+/// The `test-database-url` feature is not enabled by the Containerfile
+/// or any release build, so in an image this is `None` and
+/// `CORPUS_TEST_DATABASE_URL` is a variable that does not exist.
+#[cfg(feature = "test-database-url")]
+fn test_database_url() -> Option<String> {
+    std::env::var("CORPUS_TEST_DATABASE_URL").ok()
+}
+
+/// A build without the feature has no override at all, whatever the
+/// environment says.
+#[cfg(not(feature = "test-database-url"))]
+fn test_database_url() -> Option<String> {
+    None
 }
 
 /// A value as bytes that do not depend on the order a map happened to
@@ -127,5 +146,20 @@ mod tests {
         assert_eq!(first, again);
         assert_ne!(after, first);
         assert_eq!(hex(&first).len(), 64);
+    }
+
+    /// A build without the feature cannot be talked into another
+    /// database, whatever the environment says: this is the difference
+    /// between a test's escape hatch and a deployed bypass.
+    #[cfg(not(feature = "test-database-url"))]
+    #[test]
+    fn a_build_without_the_feature_has_no_override() {
+        // SAFETY: this is the only test that touches the environment,
+        // and it reads the value back on the same thread before any
+        // other test is started.
+        unsafe { std::env::set_var("CORPUS_TEST_DATABASE_URL", "postgresql://nobody@nowhere/nothing") };
+        let url = test_database_url();
+        unsafe { std::env::remove_var("CORPUS_TEST_DATABASE_URL") };
+        assert!(url.is_none(), "a build without the feature must have no override at all");
     }
 }

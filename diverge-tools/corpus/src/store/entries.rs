@@ -4,6 +4,10 @@
 //! Every write is one transaction: an entry's head, its new revision
 //! and the admission that let it in are kept or undone together, and so
 //! are a determination's head and its receipt.
+//!
+//! A chain is verified by recomputing it from genesis, never by trusting
+//! the head a row stores about itself: [`walk`] is that walk, and
+//! [`verify`] runs it over every entry and every determination.
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -62,6 +66,8 @@ pub struct Appended {
     pub seq: i64,
     pub verdict: String,
     pub hash: String,
+    /// Whether the head already said this, so nothing was appended.
+    pub unchanged: bool,
 }
 
 /// A determination at its head, with its receipts.
@@ -69,6 +75,7 @@ pub struct Appended {
 pub struct Determination {
     pub subject: String,
     pub kind: String,
+    pub domain: String,
     pub seq: i64,
     pub verdict: String,
     pub basis: String,
@@ -107,12 +114,13 @@ fn receipt_payload(verdict: &str, basis: &str, provisional: bool, approved_by: O
     }))
 }
 
-/// The domain a urn is of: the segment after the scheme and the
-/// collection, `urn:kb:<domain>:<name>`.
+/// The domain a urn is of — `urn:kb:<domain>:<name>`, and only that
+/// collection. The collection is the corpus's too: a urn of another
+/// collection is another corpus's, however its domain reads.
 fn urn_domain(urn: &str) -> Option<&str> {
     let mut segments = urn.split(':');
-    match (segments.next(), segments.next(), segments.next()) {
-        (Some("urn"), Some(_), Some(domain)) if !domain.is_empty() => Some(domain),
+    match (segments.next(), segments.next(), segments.next(), segments.next()) {
+        (Some("urn"), Some("kb"), Some(domain), Some(name)) if !domain.is_empty() && !name.is_empty() => Some(domain),
         _ => None,
     }
 }
@@ -125,7 +133,7 @@ pub async fn admit(pool: &PgPool, domain: &str, urn: &str, body: &str, frontmatt
     match urn_domain(urn) {
         Some(of) if of == domain => {}
         Some(of) => return Err(Failure::Parameters(format!("the entry {urn} is of {of}: this corpus keeps {domain}"))),
-        None => return Err(Failure::Parameters(format!("the entry {urn} is not a urn of the form urn:<collection>:<domain>:<name>"))),
+        None => return Err(Failure::Parameters(format!("the entry {urn} is not a urn of the form urn:kb:<domain>:<name>"))),
     }
     let mut transaction = pool.begin().await?;
     sqlx::query("insert into entries (urn, domain) values ($1, $2) on conflict (urn) do nothing")
@@ -242,11 +250,12 @@ pub async fn revisions(pool: &PgPool, urn: &str, limit: i64) -> Result<Vec<Revis
         .collect()
 }
 
-/// What a caller may append a receipt with. Nothing here is decided by
-/// the tool: a receipt that is not provisional names the person who
-/// approved it, and a provisional one carries the clocks it lapses on.
+/// What a caller may append a receipt with. A provisional receipt names
+/// the clocks it lapses on; one that is not names the person who
+/// approved it, except a lapse, which is the clock speaking.
 #[derive(Debug, Clone)]
 pub struct Append {
+    pub domain: String,
     pub subject: String,
     pub kind: String,
     pub verdict: String,
@@ -259,28 +268,58 @@ pub struct Append {
 }
 
 /// Append a receipt: the determination's head and the receipt are kept
-/// or undone together, and the receipt links to the one before it.
+/// or undone together, and the receipt links to the one before it. An
+/// answer the head already gives is not appended twice.
 pub async fn determine(pool: &PgPool, append: &Append) -> Result<Appended, Failure> {
     if append.provisional && append.expires_at.is_none() {
         return Err(Failure::Parameters("a provisional receipt lapses: it needs expires_at".to_string()));
     }
-    if !append.provisional && append.approved_by.is_none() {
+    if !append.provisional && append.basis != "expiry" && append.approved_by.is_none() {
         return Err(Failure::Parameters("a receipt that is not provisional names who approved it".to_string()));
     }
     let mut transaction = pool.begin().await?;
-    sqlx::query("insert into determinations (subject, kind) values ($1, $2) on conflict (subject, kind) do nothing")
-        .bind(&append.subject)
-        .bind(&append.kind)
-        .execute(&mut *transaction)
-        .await?;
-    let head = sqlx::query("select id, head_seq, head_hash from determinations where subject = $1 and kind = $2 for update")
-        .bind(&append.subject)
-        .bind(&append.kind)
-        .fetch_one(&mut *transaction)
-        .await?;
+    sqlx::query(
+        "insert into determinations (domain, subject, kind) values ($1, $2, $3)
+         on conflict (domain, subject, kind) do nothing",
+    )
+    .bind(&append.domain)
+    .bind(&append.subject)
+    .bind(&append.kind)
+    .execute(&mut *transaction)
+    .await?;
+    let head = sqlx::query(
+        "select id, head_seq, head_hash from determinations where domain = $1 and subject = $2 and kind = $3 for update",
+    )
+    .bind(&append.domain)
+    .bind(&append.subject)
+    .bind(&append.kind)
+    .fetch_one(&mut *transaction)
+    .await?;
     let determination_id: i64 = head.try_get("id")?;
     let head_seq: i64 = head.try_get("head_seq")?;
     let head_hash: Vec<u8> = head.try_get("head_hash")?;
+    // The same answer, again, is not a second receipt: it is the head's.
+    if head_seq > 0 {
+        let at_head = sqlx::query("select verdict, basis, desired from receipts where determination_id = $1 and seq = $2")
+            .bind(determination_id)
+            .bind(head_seq)
+            .fetch_one(&mut *transaction)
+            .await?;
+        let kept_verdict: String = at_head.try_get("verdict")?;
+        let kept_basis: String = at_head.try_get("basis")?;
+        let kept_desired: Value = at_head.try_get("desired")?;
+        if kept_verdict == append.verdict && kept_basis == append.basis && &kept_desired == &append.desired {
+            transaction.commit().await?;
+            return Ok(Appended {
+                subject: append.subject.clone(),
+                kind: append.kind.clone(),
+                seq: head_seq,
+                verdict: kept_verdict,
+                hash: hex(&head_hash),
+                unchanged: true,
+            });
+        }
+    }
     let content_hash = chain(&head_hash, &receipt_payload(&append.verdict, &append.basis, append.provisional, append.approved_by.as_deref(), &append.desired));
     let seq = head_seq + 1;
     sqlx::query(
@@ -307,26 +346,90 @@ pub async fn determine(pool: &PgPool, append: &Append) -> Result<Appended, Failu
         .execute(&mut *transaction)
         .await?;
     transaction.commit().await?;
-    Ok(Appended { subject: append.subject.clone(), kind: append.kind.clone(), seq, verdict: append.verdict.clone(), hash: hex(&content_hash) })
+    Ok(Appended { subject: append.subject.clone(), kind: append.kind.clone(), seq, verdict: append.verdict.clone(), hash: hex(&content_hash), unchanged: false })
 }
 
-/// The determination at its head, with every receipt, oldest first.
-pub async fn determination(pool: &PgPool, subject: &str, kind: &str) -> Result<Determination, Failure> {
-    let row = sqlx::query(
-        "select d.subject, d.kind, d.head_seq, r.verdict, r.basis, r.provisional, r.approved_by, r.expires_at
-         from determinations d join receipts r on r.determination_id = d.id and r.seq = d.head_seq
-         where d.subject = $1 and d.kind = $2",
+/// A lapse: an allow whose clock has passed stands no longer. The answer
+/// that stands again is the most recent one whose own clock has not, and
+/// where there is none, `escalate` — the corpus stops allowing rather
+/// than deciding against. The lapse is a receipt like any other, by the
+/// clock (`basis: expiry`) and with no person's name on it.
+async fn lapse_expired(pool: &PgPool, domain: &str, subject: &str, kind: &str) -> Result<Option<Appended>, Failure> {
+    let head = sqlx::query(
+        "select d.id, d.head_seq, r.verdict, r.expires_at from determinations d
+         join receipts r on r.determination_id = d.id and r.seq = d.head_seq
+         where d.domain = $1 and d.subject = $2 and d.kind = $3",
     )
+    .bind(domain)
+    .bind(subject)
+    .bind(kind)
+    .fetch_optional(pool)
+    .await?;
+    let Some(head) = head else { return Ok(None) };
+    let verdict: String = head.try_get("verdict")?;
+    let expires_at: Option<DateTime<Utc>> = head.try_get("expires_at")?;
+    let expires_at = match (verdict.as_str(), expires_at) {
+        ("allow", Some(expires_at)) if expires_at <= Utc::now() => expires_at,
+        _ => return Ok(None),
+    };
+    let determination_id: i64 = head.try_get("id")?;
+    let head_seq: i64 = head.try_get("head_seq")?;
+    let prior = sqlx::query(
+        "select verdict, desired from receipts
+         where determination_id = $1 and seq < $2 and basis <> 'expiry'
+           and (expires_at is null or expires_at > now())
+         order by seq desc limit 1",
+    )
+    .bind(determination_id)
+    .bind(head_seq)
+    .fetch_optional(pool)
+    .await?;
+    let (verdict, desired) = match prior {
+        Some(row) => (row.try_get::<String, _>("verdict")?, row.try_get::<Value, _>("desired")?),
+        None => ("escalate".to_string(), serde_json::json!({})),
+    };
+    let lapsed = determine(
+        pool,
+        &Append {
+            domain: domain.to_string(),
+            subject: subject.to_string(),
+            kind: kind.to_string(),
+            verdict,
+            basis: "expiry".to_string(),
+            provisional: false,
+            desired,
+            review_by: None,
+            expires_at: None,
+            approved_by: None,
+        },
+    )
+    .await?;
+    let _ = expires_at;
+    Ok(Some(lapsed))
+}
+
+/// The determination at its head, with every receipt, oldest first. An
+/// allow whose clock has passed lapses here, on read, so a stale allow
+/// cannot stand because nobody asked.
+pub async fn determination(pool: &PgPool, domain: &str, subject: &str, kind: &str) -> Result<Determination, Failure> {
+    lapse_expired(pool, domain, subject, kind).await?;
+    let row = sqlx::query(
+        "select d.subject, d.kind, d.domain, d.head_seq, r.verdict, r.basis, r.provisional, r.approved_by, r.expires_at
+         from determinations d join receipts r on r.determination_id = d.id and r.seq = d.head_seq
+         where d.domain = $1 and d.subject = $2 and d.kind = $3",
+    )
+    .bind(domain)
     .bind(subject)
     .bind(kind)
     .fetch_optional(pool)
     .await?
-    .ok_or_else(|| Failure::NoEntry(format!("determination for {subject} ({kind})")))?;
+    .ok_or_else(|| Failure::NoEntry(format!("determination for {subject} ({kind}) in {domain}")))?;
     let receipts = sqlx::query(
         "select r.seq, r.verdict, r.basis, r.provisional, r.approved_by, r.content_hash, r.at
          from receipts r join determinations d on d.id = r.determination_id
-         where d.subject = $1 and d.kind = $2 order by r.seq",
+         where d.domain = $1 and d.subject = $2 and d.kind = $3 order by r.seq",
     )
+    .bind(domain)
     .bind(subject)
     .bind(kind)
     .fetch_all(pool)
@@ -334,6 +437,7 @@ pub async fn determination(pool: &PgPool, subject: &str, kind: &str) -> Result<D
     Ok(Determination {
         subject: row.try_get("subject")?,
         kind: row.try_get("kind")?,
+        domain: row.try_get("domain")?,
         seq: row.try_get("head_seq")?,
         verdict: row.try_get("verdict")?,
         basis: row.try_get("basis")?,
@@ -357,18 +461,141 @@ pub async fn determination(pool: &PgPool, subject: &str, kind: &str) -> Result<D
     })
 }
 
+/// One row of a chain, as a verifier reads it: the bytes it hashes over,
+/// what it says came before it, and the hash it says it has.
+#[derive(Debug, Clone)]
+pub struct Link {
+    pub seq: i64,
+    pub payload: String,
+    pub previous: Vec<u8>,
+    pub hash: Vec<u8>,
+}
+
+/// Walk a chain from genesis, recomputing every hash from the bytes
+/// rather than trusting the one stored beside them: the recorded link
+/// and the recorded hash are both checked, and the walk continues from
+/// the bytes' own chain. `head` is what the record says the head is. The
+/// answer is why it is not sound, and empty where it is.
+pub fn walk(links: &[Link], head: Option<&[u8]>) -> Vec<String> {
+    let mut breaks = Vec::new();
+    let mut running: Vec<u8> = Vec::new();
+    let mut expected_seq = 1;
+    for link in links {
+        if link.seq != expected_seq {
+            breaks.push(format!("seq {}: the row after {} is numbered {}", expected_seq, expected_seq - 1, link.seq));
+        }
+        if link.previous != running {
+            breaks.push(format!("seq {}: it links to {}, not to the hash of the rows before it, {}", link.seq, hex(&link.previous), hex(&running)));
+        }
+        let recomputed = chain(&running, &link.payload);
+        if recomputed != link.hash {
+            breaks.push(format!("seq {}: its bytes hash to {}, not to the {} recorded", link.seq, hex(&recomputed), hex(&link.hash)));
+        }
+        running = recomputed;
+        expected_seq = link.seq + 1;
+    }
+    if let Some(head) = head {
+        if running != head {
+            breaks.push(format!("the head is recorded as {}, and the rows hash to {}", hex(head), hex(&running)));
+        }
+    }
+    breaks
+}
+
+/// Verify every chain: each entry's revisions, each determination's
+/// receipts, from genesis to the head the record names. Empty is sound.
+pub async fn verify(pool: &PgPool) -> Result<Vec<String>, Failure> {
+    let mut breaks = Vec::new();
+    let entries = sqlx::query("select urn, head_seq, head_hash from entries order by urn").fetch_all(pool).await?;
+    for entry in entries {
+        let urn: String = entry.try_get("urn")?;
+        let head_seq: i64 = entry.try_get("head_seq")?;
+        let head_hash: Vec<u8> = entry.try_get("head_hash")?;
+        let rows = sqlx::query("select seq, body, frontmatter, prev_hash, content_hash from revisions where urn = $1 order by seq")
+            .bind(&urn)
+            .fetch_all(pool)
+            .await?;
+        let links: Vec<Link> = rows
+            .iter()
+            .map(|row| {
+                Ok(Link {
+                    seq: row.try_get("seq")?,
+                    payload: revision_payload(&row.try_get::<String, _>("body")?, &row.try_get::<Value, _>("frontmatter")?),
+                    previous: row.try_get("prev_hash")?,
+                    hash: row.try_get("content_hash")?,
+                })
+            })
+            .collect::<Result<Vec<_>, sqlx::Error>>()?;
+        if links.len() as i64 != head_seq {
+            breaks.push(format!("{urn}: the head is seq {head_seq}, and there are {} revisions", links.len()));
+        }
+        breaks.extend(walk(&links, Some(&head_hash)).into_iter().map(|broken| format!("{urn}: {broken}")));
+    }
+    let determinations = sqlx::query("select id, domain, subject, kind, head_seq, head_hash from determinations order by id").fetch_all(pool).await?;
+    for determination in determinations {
+        let subject: String = determination.try_get("subject")?;
+        let kind: String = determination.try_get("kind")?;
+        let domain: String = determination.try_get("domain")?;
+        let head_seq: i64 = determination.try_get("head_seq")?;
+        let head_hash: Vec<u8> = determination.try_get("head_hash")?;
+        let id: i64 = determination.try_get("id")?;
+        let rows = sqlx::query(
+            "select seq, verdict, basis, provisional, desired, approved_by, prev_hash, content_hash
+             from receipts where determination_id = $1 order by seq",
+        )
+        .bind(id)
+        .fetch_all(pool)
+        .await?;
+        let links: Vec<Link> = rows
+            .iter()
+            .map(|row| {
+                Ok(Link {
+                    seq: row.try_get("seq")?,
+                    payload: receipt_payload(
+                        &row.try_get::<String, _>("verdict")?,
+                        &row.try_get::<String, _>("basis")?,
+                        row.try_get::<bool, _>("provisional")?,
+                        row.try_get::<Option<String>, _>("approved_by")?.as_deref(),
+                        &row.try_get::<Value, _>("desired")?,
+                    ),
+                    previous: row.try_get("prev_hash")?,
+                    hash: row.try_get("content_hash")?,
+                })
+            })
+            .collect::<Result<Vec<_>, sqlx::Error>>()?;
+        if links.len() as i64 != head_seq {
+            breaks.push(format!("determination {subject} ({kind}) of {domain}: the head is seq {head_seq}, and there are {} receipts", links.len()));
+        }
+        breaks.extend(walk(&links, Some(&head_hash)).into_iter().map(|broken| format!("determination {subject} ({kind}) of {domain}: {broken}")));
+    }
+    Ok(breaks)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
-    /// The domain is the urn's own segment, so a urn of another domain
-    /// is visible before anything is written.
+    fn links(payloads: &[&str]) -> Vec<Link> {
+        let mut previous: Vec<u8> = Vec::new();
+        let mut out = Vec::new();
+        for (index, payload) in payloads.iter().enumerate() {
+            let hash = chain(&previous, payload);
+            out.push(Link { seq: index as i64 + 1, payload: payload.to_string(), previous: previous.clone(), hash: hash.clone() });
+            previous = hash;
+        }
+        out
+    }
+
+    /// The domain is the urn's own segment, and the collection is the
+    /// corpus's: `urn:kb:<domain>:<name>`, and no other collection.
     #[test]
     fn a_urns_domain_is_its_third_segment() {
         assert_eq!(urn_domain("urn:kb:research:hello-01"), Some("research"));
         assert_eq!(urn_domain("urn:kb:specs:sec-pki-01"), Some("specs"));
         assert_eq!(urn_domain("urn:kb::nameless"), None);
+        assert_eq!(urn_domain("urn:kb:research:"), None, "a urn with no name is not one");
+        assert_eq!(urn_domain("urn:hal:research:hello"), None, "another collection is another corpus's");
         assert_eq!(urn_domain("kb:research:hello"), None);
         assert_eq!(urn_domain("urn:kb"), None);
     }
@@ -393,5 +620,48 @@ mod tests {
         assert_ne!(base, receipt_payload("deny", "review", true, Some("captain"), &json!({ "middleware": "deny-ip" })));
         assert_ne!(base, receipt_payload("deny", "review", false, Some("someone"), &json!({ "middleware": "deny-ip" })));
         assert_ne!(base, receipt_payload("deny", "review", false, Some("captain"), &json!({})));
+    }
+
+    /// A chain of rows that were written by appending is sound, and its
+    /// head is the hash of its bytes.
+    #[test]
+    fn an_appended_chain_is_sound() {
+        let chain = links(&["one", "two", "three"]);
+        let head = chain.last().expect("a chain").hash.clone();
+        assert!(walk(&chain, Some(&head)).is_empty(), "{:?}", walk(&chain, Some(&head)));
+    }
+
+    /// A row whose bytes were rewritten is caught even when its own
+    /// stored hash and link still look right, because the walk recomputes
+    /// from genesis.
+    #[test]
+    fn a_rewritten_row_is_caught() {
+        let mut chain = links(&["one", "two", "three"]);
+        chain[1].payload = "two, but not the two that was written".to_string();
+        let head = chain[2].hash.clone();
+        let breaks = walk(&chain, Some(&head));
+        assert!(breaks.iter().any(|broken| broken.starts_with("seq 2: its bytes hash")), "{breaks:?}");
+        assert!(breaks.iter().any(|broken| broken.starts_with("seq 3: it links to")), "{breaks:?}");
+    }
+
+    /// A row that names a predecessor it never had is caught on its own,
+    /// and a head that is not the hash of the rows is caught too.
+    #[test]
+    fn a_broken_link_and_a_broken_head_are_caught() {
+        let mut chain = links(&["one", "two"]);
+        chain[1].previous = vec![7u8; 32];
+        assert!(!walk(&chain, None).is_empty());
+        let sound = links(&["one", "two"]);
+        assert!(!walk(&sound, Some(&[9u8; 32])).is_empty(), "a head that is not the bytes' is a break");
+    }
+
+    /// A row missing from the middle is caught: the seq that follows does
+    /// not follow the one before it.
+    #[test]
+    fn a_missing_row_is_caught() {
+        let mut chain = links(&["one", "two", "three"]);
+        chain.remove(1);
+        let breaks = walk(&chain, None);
+        assert!(breaks.iter().any(|broken| broken.contains("is numbered")), "{breaks:?}");
     }
 }

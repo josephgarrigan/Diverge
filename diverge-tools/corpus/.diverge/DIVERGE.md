@@ -6,12 +6,28 @@
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Arguments",
-    "description": "The arguments a corpus is made with.\n\nOne: the domain whose entries it keeps. The domain is not a label\nthe tool invents; it is the urn namespace the corpus admits under —\n`urn:kb:<domain>:<name>` — so a corpus of one domain cannot silently\nhold another's.\n\n# How it runs\n\nAs a standalone tool of the `template` scope: one corpus serves\nevery agent that declares it, which is the point — a place or a\ncorpus that each agent kept privately would answer a different\nquestion for each of them.\n\n# What it holds\n\nTwo families, one discipline. An **entry** is a urn and its\nrevisions: `admit` appends one, and the head is where the entry\nstands now. A **determination** is what may happen, and every change\nof answer is a receipt — never an edit, never a delete. Both chains\nlink each row to the one before it by hash, so a rewrite is visible\neven to whoever owns the database.",
+    "description": "The arguments a corpus is made with.\n\nOne: the domain whose entries it keeps. The domain is not a label\nthe tool invents; it is the urn namespace the corpus admits under —\n`urn:kb:<domain>:<name>` — so a corpus of one domain cannot silently\nhold another's. A determination is of the domain too, and one of\nanother is refused.\n\n# How it runs\n\nAs a standalone tool of the `template` scope: one corpus serves\nevery agent that declares it, which is the point — a place or a\ncorpus that each agent kept privately would answer a different\nquestion for each of them.\n\n# What it holds\n\nTwo families, one discipline. An **entry** is a urn and its\nrevisions: `admit` appends one, and the head is where the entry\nstands now. A **determination** is what may happen, and every change\nof answer is a receipt — never an edit, never a delete. Both chains\nlink each row to the one before it by hash, so a rewrite is visible\neven to whoever owns the database.\n\n# Who may write\n\nThe daemon judges *access*: whether an attested caller may reach this\ntool at all, from the one grant this image's document declares. It has\nno per-MCP-method grant, so a caller it admits may call any of the\nfive — and reading a corpus is not the same authority as writing to\nit. These two lists narrow the writing half, inside the tool, on the\nattested caller:\n\n- `admit_callers` — who may append a revision;\n- `determine_callers` — who may append a receipt.\n\nA pattern is an attested caller label — `agent:<template>#<index>`,\n`tool:<template>#<index>`, `tool:dependency:<template>` or\n`client:<subject>` — with `*` standing for any run of characters:\n`[\"agent:*\"]` is every agent of the daemon that declared the corpus,\n`[\"client:captain\"]` one person. A list left absent permits every\ncaller the daemon lets reach the tool, which is the old behaviour. A\nread is never narrowed: a read-only caller given `get`, `revisions`\nand `determination` cannot write by being admitted.",
     "type": "object",
     "properties": {
       "domain": {
         "description": "The domain a corpus keeps: the urn namespace its entries are\nunder. Lower-case letters, digits and single hyphens: `research`,\n`specs`, `epics`.",
         "type": "string"
+      },
+      "admit_callers": {
+        "description": "Who may `admit`, as attested caller patterns. Absent, every caller\nthe daemon lets reach the tool.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": []
+      },
+      "determine_callers": {
+        "description": "Who may `determine`, as attested caller patterns. Absent, every\ncaller the daemon lets reach the tool.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": []
       }
     },
     "additionalProperties": false,
@@ -43,6 +59,7 @@ the daemon attested.
 | `revisions` | `urn`, `limit` (default 20) | the entry's revisions, newest first, each with the hash it links to |
 | `determine` | `subject`, `kind`, `verdict`, `desired` (default `{}`) | appends a receipt under the caller's name |
 | `determination` | `subject`, `kind` | the head and every receipt, oldest first |
+| `verify` | none | every chain recomputed from genesis: `sound`, and each break with its row |
 
 ## Whose corpus it is
 
@@ -77,6 +94,35 @@ edited. The daemon is not asked and does not judge it, because no other
 participant's state changes. Access — who may call this tool at all — is
 the daemon's, judged on every call from what this document declares.
 
+## Who may write
+
+The daemon judges *access* — whether an attested caller may reach this
+tool at all — and it has no per-MCP-method grant, so a caller it admits
+may call any of the six. Reading a corpus is not the same authority as
+writing to it, so the arguments narrow the writing half, inside the tool,
+on the caller the daemon attested:
+
+- `admit_callers` — who may append a revision;
+- `determine_callers` — who may append a receipt.
+
+A pattern is a caller label — `agent:<template>#<index>`,
+`tool:<template>#<index>`, `tool:dependency:<template>`,
+`client:<subject>` — with `*` standing for any run of characters:
+`["agent:*"]` is every agent of the daemon that declared the corpus;
+`["client:captain"]` one person. A list left absent permits every caller
+the daemon lets reach the tool. A read is never narrowed, so a caller
+given `get`, `revisions` and `determination` cannot write by being
+admitted to the tool.
+
+## When an answer lapses
+
+A provisional answer acts before review and carries `expires_at`
+(`review_by` is when a person must look). An `allow` whose clock has
+passed stands no longer: reading the determination appends a receipt of
+its own, `basis: expiry`, with no person's name on it, reverting to the
+most recent answer whose own clock has not passed — or `escalate` where
+there is none. A stale allow therefore cannot stand because nobody asked.
+
 ## Who a receipt names
 
 The caller the daemon attested on the request, and nothing the request
@@ -87,12 +133,12 @@ receipt carries a name a caller chose.
 
 ## What is not in this image yet
 
-Rules, observations, the lapsing of a provisional receipt, and the
-signed anchor that vouches for a head outside the chain. The tables carry
-the columns a receipt needs to lapse (`review_by`, `expires_at`), every
-receipt links to the one before it by hash, and the function that refuses
-a rewrite is made at the first call — so what is missing is the job that
-lapses one and the key that signs a head.
+Rules, observations, and the signed anchor that vouches for a head
+outside the chain. Every receipt links to the one before it by hash, the
+function that refuses a rewrite and a truncate is made at the first call,
+and `verify` walks each chain from genesis — so what is missing is the
+rule engine that would append `basis: rule`, a door that verifies and
+records observations, and the key that signs a head.
 
 ## Running it
 
@@ -102,6 +148,8 @@ lapses one and the key that signs a head.
 - **The image's files:** the binary at `/usr/local/bin/corpus`, this
   document at `/.diverge/DIVERGE.md`.
 - **Tests:** `cargo test -p diverge-tool-corpus` for the declarations,
-  the canonical form and the chains; `tests/live.py` for the HTTP and MCP
-  surface, run against the program started with `CORPUS_TEST_DATABASE_URL`
-  set (a test's variable; a deployed image never sets it).
+  the canonical form, the chains and the document's schema; `tests/live.py`
+  for the HTTP and MCP surface, against a program built with the
+  non-default `test-database-url` feature and started with
+  `CORPUS_TEST_DATABASE_URL` set — a deployed image is built without the
+  feature, so that variable does not exist in it.

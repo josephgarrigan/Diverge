@@ -6,7 +6,7 @@
 //! request names in its arguments: a corpus that recorded a name the
 //! caller chose would be a ledger of claims, not of who acted.
 
-use diverge_sdk::shared::mcp::attestation::Caller;
+use diverge_sdk::shared::mcp::attestation::{Caller, Tool as Attested};
 use rmcp::model::MetaObject;
 
 use crate::failure::Failure;
@@ -18,29 +18,28 @@ pub fn read(meta: &MetaObject) -> Option<Caller> {
     serde_json::from_value(value.clone()).ok()
 }
 
-/// The caller, as the label a receipt carries: stable, and never the
-/// caller's own word for itself.
+/// The caller, as the label a receipt carries and a pattern is matched
+/// against: stable, and never the caller's own word for itself.
 ///
 /// - an agent: `agent:<template>#<index>`, the key that names it once
 ///   and for all, whatever its name;
-/// - a tool: `tool:<template>#<index>`, or `tool:<template>` for a
-///   dependency tool, which is one per agent and not one of a series;
+/// - a created or connected tool: `tool:<template>#<index>`;
+/// - a dependency tool: `tool:dependency:<template>`, which is one per
+///   agent and not one of a series;
 /// - a client: `client:<subject>`, the identity the daemon established
 ///   at the handshake.
 ///
 /// The public is refused: a corpus's receipts are for participants the
-/// daemon knows.
+/// daemon knows. A tool's kind is matched by its typed variants, so a
+/// member the SDK changes fails to compile here rather than arriving in
+/// a receipt as `tool:unknown`.
 pub fn who(meta: &MetaObject) -> Result<String, Failure> {
     match read(meta) {
         Some(Caller::Agent(agent)) => Ok(format!("agent:{}#{}", agent.key.template, agent.key.index)),
-        Some(Caller::Tool { tool, .. }) => {
-            let value = serde_json::to_value(&tool).expect("a tool is JSON");
-            let template = value.get("template").and_then(|member| member.as_str()).unwrap_or("unknown");
-            match value.get("index").and_then(|member| member.as_u64()) {
-                Some(index) => Ok(format!("tool:{template}#{index}")),
-                None => Ok(format!("tool:{template}")),
-            }
-        }
+        Some(Caller::Tool { tool, .. }) => Ok(match tool {
+            Attested::Created { template, index, .. } | Attested::Connected { template, index, .. } => format!("tool:{template}#{index}"),
+            Attested::Dependency { template, .. } => format!("tool:dependency:{template}"),
+        }),
         Some(Caller::Client { identity, .. }) => Ok(format!("client:{}", identity.subject)),
         Some(Caller::Public { .. }) | None => Err(Failure::NoCaller),
     }
@@ -49,6 +48,10 @@ pub fn who(meta: &MetaObject) -> Result<String, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn meta(caller: serde_json::Value) -> MetaObject {
+        serde_json::from_value(serde_json::json!({ diverge_sdk::shared::mcp::KEY: caller })).expect("a meta object")
+    }
 
     /// Nothing under the daemon's key is no caller, so no receipt can
     /// be written with a name the request chose.
@@ -61,14 +64,44 @@ mod tests {
     /// nothing the request sent beside it.
     #[test]
     fn a_client_is_its_subject() {
-        let meta: MetaObject = serde_json::from_value(serde_json::json!({
-            diverge_sdk::shared::mcp::KEY: {
-                "kind": "client",
-                "identity": { "issuer": "https://identity.diverge.network", "subject": "captain" },
-                "scope": "3f9b0f0e-0000-4000-8000-000000000000"
-            }
-        }))
-        .expect("a meta object");
-        assert_eq!(who(&meta).expect("a caller"), "client:captain");
+        let label = who(&meta(serde_json::json!({
+            "kind": "client",
+            "identity": { "issuer": "https://identity.diverge.network", "subject": "captain" },
+            "scope": "3f9b0f0e-0000-4000-8000-000000000000"
+        })))
+        .expect("a caller");
+        assert_eq!(label, "client:captain");
+    }
+
+    /// An agent is its template and index, whatever it calls itself.
+    #[test]
+    fn an_agent_is_its_key() {
+        let label = who(&meta(serde_json::json!({
+            "kind": "agent",
+            "image": { "digest": "sha256:".to_string() + &"0".repeat(64) },
+            "template": "template-a",
+            "index": 3,
+            "name": "lookout"
+        })))
+        .expect("a caller");
+        assert_eq!(label, "agent:template-a#3");
+    }
+
+    /// A dependency tool is labelled by its template: it is one per
+    /// agent, not one of a series, and there is no index to name.
+    #[test]
+    fn a_dependency_tool_is_its_template() {
+        let label = who(&meta(serde_json::json!({
+            "kind": "tool",
+            "tool": {
+                "kind": "dependency",
+                "image": { "digest": "sha256:".to_string() + &"0".repeat(64) },
+                "template": "notes",
+                "owner": "template"
+            },
+            "scope": "3f9b0f0e-0000-4000-8000-000000000000"
+        })))
+        .expect("a caller");
+        assert_eq!(label, "tool:dependency:notes");
     }
 }
