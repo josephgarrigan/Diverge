@@ -1700,6 +1700,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "diverge-tool-corpus"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "diverge-sdk",
+ "rmcp",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
 name = "diverge-tool-spatial"
 version = "1.0.1"
 dependencies = [
