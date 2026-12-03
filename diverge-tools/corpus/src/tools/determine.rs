@@ -95,6 +95,12 @@ pub async fn call(state: &State, who: &str, parameters: Parameters) -> Result<Va
     if parameters.kind.trim().is_empty() {
         return Err(Failure::Parameters("the kind is empty: a determination answers one question".to_string()));
     }
+    // A story's state is written by `transition` and `claim`, which lock the
+    // row and check the machine and the role. This door does not open onto
+    // it, and the store refuses it again behind this.
+    if parameters.kind == store::stories::KIND {
+        return Err(Failure::Parameters(format!("{} is written by transition and claim, never by determine: a state change is a locked act", parameters.kind)));
+    }
     let desired = match parameters.desired {
         Value::Object(_) => parameters.desired,
         Value::Null => json!({}),
@@ -105,7 +111,7 @@ pub async fn call(state: &State, who: &str, parameters: Parameters) -> Result<Va
     if parameters.provisional && matches!(parameters.verdict, Verdict::Allow) && expires_at.is_none() {
         return Err(Failure::Parameters("a provisional allow lapses: name expires_at, or the allow stands for ever".to_string()));
     }
-    let pool = state.store.pool(&state.client).await?;
+    let pool = state.store.pool(&state.client, &arguments.domain).await?;
     let appended = store::entries::determine(
         pool,
         &Append {

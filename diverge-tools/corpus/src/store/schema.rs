@@ -9,6 +9,8 @@
 
 use sqlx::PgPool;
 
+use crate::failure::Failure;
+
 /// Every statement that makes the corpus, in order.
 const STATEMENTS: &[&str] = &[
     "create table if not exists entries (
@@ -188,10 +190,20 @@ const STORY_STATEMENTS: &[&str] = &[
     "create index if not exists revisions_frontmatter on revisions using gin (frontmatter jsonb_path_ops)",
 ];
 
-/// Make every table and trigger where absent.
-pub async fn ensure(pool: &PgPool) -> Result<(), sqlx::Error> {
+/// Make every table and trigger where absent, and adopt the rows a
+/// corpus made before determinations carried a domain: those were written
+/// with the column's empty default, and a row of no domain is one no
+/// reader can find. Adopting them under the configured domain is the only
+/// reading that keeps them; where they would collide with a row already
+/// of that domain, the uniqueness refuses loudly rather than choosing.
+pub async fn ensure(pool: &PgPool, domain: &str) -> Result<(), Failure> {
     for statement in STATEMENTS.iter().chain(RECEIPT_STATEMENTS.iter()).chain(STORY_STATEMENTS.iter()) {
         sqlx::query(sqlx::AssertSqlSafe(statement.to_string())).execute(pool).await?;
+    }
+    sqlx::query("update determinations set domain = $1 where domain = ''").bind(domain).execute(pool).await?;
+    let stranded: i64 = sqlx::query_scalar("select count(*) from determinations where domain = ''").fetch_one(pool).await?;
+    if stranded != 0 {
+        return Err(Failure::Store(format!("{stranded} determinations are of no domain, and this corpus cannot adopt them")));
     }
     Ok(())
 }

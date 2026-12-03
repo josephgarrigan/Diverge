@@ -6,7 +6,7 @@
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Arguments",
-    "description": "The arguments a corpus is made with.\n\nOne: the domain whose entries it keeps. The domain is not a label\nthe tool invents; it is the urn namespace the corpus admits under —\n`urn:kb:<domain>:<name>` — so a corpus of one domain cannot silently\nhold another's. A determination is of the domain too, and one of\nanother is refused.\n\n# How it runs\n\nAs a standalone tool of the `template` scope: one corpus serves\nevery agent that declares it, which is the point — a place or a\ncorpus that each agent kept privately would answer a different\nquestion for each of them.\n\n# What it holds\n\nTwo families, one discipline. An **entry** is a urn and its\nrevisions: `admit` appends one, and the head is where the entry\nstands now. A **determination** is what may happen, and every change\nof answer is a receipt — never an edit, never a delete. Both chains\nlink each row to the one before it by hash, so a rewrite is visible\neven to whoever owns the database.\n\n# Who may write\n\nThe daemon judges *access*: whether an attested caller may reach this\ntool at all, from the one grant this image's document declares. It has\nno per-MCP-method grant, so a caller it admits may call any of the\nfive — and reading a corpus is not the same authority as writing to\nit. These two lists narrow the writing half, inside the tool, on the\nattested caller:\n\n- `admit_callers` — who may append a revision;\n- `determine_callers` — who may append a receipt.\n\nA pattern is an attested caller label — `agent:<template>#<index>`,\n`tool:<template>#<index>`, `tool:dependency:<template>` or\n`client:<subject>` — with `*` standing for any run of characters:\n`[\"agent:*\"]` is every agent of the daemon that declared the corpus,\n`[\"client:captain\"]` one person. A list left absent permits every\ncaller the daemon lets reach the tool, which is the old behaviour. A\nread is never narrowed: a read-only caller given `get`, `revisions`\nand `determination` cannot write by being admitted.",
+    "description": "The arguments a corpus is made with.\n\nOne: the domain whose entries it keeps. The domain is not a label\nthe tool invents; it is the urn namespace the corpus admits under —\n`urn:<collection>:<domain>:<name>`, the collection `kb` where the\narguments do not say otherwise — so a corpus of one domain cannot\nsilently hold another's. A determination is of the domain too, and\none of another is refused.\n\n# How it runs\n\nAs a standalone tool of the `template` scope: one corpus serves\nevery agent that declares it, which is the point — a place or a\ncorpus that each agent kept privately would answer a different\nquestion for each of them.\n\n# What it holds\n\nTwo families, one discipline. An **entry** is a urn and its\nrevisions: `admit` appends one, and the head is where the entry\nstands now. A **determination** is what may happen, and every change\nof answer is a receipt — never an edit, never a delete. Both chains\nlink each row to the one before it by hash, so a rewrite is visible\neven to whoever owns the database.\n\n# Who may write\n\nThe daemon judges *access*: whether an attested caller may reach this\ntool at all, from the one grant this image's document declares. It has\nno per-MCP-method grant, so a caller it admits may call any of the\nnine — and reading a corpus is not the same authority as writing to\nit. These lists narrow the writing half, inside the tool, on the\nattested caller:\n\n- `admit_callers` — who may append a revision;\n- `determine_callers` — who may append a receipt;\n- `roles` — who may take which role in the story machine.\n\nA pattern is an attested caller label — `agent:<template>#<index>`,\n`tool:<template>#<index>`, `tool:dependency:<template>` or\n`client:<subject>` — with `*` standing for any run of characters:\n`[\"agent:*\"]` is every agent of the daemon that declared the corpus,\n`[\"client:captain\"]` one person. **A list left absent names nobody**:\nauthority is stated or it is not held, and a corpus that forgot to say\nwho may write refuses every writer rather than admitting them all. A\nread is never narrowed: a read-only caller given `get`, `revisions`\nand `determination` cannot write by being admitted.",
     "type": "object",
     "properties": {
       "domain": {
@@ -19,7 +19,7 @@
         "default": "kb"
       },
       "admit_callers": {
-        "description": "Who may `admit`, as attested caller patterns. Absent, every caller\nthe daemon lets reach the tool.",
+        "description": "Who may `admit`, as attested caller patterns. Absent, no caller:\na write is named or it is not permitted.",
         "type": "array",
         "items": {
           "type": "string"
@@ -27,7 +27,7 @@
         "default": []
       },
       "determine_callers": {
-        "description": "Who may `determine`, as attested caller patterns. Absent, every\ncaller the daemon lets reach the tool.",
+        "description": "Who may `determine`, as attested caller patterns. Absent, no\ncaller: a write is named or it is not permitted.",
         "type": "array",
         "items": {
           "type": "string"
@@ -138,8 +138,9 @@ A pattern is a caller label — `agent:<template>#<index>`,
 `tool:<template>#<index>`, `tool:dependency:<template>`,
 `client:<subject>` — with `*` standing for any run of characters:
 `["agent:*"]` is every agent of the daemon that declared the corpus;
-`["client:captain"]` one person. A list left absent permits every caller
-the daemon lets reach the tool. A read is never narrowed, so a caller
+`["client:captain"]` one person. **A list left absent names nobody:**
+authority is stated or it is not held, so a corpus that forgot to say who
+may write refuses every writer. A read is never narrowed, so a caller
 given `get`, `revisions` and `determination` cannot write by being
 admitted to the tool.
 
@@ -161,10 +162,13 @@ state is held by nobody.
 
 `claim` takes the head of the ready queue, or the urn named, under a row
 lock: one claimant wins, and a second is refused with the holder and its
-lease. The state, not the clock, is what excludes — a lease that has
-passed is the conductor's signal to `Requeue`, which counts against the
-cycle cap (three) and leaves `Dead-letter` as the next act. A story that
-keeps coming back is dead-lettered with the reason in its receipt.
+lease. `transition` never takes `Assign` — a claim is the only way in — so
+a story is never assigned to nobody, and no story state is written by
+`determine`. The state, not the clock, is what excludes: nothing requeues
+on its own, and a lease that has passed is the conductor's signal to
+`Requeue`, which counts against the cycle cap (three) and leaves
+`Dead-letter` as the next act. A story that keeps coming back is
+dead-lettered with the reason in its receipt.
 
 ## When an answer lapses
 

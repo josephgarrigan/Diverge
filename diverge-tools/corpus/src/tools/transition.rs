@@ -38,7 +38,7 @@ pub async fn call(state: &State, who: &str, parameters: Parameters) -> Result<Va
     if parameters.action.trim().is_empty() {
         return Err(Failure::Parameters("the action is empty: a transition is an act, and it is named".to_string()));
     }
-    let pool = state.store.pool(&state.client).await?;
+    let pool = state.store.pool(&state.client, &arguments.domain).await?;
     let applied = store::stories::transition(pool, arguments, &parameters.urn, &parameters.action, who, parameters.reason.as_deref()).await?;
     Ok(serde_json::to_value(applied).expect("an applied transition is JSON"))
 }

@@ -33,7 +33,9 @@ pub struct Store {
 impl Store {
     /// The pool, through the proxy's loopback pgwire, on the
     /// `template` compartment: one corpus serves every agent that
-    /// declares the tool.
+    /// declares the tool. The domain is the corpus's, and the tables are
+    /// ensured under it — a corpus made before determinations carried a
+    /// domain has its rows adopted by the domain now configured.
     ///
     /// # The one override, and that a deployed image cannot have it
     ///
@@ -44,7 +46,7 @@ impl Store {
     /// release build do not enable — so in a deployed image the variable
     /// does not exist, and the compartment the daemon injected is the
     /// only database there is.
-    pub async fn pool(&self, client: &Client) -> Result<&PgPool, Failure> {
+    pub async fn pool(&self, client: &Client, domain: &str) -> Result<&PgPool, Failure> {
         self.pool
             .get_or_try_init(|| async {
                 let url = match test_database_url() {
@@ -52,7 +54,7 @@ impl Store {
                     None => client.postgres_url(diverge_sdk::container_proxy::inside::Database::Template),
                 };
                 let pool = PgPoolOptions::new().max_connections(4).connect(&url).await?;
-                schema::ensure(&pool).await?;
+                schema::ensure(&pool, domain).await?;
                 Ok::<_, Failure>(pool)
             })
             .await

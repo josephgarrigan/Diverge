@@ -4,8 +4,10 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::arguments::Arguments;
 use crate::failure::Failure;
 use crate::corpus::State;
+use crate::register;
 use crate::store;
 
 /// The tool's name.
@@ -34,7 +36,8 @@ fn default_limit() -> i64 {
 /// List them.
 pub async fn call(state: &State, parameters: Parameters) -> Result<Value, Failure> {
     let limit = parameters.limit.clamp(1, 200);
-    let pool = state.store.pool(&state.client).await?;
+    let arguments: &Arguments = register::registered().ok_or_else(|| Failure::Parameters("the corpus is not registered yet".to_string()))?;
+    let pool = state.store.pool(&state.client, &arguments.domain).await?;
     let revisions: Vec<store::entries::Revision> = store::entries::revisions(pool, &parameters.urn, limit).await?;
     Ok(serde_json::json!({ "urn": parameters.urn, "revisions": revisions }))
 }

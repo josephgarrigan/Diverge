@@ -16,8 +16,9 @@ pub const NAME: &str = "claim";
 
 /// What the tool does, as its caller reads it.
 pub const DESCRIPTION: &str = "Take a ready story: the head of the queue, or the urn named. One claimant wins — the row is \
-locked, so a second claim is refused and named the holder and its lease. The claim is a receipt carrying who holds it and \
-until when; a story that is not `ready` is refused, and a lease that has passed is requeued, not stolen.";
+locked, so a second claim is refused and told who holds it and until when. The claim is a receipt carrying who holds it \
+and its lease. Only a `ready` story is claimed, and nothing here requeues on its own: a lease that has passed is the \
+conductor's signal to `transition` it with `Requeue`, which counts against the cycle cap.";
 
 /// What `claim` takes.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -39,7 +40,7 @@ pub async fn call(state: &State, who: &str, parameters: Parameters) -> Result<Va
     if !(1..=86_400).contains(&lease) {
         return Err(Failure::Parameters(format!("a lease of {lease} seconds is not one: it is at least 1 and at most 86400")));
     }
-    let pool = state.store.pool(&state.client).await?;
+    let pool = state.store.pool(&state.client, &arguments.domain).await?;
     let claimed = store::stories::claim(pool, arguments, parameters.urn.as_deref(), lease, who).await?;
     Ok(json!({ "claim": claimed }))
 }

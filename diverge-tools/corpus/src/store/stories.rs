@@ -39,6 +39,14 @@ pub const GENESIS: &str = "proposed";
 /// How many requeues a story takes before the next act is `Dead-letter`.
 pub const CYCLE_CAP: i64 = 3;
 
+/// The action that is only ever a claim. It is in the machine's table so
+/// `claim` can look up its role and its next state, but `transition` does
+/// not take it: an Assign that is not a claim leaves `claimed_by` empty,
+/// and a story assigned to nobody can be neither claimed nor started.
+fn claim_only(action: &str) -> bool {
+    action == "Assign"
+}
+
 /// The lease a claim records where the caller names none: long enough for
 /// a run, short enough that a conductor looks again.
 pub const LEASE_SECONDS: i64 = 2700;
@@ -229,7 +237,9 @@ async fn state_of(tx: &mut sqlx::Transaction<'_, Postgres>, head: &Head) -> Resu
 
 /// Append a state receipt, chained to the head it moves.
 async fn push(tx: &mut sqlx::Transaction<'_, Postgres>, head: &Head, verdict: &str, basis: &str, desired: &Value, who: &str) -> Result<(i64, String), Failure> {
-    let content_hash = chain(&head.hash, &receipt_payload(verdict, basis, false, Some(who), desired));
+    // A state receipt carries no clock column: the lease a claim records is
+    // in `desired`, which is hashed like the rest of the answer.
+    let content_hash = chain(&head.hash, &receipt_payload(verdict, basis, false, Some(who), None, None, desired));
     let seq = head.seq + 1;
     sqlx::query(
         "insert into receipts (determination_id, seq, verdict, basis, provisional, desired, approved_by, prev_hash, content_hash)
@@ -281,6 +291,9 @@ fn take(arguments: &Arguments, door: &Door, who: &str) -> Result<(), Failure> {
 /// checked against the arguments, and the receipt is appended — one
 /// transaction, so a refusal leaves nothing behind.
 pub async fn transition(pool: &PgPool, arguments: &Arguments, urn: &str, action: &str, who: &str, reason: Option<&str>) -> Result<Applied, Failure> {
+    if claim_only(action) {
+        return Err(Failure::Parameters(format!("{action} is a claim: `claim` takes a ready story and records who holds it, so a transition never assigns")));
+    }
     let mut tx = pool.begin().await?;
     let head = the_story(&mut tx, arguments, urn).await?;
     let (from_state, prior) = state_of(&mut tx, &head).await?;
@@ -419,6 +432,17 @@ mod tests {
         let door = Door { to_state: "ready".to_string(), actor_role: "conductor".to_string() };
         let refused = take(&arguments, &door, "agent:anyone#0").expect_err("no roles, no transition");
         assert!(refused.to_string().contains("names no roles"), "{refused}");
+    }
+
+    /// `Assign` is the claim's action, not a transition's: the machine's
+    /// table names it so the claim can look up its role, and `transition`
+    /// refuses it so no story is ever assigned to nobody.
+    #[test]
+    fn an_assign_is_a_claim_and_not_a_transition() {
+        assert!(claim_only("Assign"));
+        for action in ["Mark Ready", "Start", "Submit for Review", "Approve", "Requeue", "Dead-letter"] {
+            assert!(!claim_only(action), "{action} is a transition");
+        }
     }
 
     /// A cursor is the tool's own: a string without both halves is
