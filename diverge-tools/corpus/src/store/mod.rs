@@ -1,12 +1,15 @@
 //! The corpus, in the tool's own compartment.
 //!
-//! Four tables: [`schema`] makes them; [`entries`] admits an entry,
-//! reads it back, appends a determination and reads one. A revision
-//! links to the one before it by hash, and so does a receipt, so the
-//! bytes on disk either recompute to the head or they do not.
+//! The tables: [`schema`] makes them; [`entries`] admits an entry, reads
+//! it back, appends a determination and reads one; [`stories`] is the
+//! story ledger on top of both — a state is a receipt, and the machine
+//! is a table. A revision links to the one before it by hash, and so
+//! does a receipt, so the bytes on disk either recompute to the head or
+//! they do not.
 
 pub mod entries;
 mod schema;
+pub mod stories;
 
 use std::collections::BTreeMap;
 

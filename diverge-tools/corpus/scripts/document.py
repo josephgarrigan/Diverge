@@ -42,6 +42,9 @@ the daemon attested.
 | `determine` | `subject`, `kind`, `verdict`, `desired` (default `{}`) | appends a receipt under the caller's name |
 | `determination` | `subject`, `kind` | the head and every receipt, oldest first |
 | `verify` | none | every chain recomputed from genesis: `sound`, and each break with its row |
+| `stories` | `state`, `project`, `ward`, `lane`, `limit`, `cursor` | the stories this corpus holds, at the state each stands in |
+| `transition` | `urn`, `action`, `reason` | applies one action the machine allows from the story's state |
+| `claim` | `urn` (optional), `lease_seconds` | takes a ready story, one claimant, with a lease |
 
 ## Whose corpus it is
 
@@ -53,6 +56,11 @@ The domain is the arguments', and it is the urn's own namespace:
 `{"domain": "research"}` keeps `urn:kb:research:…`, and a urn of another
 domain — `urn:kb:specs:…` — is refused before anything is written. A
 corpus of one domain cannot silently hold another's.
+
+The collection is the urn's second segment, `kb` where the arguments do
+not say. A corpus of the estate's task ledger keeps `urn:tm:task:sm-101`
+and therefore reads `{"collection": "tm", "domain": "task"}`: same tool,
+another family of urns, and still one of each.
 
 ## The declaration is nothing
 
@@ -80,12 +88,16 @@ the daemon's, judged on every call from what this document declares.
 
 The daemon judges *access* — whether an attested caller may reach this
 tool at all — and it has no per-MCP-method grant, so a caller it admits
-may call any of the six. Reading a corpus is not the same authority as
+may call any of the nine. Reading a corpus is not the same authority as
 writing to it, so the arguments narrow the writing half, inside the tool,
 on the caller the daemon attested:
 
 - `admit_callers` — who may append a revision;
-- `determine_callers` — who may append a receipt.
+- `determine_callers` — who may append a receipt;
+- `roles` — who may take which role in the story machine, as
+  `{"conductor": ["agent:conductor#*"]}`. A transition and a claim write
+  receipts and are authorized by the role their door names, not by
+  `determine_callers`: the role is the narrower, reviewed list.
 
 A pattern is a caller label — `agent:<template>#<index>`,
 `tool:<template>#<index>`, `tool:dependency:<template>`,
@@ -95,6 +107,29 @@ A pattern is a caller label — `agent:<template>#<index>`,
 the daemon lets reach the tool. A read is never narrowed, so a caller
 given `get`, `revisions` and `determination` cannot write by being
 admitted to the tool.
+
+## The story ledger
+
+A story is an entry, its **state** is a determination of kind
+`story.state`, and a claim is a receipt carrying `claimed_by` and
+`lease_until` inside the hashed payload. State is never a field of the
+entry, so a transition cannot manufacture a revision of the story and an
+edit cannot move it through the machine. A story no receipt has spoken
+about is `proposed`: genesis, not a row invented to stand for it.
+
+The machine is a table, `story_transition` — state, action, next state,
+and the role the action takes — so which moves exist is inspectable and
+reviewable rather than spread across scripts. A transition the table does
+not have is refused before anything is written, and so is a caller who
+does not hold the role the door names; an authority the arguments do not
+state is held by nobody.
+
+`claim` takes the head of the ready queue, or the urn named, under a row
+lock: one claimant wins, and a second is refused with the holder and its
+lease. The state, not the clock, is what excludes — a lease that has
+passed is the conductor's signal to `Requeue`, which counts against the
+cycle cap (three) and leaves `Dead-letter` as the next act. A story that
+keeps coming back is dead-lettered with the reason in its receipt.
 
 ## When an answer lapses
 
@@ -122,9 +157,16 @@ and `verify` walks each chain from genesis — so what is missing is the
 rule engine that would append `basis: rule`, a door that verifies and
 records observations, and the key that signs a head.
 
+Nothing here dispatches. A claim records who holds a story and until
+when; starting the agent that does the work is the daemon's, and nothing
+in this corpus is a scheduler. Placement — a host, a device — is likewise
+absent by decision: it is a fact about a machine, not a story.
+
 ## Running it
 
-- **Arguments:** `{"domain": "<one domain>"}`.
+- **Arguments:** `{"domain": "<one domain>"}`, and optionally
+  `collection` (default `kb`), `admit_callers`, `determine_callers` and
+  `roles`.
 - **Scope and mode:** `template`; started with the first agent that
   declares it and stopped after the daemon's idle window.
 - **The image's files:** the binary at `/usr/local/bin/corpus`, this

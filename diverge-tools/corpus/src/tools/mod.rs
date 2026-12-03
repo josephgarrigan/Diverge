@@ -1,10 +1,14 @@
-//! The five tools: two for entries, three for determinations.
+//! The nine tools: two for entries, three for determinations, three for
+//! the story ledger.
 
 mod admit;
+mod claim;
 mod determination;
 mod determine;
 mod get;
 mod revisions;
+mod stories;
+mod transition;
 mod verify;
 
 use std::sync::Arc;
@@ -18,7 +22,17 @@ use crate::failure::Failure;
 use crate::corpus::State;
 
 /// Every tool's name, in the order they are listed.
-pub const NAMES: [&str; 6] = [admit::NAME, get::NAME, revisions::NAME, determine::NAME, determination::NAME, verify::NAME];
+pub const NAMES: [&str; 9] = [
+    admit::NAME,
+    get::NAME,
+    revisions::NAME,
+    determine::NAME,
+    determination::NAME,
+    verify::NAME,
+    stories::NAME,
+    transition::NAME,
+    claim::NAME,
+];
 
 /// Every tool, as `tools/list` states them.
 pub fn all() -> Vec<Tool> {
@@ -29,6 +43,9 @@ pub fn all() -> Vec<Tool> {
         tool::<determine::Parameters>(determine::NAME, determine::DESCRIPTION),
         tool::<determination::Parameters>(determination::NAME, determination::DESCRIPTION),
         tool::<verify::Parameters>(verify::NAME, verify::DESCRIPTION),
+        tool::<stories::Parameters>(stories::NAME, stories::DESCRIPTION),
+        tool::<transition::Parameters>(transition::NAME, transition::DESCRIPTION),
+        tool::<claim::Parameters>(claim::NAME, claim::DESCRIPTION),
     ]
 }
 
@@ -42,6 +59,9 @@ pub async fn call(name: &str, state: &State, arguments: JsonObject, who: &str) -
         determine::NAME => determine::call(state, who, parameters(arguments)?).await,
         determination::NAME => determination::call(state, parameters(arguments)?).await,
         verify::NAME => verify::call(state, parameters(arguments)?).await,
+        stories::NAME => stories::call(state, parameters(arguments)?).await,
+        transition::NAME => transition::call(state, who, parameters(arguments)?).await,
+        claim::NAME => claim::call(state, who, parameters(arguments)?).await,
         _ => Err(Failure::Parameters(format!("no tool named {name}"))),
     }
 }
