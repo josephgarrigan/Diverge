@@ -109,6 +109,13 @@ mod tests {
         assert_eq!(frontmatter["scope"], serde_json::json!("template"));
         let described = serde_json::to_value(schemars::schema_for!(Arguments)).expect("the type's schema is JSON");
         assert_eq!(frontmatter["schema"], described, "the document's schema is the arguments'");
+        // And the document parses as what the daemon reads it as: the SDK's
+        // own parser, fences and rules and all. A member it requires and
+        // this file lacks — `mode`, once — is a deployment refused, not a
+        // test passed.
+        let parsed = diverge_sdk::shared::containers::info::Document::parse(&document)
+            .expect("the daemon reads this document");
+        assert!(matches!(parsed, diverge_sdk::shared::containers::info::Document::Tool(_)), "a tool's document, and not an agent's");
         let description = frontmatter["description"].as_str().expect("the document has a description");
         assert!(description.chars().count() <= 132, "a description is at most 132 characters, and this one is {}", description.chars().count());
     }

@@ -153,6 +153,7 @@ def main() -> int:
         "schema": json.loads(schema),
         "memory": 268435456,
         "disk": 268435456,
+        "mode": "lazy",
         "scope": "template",
     }
     assert len(DESCRIPTION) <= 132, f"a description is at most 132 characters, and this one is {len(DESCRIPTION)}"
