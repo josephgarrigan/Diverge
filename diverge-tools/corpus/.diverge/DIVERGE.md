@@ -37,6 +37,7 @@
   },
   "memory": 268435456,
   "disk": 268435456,
+  "mode": "lazy",
   "scope": "template"
 }
 ---
