@@ -56,3 +56,50 @@ fn permissions(plane: &Plane) -> Result<Vec<Grant>, String> {
     }]);
     serde_json::from_value(value).map_err(|error| format!("the declaration does not decode: {error}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arguments::{Building, ServiceKind};
+    use diverge_sdk::shared::permission::{self, Tagging, agents::{Permission, Within}};
+
+    /// A plane of two rooms, so a tag set that dropped one is visible.
+    fn two_rooms() -> Arguments {
+        Arguments {
+            buildings: vec![
+                Building { slug: "first".to_string(), kind: ServiceKind::InferenceGateway, min: [0.0, 0.0], max: [10.0, 10.0], attendants: Vec::new() },
+                Building { slug: "second".to_string(), kind: ServiceKind::ComputeCluster, min: [20.0, 0.0], max: [30.0, 10.0], attendants: Vec::new() },
+            ],
+            tag_prefix: "at:".to_string(),
+        }
+    }
+
+    /// The plane's whole authority is tagging: it may put one of the
+    /// plane's tags on an agent or take one off, and it may not speak,
+    /// list or make. The decoded variant is asserted, not only the JSON
+    /// that produced it — a declaration that decoded as some other shape
+    /// would be a grant nobody reviewed.
+    #[test]
+    fn the_declaration_is_tagging_and_untagging_with_the_planes_tags() {
+        let world = Plane::of(&two_rooms()).expect("the arguments are a plane");
+        let declared = permissions(&world).expect("the declaration decodes");
+        let json = serde_json::to_value(&declared).expect("the declaration is JSON");
+        assert_eq!(
+            json,
+            json!([{ "agents": {
+                "actions": ["tag", "untag"],
+                "within": "attached",
+                "tags": ["at:first", "at:second"],
+            } }])
+        );
+        assert_eq!(declared.len(), 1, "one grant and no more");
+        match &declared[0] {
+            Grant::Agents(Permission::Tags { actions, within, tags }) => {
+                assert_eq!(actions, &vec![Tagging::Tag, Tagging::Untag], "tagging, and only tagging");
+                assert!(matches!(within, Within::Attached), "the plane's own agents: attached, and never every agent");
+                assert_eq!(tags, &permission::Within::Only(vec!["at:first".to_string(), "at:second".to_string()]), "the plane's tags, and no other");
+            }
+            other => panic!("the plane declares a tagging grant, and this decoded as {other:?}"),
+        }
+    }
+}
