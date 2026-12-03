@@ -89,6 +89,20 @@ that has passed is the conductor's `Requeue`, which counts against the cycle cap
 here dispatches: starting an agent is the daemon's, and placement — a host, a
 device — is a fact about a machine, not a story, and is absent by decision.
 
+## Who a receipt names
+
+The caller the daemon attested on the request, and nothing the request said
+about itself: `agent:<template>#<index>`, `tool:<template>#<index>`,
+`tool:dependency:<template>`, `client:<subject>`. A call the daemon attested
+nobody for is refused, so no receipt carries a name a caller chose.
+
+That holds on the daemon's path. The proxy sets `_meta` and then dials the
+program's own loopback port, so a request that reaches that port another way
+never passed the proxy — **the boundary that keeps a forged name out is the
+container, not the socket.** A tool container is one program; anyone who can
+start a second process in it already owns the first, and nothing untrusted
+runs there.
+
 ## When an answer lapses
 
 A provisional answer acts before review and carries `expires_at` (`review_by` is

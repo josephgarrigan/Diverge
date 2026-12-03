@@ -5,6 +5,17 @@
 //! replaces whatever arrived under it. Nothing here reads a caller the
 //! request names in its arguments: a corpus that recorded a name the
 //! caller chose would be a ledger of claims, not of who acted.
+//!
+//! # Where that replacement happens, and what it does not cover
+//!
+//! The replacement is the proxy's, on the daemon's path: the proxy sets
+//! `_meta` and then dials this program's loopback port. A request that
+//! reaches that port by any other route never passed the proxy, and the
+//! program cannot tell the difference — so the boundary that keeps a
+//! forged name out is the **container**, not the socket. Nothing
+//! untrusted runs inside a tool's container; a container is one
+//! program, and anyone who can start a second process in it already
+//! owns the first.
 
 use diverge_sdk::shared::mcp::attestation::{Caller, Tool as Attested};
 use rmcp::model::MetaObject;
