@@ -152,6 +152,13 @@ said about itself: `agent:<template>#<index>` for an agent,
 account. A call the daemon attested no caller for is refused, so no
 receipt carries a name a caller chose.
 
+That holds on the daemon's path, and no further. The proxy sets `_meta`
+and then dials this program's loopback port; a request that reaches that
+port another way never passed the proxy, and the program cannot tell.
+**The boundary that keeps a forged name out is the container, not the
+socket** — a tool container is one program, and anyone who can start a
+second process in it already owns the first.
+
 ## What is not in this image yet
 
 Rules, observations, and the signed anchor that vouches for a head
