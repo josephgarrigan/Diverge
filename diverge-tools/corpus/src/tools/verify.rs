@@ -5,7 +5,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::corpus::State;
+use crate::arguments::Arguments;
 use crate::failure::Failure;
+use crate::register;
 use crate::store;
 
 /// The tool's name.
@@ -22,7 +24,8 @@ pub struct Parameters {}
 
 /// Walk them.
 pub async fn call(state: &State, _parameters: Parameters) -> Result<Value, Failure> {
-    let pool = state.store.pool(&state.client).await?;
+    let arguments: &Arguments = register::registered().ok_or_else(|| Failure::Parameters("the corpus is not registered yet".to_string()))?;
+    let pool = state.store.pool(&state.client, &arguments.domain).await?;
     let breaks = store::entries::verify(pool).await?;
     Ok(json!({ "sound": breaks.is_empty(), "breaks": breaks }))
 }

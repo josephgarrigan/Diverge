@@ -47,7 +47,7 @@ pub struct Parameters {
 /// Read the page.
 pub async fn call(state: &State, parameters: Parameters) -> Result<Value, Failure> {
     let arguments: &Arguments = register::registered().ok_or_else(|| Failure::Parameters("the corpus is not registered yet".to_string()))?;
-    let pool = state.store.pool(&state.client).await?;
+    let pool = state.store.pool(&state.client, &arguments.domain).await?;
     let (stories, next) = store::stories::list(
         pool,
         &arguments.domain,

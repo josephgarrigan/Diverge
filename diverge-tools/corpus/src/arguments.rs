@@ -8,9 +8,10 @@ use serde::{Deserialize, Serialize};
 ///
 /// One: the domain whose entries it keeps. The domain is not a label
 /// the tool invents; it is the urn namespace the corpus admits under —
-/// `urn:kb:<domain>:<name>` — so a corpus of one domain cannot silently
-/// hold another's. A determination is of the domain too, and one of
-/// another is refused.
+/// `urn:<collection>:<domain>:<name>`, the collection `kb` where the
+/// arguments do not say otherwise — so a corpus of one domain cannot
+/// silently hold another's. A determination is of the domain too, and
+/// one of another is refused.
 ///
 /// # How it runs
 ///
@@ -33,19 +34,21 @@ use serde::{Deserialize, Serialize};
 /// The daemon judges *access*: whether an attested caller may reach this
 /// tool at all, from the one grant this image's document declares. It has
 /// no per-MCP-method grant, so a caller it admits may call any of the
-/// five — and reading a corpus is not the same authority as writing to
-/// it. These two lists narrow the writing half, inside the tool, on the
+/// nine — and reading a corpus is not the same authority as writing to
+/// it. These lists narrow the writing half, inside the tool, on the
 /// attested caller:
 ///
 /// - `admit_callers` — who may append a revision;
-/// - `determine_callers` — who may append a receipt.
+/// - `determine_callers` — who may append a receipt;
+/// - `roles` — who may take which role in the story machine.
 ///
 /// A pattern is an attested caller label — `agent:<template>#<index>`,
 /// `tool:<template>#<index>`, `tool:dependency:<template>` or
 /// `client:<subject>` — with `*` standing for any run of characters:
 /// `["agent:*"]` is every agent of the daemon that declared the corpus,
-/// `["client:captain"]` one person. A list left absent permits every
-/// caller the daemon lets reach the tool, which is the old behaviour. A
+/// `["client:captain"]` one person. **A list left absent names nobody**:
+/// authority is stated or it is not held, and a corpus that forgot to say
+/// who may write refuses every writer rather than admitting them all. A
 /// read is never narrowed: a read-only caller given `get`, `revisions`
 /// and `determination` cannot write by being admitted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -61,12 +64,12 @@ pub struct Arguments {
     /// corpus reads collection `tm`, domain `task`.
     #[serde(default = "collection_default")]
     pub collection: String,
-    /// Who may `admit`, as attested caller patterns. Absent, every caller
-    /// the daemon lets reach the tool.
+    /// Who may `admit`, as attested caller patterns. Absent, no caller:
+    /// a write is named or it is not permitted.
     #[serde(default)]
     pub admit_callers: Vec<String>,
-    /// Who may `determine`, as attested caller patterns. Absent, every
-    /// caller the daemon lets reach the tool.
+    /// Who may `determine`, as attested caller patterns. Absent, no
+    /// caller: a write is named or it is not permitted.
     #[serde(default)]
     pub determine_callers: Vec<String>,
     /// Who may take which role, as attested caller patterns. A story
@@ -169,9 +172,10 @@ fn patterns_checked(list: &str, patterns: &[String]) -> Result<(), String> {
 
 /// Whether a caller is named by a list: `*` stands for any run of
 /// characters, and a pattern with no `*` is that caller exactly. An empty
-/// list permits every caller the daemon lets reach the tool.
+/// list names nobody — every write is fail-closed, so a corpus that does
+/// not say who may write refuses to be written to.
 fn permitted(patterns: &[String], who: &str) -> bool {
-    patterns.is_empty() || patterns.iter().any(|pattern| named(pattern, who))
+    !patterns.is_empty() && patterns.iter().any(|pattern| named(pattern, who))
 }
 
 /// One pattern against one caller label.
@@ -249,16 +253,20 @@ mod tests {
         assert!(serde_json::from_value::<Arguments>(serde_json::json!({ "domain": "research", "colour": "blue" })).is_err());
     }
 
-    /// An empty list is every caller the daemon admits; a named list is
-    /// exactly what it names, and the two lists are their own.
+    /// An absent list names nobody: authority is stated or it is not held,
+    /// so a corpus that forgot to say who may write refuses every writer.
+    /// A named list is exactly what it names, and the two lists are their
+    /// own.
     #[test]
-    fn an_unlisted_caller_is_every_caller() {
-        let open = corpus("research", &[], &[]);
-        assert!(open.may_admit("agent:anyone#0") && open.may_admit("client:somebody"));
-        let closed = corpus("research", &["client:captain"], &[]);
+    fn a_list_that_names_nobody_permits_nobody() {
+        let silent = corpus("research", &[], &[]);
+        assert!(!silent.may_admit("agent:anyone#0"), "no admit_callers, no admitting");
+        assert!(!silent.may_determine("client:somebody"), "no determine_callers, no determining");
+        let closed = corpus("research", &["client:captain"], &["agent:*"]);
         assert!(closed.may_admit("client:captain"));
         assert!(!closed.may_admit("client:someone-else"));
-        assert!(closed.may_determine("client:someone-else"), "the other list is its own");
+        assert!(closed.may_determine("agent:template-a#3"), "the other list is its own");
+        assert!(!closed.may_determine("client:captain"), "and it does not leak into this one");
     }
 
     /// A `*` is any run of characters, and a pattern with none is exact.

@@ -31,7 +31,7 @@ pub struct Parameters {
 /// Read it.
 pub async fn call(state: &State, parameters: Parameters) -> Result<Value, Failure> {
     let arguments: &Arguments = register::registered().ok_or_else(|| Failure::Parameters("the corpus is not registered yet".to_string()))?;
-    let pool = state.store.pool(&state.client).await?;
+    let pool = state.store.pool(&state.client, &arguments.domain).await?;
     let determination = store::entries::determination(pool, &arguments.domain, &parameters.subject, &parameters.kind).await?;
     Ok(serde_json::to_value(determination).expect("a determination is JSON"))
 }

@@ -103,14 +103,28 @@ fn revision_payload(body: &str, frontmatter: &Value) -> String {
     canonical(&serde_json::json!({ "body": body, "frontmatter": frontmatter }))
 }
 
-/// The bytes a receipt hashes over. Shared with the story ledger, so a
-/// receipt is one grammar however it was appended.
-pub(crate) fn receipt_payload(verdict: &str, basis: &str, provisional: bool, approved_by: Option<&str>, desired: &Value) -> String {
+/// The bytes a receipt hashes over: the answer, its basis, whether it acts
+/// before review, who gave it, what was asked for, and the clocks. The
+/// clocks are in here because a written expiry that is not hashed can be
+/// moved in Postgres and no chain would notice; with them, `verify` does.
+/// Shared with the story ledger, so a receipt is one grammar however it
+/// was appended.
+pub(crate) fn receipt_payload(
+    verdict: &str,
+    basis: &str,
+    provisional: bool,
+    approved_by: Option<&str>,
+    expires_at: Option<DateTime<Utc>>,
+    review_by: Option<DateTime<Utc>>,
+    desired: &Value,
+) -> String {
     canonical(&serde_json::json!({
         "verdict": verdict,
         "basis": basis,
         "provisional": provisional,
         "approved_by": approved_by,
+        "expires_at": expires_at.map(|at| at.to_rfc3339()),
+        "review_by": review_by.map(|at| at.to_rfc3339()),
         "desired": desired,
     }))
 }
@@ -120,7 +134,13 @@ pub(crate) fn receipt_payload(verdict: &str, basis: &str, provisional: bool, app
 /// collection is another corpus's, however its domain reads.
 pub(crate) fn urn_domain<'a>(urn: &'a str, collection: &str) -> Option<&'a str> {
     let mut segments = urn.split(':');
-    match (segments.next(), segments.next(), segments.next(), segments.next()) {
+    let (scheme, found, domain, name) = (segments.next(), segments.next(), segments.next(), segments.next());
+    // Four segments and no fifth: `urn:kb:research:note` is a urn, and
+    // `urn:kb:research:note:extra` is something else wearing its prefix.
+    if segments.next().is_some() {
+        return None;
+    }
+    match (scheme, found, domain, name) {
         (Some("urn"), Some(found), Some(domain), Some(name)) if found == collection && !domain.is_empty() && !name.is_empty() => Some(domain),
         _ => None,
     }
@@ -270,15 +290,41 @@ pub struct Append {
 
 /// Append a receipt: the determination's head and the receipt are kept
 /// or undone together, and the receipt links to the one before it. An
-/// answer the head already gives is not appended twice.
+/// answer the head already gives — the same answer, same basis, same
+/// clocks, same desired state — is not appended twice; a renewal, a
+/// clearance or a new desired state is a new receipt.
 pub async fn determine(pool: &PgPool, append: &Append) -> Result<Appended, Failure> {
+    checked(append)?;
+    let mut transaction = pool.begin().await?;
+    let appended = append_locked(&mut transaction, append).await?;
+    transaction.commit().await?;
+    Ok(appended)
+}
+
+/// What a receipt must be before a transaction is opened.
+fn checked(append: &Append) -> Result<(), Failure> {
+    // A story's state is written by `transition` and `claim`, which lock the
+    // row and check the machine and the role. `determine` is a different
+    // door, so it does not open onto that state at all.
+    if append.kind == crate::store::stories::KIND {
+        return Err(Failure::Parameters(format!(
+            "{} is written by transition and claim, never by determine: a state change is a locked act",
+            append.kind
+        )));
+    }
     if append.provisional && append.expires_at.is_none() {
         return Err(Failure::Parameters("a provisional receipt lapses: it needs expires_at".to_string()));
     }
     if !append.provisional && append.basis != "expiry" && append.approved_by.is_none() {
         return Err(Failure::Parameters("a receipt that is not provisional names who approved it".to_string()));
     }
-    let mut transaction = pool.begin().await?;
+    Ok(())
+}
+
+/// Append inside a transaction the caller owns and will commit: the row is
+/// locked before its head is read, so two writers cannot both append the
+/// same seq.
+async fn append_locked(transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>, append: &Append) -> Result<Appended, Failure> {
     sqlx::query(
         "insert into determinations (domain, subject, kind) values ($1, $2, $3)
          on conflict (domain, subject, kind) do nothing",
@@ -286,7 +332,7 @@ pub async fn determine(pool: &PgPool, append: &Append) -> Result<Appended, Failu
     .bind(&append.domain)
     .bind(&append.subject)
     .bind(&append.kind)
-    .execute(&mut *transaction)
+    .execute(&mut **transaction)
     .await?;
     let head = sqlx::query(
         "select id, head_seq, head_hash from determinations where domain = $1 and subject = $2 and kind = $3 for update",
@@ -294,23 +340,33 @@ pub async fn determine(pool: &PgPool, append: &Append) -> Result<Appended, Failu
     .bind(&append.domain)
     .bind(&append.subject)
     .bind(&append.kind)
-    .fetch_one(&mut *transaction)
+    .fetch_one(&mut **transaction)
     .await?;
     let determination_id: i64 = head.try_get("id")?;
     let head_seq: i64 = head.try_get("head_seq")?;
     let head_hash: Vec<u8> = head.try_get("head_hash")?;
     // The same answer, again, is not a second receipt: it is the head's.
+    // The clocks are part of the answer — renewing an allow is a new receipt,
+    // not a no-op that silently leaves the old clock in place.
     if head_seq > 0 {
-        let at_head = sqlx::query("select verdict, basis, desired from receipts where determination_id = $1 and seq = $2")
+        let at_head = sqlx::query("select verdict, basis, provisional, desired, expires_at, review_by from receipts where determination_id = $1 and seq = $2")
             .bind(determination_id)
             .bind(head_seq)
-            .fetch_one(&mut *transaction)
+            .fetch_one(&mut **transaction)
             .await?;
         let kept_verdict: String = at_head.try_get("verdict")?;
         let kept_basis: String = at_head.try_get("basis")?;
+        let kept_provisional: bool = at_head.try_get("provisional")?;
         let kept_desired: Value = at_head.try_get("desired")?;
-        if kept_verdict == append.verdict && kept_basis == append.basis && &kept_desired == &append.desired {
-            transaction.commit().await?;
+        let kept_expires: Option<DateTime<Utc>> = at_head.try_get("expires_at")?;
+        let kept_review: Option<DateTime<Utc>> = at_head.try_get("review_by")?;
+        if kept_verdict == append.verdict
+            && kept_basis == append.basis
+            && kept_provisional == append.provisional
+            && kept_expires == append.expires_at
+            && kept_review == append.review_by
+            && kept_desired == append.desired
+        {
             return Ok(Appended {
                 subject: append.subject.clone(),
                 kind: append.kind.clone(),
@@ -321,7 +377,10 @@ pub async fn determine(pool: &PgPool, append: &Append) -> Result<Appended, Failu
             });
         }
     }
-    let content_hash = chain(&head_hash, &receipt_payload(&append.verdict, &append.basis, append.provisional, append.approved_by.as_deref(), &append.desired));
+    let content_hash = chain(
+        &head_hash,
+        &receipt_payload(&append.verdict, &append.basis, append.provisional, append.approved_by.as_deref(), append.expires_at, append.review_by, &append.desired),
+    );
     let seq = head_seq + 1;
     sqlx::query(
         "insert into receipts (determination_id, seq, verdict, basis, provisional, desired, review_by, expires_at, approved_by, prev_hash, content_hash)
@@ -338,15 +397,14 @@ pub async fn determine(pool: &PgPool, append: &Append) -> Result<Appended, Failu
     .bind(append.approved_by.as_deref())
     .bind(&head_hash)
     .bind(&content_hash)
-    .execute(&mut *transaction)
+    .execute(&mut **transaction)
     .await?;
     sqlx::query("update determinations set head_seq = $2, head_hash = $3 where id = $1")
         .bind(determination_id)
         .bind(seq)
         .bind(&content_hash)
-        .execute(&mut *transaction)
+        .execute(&mut **transaction)
         .await?;
-    transaction.commit().await?;
     Ok(Appended { subject: append.subject.clone(), kind: append.kind.clone(), seq, verdict: append.verdict.clone(), hash: hex(&content_hash), unchanged: false })
 }
 
@@ -355,24 +413,32 @@ pub async fn determine(pool: &PgPool, append: &Append) -> Result<Appended, Failu
 /// where there is none, `escalate` — the corpus stops allowing rather
 /// than deciding against. The lapse is a receipt like any other, by the
 /// clock (`basis: expiry`) and with no person's name on it.
+///
+/// The determination is locked before its clock is read, so two readers
+/// that both see an expired allow cannot both append the lapse: the
+/// second waits, then finds the head already moved.
 async fn lapse_expired(pool: &PgPool, domain: &str, subject: &str, kind: &str) -> Result<Option<Appended>, Failure> {
+    let mut transaction = pool.begin().await?;
     let head = sqlx::query(
         "select d.id, d.head_seq, r.verdict, r.expires_at from determinations d
          join receipts r on r.determination_id = d.id and r.seq = d.head_seq
-         where d.domain = $1 and d.subject = $2 and d.kind = $3",
+         where d.domain = $1 and d.subject = $2 and d.kind = $3
+         for update of d",
     )
     .bind(domain)
     .bind(subject)
     .bind(kind)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *transaction)
     .await?;
     let Some(head) = head else { return Ok(None) };
     let verdict: String = head.try_get("verdict")?;
+    // An allow whose clock has passed lapses; an allow without one stands
+    // until another receipt, as `determine` says.
     let expires_at: Option<DateTime<Utc>> = head.try_get("expires_at")?;
-    let expires_at = match (verdict.as_str(), expires_at) {
-        ("allow", Some(expires_at)) if expires_at <= Utc::now() => expires_at,
+    match (verdict.as_str(), expires_at) {
+        ("allow", Some(at)) if at <= Utc::now() => {}
         _ => return Ok(None),
-    };
+    }
     let determination_id: i64 = head.try_get("id")?;
     let head_seq: i64 = head.try_get("head_seq")?;
     let prior = sqlx::query(
@@ -383,14 +449,14 @@ async fn lapse_expired(pool: &PgPool, domain: &str, subject: &str, kind: &str) -
     )
     .bind(determination_id)
     .bind(head_seq)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *transaction)
     .await?;
     let (verdict, desired) = match prior {
         Some(row) => (row.try_get::<String, _>("verdict")?, row.try_get::<Value, _>("desired")?),
         None => ("escalate".to_string(), serde_json::json!({})),
     };
-    let lapsed = determine(
-        pool,
+    let lapsed = append_locked(
+        &mut transaction,
         &Append {
             domain: domain.to_string(),
             subject: subject.to_string(),
@@ -405,7 +471,7 @@ async fn lapse_expired(pool: &PgPool, domain: &str, subject: &str, kind: &str) -
         },
     )
     .await?;
-    let _ = expires_at;
+    transaction.commit().await?;
     Ok(Some(lapsed))
 }
 
@@ -541,7 +607,7 @@ pub async fn verify(pool: &PgPool) -> Result<Vec<String>, Failure> {
         let head_hash: Vec<u8> = determination.try_get("head_hash")?;
         let id: i64 = determination.try_get("id")?;
         let rows = sqlx::query(
-            "select seq, verdict, basis, provisional, desired, approved_by, prev_hash, content_hash
+            "select seq, verdict, basis, provisional, desired, approved_by, expires_at, review_by, prev_hash, content_hash
              from receipts where determination_id = $1 order by seq",
         )
         .bind(id)
@@ -557,6 +623,8 @@ pub async fn verify(pool: &PgPool) -> Result<Vec<String>, Failure> {
                         &row.try_get::<String, _>("basis")?,
                         row.try_get::<bool, _>("provisional")?,
                         row.try_get::<Option<String>, _>("approved_by")?.as_deref(),
+                        row.try_get::<Option<DateTime<Utc>>, _>("expires_at")?,
+                        row.try_get::<Option<DateTime<Utc>>, _>("review_by")?,
                         &row.try_get::<Value, _>("desired")?,
                     ),
                     previous: row.try_get("prev_hash")?,
@@ -601,6 +669,7 @@ mod tests {
         assert_eq!(urn_domain("urn:tm:task:sm-101", "kb"), None, "and a corpus of kb keeps no tm urn");
         assert_eq!(urn_domain("kb:research:hello", "kb"), None);
         assert_eq!(urn_domain("urn:kb", "kb"), None);
+        assert_eq!(urn_domain("urn:kb:research:note-01:extra", "kb"), None, "a fifth segment is not a urn");
     }
 
     /// The payload a revision hashes over does not depend on the order
@@ -612,17 +681,67 @@ mod tests {
         assert_eq!(one, two);
     }
 
+    /// A story's state is refused at the store, whatever the caller was
+    /// allowed to determine: `transition` and `claim` are the only doors.
+    #[test]
+    fn a_story_state_is_not_written_by_determine() {
+        let append = Append {
+            domain: "task".to_string(),
+            subject: "urn:tm:task:sm-101".to_string(),
+            kind: crate::store::stories::KIND.to_string(),
+            verdict: "ready".to_string(),
+            basis: "review".to_string(),
+            provisional: false,
+            desired: json!({}),
+            review_by: None,
+            expires_at: None,
+            approved_by: Some("client:captain".to_string()),
+        };
+        let refused = checked(&append).expect_err("a story state is not determine's to write");
+        assert!(refused.to_string().contains("never by determine"), "{refused}");
+        let mut other = append.clone();
+        other.kind = "network.access".to_string();
+        assert!(checked(&other).is_ok(), "another kind is determine's");
+    }
+
     /// A receipt's payload binds the verdict, the basis, who approved it
     /// and what was asked for: none of them can change without the hash
     /// changing.
     #[test]
     fn a_receipts_payload_binds_what_it_says() {
-        let base = receipt_payload("deny", "review", false, Some("captain"), &json!({ "middleware": "deny-ip" }));
-        assert_ne!(base, receipt_payload("allow", "review", false, Some("captain"), &json!({ "middleware": "deny-ip" })));
-        assert_ne!(base, receipt_payload("deny", "expiry", false, Some("captain"), &json!({ "middleware": "deny-ip" })));
-        assert_ne!(base, receipt_payload("deny", "review", true, Some("captain"), &json!({ "middleware": "deny-ip" })));
-        assert_ne!(base, receipt_payload("deny", "review", false, Some("someone"), &json!({ "middleware": "deny-ip" })));
-        assert_ne!(base, receipt_payload("deny", "review", false, Some("captain"), &json!({})));
+        let expires: Option<DateTime<Utc>> = Some(DateTime::parse_from_rfc3339("2026-12-10T00:00:00Z").expect("a clock").with_timezone(&Utc));
+        let review: Option<DateTime<Utc>> = Some(DateTime::parse_from_rfc3339("2026-12-03T00:00:00Z").expect("a clock").with_timezone(&Utc));
+        let base = receipt_payload("deny", "review", false, Some("captain"), expires, review, &json!({ "middleware": "deny-ip" }));
+        let same = receipt_payload("deny", "review", false, Some("captain"), expires, review, &json!({ "middleware": "deny-ip" }));
+        assert_eq!(base, same, "the same receipt is the same bytes");
+        assert_ne!(base, receipt_payload("allow", "review", false, Some("captain"), expires, review, &json!({ "middleware": "deny-ip" })));
+        assert_ne!(base, receipt_payload("deny", "expiry", false, Some("captain"), expires, review, &json!({ "middleware": "deny-ip" })));
+        assert_ne!(base, receipt_payload("deny", "review", true, Some("captain"), expires, review, &json!({ "middleware": "deny-ip" })));
+        assert_ne!(base, receipt_payload("deny", "review", false, Some("someone"), expires, review, &json!({ "middleware": "deny-ip" })));
+        assert_ne!(base, receipt_payload("deny", "review", false, Some("captain"), expires, review, &json!({})));
+        // A clock is part of the answer: moving it is a different hash, so a
+        // rewritten expiry in Postgres is caught by the walk.
+        let later: Option<DateTime<Utc>> = Some(DateTime::parse_from_rfc3339("2027-01-01T00:00:00Z").expect("a clock").with_timezone(&Utc));
+        let cleared: Option<DateTime<Utc>> = None;
+        assert_ne!(base, receipt_payload("deny", "review", false, Some("captain"), later, review, &json!({ "middleware": "deny-ip" })), "a moved expiry is a different receipt");
+        assert_ne!(base, receipt_payload("deny", "review", false, Some("captain"), cleared, review, &json!({ "middleware": "deny-ip" })), "clearing the clock is a different receipt");
+        assert_ne!(base, receipt_payload("deny", "review", false, Some("captain"), expires, cleared, &json!({ "middleware": "deny-ip" })), "so is moving review_by");
+    }
+
+    /// A receipt's clocks are part of its hash, so a row whose expiry was
+    /// moved in Postgres no longer recomputes: the walk — which is what
+    /// `verify` runs — reports the row.
+    #[test]
+    fn a_moved_expiry_clock_is_caught_by_the_walk() {
+        let at = |text: &str| Some(DateTime::parse_from_rfc3339(text).expect("a clock").with_timezone(&Utc));
+        let written = receipt_payload("allow", "review", true, Some("captain"), at("2026-12-10T00:00:00Z"), None, &json!({}));
+        let moved = receipt_payload("allow", "review", true, Some("captain"), at("2027-06-01T00:00:00Z"), None, &json!({}));
+        let hash = chain(b"", &written);
+        let sound = vec![Link { seq: 1, payload: written.clone(), previous: Vec::new(), hash: hash.clone() }];
+        assert!(walk(&sound, Some(&hash)).is_empty(), "as written, the row recomputes");
+        let tampered = vec![Link { seq: 1, payload: moved, previous: Vec::new(), hash }];
+        let breaks = walk(&tampered, None);
+        assert!(breaks.iter().any(|broken| broken.contains("its bytes hash to")), "a moved clock is a break: {breaks:?}");
     }
 
     /// A chain of rows that were written by appending is sound, and its

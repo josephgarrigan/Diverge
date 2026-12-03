@@ -44,9 +44,11 @@ the arguments narrow the writing half inside the tool, on the attested caller:
 A pattern is a caller label — `agent:<template>#<index>`, `tool:<template>#<index>`,
 `tool:dependency:<template>`, `client:<subject>` — with `*` standing for any run
 of characters. `["agent:*"]` is every agent of the daemon that declared the
-corpus; `["client:captain"]` one person. A list left absent permits every caller
-the daemon lets reach the tool. **A read is never narrowed**, so a caller given
-`get`, `revisions`, `determination` and `verify` cannot write by being admitted.
+corpus; `["client:captain"]` one person. **A list left absent names nobody:**
+authority is stated or it is not held, so a corpus that forgot to say who may
+write refuses every writer rather than admitting them all. **A read is never
+narrowed**, so a caller given `get`, `revisions`, `determination` and `verify`
+cannot write by being admitted.
 
 ## Whose corpus it is
 
@@ -78,12 +80,14 @@ receipt belongs to, so a trigger reads its `kind`: `ready` is a story word and
 `deny` is not.
 
 `claim` takes the head of the ready queue, or the urn named, under a row lock:
-one claimant wins and a second is refused with the holder and its lease. The
-state, not the clock, is what excludes — a lease that has passed is the
-conductor's `Requeue`, which counts against the cycle cap (three); the next act
-is `Dead-letter`, with the reason in its receipt. Nothing here dispatches:
-starting an agent is the daemon's, and placement — a host, a device — is a fact
-about a machine, not a story, and is absent by decision.
+one claimant wins and a second is refused with the holder and its lease.
+`transition` never takes `Assign` — a claim is the only way in — so a story is
+never assigned to nobody, and no story state can be written by `determine`. The
+state, not the clock, is what excludes: nothing requeues on its own, and a lease
+that has passed is the conductor's `Requeue`, which counts against the cycle cap
+(three); the next act is `Dead-letter`, with the reason in its receipt. Nothing
+here dispatches: starting an agent is the daemon's, and placement — a host, a
+device — is a fact about a machine, not a story, and is absent by decision.
 
 ## When an answer lapses
 
@@ -119,7 +123,13 @@ agents that share the corpus:
   "image": { "digest": "sha256:…", "references": [{ "registry": "docker.io", "name": "…" }] },
   "memory": 268435456,
   "disk": 268435456,
-  "arguments": { "domain": "research", "admit_callers": ["agent:*"], "determine_callers": ["client:captain"] },
+  "arguments": {
+    "domain": "research",
+    "collection": "kb",
+    "admit_callers": ["agent:*"],
+    "determine_callers": ["client:captain"],
+    "roles": { "conductor": ["agent:conductor#*"] }
+  },
   "mode": "lazy",
   "scope": "template"
 }

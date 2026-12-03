@@ -44,6 +44,7 @@ TASK_ARGUMENTS = {
     "domain": "task",
     "collection": "tm",
     "admit_callers": ["agent:*"],
+    "determine_callers": ["client:captain"],
     "roles": {
         "conductor": ["agent:template-a#1", "agent:template-a#2"],
         "worker": ["agent:template-a#3"],
@@ -209,6 +210,12 @@ check("reading lapses the expired allow to the answer before it", body.get("verd
 check("the lapse is a receipt by the clock, with no name on it", receipts[2].get("basis") == "expiry" and receipts[2].get("approved_by") is None, json.dumps(receipts[2])[:300])
 check("and the receipts name who gave them, as the daemon attested", [r.get("approved_by") for r in receipts] == ["client:captain", "client:captain", None], json.dumps([r.get("approved_by") for r in receipts]))
 
+result = call(session, "determine", {**subject, "verdict": "allow", "provisional": True, "expires_at": "2031-01-01T00:00:00Z"}, 30, caller=CLIENT)
+body = structured(result)
+check("renewing an allow is a new receipt, not `unchanged`", body.get("unchanged") is False and body.get("seq") == 4, json.dumps(result)[:300])
+result = call(session, "determine", {**subject, "verdict": "allow", "provisional": True, "expires_at": "2031-01-01T00:00:00Z"}, 31, caller=CLIENT)
+check("the same answer with the same clock still appends nothing", structured(result).get("unchanged") is True and structured(result).get("seq") == 4, json.dumps(result)[:300])
+
 result = call(session, "verify", {}, 12)
 body = structured(result)
 check("every chain recomputes from genesis", body.get("sound") is True and body.get("breaks") == [], json.dumps(body)[:300])
@@ -270,6 +277,9 @@ check("an actor without the door's role is refused by the ledger", result.get("i
 result = call(session, "transition", {"urn": STORY, "action": "Mark Ready"}, 106, caller=agent(1))
 check("the conductor marks it ready, as a receipt", structured(result).get("state") == "ready" and structured(result).get("seq") == 1, json.dumps(result)[:300])
 
+result = call(session, "transition", {"urn": STORY, "action": "Assign"}, 1061, caller=agent(1))
+check("Assign is a claim, not a transition: a story is never assigned to nobody", result.get("isError") is True and "is a claim" in text_of(result), text_of(result)[:300])
+
 result = call(session, "claim", {"urn": STORY}, 107, caller=agent(2))
 claimed = structured(result).get("claim") or {}
 check("a claim takes it, with a lease", claimed.get("subject") == STORY and claimed.get("claimant") == "agent:template-a#2" and bool(claimed.get("lease_until")), json.dumps(result)[:300])
@@ -285,7 +295,7 @@ result = call(session, "transition", {"urn": STORY, "action": "Start"}, 110, cal
 check("the worker starts it, and the lease is released", structured(result).get("state") == "running", json.dumps(result)[:300])
 
 result = call(session, "determine", {"subject": STORY, "kind": "story.state", "verdict": "allow"}, 111, caller=CLIENT)
-check("the vocabulary is per family: a network verdict cannot stand as a story state", result.get("isError") is True and "story vocabulary" in text_of(result), text_of(result)[:300])
+check("determine does not open onto story state, even for a caller allowed to determine", result.get("isError") is True and "never by determine" in text_of(result), text_of(result)[:300])
 
 # Three requeues are the loop's budget; the fourth act is Dead-letter.
 for round_ in range(3):

@@ -103,8 +103,9 @@ A pattern is a caller label — `agent:<template>#<index>`,
 `tool:<template>#<index>`, `tool:dependency:<template>`,
 `client:<subject>` — with `*` standing for any run of characters:
 `["agent:*"]` is every agent of the daemon that declared the corpus;
-`["client:captain"]` one person. A list left absent permits every caller
-the daemon lets reach the tool. A read is never narrowed, so a caller
+`["client:captain"]` one person. **A list left absent names nobody:**
+authority is stated or it is not held, so a corpus that forgot to say who
+may write refuses every writer. A read is never narrowed, so a caller
 given `get`, `revisions` and `determination` cannot write by being
 admitted to the tool.
 
@@ -126,10 +127,13 @@ state is held by nobody.
 
 `claim` takes the head of the ready queue, or the urn named, under a row
 lock: one claimant wins, and a second is refused with the holder and its
-lease. The state, not the clock, is what excludes — a lease that has
-passed is the conductor's signal to `Requeue`, which counts against the
-cycle cap (three) and leaves `Dead-letter` as the next act. A story that
-keeps coming back is dead-lettered with the reason in its receipt.
+lease. `transition` never takes `Assign` — a claim is the only way in — so
+a story is never assigned to nobody, and no story state is written by
+`determine`. The state, not the clock, is what excludes: nothing requeues
+on its own, and a lease that has passed is the conductor's signal to
+`Requeue`, which counts against the cycle cap (three) and leaves
+`Dead-letter` as the next act. A story that keeps coming back is
+dead-lettered with the reason in its receipt.
 
 ## When an answer lapses
 
