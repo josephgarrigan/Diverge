@@ -103,8 +103,9 @@ fn revision_payload(body: &str, frontmatter: &Value) -> String {
     canonical(&serde_json::json!({ "body": body, "frontmatter": frontmatter }))
 }
 
-/// The bytes a receipt hashes over.
-fn receipt_payload(verdict: &str, basis: &str, provisional: bool, approved_by: Option<&str>, desired: &Value) -> String {
+/// The bytes a receipt hashes over. Shared with the story ledger, so a
+/// receipt is one grammar however it was appended.
+pub(crate) fn receipt_payload(verdict: &str, basis: &str, provisional: bool, approved_by: Option<&str>, desired: &Value) -> String {
     canonical(&serde_json::json!({
         "verdict": verdict,
         "basis": basis,
@@ -114,26 +115,26 @@ fn receipt_payload(verdict: &str, basis: &str, provisional: bool, approved_by: O
     }))
 }
 
-/// The domain a urn is of — `urn:kb:<domain>:<name>`, and only that
-/// collection. The collection is the corpus's too: a urn of another
+/// The domain a urn is of — `urn:<collection>:<domain>:<name>`, and only
+/// that collection. The collection is the corpus's too: a urn of another
 /// collection is another corpus's, however its domain reads.
-fn urn_domain(urn: &str) -> Option<&str> {
+pub(crate) fn urn_domain<'a>(urn: &'a str, collection: &str) -> Option<&'a str> {
     let mut segments = urn.split(':');
     match (segments.next(), segments.next(), segments.next(), segments.next()) {
-        (Some("urn"), Some("kb"), Some(domain), Some(name)) if !domain.is_empty() && !name.is_empty() => Some(domain),
+        (Some("urn"), Some(found), Some(domain), Some(name)) if found == collection && !domain.is_empty() && !name.is_empty() => Some(domain),
         _ => None,
     }
 }
 
 /// Admit `body` under `urn`, in the corpus's domain, under the rule that
 /// let it in. Bytes that are the head's already append nothing, and a
-/// urn of another domain is refused: an entry is of the corpus or it is
-/// not.
-pub async fn admit(pool: &PgPool, domain: &str, urn: &str, body: &str, frontmatter: &Value, admitted_by: &str) -> Result<Admitted, Failure> {
-    match urn_domain(urn) {
+/// urn of another domain or collection is refused: an entry is of the
+/// corpus or it is not.
+pub async fn admit(pool: &PgPool, domain: &str, collection: &str, urn: &str, body: &str, frontmatter: &Value, admitted_by: &str) -> Result<Admitted, Failure> {
+    match urn_domain(urn, collection) {
         Some(of) if of == domain => {}
         Some(of) => return Err(Failure::Parameters(format!("the entry {urn} is of {of}: this corpus keeps {domain}"))),
-        None => return Err(Failure::Parameters(format!("the entry {urn} is not a urn of the form urn:kb:<domain>:<name>"))),
+        None => return Err(Failure::Parameters(format!("the entry {urn} is not a urn of the form urn:{collection}:<domain>:<name>"))),
     }
     let mut transaction = pool.begin().await?;
     sqlx::query("insert into entries (urn, domain) values ($1, $2) on conflict (urn) do nothing")
@@ -591,13 +592,15 @@ mod tests {
     /// corpus's: `urn:kb:<domain>:<name>`, and no other collection.
     #[test]
     fn a_urns_domain_is_its_third_segment() {
-        assert_eq!(urn_domain("urn:kb:research:hello-01"), Some("research"));
-        assert_eq!(urn_domain("urn:kb:specs:sec-pki-01"), Some("specs"));
-        assert_eq!(urn_domain("urn:kb::nameless"), None);
-        assert_eq!(urn_domain("urn:kb:research:"), None, "a urn with no name is not one");
-        assert_eq!(urn_domain("urn:hal:research:hello"), None, "another collection is another corpus's");
-        assert_eq!(urn_domain("kb:research:hello"), None);
-        assert_eq!(urn_domain("urn:kb"), None);
+        assert_eq!(urn_domain("urn:kb:research:hello-01", "kb"), Some("research"));
+        assert_eq!(urn_domain("urn:kb:specs:sec-pki-01", "kb"), Some("specs"));
+        assert_eq!(urn_domain("urn:tm:task:sm-101", "tm"), Some("task"));
+        assert_eq!(urn_domain("urn:kb::nameless", "kb"), None);
+        assert_eq!(urn_domain("urn:kb:research:", "kb"), None, "a urn with no name is not one");
+        assert_eq!(urn_domain("urn:hal:research:hello", "kb"), None, "another collection is another corpus's");
+        assert_eq!(urn_domain("urn:tm:task:sm-101", "kb"), None, "and a corpus of kb keeps no tm urn");
+        assert_eq!(urn_domain("kb:research:hello", "kb"), None);
+        assert_eq!(urn_domain("urn:kb", "kb"), None);
     }
 
     /// The payload a revision hashes over does not depend on the order

@@ -116,9 +116,81 @@ const RECEIPT_STATEMENTS: &[&str] = &[
     "create index if not exists receipts_lapsing on receipts (expires_at) where expires_at is not null",
 ];
 
+/// The story ledger: the machine as a table, and the vocabulary each
+/// family of determination is held to.
+///
+/// A `CHECK` cannot see the determination a receipt belongs to, so the
+/// verdict's vocabulary cannot be a column constraint once a second
+/// family keeps states there. It is a trigger that reads
+/// `determinations.kind`: a story state is a story word, and a network
+/// verdict is not.
+const STORY_STATEMENTS: &[&str] = &[
+    "create table if not exists story_transition (
+        from_state text not null,
+        action text not null,
+        to_state text not null,
+        actor_role text not null,
+        primary key (from_state, action)
+    )",
+    "insert into story_transition (from_state, action, to_state, actor_role) values
+        ('proposed', 'Mark Ready', 'ready', 'conductor'),
+        ('proposed', 'Block', 'blocked', 'conductor'),
+        ('proposed', 'Supersede', 'superseded', 'captain'),
+        ('ready', 'Assign', 'assigned', 'conductor'),
+        ('ready', 'Block', 'blocked', 'conductor'),
+        ('ready', 'Supersede', 'superseded', 'captain'),
+        ('ready', 'Dead-letter', 'dead', 'auditor'),
+        ('assigned', 'Start', 'running', 'worker'),
+        ('assigned', 'Block', 'blocked', 'worker'),
+        ('assigned', 'Requeue', 'ready', 'conductor'),
+        ('assigned', 'Dead-letter', 'dead', 'auditor'),
+        ('running', 'Submit for Review', 'review', 'worker'),
+        ('running', 'Block', 'blocked', 'worker'),
+        ('running', 'Requeue', 'ready', 'conductor'),
+        ('running', 'Dead-letter', 'dead', 'auditor'),
+        ('review', 'Approve', 'merged', 'reviewer'),
+        ('review', 'Block', 'blocked', 'reviewer'),
+        ('review', 'Requeue', 'ready', 'reviewer'),
+        ('review', 'Dead-letter', 'dead', 'auditor'),
+        ('merged', 'Audit', 'audited', 'auditor'),
+        ('blocked', 'Re-propose', 'proposed', 'captain'),
+        ('blocked', 'Supersede', 'superseded', 'captain'),
+        ('dead', 'Re-propose', 'proposed', 'captain')
+     on conflict (from_state, action) do nothing",
+    "alter table receipts drop constraint if exists receipts_verdict_check",
+    "alter table receipts drop constraint if exists receipts_basis_check",
+    "create or replace function corpus_vocabulary() returns trigger
+     language plpgsql as $$
+     declare kept_kind text;
+     begin
+         select kind into kept_kind from determinations where id = new.determination_id;
+         if kept_kind = 'story.state' then
+             if new.verdict not in ('proposed', 'ready', 'assigned', 'running', 'review',
+                                    'merged', 'audited', 'blocked', 'superseded', 'dead') then
+                 raise exception 'story state % is not in the story vocabulary (determination %)',
+                     new.verdict, new.determination_id using errcode = 'check_violation';
+             end if;
+         elsif new.verdict not in ('allow', 'deny', 'quarantine', 'escalate', 'shadow') then
+             raise exception 'verdict % is not a determination verdict for %',
+                 new.verdict, coalesce(kept_kind, 'unknown') using errcode = 'check_violation';
+         end if;
+         if new.basis not in ('observation', 'rule', 'review', 'expiry', 'transition', 'claim') then
+             raise exception 'basis % is not in the determination basis vocabulary', new.basis
+                 using errcode = 'check_violation';
+         end if;
+         return new;
+     end $$",
+    "drop trigger if exists receipts_vocabulary on receipts",
+    "create trigger receipts_vocabulary before insert on receipts
+     for each row execute function corpus_vocabulary()",
+    "create index if not exists receipts_by_state on receipts ((desired->>'state'), at desc)",
+    "create index if not exists determinations_by_kind on determinations (domain, kind, subject)",
+    "create index if not exists revisions_frontmatter on revisions using gin (frontmatter jsonb_path_ops)",
+];
+
 /// Make every table and trigger where absent.
 pub async fn ensure(pool: &PgPool) -> Result<(), sqlx::Error> {
-    for statement in STATEMENTS.iter().chain(RECEIPT_STATEMENTS.iter()) {
+    for statement in STATEMENTS.iter().chain(RECEIPT_STATEMENTS.iter()).chain(STORY_STATEMENTS.iter()) {
         sqlx::query(sqlx::AssertSqlSafe(statement.to_string())).execute(pool).await?;
     }
     Ok(())

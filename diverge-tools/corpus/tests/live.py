@@ -6,7 +6,12 @@ how), built with the non-default `test-database-url` feature and given
 `CORPUS_TEST_DATABASE_URL`, since there is no proxy to hand out a
 compartment.
 
-    python3 tests/live.py [http://127.0.0.1:18081]
+    python3 tests/live.py [http://127.0.0.1:18081] [http://127.0.0.1:18082]
+
+Two programs share one database: the first is the research corpus the
+knowledge tools are exercised on, the second is the task corpus the story
+ledger is — a corpus keeps one domain, so a second domain is a second
+corpus, and a registration never changes.
 
 Standard library only: one POST per step, and the streamable-HTTP answers
 read as JSON or as server-sent events, whichever comes back.
@@ -24,12 +29,37 @@ import urllib.error
 import urllib.request
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18081").rstrip("/")
+BASE_STORIES = (sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:18082").rstrip("/")
 
 URN = "urn:kb:research:hello-01"
-AGENT = {"kind": "agent", "image": {"digest": "sha256:" + "0" * 64}, "template": "template-a", "index": 3, "name": "lookout"}
+STORY = "urn:tm:task:sm-101"
 CLIENT = {"kind": "client", "identity": {"issuer": "https://identity.diverge.network", "subject": "captain"}, "scope": "3f9b0f0e-0000-4000-8000-000000000000"}
 
 ARGUMENTS = {"domain": "research", "admit_callers": ["agent:*"], "determine_callers": ["client:captain"]}
+
+# A second corpus: the estate's task ledger, whose urns are `urn:tm:task:…`.
+# The roles are the corpus's, not the daemon's — the daemon has no
+# per-method grant, so the machine's authority is stated here.
+TASK_ARGUMENTS = {
+    "domain": "task",
+    "collection": "tm",
+    "admit_callers": ["agent:*"],
+    "roles": {
+        "conductor": ["agent:template-a#1", "agent:template-a#2"],
+        "worker": ["agent:template-a#3"],
+        "reviewer": ["agent:template-a#4"],
+        "auditor": ["agent:template-a#5"],
+        "captain": ["client:captain"],
+    },
+}
+
+
+def agent(index: int) -> dict:
+    """A caller label the daemon attests: one template, one index."""
+    return {"kind": "agent", "image": {"digest": "sha256:" + "0" * 64}, "template": "template-a", "index": index, "name": "lookout"}
+
+
+AGENT = agent(3)
 
 passed: list[str] = []
 failed: list[str] = []
@@ -133,7 +163,7 @@ rpc(session, "notifications/initialized", None, None)
 
 answer, _ = rpc(session, "tools/list", {}, 2)
 names = [tool["name"] for tool in answer.get("result", {}).get("tools", [])]
-check("six tools, named", names == ["admit", "get", "revisions", "determine", "determination", "verify"], json.dumps(names))
+check("nine tools, named", names == ["admit", "get", "revisions", "determine", "determination", "verify", "stories", "transition", "claim"], json.dumps(names))
 
 print("== entries ==")
 result = call(session, "admit", {"urn": URN, "body": "Hello world.", "frontmatter": {"title": "hello"}}, 3)
@@ -210,6 +240,70 @@ check("a determination of nothing is refused", result.get("isError") is True and
 
 result = call(session, "determination", {"subject": "ip:198.51.100.7", "kind": "network.access"}, 21)
 check("a determination that is not there is refused by name", result.get("isError") is True and "holds no determination" in text_of(result), text_of(result)[:300])
+
+
+print("== the story ledger ==")
+BASE = BASE_STORIES
+status, _, answer = post("/register", registration(TASK_ARGUMENTS))
+check("a task corpus registers with 200, collection tm", status == 200, f"{status}: {answer}")
+answer, session = rpc(None, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "live", "version": "1"}}, 100)
+assert session is not None
+rpc(session, "notifications/initialized", None, None)
+
+story = {"urn": STORY, "title": "Port the story ledger onto the corpus", "type": "story", "project": "thought-machine", "ward": "platform", "size": "size-l"}
+result = call(session, "admit", {"urn": STORY, "body": "# T1: port the story ledger\n", "frontmatter": story}, 101, caller=agent(1))
+check("a story is admitted as revision 1", structured(result).get("seq") == 1, json.dumps(result)[:300])
+
+result = call(session, "stories", {"state": "proposed"}, 102)
+body = structured(result)
+check("a story with no receipt is proposed, and it is in the queue", [s.get("urn") for s in body.get("stories", [])] == [STORY], json.dumps(body)[:300])
+
+result = call(session, "get", {"urn": STORY}, 103)
+check("state is not in the entry: the story still stands at revision 1", structured(result).get("seq") == 1, json.dumps(result)[:300])
+
+result = call(session, "transition", {"urn": STORY, "action": "Approve"}, 104, caller=agent(1))
+check("an action the state does not allow is refused, and says so", result.get("isError") is True and "no such door" in text_of(result), text_of(result)[:300])
+
+result = call(session, "transition", {"urn": STORY, "action": "Mark Ready"}, 105, caller=agent(3))
+check("an actor without the door's role is refused by the ledger", result.get("isError") is True and "does not hold conductor" in text_of(result), text_of(result)[:300])
+
+result = call(session, "transition", {"urn": STORY, "action": "Mark Ready"}, 106, caller=agent(1))
+check("the conductor marks it ready, as a receipt", structured(result).get("state") == "ready" and structured(result).get("seq") == 1, json.dumps(result)[:300])
+
+result = call(session, "claim", {"urn": STORY}, 107, caller=agent(2))
+claimed = structured(result).get("claim") or {}
+check("a claim takes it, with a lease", claimed.get("subject") == STORY and claimed.get("claimant") == "agent:template-a#2" and bool(claimed.get("lease_until")), json.dumps(result)[:300])
+
+result = call(session, "claim", {"urn": STORY}, 108, caller=agent(1))
+check("a second claim is refused, and names the holder and its lease", result.get("isError") is True and "held by agent:template-a#2" in text_of(result), text_of(result)[:300])
+
+result = call(session, "stories", {"state": "assigned"}, 109)
+body = structured(result)
+check("the queue shows who holds it", [s.get("claimed_by") for s in body.get("stories", [])] == ["agent:template-a#2"], json.dumps(body)[:300])
+
+result = call(session, "transition", {"urn": STORY, "action": "Start"}, 110, caller=agent(3))
+check("the worker starts it, and the lease is released", structured(result).get("state") == "running", json.dumps(result)[:300])
+
+result = call(session, "determine", {"subject": STORY, "kind": "story.state", "verdict": "allow"}, 111, caller=CLIENT)
+check("the vocabulary is per family: a network verdict cannot stand as a story state", result.get("isError") is True and "story vocabulary" in text_of(result), text_of(result)[:300])
+
+# Three requeues are the loop's budget; the fourth act is Dead-letter.
+for round_ in range(3):
+    result = call(session, "transition", {"urn": STORY, "action": "Requeue"}, 120 + round_, caller=agent(1))
+    if result.get("isError"):
+        break
+    call(session, "claim", {"urn": STORY}, 130 + round_, caller=agent(1))
+result = call(session, "transition", {"urn": STORY, "action": "Requeue"}, 140, caller=agent(1))
+check("a fourth requeue is refused: the cycle cap is the corpus's", result.get("isError") is True and "Dead-letter is the act" in text_of(result), text_of(result)[:300])
+
+result = call(session, "transition", {"urn": STORY, "action": "Dead-letter", "reason": "three cycles without converging"}, 141, caller=agent(5))
+check("the auditor dead-letters it", structured(result).get("state") == "dead", json.dumps(result)[:300])
+
+result = call(session, "stories", {"state": "dead"}, 142)
+check("and it stands in dead, in the queue", [s.get("urn") for s in structured(result).get("stories", [])] == [STORY], json.dumps(result)[:300])
+
+result = call(session, "verify", {}, 143)
+check("every chain still recomputes from genesis", structured(result).get("sound") is True, json.dumps(result)[:300])
 
 print()
 print(f"{len(passed)} passed, {len(failed)} failed")

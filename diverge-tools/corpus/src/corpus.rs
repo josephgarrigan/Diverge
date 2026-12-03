@@ -38,8 +38,9 @@ impl Corpus {
 /// The instructions an agent's MCP client is handed on connecting.
 const INSTRUCTIONS: &str = "A corpus of one domain, kept as revisions and receipts. `admit` appends an entry's next \
 revision; `get` and `revisions` read it back. `determine` appends what may happen to a subject, and `determination` \
-reads every answer with the name of whoever gave it. Nothing is ever edited or removed: an answer changes by a later \
-receipt.";
+reads every answer with the name of whoever gave it. `stories` is the queue, `transition` moves a story by an action \
+its state allows, and `claim` takes a ready one — one claimant, under a lease. Nothing is ever edited or removed: an \
+answer changes by a later receipt.";
 
 impl ServerHandler for Corpus {
     fn get_info(&self) -> ServerConfig {

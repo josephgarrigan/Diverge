@@ -9,7 +9,8 @@ A **determination** is what may happen to a subject; every change of answer is a
 receipt, never an edit, and every receipt names the caller the daemon attested —
 never a name an argument carries.
 
-Six MCP tools: `admit`, `get`, `revisions`, `determine`, `determination`, `verify`.
+Nine MCP tools: `admit`, `get`, `revisions`, `determine`, `determination`,
+`verify`, and — for the story ledger — `stories`, `transition`, `claim`.
 
 ## The declaration is nothing
 
@@ -29,11 +30,16 @@ declares.
 ## Who may write
 
 The daemon has no per-MCP-method grant: a caller it admits to the tool may call
-any of the six. Reading a corpus is not the same authority as writing to it, so
+any of the nine. Reading a corpus is not the same authority as writing to it, so
 the arguments narrow the writing half inside the tool, on the attested caller:
 
 - `admit_callers` — who may append a revision;
-- `determine_callers` — who may append a receipt.
+- `determine_callers` — who may append a receipt;
+- `roles` — who may take which role in the story machine:
+  `{"conductor": ["agent:conductor#*"], "worker": ["agent:worker#*"]}`.
+  `transition` and `claim` write receipts and are authorized by the role
+  their door names, not by `determine_callers`: the role is the narrower,
+  reviewed list.
 
 A pattern is a caller label — `agent:<template>#<index>`, `tool:<template>#<index>`,
 `tool:dependency:<template>`, `client:<subject>` — with `*` standing for any run
@@ -50,6 +56,34 @@ tool. The domain is the arguments', and it is the urn's own namespace —
 or another collection is refused before anything is written. A determination is
 of the domain too: one subject and one question in one domain are one
 determination, and the same subject in another domain is another's.
+
+The collection is the urn's second segment, `kb` where the arguments do not say.
+The estate's task ledger keeps `urn:tm:task:sm-101`, so its corpus reads
+`{"collection": "tm", "domain": "task"}` — one tool, another family of urns, and
+still one domain in one corpus.
+
+## The story ledger
+
+A story is an entry, its **state** is a determination of kind `story.state`, and
+a claim is a receipt carrying `claimed_by` and `lease_until` in the hashed
+payload. State is never a field of the entry: a transition cannot manufacture a
+revision, and an edit cannot move a story. A story no receipt has spoken about is
+`proposed` — genesis, not a row invented to stand for it.
+
+The machine is a table, `story_transition`: state, action, next state, and the
+role the action takes. An action the table does not have is refused before
+anything is written, and so is a caller who does not hold the door's role. The
+vocabulary of a verdict is per family — a `CHECK` cannot see the determination a
+receipt belongs to, so a trigger reads its `kind`: `ready` is a story word and
+`deny` is not.
+
+`claim` takes the head of the ready queue, or the urn named, under a row lock:
+one claimant wins and a second is refused with the holder and its lease. The
+state, not the clock, is what excludes — a lease that has passed is the
+conductor's `Requeue`, which counts against the cycle cap (three); the next act
+is `Dead-letter`, with the reason in its receipt. Nothing here dispatches:
+starting an agent is the daemon's, and placement — a host, a device — is a fact
+about a machine, not a story, and is absent by decision.
 
 ## When an answer lapses
 
@@ -106,7 +140,8 @@ python3 scripts/document.py                # writes .diverge/DIVERGE.md from `--
 # The feature is NOT enabled in an image: build it here and the catch is live.
 cargo build --features test-database-url
 CORPUS_TEST_DATABASE_URL=postgres://… PORT=18081 ./target/debug/corpus &
-python3 tests/live.py http://127.0.0.1:18081
+CORPUS_TEST_DATABASE_URL=postgres://… PORT=18082 ./target/debug/corpus &   # the task corpus
+python3 tests/live.py http://127.0.0.1:18081 http://127.0.0.1:18082
 ```
 
 `CORPUS_TEST_DATABASE_URL` is read only when the crate is built with the

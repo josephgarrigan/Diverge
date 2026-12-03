@@ -43,7 +43,7 @@ pub async fn call(state: &State, who: &str, parameters: Parameters) -> Result<Va
         _ => return Err(Failure::Parameters("the frontmatter is an object".to_string())),
     };
     let pool = state.store.pool(&state.client).await?;
-    let admitted = store::entries::admit(pool, &arguments.domain, &parameters.urn, &parameters.body, &frontmatter, who).await?;
+    let admitted = store::entries::admit(pool, &arguments.domain, &arguments.collection, &parameters.urn, &parameters.body, &frontmatter, who).await?;
     Ok(json!({
         "urn": admitted.urn,
         "seq": admitted.seq,
