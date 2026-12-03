@@ -306,7 +306,7 @@ fn checked(append: &Append) -> Result<(), Failure> {
     // A story's state is written by `transition` and `claim`, which lock the
     // row and check the machine and the role. `determine` is a different
     // door, so it does not open onto that state at all.
-    if append.kind == crate::store::stories::KIND {
+    if append.kind.trim() == crate::store::stories::KIND {
         return Err(Failure::Parameters(format!(
             "{} is written by transition and claim, never by determine: a state change is a locked act",
             append.kind
@@ -699,6 +699,9 @@ mod tests {
         };
         let refused = checked(&append).expect_err("a story state is not determine's to write");
         assert!(refused.to_string().contains("never by determine"), "{refused}");
+        let mut padded = append.clone();
+        padded.kind = " story.state".to_string();
+        assert!(checked(&padded).is_err(), "a padded story kind is the same kind");
         let mut other = append.clone();
         other.kind = "network.access".to_string();
         assert!(checked(&other).is_ok(), "another kind is determine's");

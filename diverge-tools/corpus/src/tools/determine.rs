@@ -98,7 +98,7 @@ pub async fn call(state: &State, who: &str, parameters: Parameters) -> Result<Va
     // A story's state is written by `transition` and `claim`, which lock the
     // row and check the machine and the role. This door does not open onto
     // it, and the store refuses it again behind this.
-    if parameters.kind == store::stories::KIND {
+    if parameters.kind.trim() == store::stories::KIND {
         return Err(Failure::Parameters(format!("{} is written by transition and claim, never by determine: a state change is a locked act", parameters.kind)));
     }
     let desired = match parameters.desired {

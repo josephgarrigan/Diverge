@@ -203,9 +203,10 @@ absent by decision: it is a fact about a machine, not a story.
 
 ## Running it
 
-- **Arguments:** `{"domain": "<one domain>"}`, and optionally
-  `collection` (default `kb`), `admit_callers`, `determine_callers` and
-  `roles`.
+- **Arguments:** `{"domain": "<one domain>"}`; `collection` defaults to
+  `kb`. `admit_callers`, `determine_callers` and `roles` are the corpus's
+  authority, not options: a list left out names nobody, so a corpus that
+  omits them cannot be written to and takes no transition.
 - **Scope and mode:** `template`; started with the first agent that
   declares it and stopped after the daemon's idle window.
 - **The image's files:** the binary at `/usr/local/bin/corpus`, this

@@ -292,7 +292,7 @@ body = structured(result)
 check("the queue shows who holds it", [s.get("claimed_by") for s in body.get("stories", [])] == ["agent:template-a#2"], json.dumps(body)[:300])
 
 result = call(session, "transition", {"urn": STORY, "action": "Start"}, 110, caller=agent(3))
-check("the worker starts it, and the lease is released", structured(result).get("state") == "running", json.dumps(result)[:300])
+check("the worker starts it", structured(result).get("state") == "running", json.dumps(result)[:300])
 
 result = call(session, "determine", {"subject": STORY, "kind": "story.state", "verdict": "allow"}, 111, caller=CLIENT)
 check("determine does not open onto story state, even for a caller allowed to determine", result.get("isError") is True and "never by determine" in text_of(result), text_of(result)[:300])

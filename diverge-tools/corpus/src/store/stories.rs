@@ -376,7 +376,7 @@ pub async fn claim(pool: &PgPool, arguments: &Arguments, urn: Option<&str>, leas
         let holder = prior.get("claimed_by").and_then(Value::as_str);
         let until = prior.get("lease_until").and_then(Value::as_str);
         return Err(Failure::Parameters(match (holder, until) {
-            (Some(holder), Some(until)) => format!("the story is {state}, held by {holder} until {until}: a live claim is not taken twice, and a passed lease is requeued"),
+            (Some(holder), Some(until)) => format!("the story is {state}, held by {holder} until {until}: a live claim is not taken twice, and a lease that has passed is the conductor's Requeue, not a second claim"),
             _ => format!("the story is {state}, not ready: only a ready story is claimed"),
         }));
     }
