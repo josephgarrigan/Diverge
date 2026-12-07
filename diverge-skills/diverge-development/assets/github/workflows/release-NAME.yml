@@ -1,0 +1,37 @@
+# Releases one image to registry.diverge.network, by hand: Actions,
+# this workflow, Run workflow.
+#
+# Copy this file once for each image the repository publishes, as
+# `release-<image>.yml`, and replace the three placeholders:
+#
+#   NAME        the registry repository's name: lowercase
+#   FOLDER      the folder that holds the image's Cargo.toml and its
+#               Containerfile
+#   NAMESPACE   the registry namespace: the username of the account
+#               that owns the registry repository
+#
+# The image's version is the `version` of `FOLDER/Cargo.toml`. It is
+# tagged with that and with `latest`. What a release does is
+# `release-image.yml`.
+
+name: release NAME
+
+on:
+  workflow_dispatch:
+
+# One release of this image at a time, and none cut short.
+concurrency:
+  group: release-NAME
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write   # GitHub signs the run the token it publishes by
+
+jobs:
+  release:
+    uses: ./.github/workflows/release-image.yml
+    with:
+      image: NAME
+      folder: FOLDER
+      namespace: NAMESPACE

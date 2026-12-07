@@ -1,6 +1,6 @@
 ---
 name: diverge
-description: The index and core of the Diverge skills. Load this FIRST for any task that touches Diverge — the `diverge` CLI, a Diverge daemon, provider, identities, agents, agent templates, standalone / dependency / connected tools, images, volumes, accounts, roles, grants, events, logs, remote daemons, relays, or the diverge-viewer viewer — and load it AGAIN after each such task finishes. It explains the concepts, the shape of the CLI (`diverge run <family> <request> [BODY]`, `request-schema`, `response-schema`, `--jq`, `--watch`), the rules that keep an agent from hurting itself, and which one of the other Diverge skills to load for the task at hand.
+description: The index and core of the Diverge skills. Load this FIRST for any task that touches Diverge — the `diverge` CLI, a Diverge daemon, provider, identities, agents, agent templates, standalone / dependency / connected tools, images, volumes, accounts, roles, grants, events, logs, remote daemons, relays, the diverge-viewer viewer, or writing, testing, publishing and releasing an agent or tool image of your own — and load it AGAIN after each such task finishes. It explains the concepts, the shape of the CLI (`diverge run <family> <request> [BODY]`, `request-schema`, `response-schema`, `--jq`, `--watch`), the rules that keep an agent from hurting itself, and which one of the other Diverge skills to load for the task at hand.
 ---
 
 # Diverge: index and core
@@ -174,7 +174,8 @@ the working directory is not a root: it is where an image's source keeps its `DI
 
 ## Which skill to load
 
-Every `diverge run` family and every top-level command belongs to exactly one skill.
+Every `diverge run` family and every top-level command belongs to exactly one skill. `diverge-development`
+owns none: it is a path through the others' commands, for one kind of work.
 
 | Task | Skill | Commands it owns |
 |---|---|---|
@@ -186,6 +187,7 @@ Every `diverge run` family and every top-level command belongs to exactly one sk
 | Accounts, roles, grants, tags and `within`, admins; why something is `forbidden`; asking accounts and tools a question and answering the ones asked of you | `diverge-access` | `diverge run accounts …`, `diverge run roles …`, `diverge run requests create\|listen` |
 | Provider records on the daemon; other daemons visible through a provider and messaging them; remote daemon records; `relay`; tools held from another daemon | `diverge-daemons` | `diverge run providers …` (including `providers daemons list\|listen\|message`), `diverge run daemons …`, `diverge run connected-standalone-tools …` |
 | Reading what happened: logs of an agent, tool or account; the event graph; watching lists; the daemon's version; shaping output with `--jq` | `diverge-logs` | `diverge run logs`, `diverge run events list`, `diverge run info` |
+| Making an agent or a tool of your own and releasing it: what its program must answer, its `DIVERGE.md` and Containerfile, building and testing its image with the CLI, the token for the registry's API, the registry repository and its trusted publisher, the GitHub release workflow, the version of Diverge an image is built for | [`diverge-development`](../diverge-development/SKILL.md) | None of its own. It uses `diverge run images build\|read`, `diverge run standalone-tools …`, `diverge run agents …`, `diverge identity.diverge.network accounts token`, and the HTTP API of `registry.diverge.network` |
 
 Choosing when a task seems to fit two:
 
@@ -196,6 +198,8 @@ Choosing when a task seems to fit two:
 - A tool on *another* daemon is `diverge-daemons`, even though it is attached to an agent.
 - "Is it running / reachable / which version" is `diverge-logs` (`diverge run info`); "start it" is
   `diverge-config`.
+- Building an image that exists, and reading any image's document, is `diverge-images`. Writing an image
+  of your own, testing it, publishing it at the registry and releasing it is `diverge-development`.
 - Installing Diverge from source is not a skill: it is `reports/SETUP_INSTRUCTIONS_1.md` in the repository.
 
 ## A first look at an installation
