@@ -113,7 +113,7 @@ mod tests {
         // own parser, fences and rules and all. A member it requires and
         // this file lacks — `mode`, once — is a deployment refused, not a
         // test passed.
-        let parsed = diverge_sdk::shared::containers::info::Document::parse(&document)
+        let parsed = diverge_sdk::shared::containers::info::Document::parse(&document, false)
             .expect("the daemon reads this document");
         assert!(matches!(parsed, diverge_sdk::shared::containers::info::Document::Tool(_)), "a tool's document, and not an agent's");
         let description = frontmatter["description"].as_str().expect("the document has a description");

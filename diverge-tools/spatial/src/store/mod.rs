@@ -9,7 +9,7 @@
 pub mod positions;
 mod schema;
 
-use diverge_sdk::container_proxy::inside::{Client, Database};
+use diverge_sdk::container_proxy::inside::{Client, Scope};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use tokio::sync::OnceCell;
@@ -36,7 +36,7 @@ impl Store {
     pub async fn pool(&self, client: &Client) -> Result<&PgPool, Failure> {
         self.pool
             .get_or_try_init(|| async {
-                let url = std::env::var("SPATIAL_TEST_DATABASE_URL").unwrap_or_else(|_| client.postgres_url(Database::Template));
+                let url = std::env::var("SPATIAL_TEST_DATABASE_URL").unwrap_or_else(|_| client.postgres_url(Scope::Template));
                 let pool = PgPoolOptions::new().max_connections(4).connect(&url).await?;
                 schema::ensure(&pool).await?;
                 Ok::<_, Failure>(pool)

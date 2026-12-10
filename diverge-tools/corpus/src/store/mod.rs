@@ -51,7 +51,7 @@ impl Store {
             .get_or_try_init(|| async {
                 let url = match test_database_url() {
                     Some(url) => url,
-                    None => client.postgres_url(diverge_sdk::container_proxy::inside::Database::Template),
+                    None => client.postgres_url(diverge_sdk::container_proxy::inside::Scope::Template),
                 };
                 let pool = PgPoolOptions::new().max_connections(4).connect(&url).await?;
                 schema::ensure(&pool, domain).await?;
