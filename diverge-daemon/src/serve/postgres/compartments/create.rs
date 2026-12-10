@@ -30,7 +30,7 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, daemon:
 ///    be of is not there; `Forbidden` where the grants do not reach
 ///    what it would be: [`admit`].
 /// 3. Else made, as a first connection makes one — its record, its
-///    role and its schema, by [`provisioned`](database::provisioned),
+///    role and its database, by [`provisioned`](database::provisioned),
 ///    which looks again, under its lock, that what it is of is there.
 async fn serve(frame: request::Frame, who: Who, daemon: &Daemon) -> Result<Frame, store::Error> {
     let (compartment, kind) = {
@@ -51,7 +51,7 @@ async fn serve(frame: request::Frame, who: Who, daemon: &Daemon) -> Result<Frame
         }
     };
     // Rule 3.
-    Ok(match database::provisioned(daemon, &compartment, kind, Making { tool: None, of: true }).await {
+    Ok(match database::provisioned(daemon, &compartment, kind, Making { tool: None, of: true }, 0).await {
         Ok(_) => Frame::Created,
         Err(Refusal::Absent(_)) => Frame::NotFound,
         Err(Refusal::Failed(why)) => Frame::Error(reply::failure(&why)),

@@ -31,12 +31,16 @@ tool's, told apart by the member `type`, which is `agent` or `tool`.
 The frontmatter is one JSON object (raw JSON, which is YAML's flow
 style and so reads as a frontmatter anywhere one is expected). Its
 member `type` says which of the two it is, and what else it may hold
-follows from that. Both have `name`, `description`, `schema`, `memory`
-and `disk`. An agent's has `chat` and `structured_decisions` besides,
-at least one of them an object. A tool's has `mode` and `scope`
-besides, and `frontend` where its program serves one, and `api` where
-its program serves one; an agent's has neither. The body is the
-image's prose, kept as the author left it.
+follows from that. Both have `name`, `description`, `schema`, `memory`,
+`disk` and `mode`. An agent's has `chat` and `structured_decisions`
+besides, at least one of them an object. A tool's has `scope` besides,
+and `frontend` where its program serves one, and `api` where its
+program serves one; an agent's has none of the three. No frontmatter
+has a member that is none of its type's. The body is the image's
+prose, kept as the author left it.
+
+`document.mode` is how an agent or a tool made from the image is kept
+running, whichever type it is: the Rust's `Document::mode`.
 
 An image is one of the two and never both. The provider carries and
 does not read any of it; a caller reads the type to know what the image
@@ -61,6 +65,17 @@ class _AgentFrontmatter(Strict):
     disk: U64
     chat: FalseOr[Chat] = Field(default=False, exclude_if=is_false)
     structured_decisions: FalseOr[StructuredDecisions] = Field(default=False, exclude_if=is_false)
+    mode: Mode
+    """Required: absent is refused as any missing member is, by the
+    model's own error."""
+
+
+class _CompatibleAgentFrontmatter(_AgentFrontmatter):
+    """An agent's frontmatter as a backwards-compatible parse reads it:
+    `_AgentFrontmatter` but that `mode` absent is `lazy`, as every agent
+    was before an agent's document stated one."""
+
+    mode: Mode = "lazy"
 
 
 class _ToolFrontmatter(Strict):
@@ -97,9 +112,17 @@ def _held(name: str, schema: Any) -> None:
         raise ParseError("not_object")
 
 
-def parse(text: str) -> Agent | Tool:
+def parse(text: str, backwards_compatible: bool) -> Agent | Tool:
     """Read a `/.diverge/DIVERGE.md` from its text, or raise the
     `ParseError` naming the rule it breaks.
+
+    `backwards_compatible` reads a document by the rules as they were
+    when it may have been written, rather than as they are: it is for a
+    party that holds documents written before a rule was made stricter
+    (a registry, serving the images it already holds) and is `False` for
+    every party that takes a document in now. Every rule a release makes
+    stricter is relaxed by it, and only by it, as rule 5 states of an
+    agent's `mode`.
 
     The rules, in the order they are checked:
 
@@ -116,14 +139,19 @@ def parse(text: str) -> Agent | Tool:
     5. The object's other members are exactly its type's. Both types
        have `name`, a string; `description`, a `Description`;
        `schema`; `memory` and `disk`, each a whole number of bytes from
-       0 to 2 to the power 64 less 1; all five required. An agent's
-       has, besides, perhaps `chat` and perhaps `structured_decisions`,
-       each `false` or an object as `FalseOr` reads one. A tool's has,
-       besides, `mode` and `scope`, both required, and perhaps
+       0 to 2 to the power 64 less 1; and `mode`, the string `lazy` or
+       the string `eager`; all six required, but that, read
+       `backwards_compatible`, an agent's `mode` absent is `lazy`, as
+       every agent was before an agent's document stated one. An
+       agent's has, besides, perhaps `chat` and perhaps
+       `structured_decisions`, each `false` or an object as `FalseOr`
+       reads one. A tool's has, besides, `scope`, required, and perhaps
        `frontend` and perhaps `api`, each a boolean. A member of the
-       other type's is none of this type's. A member missing, one that
-       is none of its type's, one of the wrong type, or a `description`
-       that is no `Description`, is `json`.
+       other type's is none of this type's: `chat` or
+       `structured_decisions` in a tool's, `scope`, `frontend` or `api`
+       in an agent's. A member missing, one that is none of its type's,
+       one of the wrong type, or a `description` that is no
+       `Description`, is `json`.
     6. `name` is an image's name, as `named` states one. Otherwise
        `name`.
     7. `schema` is an object. Otherwise `not_object`.
@@ -146,12 +174,12 @@ def parse(text: str) -> Agent | Tool:
     end = start
     for line in lines[1:]:
         if _is_fence(line):
-            return _of(text[start:end], text[end + len(line) :])
+            return _of(text[start:end], text[end + len(line) :], backwards_compatible)
         end += len(line)
     raise ParseError("unterminated")
 
 
-def _of(frontmatter: str, body: str) -> Agent | Tool:
+def _of(frontmatter: str, body: str, backwards_compatible: bool) -> Agent | Tool:
     """Rules 3 to 8 of `parse`, over the frontmatter's text, with the
     body it closes over."""
     # Rule 3.
@@ -170,7 +198,8 @@ def _of(frontmatter: str, body: str) -> Agent | Tool:
     # Rules 5 to 8.
     if kind == "agent":
         try:
-            agent = _AgentFrontmatter.model_validate_json(rest, strict=True)
+            reader = _CompatibleAgentFrontmatter if backwards_compatible else _AgentFrontmatter
+            agent = reader.model_validate_json(rest, strict=True)
         except ValidationError as cause:
             raise ParseError("json", str(cause)) from cause
         _held(agent.name, agent.schema_)
@@ -184,6 +213,7 @@ def _of(frontmatter: str, body: str) -> Agent | Tool:
             disk=agent.disk,
             chat=agent.chat,
             structured_decisions=agent.structured_decisions,
+            mode=agent.mode,
             body=body,
         )
     try:
@@ -236,7 +266,8 @@ def render(document: Agent | Tool) -> str:
     (`type` first, then the name, the description, the schema, the
     memory, the disk, in a tool's `mode` and `scope`, and its `frontend`
     and `api`, each when it is `true`, and, in an agent's, `chat` and
-    `structured_decisions` when they are not `false`) pretty-printed,
+    `structured_decisions` when they are not `false`, then `mode`)
+    pretty-printed,
     `---`, and the body, each fence on a line of its own. `parse` of
     what it writes is this document again, member for member: a
     pretty-printed object has no line that is exactly `---`, and the

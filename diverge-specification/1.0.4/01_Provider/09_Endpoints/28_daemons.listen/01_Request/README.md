@@ -1,0 +1,27 @@
+---
+summary: 'The payload is the tag byte 27 alone; the server ignores any bytes that follow the tag.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/daemons/listen/client/request/frame.rs
+---
+
+The payload of the request is exactly one byte:
+
+```text
+[27]
+```
+
+- **No parameter.** The request carries nothing after the tag. The
+  tag is the whole request. The receiver is the identity of the
+  connection, and nothing else names it.
+- **Bytes after the tag.** A server ignores every byte that follows
+  the tag. A request whose payload extends past the tag is not
+  malformed.
+- **Malformed.** A payload with no byte is not a request of any
+  endpoint. [Endpoints](../../) states how a server answers a
+  request it cannot read.
+
+The request is defined by `diverge-sdk-rs/src/provider/endpoints/daemons/listen/client/request/frame.rs`:
+
+```rust
+{{ frame }}
+```

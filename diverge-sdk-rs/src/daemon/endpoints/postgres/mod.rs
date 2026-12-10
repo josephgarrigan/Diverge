@@ -8,10 +8,11 @@
 //! database — the provider's
 //! [`PostgresDialer`](crate::provider::client::PostgresDialer) is its
 //! part — and it answers each connection's handshake itself, performs
-//! its own toward exactly one database as that container's role, and
-//! relays everything after unread; the database is the same for every
-//! container, and the daemon keeps its own records in it too. Which
-//! database is the daemon's [`Mode`], and the
+//! its own toward the one database of the compartment it reaches, as
+//! that compartment's role, and relays everything after unread; the
+//! Postgres server is the same for every container, and the daemon
+//! keeps its own records on it too. Which
+//! server is the daemon's [`Mode`], and the
 //! mode is the daemon's CONFIGURATION, read when it starts: LOCAL, a
 //! Postgres the daemon runs itself, beside it; or REMOTE, one the
 //! daemon dials at a URL its configuration gives. [`get`] answers the
@@ -24,33 +25,36 @@
 //! # What a container sees
 //!
 //! Nothing of this. A container's driver dials its own proxy, on the
-//! proxy's
-//! [`POSTGRES_LOOPBACK_PORT`](crate::container_proxy::inside::POSTGRES_LOOPBACK_PORT),
-//! as the one [user](crate::container_proxy::inside::POSTGRES_USER)
-//! every container names, and names one of its three
-//! [databases](crate::container_proxy::inside::Database); which
+//! port of one of its three
+//! [scopes](crate::container_proxy::inside::Scope), as the
+//! compartment's [owner](crate::container_proxy::inside::POSTGRES_USER)
+//! or as a [role](crate::container_proxy::inside::role_error) of the
+//! compartment's own, by the user its startup message names; which
 //! Postgres is behind that is the daemon's to decide, and the mode
 //! changes nothing the container is told.
 //!
 //! # Three compartments per container
 //!
 //! What a connection reaches is one compartment: one login role and
-//! one schema of the same name, owned by the role, with the role's
-//! search path pinned to that schema alone, made at the first
-//! connection that names it. Which compartment is the database the
-//! driver named — `instance`, the container's own; `template`, its
+//! one database of the same name on the daemon's Postgres server,
+//! owned by the role, made at the first connection that names it.
+//! Which compartment is the database whose
+//! port the driver dialled — `instance`, the container's own; `template`, its
 //! template's; `image`, its image's — and the daemon's alone to
 //! resolve: see [`compartments`], which also lists them, tags them and
-//! deletes them. An unqualified table name lands in the compartment
-//! and resolves in it; another compartment's table is `permission
-//! denied`, as Postgres says it; the role is a member of nothing, so
-//! no `SET ROLE` reaches further, and no one connection reaches two.
+//! deletes them. The role owns its database and the database's
+//! `public` schema, so an unqualified table name lands in `public` and
+//! resolves there; inside its database the compartment may make
+//! schemas of its own and the extensions Postgres marks trusted. No
+//! other role may connect to the database, and the connection is to
+//! that one database alone, so no one connection reaches two
+//! compartments; the role is a member of nothing, so no `SET ROLE`
+//! reaches further.
 //! The container holds no credential: its driver is asked no password,
 //! and the daemon authenticates toward the database for it, from the
-//! run scope the connection arrived on. A name that is none of the
-//! three, and `instance` from a dependency tool whose image's `scope`
-//! is `template`, are refused in Postgres's own words for a database
-//! that does not exist.
+//! run scope the connection arrived on. `instance` from a dependency
+//! tool whose image's `scope` is `template` is refused in Postgres's
+//! own words for a database that does not exist.
 //!
 //! # The URL is never answered whole
 //!

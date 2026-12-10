@@ -38,8 +38,8 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, daemon:
 /// 5. `InUse` while a container holds a connection through it, or —
 ///    for a dependency template's — while any tool of the template
 ///    runs, lazy or eager.
-/// 6. Else the compartment gone: its role, its schema and every table
-///    in it, and its record. A dependency template's takes with it
+/// 6. Else the compartment gone: its record, and, once that is
+///    committed, its database with everything in it and its role. A dependency template's takes with it
 ///    every tool of the template — each one's keeping ended where
 ///    it was an eager tool, each one's own `instance` compartment
 ///    removed — and
@@ -102,6 +102,10 @@ async fn serve(frame: request::Frame, who: Who, daemon: &Arc<Daemon>) -> Result<
     }
     database::remove(daemon, &mut tx, &entry.compartment).await?;
     tx.commit().await?;
+    // The compartments' databases and roles go once their records
+    // have. A drop that fails stays to be dropped, and the next one,
+    // or the next start, finishes it: the delete is done either way.
+    let _ = database::drop_pending(&daemon.store, &daemon.database).await;
     let gone: Vec<ToolKey> = removed.iter().map(|tool| ToolKey::Dependency(tool.id)).collect();
     eager::template_deleted(daemon, removed).await;
     for key in gone {

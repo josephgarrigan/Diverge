@@ -1,9 +1,11 @@
-"""`POST /run`: one loop, on one or more messages, as one user turn.
+"""`POST /run`: one loop, on one or more messages as one user turn, on
+one structured decision, or on nothing, the program's own.
 
 The proxy sends the `request.Request` JSON once the arguments are
 registered and no loop runs: every message it holds, in order, joined by
-the program into the loop's first user turn, exactly as an `enqueue` is.
-A `2xx` is the loop as it happens: `text/event-stream`, every `data:` one
+the program into the loop's first user turn, exactly as an `enqueue` is;
+or one decision; or, where the program asked for a run of its own by
+`Client.autonomous`, nothing. A `2xx` is the loop as it happens: `text/event-stream`, every `data:` one
 `AgenticLoopChunk` JSON, which the proxy relays to the provider verbatim,
 and the stream's end is the loop ended. A non-`2xx` is a loop that never
 ran (arguments the image will not take, a key it does not have, a

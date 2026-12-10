@@ -15,11 +15,11 @@ const NEAR = 48;
 
 /**
  * The kinds the sheet draws nothing for, left out of every read: an
- * agent's or a tool's `active` and `inactive`, and an agent's `usage`.
+ * agent's or a tool's `active` and `inactive`.
  * A batch is then `BATCH` entries there is something to see of, or
  * that close a message.
  */
-const UNDRAWN: daemon.endpoints.logs.client.request.Types = { exclude: ["active", "inactive", "usage"] };
+const UNDRAWN: daemon.endpoints.logs.client.request.Types = { exclude: ["active", "inactive"] };
 
 /** What draws a log: a `Fold` or a `ToolFold`, taking its items in order. */
 export type Drawn<I> = { push(item: I): void; note(text: string): void; dispose(): void };

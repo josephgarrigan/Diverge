@@ -30,7 +30,7 @@ def push(chunks: list[AgenticLoopChunk], chunk: AgenticLoopChunk) -> None:
 
     Nothing merges across threads: every merge also requires equal
     `parent_tool_call_id`. Nothing else merges at all: images, audio,
-    tool results, usage, notifications, and a message's user parts, each
+    tool results, notifications, and a message's user parts, each
     part whole."""
     last = chunks[-1] if chunks else None
     if (

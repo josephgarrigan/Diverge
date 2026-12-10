@@ -4,7 +4,7 @@ agent's conversation, or a failure.
 `Frame` is what carries it; everything else here is what goes inside a
 `Chunk`. The conversation is a **stream** of `AgenticLoopChunk`s. Each
 chunk is one event (content, reasoning, a tool call, a refusal, a tool
-result, usage, a notification, or one block of a message of the
+result, a notification, or one block of a message of the
 caller's landing) rather than a partially-filled record of everything
 that could have happened.
 
@@ -31,7 +31,6 @@ from .notification_chunk import *  # noqa: F403
 from .push import *  # noqa: F403
 from .structured_decisions_response_chunk import *  # noqa: F403
 from .tool_response_chunk import *  # noqa: F403
-from .usage_chunk import *  # noqa: F403
 from .user_audio_content_chunk import *  # noqa: F403
 from .user_image_content_chunk import *  # noqa: F403
 from .user_parts import *  # noqa: F403

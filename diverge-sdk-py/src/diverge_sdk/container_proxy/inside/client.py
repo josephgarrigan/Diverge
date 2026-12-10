@@ -20,11 +20,12 @@ from pydantic import BaseModel, ValidationError
 from diverge_sdk.shared.mcp._json import plain
 from diverge_sdk.wire.client.socket_handle import SocketHandle
 
+from . import autonomous as _autonomous
 from . import daemon as _daemon
 from .error import Error
 from .mcp import mcp_url
 from .mcp_peer import McpPeer
-from .postgres import Database, postgres_address, postgres_url
+from .postgres import Scope, postgres_address, postgres_url, postgres_url_as
 
 __all__ = ["Client"]
 
@@ -35,7 +36,8 @@ class Client:
     """The proxy beside the container, as one client.
 
     Made without a connection and held for the program's life; every
-    feature the proxy carries is a method here: MCP, the daemon, Postgres.
+    feature the proxy carries is a method here: MCP, the daemon, Postgres,
+    and an agent container's run of its own.
     MCP opens its session the first time it is used; the daemon is a
     WebSocket the program dials when it asks, and holds as a handle;
     Postgres is the program's own driver dialing the URL the client names.
@@ -129,15 +131,41 @@ class Client:
         with scopes of its own."""
         return await _daemon.dial()
 
-    def postgres_address(self) -> tuple[str, int]:
-        """Where to point the Postgres driver: the proxy's pgwire listener
-        on the container's loopback. See `postgres_address`."""
-        return postgres_address()
+    def postgres_address(self, scope: Scope) -> tuple[str, int]:
+        """Where to point the Postgres driver for one of the container's
+        scopes: the proxy's pgwire listener for it on the container's
+        loopback. See `postgres_address`."""
+        return postgres_address(scope)
 
-    def postgres_url(self, database: Database) -> str:
-        """The whole URL of one of the container's databases, for a driver
-        that takes one. See `postgres_url`."""
-        return postgres_url(database)
+    def postgres_url(self, scope: Scope) -> str:
+        """The whole URL of one of the container's scopes as its owner, for
+        a driver that takes one. See `postgres_url`."""
+        return postgres_url(scope)
+
+    def postgres_url_as(self, scope: Scope, role: str) -> str:
+        """The whole URL of one of the container's scopes as a role. See
+        `postgres_url_as`."""
+        return postgres_url_as(scope, role)
+
+    async def autonomous(self) -> None:
+        """Ask the proxy for a run of the program's own: `POST /autonomous`,
+        with no body, an agent container's alone. Returns on any `2xx`;
+        raises `Error` of kind `autonomous` where the request could not be
+        carried, and `autonomous_refused`, with the status, where the proxy
+        answered anything else. The rules, which are the proxy's:
+
+        1. **`204`: a run will begin.** At once where no run is in
+           progress; where one is, right after it ends. Asks made while
+           one run is in progress are one more run, not one each.
+        2. **The run is the proxy's to post**: `/run` with
+           `{"type":"autonomous"}`, the agent `active` before its first
+           chunk and `inactive` after its last, as every run.
+        3. **Messages join it**, enqueued onto it as onto a chat run; a
+           structured decision waits for it to end, as for any run.
+        4. **A structured decision the proxy holds goes first** where both
+           are waiting for the agent to be inactive.
+        5. **`404` in a tool container**, which runs no loop."""
+        await _autonomous.autonomous()
 
     async def close(self) -> None:
         """End the MCP session, if one was made: what letting go of the

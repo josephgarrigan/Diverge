@@ -28,15 +28,17 @@ pub const AUTHENTICATION_OK: [u8; 9] = [b'R', 0, 0, 0, 8, 0, 0, 0, 0];
 /// What the container's first packet was.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Packet {
-    /// A startup message: the database it names, which says which of
-    /// the container's compartments it means, and its parameters, in
+    /// A startup message: the user it names, and its parameters, in
     /// order, with `user`, `database`, `replication` and `options`
-    /// taken out — those are the daemon's or nobody's to send on.
+    /// taken out — those are the daemon's or nobody's to send on. The
+    /// user is the role a container's connection is made as; the
+    /// database it names is not read: the channel request named it, or
+    /// the client's request named the compartment.
     Startup {
-        /// The `database` parameter, as the driver wrote it; absent
-        /// where the driver named none.
-        database: Option<String>,
-        /// Every other parameter the container may set.
+        /// The `user` parameter, as the driver wrote it; absent where
+        /// the driver named none.
+        user: Option<String>,
+        /// Every parameter the container may set.
         parameters: Vec<(String, String)>,
     },
     /// A cancel request for a backend the container's session was
@@ -81,8 +83,8 @@ pub async fn read_startup(from: &mut Receiver<Bytes>, to: &Sender<Bytes>) -> Opt
                     });
                 }
                 PROTOCOL_3_0 => {
-                    let (database, parameters) = parameters(&packet[8..]);
-                    return Some(Packet::Startup { database, parameters });
+                    let (user, parameters) = parameters(&packet[8..]);
+                    return Some(Packet::Startup { user, parameters });
                 }
                 _ => return None,
             }
@@ -94,10 +96,10 @@ pub async fn read_startup(from: &mut Receiver<Bytes>, to: &Sender<Bytes>) -> Opt
 
 /// The parameters of a startup message: NUL-terminated names and
 /// values, alternating, ended by an empty name; the four that are not
-/// the container's to send on left out, and the `database` among them
-/// handed back beside, since it is what names the compartment.
+/// the container's to send on left out, and the `user` among them
+/// handed back beside, since it names the role.
 fn parameters(body: &[u8]) -> (Option<String>, Vec<(String, String)>) {
-    let mut database = None;
+    let mut user = None;
     let mut parameters = Vec::new();
     let mut fields = body.split(|byte| *byte == 0);
     while let Some(name) = fields.next() {
@@ -108,16 +110,16 @@ fn parameters(body: &[u8]) -> (Option<String>, Vec<(String, String)>) {
             break;
         };
         let name = String::from_utf8_lossy(name).into_owned();
-        if name == "database" {
-            database = Some(String::from_utf8_lossy(value).into_owned());
+        if name == "user" {
+            user = Some(String::from_utf8_lossy(value).into_owned());
             continue;
         }
-        if matches!(name.as_str(), "user" | "replication" | "options") {
+        if matches!(name.as_str(), "database" | "replication" | "options") {
             continue;
         }
         parameters.push((name, String::from_utf8_lossy(value).into_owned()));
     }
-    (database, parameters)
+    (user, parameters)
 }
 
 /// An `ErrorResponse` of the daemon's own: `FATAL`, the SQLSTATE

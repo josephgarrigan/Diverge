@@ -1,0 +1,34 @@
+---
+summary: 'The sequence of channel responses the connector answers with, what ends it, what a finish with nothing before it means, and what the server does with the answer.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/daemons/connect/client/channel_response/frame.rs
+---
+
+```text
+[message …]    zero or more, one message of the relayed connection each
+```
+
+- **The sequence.** Zero or more channel responses, each one message of the relayed connection with no tag in front, in the order the
+  connector sends them. The channel response finish is the connector
+  hanging up: the server finishes the acceptor's half and sends the
+  response finish of the scope. A channel response finish that no
+  channel response precedes is the connector hanging up before it
+  sent a frame, and the server does the same.
+- **The message.** Each channel response is exactly one message of
+  the relayed connection, verbatim as the connector sent it, with no
+  tag in front. The first is the connector's authorization frame, the
+  offer, and the second is the connector's authorization frame, the
+  proof, as [Authorization](../../../../../04_Authorization/) states. Every later one
+  is one frame of the connector's, sealed under the relayed
+  connection's keys, as [Sealing](../../../../../05_Sealing/) states. The server reads
+  no message, and requires no form of one: no channel response is
+  malformed.
+- **What the server does with it.** The server relays each channel
+  response onto the acceptor's half of the connection as one channel
+  response, verbatim.
+
+The channel response is defined by `diverge-sdk-rs/src/provider/endpoints/daemons/connect/client/channel_response/frame.rs`:
+
+```rust
+{{ frame }}
+```

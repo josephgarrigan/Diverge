@@ -1,5 +1,6 @@
 //! Creating an agent.
 
+use diverge_sdk::daemon::lifecycle::Cause;
 use diverge_sdk::daemon::endpoints::agents::create::client::request;
 use diverge_sdk::daemon::endpoints::agents::create::server::response::Frame;
 use std::sync::Arc;
@@ -27,7 +28,10 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, daemon:
 /// is not there; `InUse` for a name another agent has; else the agent
 /// made, its index the next for its template,
 /// nothing running: the container is work made from the record on
-/// its first use. No account: an agent holds none.
+/// its first use — but that an eager agent is kept from now on, its
+/// container started at once, see
+/// [`keep_agent`](crate::containers::eager::keep_agent). No account:
+/// an agent holds none.
 ///
 /// The template's image is held to its document before anything is
 /// made, and before the transaction that makes it begins, so nothing
@@ -108,12 +112,14 @@ async fn serve(frame: request::Frame, who: Who, daemon: &Arc<Daemon>) -> Result<
         fuse_directory_mounts: inner.fuse_directory_mounts,
         creator: standing.creator.clone(),
     };
-    match agents::create(&mut tx, &new).await? {
-        agents::Created::Created(..) => {}
+    let id = match agents::create(&mut tx, &new).await? {
+        agents::Created::Created(id, _) => id,
         agents::Created::Exists => return Ok(Frame::InUse),
-    }
+    };
     tx.commit().await?;
     daemon.live.changed(Kind::Agents);
     daemon.live.changed(Kind::Volumes);
+    // An eager agent is kept from its making: its supervisor starts it.
+    containers::eager::keep_agent(daemon, id, Cause::Create).await;
     Ok(Frame::Created)
 }

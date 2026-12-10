@@ -56,8 +56,8 @@ pub(crate) async fn answer<O, T, P, D, M, F>(
             registration::registration(&handle, scope, channel, id, dependencies, permissions, answerers.registrar).await
         }
         Ask::Write(write_id) => write::write(&handle, scope, channel, write_id, writes, encoders).await,
-        Ask::Postgres(connection_id) => {
-            postgres::postgres(&handle, scope, channel, connection_id, answerers.postgres, encoders).await
+        Ask::Postgres(request) => {
+            postgres::postgres(&handle, scope, channel, request, answerers.postgres, encoders).await
         }
         Ask::Daemon(connection_id) => {
             daemon::daemon(&handle, scope, channel, connection_id, answerers.daemon, encoders).await

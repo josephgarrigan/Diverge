@@ -1,6 +1,6 @@
 [package]
 name = "diverge-provider"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2024"
 authors = ["Diverge <admin@diverge.network>"]
 description = "The reference provider of the Diverge provider protocol — the server half for any provider, and one provider built on it"

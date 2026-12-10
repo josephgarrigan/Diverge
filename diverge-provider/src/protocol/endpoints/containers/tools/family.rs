@@ -285,7 +285,7 @@ impl<'a> From<Own<'a>> for ask::Frame<'a> {
             }),
             Own::OciProve(request) => ask::Frame::OciProve(request.clone()),
             Own::Daemon(connection_id) => ask::Frame::Daemon(daemon::request::Daemon { connection_id }),
-            Own::Postgres(connection_id) => ask::Frame::Postgres(postgres::request::Postgres { connection_id }),
+            Own::Postgres(connection_id, scope) => ask::Frame::Postgres(postgres::request::Connect { connection_id, scope }),
         }
     }
 }

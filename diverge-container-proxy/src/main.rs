@@ -17,8 +17,9 @@
 //! at `80` it finds a fully compliant MCP server at `/mcp` — an agent
 //! container's, a tool container's program being answered that it
 //! makes no tool call outward — and the daemon protocol as a
-//! WebSocket at `/daemon`, either kind of container's; at `81` a
-//! pgwire listener that is, to its driver, a database. Each of those
+//! WebSocket at `/daemon`, either kind of container's; at `81`, `82`
+//! and `83` a pgwire listener each that is, to its driver, the
+//! container's `instance`, `template` and `image` database. Each of those
 //! becomes one channel on the begin scope, and nothing the program
 //! dials has to know.
 //!
@@ -69,7 +70,7 @@ mod tool;
 use std::future::IntoFuture as _;
 use std::sync::Arc;
 
-use diverge_sdk::container_proxy::inside::{INSIDE_PORT, POSTGRES_LOOPBACK_PORT};
+use diverge_sdk::container_proxy::inside::{INSIDE_PORT, Scope};
 use diverge_sdk::container_proxy::outside::OUTSIDE_PORT;
 use futures_util::future;
 use rmcp::transport::streamable_http_server::StreamableHttpService;
@@ -124,21 +125,29 @@ async fn run() {
     // The program's side: what the program beside the proxy dials.
     let inside = axum::Router::new()
         .route("/daemon", axum::routing::any(inside::daemon::serve))
+        .route("/autonomous", axum::routing::post(inside::autonomous::serve))
         .nest_service("/mcp", mcp)
         .with_state(Arc::clone(&proxy));
 
-    // All three listeners or none: a proxy that could answer asks but
-    // not take the driver's connections, or serve the server but not
-    // the program, would be a proxy that is sometimes there.
-    let (outside_listener, inside_listener, loopback) = future::try_join3(
+    // Every listener or none: a proxy that could answer asks but not
+    // take the driver's connections to one of its databases, or serve
+    // the server but not the program, would be a proxy that is
+    // sometimes there.
+    let (outside_listener, inside_listener, scopes) = future::try_join3(
         TcpListener::bind(("0.0.0.0", OUTSIDE_PORT)),
         TcpListener::bind(("127.0.0.1", INSIDE_PORT)),
-        TcpListener::bind(("127.0.0.1", POSTGRES_LOOPBACK_PORT)),
+        future::try_join_all(
+            Scope::ALL.map(|scope| async move {
+                TcpListener::bind(("127.0.0.1", scope.port())).await.map(|listener| (listener, scope))
+            }),
+        ),
     )
     .await
     .expect("a port could not be bound");
 
-    tokio::spawn(inside::postgres::accept(loopback, Arc::clone(&proxy)));
+    for (listener, scope) in scopes {
+        tokio::spawn(inside::postgres::accept(listener, scope, Arc::clone(&proxy)));
+    }
 
     future::try_join(
         axum::serve(outside_listener, outside).into_future(),

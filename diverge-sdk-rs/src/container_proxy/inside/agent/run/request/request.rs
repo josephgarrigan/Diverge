@@ -1,8 +1,13 @@
 //! What one run is asked.
 
-/// Start one run: on chat messages, or on one structured decision.
-/// The body is the [`Item`](crate::shared::containers::enqueue::request::Item)
-/// an enqueue carries, tagged by `type`:
+use serde::{Deserialize, Serialize};
+
+use crate::shared::containers::enqueue::request::{Item, Message};
+use crate::shared::containers::structured_decisions::Decision;
+
+/// Start one run: on chat messages, on one structured decision, or on
+/// nothing, the program's own. Tagged by `type`, snake case; the first
+/// two are the [`Item`] an enqueue carries, as it carries them:
 ///
 /// - `{"type":"chat","messages":[…]}` — one loop on these messages.
 ///   The arguments are not here: they were registered once, and they
@@ -20,9 +25,37 @@
 ///   key, says its answers in one `structured_decisions_response`, and
 ///   ends the stream. Nothing is enqueued onto such a run: the proxy
 ///   hands the program nothing more until the stream has ended.
+/// - `{"type":"autonomous"}` — one loop on nothing it was given: a run
+///   the program asked for itself, by
+///   [`autonomous`](crate::container_proxy::inside::Client::autonomous). The program
+///   works from its own state, says what it does as any loop does,
+///   and ends the stream when it is done. Messages that arrive while
+///   it runs are enqueued onto it, as onto a chat run.
 ///
 /// A program that cannot take what it is asked — a block of a kind it
 /// does not take, a structured decision where its image declares
 /// none — answers a `4xx`, in its own words, and the proxy answers
 /// everything the run was to take with them.
-pub type Request = crate::shared::containers::enqueue::request::Item;
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Request {
+    /// Chat: a batch of messages, in order, each under its key.
+    Chat {
+        /// The batch's messages, in order.
+        messages: Vec<Message>,
+    },
+    /// One structured decision: see [`Decision`].
+    StructuredDecisions(Decision),
+    /// Nothing given: the program's own run.
+    Autonomous,
+}
+
+/// What the queue hands over is a run's first two kinds, as it is.
+impl From<Item> for Request {
+    fn from(item: Item) -> Self {
+        match item {
+            Item::Chat { messages } => Request::Chat { messages },
+            Item::StructuredDecisions(decision) => Request::StructuredDecisions(decision),
+        }
+    }
+}

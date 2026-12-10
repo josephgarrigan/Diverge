@@ -8,8 +8,8 @@ use crate::shared::relay::Relay;
 
 use crate::daemon::endpoints::postgres::compartments::Compartment;
 
-/// Ask the daemon to delete a compartment: its role, its schema and
-/// every table in it. Only a compartment whose list item says
+/// Ask the daemon to delete a compartment: its database, dropped with
+/// everything in it, and then its role. Only a compartment whose list item says
 /// `deletable` is deleted; see [`compartments`](super::super::super)
 /// for which those are.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]

@@ -1,6 +1,6 @@
 [package]
 name = "diverge-example-human"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2024"
 authors = ["Diverge <admin@diverge.network>"]
 description = "An example Diverge agent container with no model: a person is the agent, at its desk, a tool of its own"

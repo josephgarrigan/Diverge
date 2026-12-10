@@ -37,7 +37,7 @@ pub enum Daemon {
 #[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
 pub enum Postgres {
     /// Print which database, on one line:
-    /// `{"kind":"local","max_connections":1024}`, or
+    /// `{"kind":"local","max_connections":8192}`, or
     /// `{"kind":"remote","url":"…","has_password":true}`. The
     /// password is never printed.
     Get,
@@ -56,7 +56,7 @@ pub enum PostgresKind {
     /// A Postgres the daemon runs itself, under the root.
     Local {
         /// The most connections the cluster accepts at once. Absent,
-        /// the default, 1024 — not what was set before.
+        /// the default, 8192 — not what was set before.
         #[arg(long, value_name = "COUNT")]
         max_connections: Option<u32>,
     },

@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use diverge_sdk::daemon::endpoints::postgres::compartments::Kind;
 use diverge_sdk::container_proxy::outside::endpoints::agents::begin::client::{channel_request, request};
 use diverge_sdk::container_proxy::outside::endpoints::agents::begin::server::response;
 use diverge_sdk::wire::decode::Decode as _;
@@ -44,7 +45,7 @@ pub async fn agents(proxy: Arc<Proxy>, scope: ScopeHandle, frame: request::Frame
         refuse(&scope, begun()).await;
         return;
     }
-    let registered = match program::register(&proxy.upstream, frame.arguments, frame.template, frame.which, frame.image).await {
+    let registered = match program::register(&proxy.upstream, frame.arguments, frame.template, frame.which, frame.image, Kind::Agent).await {
         Ok(registered) => registered,
         Err(error) => {
             proxy.release_begin().await;
@@ -60,11 +61,13 @@ pub async fn agents(proxy: Arc<Proxy>, scope: ScopeHandle, frame: request::Frame
     if let Some(payload) = encoded(&response::Frame::Begun(begun)) {
         scope.send_response(&payload).await;
     }
+    // The driver before the publish: whoever the publish releases — a
+    // program's `/autonomous` among them — finds it there.
+    proxy.set_commands(agent::driver(Arc::clone(&proxy), Arc::clone(&scope)));
     proxy.publish(Begun {
         scope: Arc::clone(&scope),
         family: Family::Agents,
     });
-    proxy.set_commands(agent::driver(Arc::clone(&proxy), Arc::clone(&scope)));
     let mut tasks = JoinSet::new();
     tasks.spawn(inside::mcp::notifications(Arc::clone(&proxy)));
 

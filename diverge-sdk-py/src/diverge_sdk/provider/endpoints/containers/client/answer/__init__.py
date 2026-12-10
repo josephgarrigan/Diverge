@@ -70,7 +70,7 @@ async def _dispatch(
     if isinstance(ask, asks.Write):
         return await write.write(handle, scope, channel, ask.write_id, writes, encoders)
     if isinstance(ask, asks.Postgres):
-        return await postgres.postgres(handle, scope, channel, ask.connection_id, answerers.postgres, encoders)
+        return await postgres.postgres(handle, scope, channel, ask.connect, answerers.postgres, encoders)
     if isinstance(ask, asks.Daemon):
         return await daemon.daemon(handle, scope, channel, ask.connection_id, answerers.daemon, encoders)
     if isinstance(ask, asks.McpListTools):

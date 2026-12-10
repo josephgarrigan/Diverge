@@ -6,8 +6,11 @@
 //! the compartment whole, what kind of container it is of, its tags
 //! and since when. [`all`] and [`by_role`] load; [`register`] puts one
 //! on record, or leaves the one there is; [`set_tags`] writes the
-//! tags; [`delete`] removes the record, the role and the schema being
-//! the caller's to drop beside it. [`Holds`] is what keeps the
+//! tags; [`delete`] removes the record and leaves the role among those
+//! still to be dropped, which [`dropping`] lists and [`is_dropping`]
+//! asks of one, and [`dropped`] takes out once its database and role
+//! are gone; [`made`] marks a database made whole, which [`is_made`]
+//! asks. [`Holds`] is what keeps the
 //! compartments a delete of their own removes from being deleted,
 //! loaded once for many. [`template_exists`] and [`image_kind`] say
 //! whether what a compartment would be of is there, for one made from

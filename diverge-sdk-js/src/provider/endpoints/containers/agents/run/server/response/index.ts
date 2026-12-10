@@ -21,5 +21,4 @@ export * from "./user_resource_chunk.js";
 export * from "./user_resource_link_chunk.js";
 export * from "./user_structured_decisions_chunk.js";
 export * from "./structured_decisions_response_chunk.js";
-export * from "./usage_chunk.js";
 export * from "./notification_chunk.js";

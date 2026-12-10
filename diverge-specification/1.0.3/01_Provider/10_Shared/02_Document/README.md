@@ -20,8 +20,8 @@ directory `.diverge` at the root of the image's filesystem: the path
 `/.diverge/DIVERGE.md`. The document states whether the image's
 program is an agent or a tool, what the
 `arguments` of a container of the image may be, what a container of
-the image needs, and, of a tool, how it is kept running and how far
-it is shared. This section
+the image needs, how a container of the image is kept running, and,
+of a tool, how far it is shared. This section
 defines the file, its size, and the JSON object a server sends for
 it. The image's icons are three further files of that directory,
 which the document does not name: [Icon](../03_Icon/) defines them.
@@ -51,8 +51,9 @@ three icons.
   and one image is run both ways.
 - **The members of every type.** A frontmatter of any type has the
   member `name`, a string, the member `description`, a string, the
-  member `schema`, a JSON object, the member `memory` and the member
-  `disk`. No further member is a member of every type.
+  member `schema`, a JSON object, the member `memory`, the member
+  `disk` and the member `mode`. No further member is a member of every
+  type.
 - **`name`.** The value of `name` is at least 1 byte and at most 128
   bytes long. It is one or more runs, joined by separators. A run is
   one or more bytes, each a byte of `a` to `z`, a byte of `A` to `Z`
@@ -78,6 +79,14 @@ three icons.
 - **`disk`.** The value of `disk` is a whole number of bytes, at least
   `0` and at most `18446744073709551615`. It states the bytes a
   container of the image needs to write to its own filesystem.
+- **`mode`.** The value of `mode` is exactly the string `lazy` or
+  exactly the string `eager`. It states how a caller keeps a container
+  of the image running. Every frontmatter has it.
+- **A document written under earlier rules.** A party that serves
+  documents written before an agent's document stated `mode` may read
+  an agent's frontmatter that lacks `mode` as one whose `mode` is
+  `lazy`; no other party reads it so, and every document this
+  revision governs states `mode`.
 - **The members of an agent's.** An agent's frontmatter has at most
   two members further: `chat` and `structured_decisions`.
 - **`chat`.** The value of `chat` is the boolean `false` or an object
@@ -94,14 +103,11 @@ three icons.
   and `structured_decisions` is an object. An agent's frontmatter in
   which both are `false`, in which both are absent, or in which one is
   `false` and the other is absent, is not a document.
-- **The members of a tool's.** A tool's frontmatter has the members
-  `mode` and `scope` further, both required, and at most two members
-  besides: `frontend` and `api`.
+- **The members of a tool's.** A tool's frontmatter has the member
+  `scope` further, required, and at most two members besides:
+  `frontend` and `api`.
 - **`frontend`, `api`.** The value of each is a boolean. An absent
   member has the value `false`.
-- **`mode`.** The value of `mode` is exactly the string `lazy` or
-  exactly the string `eager`. It states how a caller keeps a tool
-  container of the image running.
 - **`scope`.** The value of `scope` is exactly the string `instance`
   or exactly the string `template`. It states how far a caller shares
   one tool container of the image among the agent containers that
@@ -109,10 +115,10 @@ three icons.
   tool container that no agent container declared.
 - **A member of another type.** A member of one type is not a member
   of another. `chat` and `structured_decisions` are members of an
-  agent's frontmatter only. `mode`, `scope`, `frontend` and `api` are
-  members of a tool's only. A frontmatter that has a member of a type
-  that is not its own, whatever the member's value, `false` included,
-  is not a document.
+  agent's frontmatter only. `scope`, `frontend` and `api` are members
+  of a tool's only. `mode` is a member of every type. A frontmatter
+  that has a member of a type that is not its own, whatever the
+  member's value, `false` included, is not a document.
 - **No other member.** A frontmatter has no member that is not a
   member of its type. A frontmatter that has any other member,
   whatever its name and whatever its value, is not a document. No
@@ -179,14 +185,14 @@ is an agent's document or a tool's document, as the file is.
   program makes no structured decision.
 - **An agent's document has at least one of the two.** At least one of
   `chat` and `structured_decisions` is present.
-- **`mode`.** In a tool's document only. A string: the frontmatter's
-  `mode`.
+- **`mode`.** In a document of either type. A string: the
+  frontmatter's `mode`.
 - **`scope`.** In a tool's document only. A string: the frontmatter's
   `scope`.
 - **A tool's document has neither `chat` nor `structured_decisions`.**
   The server sends neither member in a tool's document.
-- **The count.** An agent's document has at least eight and at most
-  nine members. A tool's document has at least nine and at most
+- **The count.** An agent's document has at least nine and at most
+  ten members. A tool's document has at least nine and at most
   eleven.
 - **No other member.** The server sends no member further.
 
@@ -201,8 +207,8 @@ of the channel that asked states, and sends no part of the file.
 3. The frontmatter is not exactly one JSON object.
 4. The object has no member `type`, or the value of `type` is not
    exactly the string `agent` or exactly the string `tool`.
-5. The object lacks `name`, `description`, `schema`, `memory` or
-   `disk`; the object is a tool's and lacks `mode` or lacks `scope`;
+5. The object lacks `name`, `description`, `schema`, `memory`,
+   `disk` or `mode`; the object is a tool's and lacks `scope`;
    or a member the object has is not of the form
    [The file](#the-file) states for it. A `description` that is not a
    description as
@@ -210,7 +216,7 @@ of the channel that asked states, and sends no part of the file.
    defines it is such a member.
 6. The object has a member that is not a member of its type. In a
    tool's frontmatter, `chat` and `structured_decisions` are such
-   members. In an agent's, `mode`, `scope`, `frontend` and `api` are.
+   members. In an agent's, `scope`, `frontend` and `api` are.
    In a frontmatter of either type, `secrets` is.
 7. The value of `name` is not as [The file](#the-file) states the
    `name` of a frontmatter.

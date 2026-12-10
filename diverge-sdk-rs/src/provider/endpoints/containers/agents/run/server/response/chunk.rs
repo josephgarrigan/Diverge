@@ -7,7 +7,7 @@ use super::{
     AssistantAudioContentChunk, AssistantImageContentChunk,
     AssistantReasoningChunk, AssistantRefusalChunk,
     AssistantTextContentChunk, AssistantToolCallChunk, NotificationChunk,
-    StructuredDecisionsResponseChunk, ToolResponseChunk, UsageChunk, UserAudioContentChunk, UserImageContentChunk,
+    StructuredDecisionsResponseChunk, ToolResponseChunk, UserAudioContentChunk, UserImageContentChunk,
     UserResourceChunk, UserResourceLinkChunk, UserStructuredDecisionsChunk, UserTextContentChunk,
 };
 use crate::shared::mcp::attest;
@@ -60,7 +60,7 @@ use crate::shared::mcp::attestation::Caller;
 /// but one question-and-answer: its first chunk is the decision as it
 /// landed, one [`UserStructuredDecisionsChunk`], and it says the
 /// answers in one [`StructuredDecisionsResponseChunk`]. What else the
-/// program says in that run — reasoning, usage, a notification — is
+/// program says in that run — reasoning, a notification — is
 /// said as in any other.
 ///
 /// # Who spoke, under `_meta`
@@ -109,8 +109,6 @@ pub enum AgenticLoopChunk {
     /// The answers to a structured decision. See
     /// [`StructuredDecisionsResponseChunk`].
     StructuredDecisionsResponse(StructuredDecisionsResponseChunk),
-    /// Token usage so far. See [`UsageChunk`].
-    Usage(UsageChunk),
     /// Something about the run itself. See [`NotificationChunk`].
     Notification(NotificationChunk),
 }
@@ -137,7 +135,6 @@ impl AgenticLoopChunk {
             AgenticLoopChunk::UserResourceLink(chunk) => chunk.inner.meta.get_or_insert_default(),
             AgenticLoopChunk::UserStructuredDecisions(chunk) => chunk.meta.get_or_insert_default(),
             AgenticLoopChunk::StructuredDecisionsResponse(chunk) => chunk.meta.get_or_insert_default(),
-            AgenticLoopChunk::Usage(chunk) => chunk.meta.get_or_insert_default(),
             AgenticLoopChunk::Notification(chunk) => chunk.meta.get_or_insert_default(),
         };
         attest(meta, agent);

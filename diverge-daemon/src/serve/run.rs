@@ -90,6 +90,11 @@ pub async fn run(config: Config, root: PathBuf) -> Result<(), Error> {
             return Err(Error::Database(error));
         }
     };
+    // What a crash left of a compartment's drop is finished before
+    // anything is live. One that fails stays to be dropped, and the
+    // next delete or start tries it again: a compartment that will not
+    // drop does not keep the daemon from starting.
+    let _ = database::drop_pending(&store, &database).await;
     let (stop, _) = watch::channel(false);
     let book = match providers::ProviderBook::load(&store).await {
         Ok(book) => Arc::new(book),

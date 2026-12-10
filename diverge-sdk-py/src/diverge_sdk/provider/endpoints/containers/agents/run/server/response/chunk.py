@@ -17,7 +17,6 @@ from .assistant_tool_call_chunk import AssistantToolCallChunk
 from .notification_chunk import NotificationChunk
 from .structured_decisions_response_chunk import StructuredDecisionsResponseChunk
 from .tool_response_chunk import ToolResponseChunk
-from .usage_chunk import UsageChunk
 from .user_audio_content_chunk import UserAudioContentChunk
 from .user_image_content_chunk import UserImageContentChunk
 from .user_resource_chunk import UserResourceChunk
@@ -45,7 +44,6 @@ AgenticLoopChunk = Annotated[
     | UserResourceLinkChunk
     | UserStructuredDecisionsChunk
     | StructuredDecisionsResponseChunk
-    | UsageChunk
     | NotificationChunk,
     Field(discriminator="type"),
 ]

@@ -295,10 +295,10 @@ connection opened to it, a container's or a `connect`'s, or early by a `create`.
 | Over | `get`, `list` | `postgres compartments get` / `list` |
 | Over | `delete` | `postgres compartments delete`. Deleting a dependency template's compartment also removes that template's tools; this one grant covers it |
 | Over | `create` | `postgres compartments create`: making one before any connection has. A compartment not made yet has no tags, so `within` by tag reaches none |
-| Over | `connect` | `postgres compartments connect`: a Postgres connection into one, every statement its role may run over everything it holds |
+| Over | `connect` | `postgres compartments connect`: a Postgres connection into one, every statement its owner may run over everything it holds |
 | Tagging | `tag`, `untag` | `postgres compartments tag` / `untag` |
 
-`within`: `compartments` (exact), `databases`, `kinds`, `templates`, `images`, `deletable`, `all_tags`,
+`within`: `compartments` (exact), `scopes`, `kinds`, `templates`, `images`, `deletable`, `all_tags`,
 `any_tags`, `created_from`, `created_to`.
 
 Example: `{"postgres_compartments":{"actions":["get","list"],"within":"any"}}`.

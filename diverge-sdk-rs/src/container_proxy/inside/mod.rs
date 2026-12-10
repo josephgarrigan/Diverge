@@ -22,7 +22,9 @@
 //! declared — Postgres, the
 //! caller's database on the container's loopback, whose methods in
 //! `postgres.rs` are the address and the URL the program's driver
-//! dials, one URL for each of the container's three databases.
+//! dials, one URL for each of the container's three scopes — and, an
+//! agent container's alone, a run of the program's own, asked for by
+//! `POST /autonomous`, in `autonomous.rs`.
 //!
 //! The program's own server is not here. Every container's program
 //! is its own HTTP server, on the loopback at the port [`port()`]
@@ -39,6 +41,7 @@
 //! the proxy reads from the container.
 
 pub mod agent;
+mod autonomous;
 mod client;
 mod daemon;
 mod error;

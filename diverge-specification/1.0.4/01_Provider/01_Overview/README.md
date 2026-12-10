@@ -1,0 +1,86 @@
+---
+summary: 'The normative definition of the Diverge Provider Protocol, revision 1.0.4: the protocol by which a caller directs a provider’s server to run agent and tool containers, to manage volumes and to check images, over one framed WebSocket connection; and the external interface of the proxy the provider places inside every container.'
+---
+
+This document is the Diverge Provider Protocol Specification, revision
+1.0.4. It is the sole normative statement of that protocol at this
+revision, and a party conforms to the protocol if, and only if, it
+satisfies every requirement this document states.
+
+## The subject
+
+Diverge is a network in which one party runs containers at the
+direction of another. A **provider** is a party that operates
+computing capacity and offers it through a program, its **server**,
+that accepts connections. A **caller** is a party that connects to a
+provider's server and directs it: to run a container, to join one, to
+keep storage for later runs. The **Diverge Provider Protocol** is the
+protocol spoken on that connection, and this document defines it.
+
+A container the protocol runs is one of two kinds. An **agent
+container** runs an agent: a program that, given a prompt, converses
+with a model and with tools in a loop, and reports every step of that
+conversation to the caller as it happens. A **tool container** runs a
+server of the [Model Context Protocol](https://modelcontextprotocol.io/specification/2025-11-25),
+whose tools and resources the caller, and other parties the caller
+admits, call. Every container runs from an **image**, which the
+provider holds or fetches, and may mount **volumes**, storage the
+provider keeps for a caller across runs, and files the caller serves
+live. Inside every container the provider places one program, the
+**container proxy**, through which the container reaches the world
+outside it and the provider reaches the container; this document
+defines the proxy's external interface as well.
+
+On the connection the caller is the **client** and the provider's
+server is the **server**. This document uses those two words for the
+two parties of a connection, and the words caller and provider for the
+two parties of the arrangement, and no word for either party in any
+other sense.
+
+## The document
+
+The protocol is carried over one WebSocket connection, framed and
+multiplexed as the layers below define, with each party's token
+presented, and its key proven, before anything else, and with every
+frame after that sealed. This document is divided into layers, lowest
+first; each defines what the layer beneath it leaves open, and no
+more.
+
+| Layer | Defines |
+|-------|---------|
+| [WebSocket](../02_WebSocket/) | the transport: version 13, binary frames, the handshake |
+| [Frames](../03_Frames/) | the frame, the scope, the channel, and what ends each |
+| [Authorization](../04_Authorization/) | the three frames that precede every connection of the Protocol: a token from each party, the key it is bound to, and each party's proof that it holds that key |
+| [Sealing](../05_Sealing/) | the encryption of every message after those three frames, under keys the handshake yields |
+| [Capabilities](../06_Capabilities/) | the parts of the Endpoints layer a server holds out, and what it answers past them |
+| [Container Proxy](../07_Container%20Proxy/) | the one connection between the provider's server and the proxy inside a container |
+| [Container Proxy Endpoints](../08_Container%20Proxy%20Endpoints/) | the ten scopes on that connection |
+| [Endpoints](../09_Endpoints/) | the thirty-two scopes a client opens on the Protocol, served as the server's capabilities state |
+| [Shared](../10_Shared/) | the forms and procedures that more than one endpoint carries, among them the nonce check |
+
+The reference crate, [`diverge-sdk`](https://docs.rs/diverge-sdk),
+defines the protocol — its wire, its frames and its client half — and
+is versioned with this document; the server half that implements it
+for a provider is the `protocol` module of the `diverge-provider`
+crate. Where a
+page of this document includes a file of the crate, the file is part
+of this specification.
+
+- **What binds.** Every sentence of this specification that states
+  what the server or the proxy does, does not do, sends, holds,
+  refuses, ignores, relays, verifies, mounts, stops or ends is a
+  requirement on the provider that operates the server. A sentence
+  stating what the server may do is a permission. A sentence stating
+  that a matter is not prescribed reserves it to the provider.
+- **The client is not bound.** This specification imposes no
+  requirement on a client. A sentence describing what a client sends
+  or does states the input the server serves.
+- **Precedence.** Where a page of this specification conflicts with a
+  file it includes, the page governs. Where two pages conflict, the
+  page of the lower layer governs as to the matter that layer
+  defines.
+- **Remarks.** A paragraph that begins with **Remark.** is descriptive.
+  It imposes no requirement and grants no permission.
+- **The form.** Every page is also published as Markdown, at the
+  page's own path with the `.md` extension. The crate and this site
+  live in [one repository](https://github.com/divergenetwork/Diverge).

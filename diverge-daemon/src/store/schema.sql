@@ -3,8 +3,8 @@
 
 CREATE SCHEMA IF NOT EXISTS diverge;
 
--- Nothing that is not the daemon reads these tables: a container's
--- login role lives in this same database and must never see them.
+-- Nothing that is not the daemon reads these tables: no role but the
+-- daemon's has any business in this schema.
 REVOKE ALL ON SCHEMA diverge FROM PUBLIC;
 
 CREATE TABLE IF NOT EXISTS diverge.accounts (
@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS diverge.counters (
 );
 
 -- A compartment of the database a container reaches: one login role
--- and one schema of the same name, which `role` is. On record from
+-- and one database of the same name, which `role` is. On record from
 -- the moment what it is of is made — an agent, a tool, a dependency
 -- tool — whether or not its role has been made yet, which the first
 -- connection that names it does. `compartment` is it whole, as the
@@ -91,6 +91,24 @@ CREATE TABLE IF NOT EXISTS diverge.postgres_compartments (
     kind        TEXT NOT NULL,
     tags        TEXT[] NOT NULL DEFAULT '{}',
     created     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- A compartment taken off record whose database and role are still
+-- to be dropped: put here in the transaction that takes it off
+-- record, since a database cannot be dropped inside one, and taken
+-- out once both are gone. What a crash left here is dropped at the
+-- next start.
+CREATE TABLE IF NOT EXISTS diverge.postgres_compartments_dropping (
+    role        TEXT PRIMARY KEY
+);
+
+-- A compartment whose database was made whole: made, its `PUBLIC`
+-- given nothing on it or on its `public`, and opened. A database that
+-- is there with no row here was cut short by a crash, and its making
+-- is finished; one with a row is the owner's, as the owner has left
+-- it. Taken out with the compartment's drop.
+CREATE TABLE IF NOT EXISTS diverge.postgres_compartments_made (
+    role        TEXT PRIMARY KEY
 );
 
 -- An agent: a template plus what its create added. The container is

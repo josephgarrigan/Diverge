@@ -25,7 +25,6 @@ export const ItemType = z.enum([
   "assistant_tool_call",
   "assistant_refusal",
   "tool_response",
-  "usage",
   "notification",
   "error",
   "deployed",

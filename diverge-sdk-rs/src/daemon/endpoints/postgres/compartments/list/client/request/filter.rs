@@ -3,7 +3,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::daemon::endpoints::postgres::compartments::{Compartment, Database, Kind};
+use crate::daemon::endpoints::postgres::compartments::{Compartment, Scope, Kind};
 
 /// The filter over compartments: every member optional, and every one
 /// given a condition a compartment passes or does not. In a [list
@@ -30,7 +30,7 @@ pub struct Filter {
     /// Any one of these of a container's three: `"instance"`,
     /// `"template"`, `"image"`. Absent when empty, and then any.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub databases: Vec<Database>,
+    pub scopes: Vec<Scope>,
     /// Of any one of these kinds of container: see [`Kind`]. Absent
     /// when empty, and then any kind.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

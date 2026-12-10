@@ -12,20 +12,21 @@ import type * as call_tool from "../../shared/mcp/call_tool/request/request.js";
 import type * as list_resources from "../../shared/mcp/list_resources/request/request.js";
 import type * as list_tools from "../../shared/mcp/list_tools/request/request.js";
 import type * as read_resource from "../../shared/mcp/read_resource/request/request.js";
+import { autonomous } from "./autonomous.js";
 import { dialDaemon } from "./daemon.js";
 import { Error } from "./error.js";
 import { mcpUrl } from "./mcp.js";
 import { McpPeer } from "./mcp_peer.js";
 import * as rmcp from "../../shared/mcp/rmcp.js";
 import { written } from "../../wire/encode.js";
-import { postgresAddress, postgresUrl, type Address, type Database } from "./postgres.js";
+import { postgresAddress, postgresUrl, postgresUrlAs, type Address, type Scope } from "./postgres.js";
 
 /**
  * The proxy beside the container, as one client.
  *
  * Made without a connection and held for the program's life; every
  * feature the proxy carries is a method here — MCP, the daemon,
- * Postgres. MCP opens its session the first time it is used; the
+ * Postgres, and an agent container's run of its own. MCP opens its session the first time it is used; the
  * daemon is a WebSocket the program dials when it asks, and holds as a
  * handle; Postgres is the program's own driver dialing the URL the
  * client names. There is nothing to connect: `close` ends the MCP
@@ -117,14 +118,43 @@ export class Client {
     return dialDaemon();
   }
 
-  /** Where to point the Postgres driver: the proxy's pgwire listener on the container's loopback. See `postgresAddress`. */
-  postgresAddress(): Address {
-    return postgresAddress();
+  /** Where to point the Postgres driver for one of the container's scopes: the proxy's pgwire listener for it on the container's loopback. See `postgresAddress`. */
+  postgresAddress(scope: Scope): Address {
+    return postgresAddress(scope);
   }
 
-  /** The whole URL of one of the container's databases, for a driver that takes one. See `postgresUrl`. */
-  postgresUrl(database: Database): string {
-    return postgresUrl(database);
+  /** The whole URL of one of the container's scopes as its owner, for a driver that takes one. See `postgresUrl`. */
+  postgresUrl(scope: Scope): string {
+    return postgresUrl(scope);
+  }
+
+  /** The whole URL of one of the container's scopes as a role. See `postgresUrlAs`. */
+  postgresUrlAs(scope: Scope, role: string): string {
+    return postgresUrlAs(scope, role);
+  }
+
+  /**
+   * Ask the proxy for a run of the program's own: `POST /autonomous`,
+   * with no body, an agent container's alone. Resolves on any `2xx`;
+   * rejects with `Error` of kind `autonomous` where the request could
+   * not be carried, and `autonomous_refused`, with the status, where
+   * the proxy answered anything else. The rules, which are the
+   * proxy's:
+   *
+   * 1. **`204`: a run will begin.** At once where no run is in
+   *    progress; where one is, right after it ends. Asks made while
+   *    one run is in progress are one more run, not one each.
+   * 2. **The run is the proxy's to post**: `/run` with
+   *    `{"type":"autonomous"}`, the agent `active` before its first
+   *    chunk and `inactive` after its last, as every run.
+   * 3. **Messages join it**, enqueued onto it as onto a chat run; a
+   *    structured decision waits for it to end, as for any run.
+   * 4. **A structured decision the proxy holds goes first** where both
+   *    are waiting for the agent to be inactive.
+   * 5. **`404` in a tool container**, which runs no loop.
+   */
+  autonomous(): Promise<void> {
+    return autonomous();
   }
 
   /** End the MCP session, if one was made: what letting go of the Rust's client does. The next MCP method dials a new one. */

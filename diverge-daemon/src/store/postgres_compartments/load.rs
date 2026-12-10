@@ -47,3 +47,31 @@ pub async fn by_role(conn: &mut PgConnection, role: &str, lock: bool) -> Result<
         .await?;
     row.as_ref().map(entry).transpose()
 }
+
+/// Every role taken off record whose database and role are still to be
+/// dropped.
+pub async fn dropping(conn: &mut PgConnection) -> Result<Vec<String>, Error> {
+    let rows = sqlx::query("SELECT role FROM diverge.postgres_compartments_dropping ORDER BY role")
+        .fetch_all(&mut *conn)
+        .await?;
+    rows.iter().map(|row| Ok(row.try_get("role")?)).collect()
+}
+
+/// Whether the role is among those still to be dropped.
+pub async fn is_dropping(conn: &mut PgConnection, role: &str) -> Result<bool, Error> {
+    let row = sqlx::query("SELECT 1 FROM diverge.postgres_compartments_dropping WHERE role = $1")
+        .bind(role)
+        .fetch_optional(&mut *conn)
+        .await?;
+    Ok(row.is_some())
+}
+
+/// Whether the compartment's database was made whole — made, its
+/// `PUBLIC` given nothing, and opened — since it was last dropped.
+pub async fn is_made(conn: &mut PgConnection, role: &str) -> Result<bool, Error> {
+    let row = sqlx::query("SELECT 1 FROM diverge.postgres_compartments_made WHERE role = $1")
+        .bind(role)
+        .fetch_optional(&mut *conn)
+        .await?;
+    Ok(row.is_some())
+}

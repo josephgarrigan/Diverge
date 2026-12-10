@@ -42,8 +42,6 @@ pub enum ItemType {
     AssistantRefusal,
     /// `tool_response`.
     ToolResponse,
-    /// `usage`.
-    Usage,
     /// `notification`.
     Notification,
     /// `error`.
@@ -94,7 +92,6 @@ impl ItemType {
             ItemType::AssistantToolCall => "assistant_tool_call",
             ItemType::AssistantRefusal => "assistant_refusal",
             ItemType::ToolResponse => "tool_response",
-            ItemType::Usage => "usage",
             ItemType::Notification => "notification",
             ItemType::Error => "error",
             ItemType::Deployed => "deployed",

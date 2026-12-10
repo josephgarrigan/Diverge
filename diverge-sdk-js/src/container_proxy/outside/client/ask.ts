@@ -2,6 +2,7 @@
 
 import * as agents from "../endpoints/agents/begin/server/channel_request/frame.js";
 import * as tools from "../endpoints/tools/begin/server/channel_request/frame.js";
+import type { Connect } from "../../../shared/containers/postgres/request/connect.js";
 import type * as call_tool from "../../../shared/mcp/call_tool/request/request.js";
 import type * as list_resources from "../../../shared/mcp/list_resources/request/request.js";
 import type * as list_tools from "../../../shared/mcp/list_tools/request/request.js";
@@ -16,7 +17,7 @@ import type * as read_resource from "../../../shared/mcp/read_resource/request/r
  *
  * | variant | asks for |
  * |---------|----------|
- * | `postgres` | the proxy's half of a database connection, by the id the proxy minted |
+ * | `postgres` | the proxy's half of a database connection, by the id the proxy minted and the scope the driver dialled |
  * | `daemon` | a daemon connection the program opened, by the id the proxy minted |
  * | `mcp_list_tools` | what tools the caller's servers have |
  * | `mcp_list_resources` | what resources they have |
@@ -25,7 +26,7 @@ import type * as read_resource from "../../../shared/mcp/read_resource/request/r
  * | `mcp_notifications` | everything they say on their own account |
  */
 export type Ask =
-  | { readonly postgres: number }
+  | { readonly postgres: Connect }
   | { readonly daemon: number }
   | { readonly mcp_list_tools: list_tools.Request }
   | { readonly mcp_list_resources: list_resources.Request }
@@ -39,7 +40,7 @@ export function fromAgents(frame: agents.Frame): Ask {
     return "mcp_notifications";
   }
   if ("postgres" in frame) {
-    return { postgres: frame.postgres.connection_id };
+    return { postgres: frame.postgres };
   }
   if ("daemon" in frame) {
     return { daemon: frame.daemon.connection_id };
@@ -49,5 +50,5 @@ export function fromAgents(frame: agents.Frame): Ask {
 
 /** A tool container's ask, as an `Ask`. */
 export function fromTools(frame: tools.Frame): Ask {
-  return "postgres" in frame ? { postgres: frame.postgres.connection_id } : { daemon: frame.daemon.connection_id };
+  return "postgres" in frame ? { postgres: frame.postgres } : { daemon: frame.daemon.connection_id };
 }

@@ -36,7 +36,7 @@ fn template(compartment: &Compartment) -> Option<&str> {
 pub fn test(filter: &Filter, facts: &Facts<'_>) -> bool {
     let entry = facts.entry;
     (filter.compartments.is_empty() || filter.compartments.contains(&entry.compartment))
-        && (filter.databases.is_empty() || filter.databases.contains(&entry.compartment.database()))
+        && (filter.scopes.is_empty() || filter.scopes.contains(&entry.compartment.scope()))
         && (filter.kinds.is_empty() || filter.kinds.contains(&entry.kind))
         && (filter.templates.is_empty() || template(&entry.compartment).is_some_and(|id| filter.templates.iter().any(|wanted| wanted == id)))
         && (filter.images.is_empty() || matches!(&entry.compartment, Compartment::Image { digest } if filter.images.contains(digest)))

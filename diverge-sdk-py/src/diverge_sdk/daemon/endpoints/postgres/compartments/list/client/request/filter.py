@@ -7,7 +7,7 @@ from pydantic import Field
 
 from diverge_sdk._model import Model, is_empty, is_none
 from diverge_sdk.daemon._time import UtcDateTime
-from diverge_sdk.container_proxy.inside.postgres import Database
+from diverge_sdk.container_proxy.inside.postgres import Scope
 from diverge_sdk.daemon.endpoints.postgres.compartments.compartment import Compartment, Kind
 from diverge_sdk.shared.permission.within import mixed
 
@@ -31,7 +31,7 @@ class Filter(Model):
     compartments: list[Compartment] = Field(default_factory=list[Compartment], exclude_if=is_empty)
     """Exactly these, each as the daemon answers it: an agent by its template
     and index, never by name. Absent when empty, and then any compartment."""
-    databases: list[Database] = Field(default_factory=list[Database], exclude_if=is_empty)
+    scopes: list[Scope] = Field(default_factory=list[Scope], exclude_if=is_empty)
     """Any one of these of a container's three: `"instance"`, `"template"`,
     `"image"`. Absent when empty, and then any."""
     kinds: list[Kind] = Field(default_factory=list[Kind], exclude_if=is_empty)

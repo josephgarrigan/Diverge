@@ -93,7 +93,7 @@ conversation. It is one question and its answer.
    `key`, the `content` and the `questions` of the decision as the
    request stated them.
 2. **Whatever else the program says.** The program may send
-   reasoning, usage and notifications, as in any other loop.
+   reasoning and notifications, as in any other loop.
 3. **The answers.** The program sends exactly one chunk whose `type`
    is `structured_decisions_response`.
 4. **The end.** The program ends the stream.
@@ -102,7 +102,13 @@ conversation. It is one question and its answer.
   [`POST /enqueue`](../02_Enqueue/) while such a loop runs, and hands
   the program nothing further until the stream has ended.
 - **It waits for the program to be idle.** The proxy starts such a
-  loop only when no loop runs.
+  loop only when no loop runs. A loop that the program asked for by
+  [`POST /autonomous`](../06_Autonomous/) is a loop that runs, and the
+  decision waits for its end.
+- **It goes before a run of the program's own.** Where no loop runs,
+  the proxy holds a decision, and the program has asked for a run of
+  its own, the proxy starts the loop on the decision first. The run
+  of the program's own begins after that loop ends.
 - **A loop that fails.** A loop that cannot answer says so in a
   [notification chunk](../03_Chunks/#the-run) whose `is_fatal` is
   `true`, sends no `structured_decisions_response`, and ends the

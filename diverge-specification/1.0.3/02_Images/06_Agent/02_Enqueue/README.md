@@ -7,8 +7,9 @@ files:
 ---
 
 `POST /enqueue` hands chat messages to a [loop](../#the-loop) that is
-running. The proxy sends it while a loop that chat started runs and
-the proxy holds a message for the agent. The program answers at once.
+running. The proxy sends it while a loop that chat messages started,
+or a [run of the program's own](../01_Run/#a-run-of-the-programs-own),
+runs and the proxy holds a message for the agent. The program answers at once.
 This section states the request, the queue the program keeps, and
 what each status means.
 

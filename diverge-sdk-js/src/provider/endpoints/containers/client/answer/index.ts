@@ -51,7 +51,7 @@ function dispatch(handle: Handle, scope: number, channel: number, ask: Ask, imag
     case "write":
       return write(handle, scope, channel, ask.write_id, writes, encoders);
     case "postgres":
-      return postgres.answer(handle, scope, channel, ask.connection_id, answerers.postgres, encoders);
+      return postgres.answer(handle, scope, channel, ask.connect, answerers.postgres, encoders);
     case "daemon":
       return daemon.answer(handle, scope, channel, ask.connection_id, answerers.daemon, encoders);
     case "mcp_list_tools":

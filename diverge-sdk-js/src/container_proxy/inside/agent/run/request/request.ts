@@ -1,10 +1,14 @@
 // What one run is asked.
 
-import { Item } from "../../../../../shared/containers/enqueue/request/item.js";
+import { z } from "zod";
+import type { Item } from "../../../../../shared/containers/enqueue/request/item.js";
+import { Message } from "../../../../../shared/containers/enqueue/request/message.js";
+import { Decision } from "../../../../../shared/containers/structured_decisions/decision.js";
 
 /**
- * Start one run: on chat messages, or on one structured decision. The
- * body is the `Item` an enqueue carries, tagged by `type`:
+ * Start one run: on chat messages, on one structured decision, or on
+ * nothing, the program's own. Tagged by `type`, snake case; the first
+ * two are the `Item` an enqueue carries, as it carries them:
  *
  * - `{"type":"chat","messages":[…]}` — one loop on these messages. The
  *   arguments are not here: they were registered once, and they never
@@ -22,11 +26,33 @@ import { Item } from "../../../../../shared/containers/enqueue/request/item.js";
  *   its answers in one `structured_decisions_response`, and ends the
  *   stream. Nothing is enqueued onto such a run: the proxy hands the
  *   program nothing more until the stream has ended.
+ * - `{"type":"autonomous"}` — one loop on nothing it was given: a run
+ *   the program asked for itself, by `Client.autonomous`. The program
+ *   works from its own state, says what it does as any loop does, and
+ *   ends the stream when it is done. Messages that arrive while it
+ *   runs are enqueued onto it, as onto a chat run.
  *
  * A program that cannot take what it is asked — a block of a kind it
  * does not take, a structured decision where its image declares none —
  * answers a `4xx`, in its own words, and the proxy answers everything
  * the run was to take with them.
  */
-export const Request = Item;
-export type Request = Item;
+export const Request = z.discriminatedUnion("type", [
+  /** Chat: a batch of messages, in order, each under its key. */
+  z.object({ type: z.literal("chat"), messages: z.array(Message) }),
+  /** One structured decision: see `Decision`. */
+  z.object({ type: z.literal("structured_decisions"), ...Decision.shape }),
+  /** Nothing given: the program's own run. */
+  z.object({ type: z.literal("autonomous") }),
+]);
+export type Request = z.infer<typeof Request>;
+
+/**
+ * The run an enqueued `Item` starts: what the queue hands over is a
+ * run's first two kinds, as it is. The Rust's `From<Item> for Request`.
+ */
+export function fromItem(item: Item): Request {
+  return item.type === "chat"
+    ? { type: "chat", messages: item.messages }
+    : { type: "structured_decisions", key: item.key, content: item.content, questions: item.questions };
+}

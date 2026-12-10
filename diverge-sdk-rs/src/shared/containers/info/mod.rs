@@ -17,8 +17,8 @@
 //! of the image needs, in bytes; all six required; in an agent's and in no tool's,
 //! `chat` and `structured_decisions`, each `false` or what the agent
 //! says of itself ([`Chat`], [`StructuredDecisions`]), at least one of
-//! them said; in a tool's and in no agent's, `mode`,
-//! how its tools are kept running ([`Mode`]), `scope`, how far a
+//! them said; in both, `mode`, how its agents or its tools are kept
+//! running ([`Mode`]); in a tool's and in no agent's, `scope`, how far a
 //! dependency tool of it is shared ([`Scope`]), `frontend` where the
 //! program serves one and `api` where the program serves one; and no
 //! member besides — and then a markdown body: what the image runs.

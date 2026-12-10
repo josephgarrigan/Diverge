@@ -5,6 +5,8 @@ use std::future::Future;
 use bytes::Bytes;
 use futures_util::Stream;
 
+use crate::container_proxy::inside::Scope;
+
 /// How a caller carries a container's database connection to a
 /// database it holds.
 ///
@@ -17,6 +19,10 @@ use futures_util::Stream;
 /// and its end is the database closing the connection. Nothing is
 /// parsed — TLS negotiation and every protocol extension cross
 /// untouched, and a message larger than one frame spans several.
+///
+/// The scope is the one the container's driver dialled, as the
+/// provider's channel request says it: the dialer reads it there and
+/// nowhere else.
 ///
 /// `None` declines the dial: the executor finishes the provider's
 /// channel with nothing, and the container's socket is shut. pgwire
@@ -31,6 +37,7 @@ pub trait PostgresDialer: Send + Sync {
     fn dial(
         &self,
         connection_id: u32,
+        scope: Scope,
         from_container: tokio::sync::mpsc::Receiver<Bytes>,
     ) -> impl Future<Output = Option<Self::Connection>> + Send;
 }

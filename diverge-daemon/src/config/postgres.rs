@@ -4,13 +4,13 @@ use serde::{Deserialize, Serialize};
 
 /// The connections the local cluster accepts when the document does
 /// not say.
-const MAX_CONNECTIONS: u32 = 1024;
+const MAX_CONNECTIONS: u32 = 8192;
 
 /// The `postgres` of `daemon.yaml`: a Postgres the daemon runs beside
 /// itself, with what that cluster is given, or one it dials. Tagged
 /// `kind`, as the daemon's own
 /// [`Mode`](diverge_sdk::daemon::endpoints::postgres::Mode) on the
-/// wire is — `{kind: local, max_connections: 1024}`,
+/// wire is — `{kind: local, max_connections: 8192}`,
 /// `{kind: remote, url: …}` — and, unlike it, refusing a key the kind
 /// does not have.
 ///
@@ -26,7 +26,7 @@ pub enum Postgres {
         /// to it as `max_connections`. Every container connection the
         /// daemon splices through is one of them, so this is sized for
         /// a daemon with many containers rather than for a desktop.
-        /// Absent means a thousand and twenty-four.
+        /// Absent means eight thousand one hundred and ninety-two.
         #[serde(default = "max_connections")]
         max_connections: u32,
     },

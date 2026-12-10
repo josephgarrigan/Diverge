@@ -10,7 +10,7 @@ use postgres_protocol::message::frontend;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 use super::Server;
-use crate::database::{Scope, Target};
+use crate::database::Scope;
 
 /// The mechanism the daemon speaks.
 const SCRAM_SHA_256: &str = "SCRAM-SHA-256";
@@ -27,37 +27,48 @@ pub struct Established {
 }
 
 /// Why the handshake did not complete: the server's own
-/// `ErrorResponse`, whole, when it sent one, and why in a sentence.
+/// `ErrorResponse`, whole, and its SQLSTATE, when it sent one, and why
+/// in a sentence.
 pub struct Failure {
     /// The server's error, to forward.
     pub response: Option<Bytes>,
+    /// The server's SQLSTATE: `28P01` is a password the server did not
+    /// take.
+    pub code: Option<String>,
     /// Why.
     pub why: String,
 }
 
 impl Failure {
-    fn new(why: impl Into<String>) -> Failure {
+    /// A failure of the daemon's own, with no word from the server.
+    pub fn new(why: impl Into<String>) -> Failure {
         Failure {
             response: None,
+            code: None,
             why: why.into(),
         }
     }
+
+    /// Whether the server refused the role's password: what a role
+    /// that changed its own password leaves the daemon holding.
+    pub fn password_refused(&self) -> bool {
+        self.code.as_deref() == Some("28P01")
+    }
 }
 
-/// Send the daemon's startup message — the scope's role, the target's
-/// database, and the container's parameters passed through — and
+/// Send the daemon's startup message — the scope's role, its database
+/// of the same name, and the container's parameters passed through — and
 /// answer what the server asks: SCRAM-SHA-256, md5, or cleartext over
 /// TLS alone; read on to `ReadyForQuery`, keeping what the server said
 /// for the container.
 pub async fn handshake(
     server: &mut Server,
     encrypted: bool,
-    target: &Target,
     scope: &Scope,
     parameters: Vec<(String, String)>,
 ) -> Result<Established, Failure> {
     let mut startup = BytesMut::new();
-    let named = [("user".to_string(), scope.role.clone()), ("database".to_string(), target.dbname.clone())];
+    let named = [("user".to_string(), scope.role.clone()), ("database".to_string(), scope.role.clone())];
     frontend::startup_message(
         named.iter().chain(parameters.iter()).map(|(name, value)| (name.as_str(), value.as_str())),
         &mut startup,
@@ -132,15 +143,18 @@ pub async fn handshake(
             Message::ErrorResponse(body) => {
                 let mut fields = body.fields();
                 let mut why = None;
+                let mut code = None;
                 while let Ok(Some(field)) = fields.next() {
-                    if field.type_() == b'M' {
-                        why = Some(String::from_utf8_lossy(field.value_bytes()).into_owned());
-                        break;
+                    match field.type_() {
+                        b'M' => why = Some(String::from_utf8_lossy(field.value_bytes()).into_owned()),
+                        b'C' => code = Some(String::from_utf8_lossy(field.value_bytes()).into_owned()),
+                        _ => {}
                     }
                 }
                 let why = why.unwrap_or_else(|| "the database refused the connection".to_string());
                 return Err(Failure {
                     response: Some(raw),
+                    code,
                     why,
                 });
             }

@@ -16,8 +16,8 @@ use tokio::sync::oneshot;
 use crate::program::{refused, status_error};
 use crate::proxy::Proxy;
 
-/// Start one run on `request` — chat messages, or one structured
-/// decision — on a task of its own: what comes back
+/// Start one run on `request` — chat messages, one structured
+/// decision, or nothing, the program's own — on a task of its own: what comes back
 /// is the `2xx` response whose body is the run, or the error — a
 /// non-`2xx` in the agent's server's own words, or a server that
 /// could not be reached. The driver reads it when it arrives and

@@ -23,7 +23,7 @@ from diverge_sdk.shared.containers.oci.blob.request import request as oci_blob
 from diverge_sdk.shared.containers.oci.has.request import request as oci_has
 from diverge_sdk.shared.containers.oci.manifest.request import request as oci_manifest
 from diverge_sdk.shared.containers.oci.prove.request import request as oci_prove
-from diverge_sdk.shared.containers.postgres.request import postgres as postgres_req
+from diverge_sdk.shared.containers.postgres.request import connect as connect_req
 from diverge_sdk.shared.containers.registration.request import request as registration
 from diverge_sdk.shared.containers.write_bytes.request import request as write_bytes
 from diverge_sdk.shared.mcp._json import plain
@@ -118,12 +118,13 @@ class Write(Strict):
 
 class Postgres(Strict):
     """The provider's half of a database connection the container
-    opened. Tag `5`.
+    opened. Tag `5`. The id the provider minted, and the scope the
+    container's driver dialled: the caller takes the scope from here.
 
     What comes back is everything the database says; the caller opens
     the other half, or declines. See `shared.containers.postgres`."""
 
-    postgres: postgres_req.Postgres
+    postgres: connect_req.Connect
 
 
 class McpListTools(Strict):
@@ -316,8 +317,10 @@ numbered last because it came last) and the rest are the CONTAINER's,
 relayed: its database connections, its tool calls outward to the
 caller's MCP servers, the files the caller mounted live, and its daemon
 connection, numbered after the proof because it came after. The OCI,
-registration and MCP bodies are JSON; a write's and a connection's id
-four bytes, big-endian; the FUSE asks the FUSE vocabulary's own bytes.
+registration and MCP bodies are JSON; a write's and a daemon
+connection's id four bytes, big-endian; a database connection's id the
+same four, then its scope's one byte; the FUSE asks the FUSE
+vocabulary's own bytes.
 
 Each variant is a model of one member, named as the variant: what
 `containers.client.ask.of` reads."""
@@ -362,7 +365,7 @@ def encode(frame: Frame) -> bytes:
     if isinstance(frame, Write):
         return tagged(_WRITE, write_bytes.encode(frame.write))
     if isinstance(frame, Postgres):
-        return tagged(_POSTGRES, postgres_req.encode(frame.postgres))
+        return tagged(_POSTGRES, connect_req.encode_connect(frame.postgres))
     if isinstance(frame, McpListTools):
         return tagged(_MCP_LIST_TOOLS, list_tools.encode(frame.mcp_list_tools))
     if isinstance(frame, McpListResources):
@@ -411,7 +414,7 @@ def decode(data: bytes) -> Frame:
     if tag == _WRITE:
         return Write(write=write_bytes.decode(rest))
     if tag == _POSTGRES:
-        return Postgres(postgres=postgres_req.decode(rest))
+        return Postgres(postgres=connect_req.decode_connect(rest))
     if tag == _MCP_LIST_TOOLS:
         return McpListTools(mcp_list_tools=list_tools.decode(rest))
     if tag == _MCP_LIST_RESOURCES:

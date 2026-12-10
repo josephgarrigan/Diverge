@@ -315,7 +315,7 @@ async fn declared(door: Door) -> bool {
         _ => return false,
     }
     match tokio::fs::read_to_string(PATH).await {
-        Ok(text) => Document::parse(&text).is_ok_and(|document| door.declared_by(&document)),
+        Ok(text) => Document::parse(&text, false).is_ok_and(|document| door.declared_by(&document)),
         Err(_) => false,
     }
 }

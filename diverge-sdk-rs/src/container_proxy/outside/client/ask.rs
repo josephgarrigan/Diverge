@@ -1,6 +1,7 @@
 //! One ask a proxy opens on a begin scope, owned.
 
 use super::super::endpoints::{agents, tools};
+use crate::shared::containers::postgres;
 use crate::shared::mcp;
 
 /// What the proxy asks the server for on a begin scope, in the one
@@ -16,8 +17,8 @@ use crate::shared::mcp;
 #[derive(Debug, Clone)]
 pub enum Ask {
     /// The proxy's half of a database connection, by the id the proxy
-    /// minted.
-    Postgres(u32),
+    /// minted, and the scope the driver dialled.
+    Postgres(postgres::request::Connect),
     /// A daemon connection the program opened, by the id the proxy
     /// minted.
     Daemon(u32),
@@ -37,7 +38,7 @@ impl From<agents::begin::server::channel_request::Frame> for Ask {
     fn from(frame: agents::begin::server::channel_request::Frame) -> Self {
         use agents::begin::server::channel_request::Frame;
         match frame {
-            Frame::Postgres(request) => Ask::Postgres(request.connection_id),
+            Frame::Postgres(request) => Ask::Postgres(request),
             Frame::McpListTools(request) => Ask::McpListTools(request),
             Frame::McpListResources(request) => Ask::McpListResources(request),
             Frame::McpCallTool(request) => Ask::McpCallTool(request),
@@ -52,7 +53,7 @@ impl From<tools::begin::server::channel_request::Frame> for Ask {
     fn from(frame: tools::begin::server::channel_request::Frame) -> Self {
         use tools::begin::server::channel_request::Frame;
         match frame {
-            Frame::Postgres(request) => Ask::Postgres(request.connection_id),
+            Frame::Postgres(request) => Ask::Postgres(request),
             Frame::Daemon(request) => Ask::Daemon(request.connection_id),
         }
     }

@@ -14,7 +14,7 @@ import * as oci_blob from "../../../../../../../shared/containers/oci/blob/reque
 import * as oci_has from "../../../../../../../shared/containers/oci/has/request/request.js";
 import * as oci_manifest from "../../../../../../../shared/containers/oci/manifest/request/request.js";
 import * as oci_prove from "../../../../../../../shared/containers/oci/prove/request/request.js";
-import * as postgres from "../../../../../../../shared/containers/postgres/request/postgres.js";
+import * as connect from "../../../../../../../shared/containers/postgres/request/connect.js";
 import * as registration from "../../../../../../../shared/containers/registration/request/request.js";
 import * as write_bytes from "../../../../../../../shared/containers/write_bytes/request/request.js";
 import * as call_tool from "../../../../../../../shared/mcp/call_tool/request/request.js";
@@ -36,7 +36,7 @@ import * as read_resource from "../../../../../../../shared/mcp/read_resource/re
  * | `2` | `oci_has`: whether the caller holds an image, and under what name; carries the run's own image, before anything of it is asked |
  * | `3` | `registration`: deploy the dependencies the container declared, and hold it to the permissions it declared; opened once, before the id, answered once |
  * | `4` | `write`: the content for a write the caller started, sent as responses on this channel |
- * | `5` | `postgres`: the provider's half of a database connection the container opened; the caller opens the other half, or declines |
+ * | `5` | `postgres`: the provider's half of a database connection the container opened, by the id the provider minted and the scope the container's driver dialled, which the caller takes from here; the caller opens the other half, or declines |
  * | `6` | `mcp_list_tools`: what tools the caller's servers have — the container asking OUTWARD |
  * | `7` | `mcp_list_resources`: what resources they have |
  * | `8` | `mcp_call_tool`: run one of their tools |
@@ -58,8 +58,9 @@ import * as read_resource from "../../../../../../../shared/mcp/read_resource/re
  * CONTAINER's, relayed: its database connections, its tool calls
  * outward to the caller's MCP servers, the files the caller mounted
  * live, and its daemon connection. The OCI, registration and MCP
- * bodies are JSON; a write's and a connection's id four bytes,
- * big-endian; the FUSE asks the FUSE vocabulary's own bytes.
+ * bodies are JSON; a write's and a daemon connection's id four bytes,
+ * big-endian; a database connection's id the same four, then its
+ * scope's one byte; the FUSE asks the FUSE vocabulary's own bytes.
  */
 export type Frame =
   | { readonly oci_manifest: oci_manifest.Request }
@@ -67,7 +68,7 @@ export type Frame =
   | { readonly oci_has: oci_has.Request }
   | { readonly registration: registration.Request }
   | { readonly write: write_bytes.Request }
-  | { readonly postgres: postgres.Postgres }
+  | { readonly postgres: connect.Connect }
   | { readonly mcp_list_tools: list_tools.Request }
   | { readonly mcp_list_resources: list_resources.Request }
   | { readonly mcp_call_tool: call_tool.Request }
@@ -115,7 +116,7 @@ export function encode(frame: Frame): Uint8Array {
   if ("oci_has" in frame) return tagged(OCI_HAS, oci_has.encode(frame.oci_has));
   if ("registration" in frame) return tagged(REGISTRATION, registration.encode(frame.registration));
   if ("write" in frame) return tagged(WRITE, write_bytes.encode(frame.write));
-  if ("postgres" in frame) return tagged(POSTGRES, postgres.encode(frame.postgres));
+  if ("postgres" in frame) return tagged(POSTGRES, connect.encodeConnect(frame.postgres));
   if ("mcp_list_tools" in frame) return tagged(MCP_LIST_TOOLS, list_tools.encode(frame.mcp_list_tools));
   if ("mcp_list_resources" in frame) return tagged(MCP_LIST_RESOURCES, list_resources.encode(frame.mcp_list_resources));
   if ("mcp_call_tool" in frame) return tagged(MCP_CALL_TOOL, call_tool.encode(frame.mcp_call_tool));
@@ -149,7 +150,7 @@ export function decode(bytes: Uint8Array): Frame {
     case WRITE:
       return { write: write_bytes.decode(rest) };
     case POSTGRES:
-      return { postgres: postgres.decode(rest) };
+      return { postgres: connect.decodeConnect(rest) };
     case MCP_LIST_TOOLS:
       return { mcp_list_tools: list_tools.decode(rest) };
     case MCP_LIST_RESOURCES:

@@ -1,5 +1,5 @@
 ---
-summary: 'An image is an OCI image of exactly one type, agent or tool; it holds exactly one document at /.diverge/DIVERGE.md and at most three icons beside it; its entrypoint starts one HTTP server on the loopback; the ports 80, 81 and 14979 are the proxy’s, and the image holds no proxy.'
+summary: 'An image is an OCI image of exactly one type, agent or tool; it holds exactly one document at /.diverge/DIVERGE.md and at most three icons beside it; its entrypoint starts one HTTP server on the loopback; the ports 80, 81, 82, 83 and 14979 are the proxy’s, and the image holds no proxy.'
 files:
   inside: diverge-sdk-rs/src/container_proxy/inside/mod.rs
   port: diverge-sdk-rs/src/container_proxy/inside/port.rs
@@ -63,18 +63,21 @@ hold it, does not start it and does not stop it.
 
 | The proxy listens on | For | Defined by |
 |----------------------|-----|------------|
-| TCP port `80`, on the loopback | the program: the paths `/mcp` and `/daemon` | [Proxy](../05_Proxy/) |
-| TCP port `81`, on the loopback | the program's Postgres driver | [Postgres](../05_Proxy/03_Postgres/) |
+| TCP port `80`, on the loopback | the program: the paths `/mcp`, `/daemon` and `/autonomous` | [Proxy](../05_Proxy/) |
+| TCP port `81`, on the loopback | the program's Postgres driver: the compartment of the scope `instance` | [Postgres](../05_Proxy/03_Postgres/) |
+| TCP port `82`, on the loopback | the program's Postgres driver: the compartment of the scope `template` | [Postgres](../05_Proxy/03_Postgres/) |
+| TCP port `83`, on the loopback | the program's Postgres driver: the compartment of the scope `image` | [Postgres](../05_Proxy/03_Postgres/) |
 | TCP port `14979`, on every interface | the provider's server | [Container Proxy](../../01_Provider/07_Container%20Proxy/) |
 
-- **The program binds none of the three.** The program does not
-  listen on TCP port `80`, on TCP port `81` or on TCP port `14979`,
-  on any interface.
-- **The environment variable `PORT` does not name one of the three.**
+- **The program binds none of the five.** The program does not
+  listen on TCP port `80`, on TCP port `81`, on TCP port `82`, on TCP
+  port `83` or on TCP port `14979`, on any interface.
+- **The environment variable `PORT` does not name one of the five.**
   An image whose program listens on a port the proxy listens on does
   not conform.
-- **The program dials the two loopback ports only.** The program may
-  open connections to port `80` and to port `81` on the loopback, as
+- **The program dials the four loopback ports only.** The program may
+  open connections to port `80`, to port `81`, to port `82` and to
+  port `83` on the loopback, as
   [Proxy](../05_Proxy/) provides. The program opens no connection to
   port `14979`.
 

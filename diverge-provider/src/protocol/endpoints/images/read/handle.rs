@@ -253,7 +253,7 @@ where
         Ok(ImageInfo::TooLarge) => info::response::Frame::TooLarge,
         Ok(ImageInfo::Found(bytes)) => match String::from_utf8(bytes) {
             Err(reason) => info::response::Frame::Error(info_error(reason)),
-            Ok(text) => match Document::parse(&text) {
+            Ok(text) => match Document::parse(&text, false) {
                 Ok(document) => info::response::Frame::Info(document),
                 Err(reason) => info::response::Frame::Error(info_error(reason)),
             },

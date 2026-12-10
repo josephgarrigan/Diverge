@@ -44,8 +44,8 @@ use crate::shared::error::Error;
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Frame {
-    /// The compartment is gone: its role, its schema and every table
-    /// in it. A dependency template's took the template's tools and its
+    /// The compartment is gone: its database, with everything in it,
+    /// and its role. A dependency template's took the template's tools and its
     /// body with it. Tag `0`.
     Deleted,
     /// No compartment is the one named; nothing changed. Tag `1`.

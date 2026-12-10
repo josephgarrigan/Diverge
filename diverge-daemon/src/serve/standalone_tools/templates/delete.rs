@@ -51,6 +51,10 @@ async fn serve(frame: request::Frame, who: Who, daemon: &Daemon) -> Result<Frame
     database::remove(daemon, &mut tx, &database::template_of(Of::StandaloneTool, &record.id)).await?;
     tools_templates::delete(&mut tx, &record.id).await?;
     tx.commit().await?;
+    // The compartments' databases and roles go once their records
+    // have. A drop that fails stays to be dropped, and the next one,
+    // or the next start, finishes it: the delete is done either way.
+    let _ = database::drop_pending(&daemon.store, &daemon.database).await;
     daemon.live.changed(Kind::StandaloneToolsTemplates);
     daemon.live.changed(Kind::PostgresCompartments);
     Ok(Frame::Deleted)

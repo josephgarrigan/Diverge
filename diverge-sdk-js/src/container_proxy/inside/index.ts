@@ -20,7 +20,9 @@
 // either kind of container's, served under the permissions its program
 // declared — Postgres, the caller's database on the container's
 // loopback, whose methods are the address and the URL the program's
-// driver dials, one URL for each of the container's three databases.
+// driver dials, one URL for each of the container's three scopes — and,
+// an agent container's alone, a run of the program's own, asked for by
+// `POST /autonomous`, in `autonomous.ts`.
 //
 // Everything here runs where the package runs: the client dials with
 // the platform's `WebSocket` and `fetch`, and Postgres needs no socket

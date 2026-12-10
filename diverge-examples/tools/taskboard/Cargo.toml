@@ -1,6 +1,6 @@
 [package]
 name = "diverge-example-taskboard"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2024"
 authors = ["Diverge <admin@diverge.network>"]
 description = "An example Diverge tool container: a board of tasks shared by the agents that use it"

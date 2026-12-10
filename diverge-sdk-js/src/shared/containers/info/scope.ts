@@ -9,9 +9,11 @@ import { z } from "zod";
  * declared as a dependency and not where it is made into a standalone
  * tool; an agent's has none. The scope names the tool — the
  * same declaration under the same scope key is the same tool, joined
- * and not made again. It does not name the tool's databases, which
- * are the same three for every container, but for one thing: a
- * template-scoped tool runs for no one agent, and has no `instance` database.
+ * and not made again. It does not name what the tool's compartments
+ * are — those are of the same three scopes for every container, see
+ * `container_proxy.inside.Scope` — but for one thing: a
+ * template-scoped tool runs for no one agent, and so has no `instance`
+ * compartment.
  * Snake case on the wire: `"instance"`, `"template"`.
  */
 export const Scope = z.enum(["instance", "template"]);

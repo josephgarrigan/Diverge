@@ -215,7 +215,7 @@ image says `"mode":"lazy","scope":"instance"` and the `courier` image says `"mod
 | `eager`, `scope: "template"` | one for every agent that declares it, from any agent template; held as well while any declares it | nobody (`"template"`) |
 
 `scope` decides how far the **container** is shared, not the data. Every dependency tool reaches the
-same databases by name (`instance`, `template`, `image`; see `postgres` in `diverge-storage`):
+same three databases (`instance`, `template`, `image`, one loopback port each; see `postgres` in `diverge-storage`):
 `template` is shared by every tool of the same dependency template across all agents, and `image` by
 every tool of the same image. A `template` tool has no `instance` database.
 

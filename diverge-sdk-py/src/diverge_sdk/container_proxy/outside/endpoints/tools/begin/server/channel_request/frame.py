@@ -7,7 +7,7 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared.containers.daemon.request import daemon as daemon_request
-from diverge_sdk.shared.containers.postgres.request import postgres as postgres_request
+from diverge_sdk.shared.containers.postgres.request import connect as connect_request
 from diverge_sdk.wire.decode import DecodeError, split_tag
 from diverge_sdk.wire.encode import tagged
 
@@ -16,12 +16,13 @@ __all__ = ["Frame", "FRAME", "Postgres", "Daemon", "encode", "decode"]
 
 class Postgres(Strict):
     """The proxy's half of a database connection the container's driver
-    opened. Tag `0`. An id the proxy minted. What comes back is everything
+    opened. Tag `0`. An id the proxy minted, and the scope whose listener
+    the driver dialled. What comes back is everything
     the database says; the server opens the other half, or declines by
     finishing this one with nothing before it. See
     `shared.containers.postgres`."""
 
-    postgres: postgres_request.Postgres
+    postgres: connect_request.Connect
 
 
 class Daemon(Strict):
@@ -54,9 +55,10 @@ _DAEMON = 1
 
 
 def encode(frame: Frame) -> bytes:
-    """The tag, then the id's four bytes."""
+    """The tag, then the ask's own bytes: a connect's five, a daemon
+    connection's id four."""
     if isinstance(frame, Postgres):
-        return tagged(_POSTGRES, postgres_request.encode(frame.postgres))
+        return tagged(_POSTGRES, connect_request.encode_connect(frame.postgres))
     return tagged(_DAEMON, daemon_request.encode(frame.daemon))
 
 
@@ -64,7 +66,7 @@ def decode(data: bytes) -> Frame:
     """An ask out of its payload."""
     tag, rest = split_tag(data)
     if tag == _POSTGRES:
-        return Postgres(postgres=postgres_request.decode(rest))
+        return Postgres(postgres=connect_request.decode_connect(rest))
     if tag == _DAEMON:
         return Daemon(daemon=daemon_request.decode(rest))
     raise DecodeError("unexpected_tag", tag)

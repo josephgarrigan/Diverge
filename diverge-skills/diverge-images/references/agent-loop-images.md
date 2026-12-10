@@ -19,6 +19,33 @@ Conventions used below:
 - The authoritative schema of an image's arguments is its `DIVERGE.md` frontmatter:
   `diverge run images read --info --jq '.info? // empty | .schema' '{"image":{…}}'`.
 
+## Mode, and runs of the program's own
+
+An agent image's `DIVERGE.md` states its `mode`, as a tool's does, and no template says another. Read
+it with `diverge run images read --info --jq '.info? // empty | .mode' '{"image":{…}}'`.
+
+- `"lazy"`: the agent's container runs while something holds it (a message, an `agents connect`, a
+  file operation, a command or terminal, a run its own program asked for) and stops once the daemon's
+  idle time passes with nothing holding it.
+- `"eager"`: the container is kept running for as long as the agent exists: started when the agent is
+  made, started again whenever it ends, and started at every start of the daemon. The idle time never
+  stops it. Being up is not being active: the agent is active only while a run is in progress.
+
+A program that is to work with nothing handed to it, an eager agent's above all, asks the proxy for a
+run of its own:
+
+- **The ask.** `POST http://127.0.0.1:80/autonomous` from inside the container, no body. In the Rust
+  SDK it is `diverge_sdk::container_proxy::inside::Client::autonomous()`. The proxy answers `204`; a
+  tool container's proxy answers `404`.
+- **The run.** The proxy posts the program's `/run` with exactly `{"type":"autonomous"}`: at once if no
+  run is in progress, otherwise right after the current one ends. Several asks during one run make one
+  more run, not one each. A structured decision waiting at the same time goes first.
+- **What it is.** A loop on nothing the program was given: no message, so no user part to echo. The
+  program works from its own state, says what it does as any run does, and ends the stream when done.
+  The agent is `active` before the run's first chunk and `inactive` after its last, as for every run.
+- **What joins it.** Chat messages arriving during it are enqueued onto it, as onto a chat run. A
+  structured decision waits for it to end.
+
 ## The `dependencies` member (every agent-loop image)
 
 Every agent-loop image accepts an optional `dependencies` argument: the tool containers the agent
@@ -104,7 +131,7 @@ The script contract ([`HARNESS.md`](https://github.com/divergenetwork/Python-Age
 JSON) must be a list of assistant chunks, for example
 `[{"type":"assistant_text_content","text":"…"}]` or
 `[{"type":"assistant_tool_call","id":"call_…","name":"<tool>","arguments":"<json string>"}]`. A
-script may never emit `user_*`, `usage` or `tool_response` chunks.
+script may never emit `user_*` or `tool_response` chunks.
 
 Credentials: **none**.
 

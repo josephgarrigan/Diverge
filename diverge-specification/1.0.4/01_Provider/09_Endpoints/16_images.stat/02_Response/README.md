@@ -1,0 +1,69 @@
+---
+summary: 'The server sends exactly one response, whose payload begins with the byte 0 followed by the stat in the postcard wire format, is the byte 1 alone when the server keeps no Store, or begins with the byte 2 followed by an error as one JSON value, and the response finish follows it.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/images/stat/server/response/frame.rs
+  stat: diverge-sdk-rs/src/provider/endpoints/images/stat/server/response/stat.rs
+---
+
+The server sends exactly one response on the scope. The response
+finish follows the response, and no frame follows the finish.
+
+```text
+[0][stat, postcard …]    the image, examined
+[1]                      not examined: the server keeps no Store
+[2][error JSON …]        not examined
+```
+
+- **The sequence.** Exactly one response precedes the response
+  finish, and nothing follows the finish. A response finish that no
+  response precedes states that the request was not served, as
+  [Endpoints](../../) provides.
+- **The stat.** A payload whose first byte is `0` carries the stat
+  after that byte, running to the end of the payload. The stat is the
+  `Stat` defined below, encoded as the postcard reading of
+  [Notation](../../#notation) provides: the image as the
+  [images.list response](../../15_images.list/02_Response/) defines
+  it — `digest`, `bytes`, `created`,
+  `manifest_platforms`, `platforms`, `references` — followed by
+  `containerfile` as the byte `0`, or as the byte `1` followed by a
+  varint byte length and that many bytes of UTF-8.
+- **`digest`, `bytes`, `created`,
+  `manifest_platforms`, `platforms`, `references`.** The image as
+  the client's listing reports it. The six values equal those the
+  listing reports for the image at the time of the response.
+- **`containerfile`.** For an image that entered the client's Store
+  by an [images.build](../../17_images.build/) request, the byte
+  `1` followed by the Containerfile the image was built from, UTF-8:
+  the `containerfile` of that request, verbatim. For an image that
+  entered the client's Store by an
+  [images.push](../../18_images.push/) request, the byte `0` and
+  no Containerfile.
+- **Unsupported.** A payload that is the byte `1` and nothing else
+  states that the server holds out no
+  [`images.store`](../../../06_Capabilities/#imagesstore) capability and keeps
+  no Store, as [Capabilities](../../../06_Capabilities/) provides. It is
+  the only response of the scope, sent before anything is looked up;
+  bytes after it are not read.
+- **The error.** A payload whose first byte is `2` carries an error
+  after that byte, running to the end of the payload. The error is
+  exactly one JSON value, in the form defined on the
+  [volumes.list response](../../04_volumes.list/02_Response/) page.
+  This revision prescribes nothing about its content.
+- **Malformed.** A payload with no byte, a payload whose first byte
+  is none of `0`, `1` and `2`, a payload whose bytes after `0` do not
+  decode as the stat, and a payload whose bytes after `2` are not one
+  JSON value are malformed.
+
+The response frame is defined by `diverge-sdk-rs/src/provider/endpoints/images/stat/server/response/frame.rs`:
+
+```rust
+{{ frame }}
+```
+
+The stat is defined by `diverge-sdk-rs/src/provider/endpoints/images/stat/server/response/stat.rs`. Its `image`
+field is the `Image` defined on the
+[images.list response](../../15_images.list/02_Response/) page:
+
+```rust
+{{ stat }}
+```

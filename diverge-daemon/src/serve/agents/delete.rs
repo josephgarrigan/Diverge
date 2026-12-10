@@ -92,6 +92,13 @@ async fn serve(frame: request::Frame, who: Who, daemon: &Arc<Daemon>) -> Result<
     database::remove(daemon, &mut tx, &database::instance_of_agent(&agent)).await?;
     agents::delete(&mut tx, agent.id).await?;
     tx.commit().await?;
+    // The compartments' databases and roles go once their records
+    // have. A drop that fails stays to be dropped, and the next one,
+    // or the next start, finishes it: the delete is done either way.
+    let _ = database::drop_pending(&daemon.store, &daemon.database).await;
+    // Kept no more before it is stopped, or its supervisor would start
+    // it again.
+    containers::eager::unkeep_agent(daemon, agent.id).await;
     containers::stop_agent(daemon, agent.id).await;
     let left = attached
         .iter()

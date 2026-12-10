@@ -13,11 +13,11 @@ use serde::{Deserialize, Serialize};
 ///
 /// The scope names the tool: the same declaration under the same
 /// scope key is the same tool, joined and not made again. It does not
-/// name what the tool's databases are — those are the same three for
-/// every container, see
-/// [`Database`](crate::container_proxy::inside::Database) — but for
+/// name what the tool's compartments are — those are of the same
+/// three scopes for every container, see
+/// [`Scope`](crate::container_proxy::inside::Scope) — but for
 /// one thing: a template-scoped tool runs for no one agent, and so has no
-/// `instance` database. Snake case on the wire: `"instance"`,
+/// `instance` compartment. Snake case on the wire: `"instance"`,
 /// `"template"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]

@@ -11,6 +11,11 @@ use crate::daemon::Daemon;
 
 /// Run the agent's idle clock until the run ends. The rules:
 ///
+/// 0. **An eager agent has no clock.** An agent kept — see
+///    [`keep_agent`](super::eager::keep_agent) — is never stopped for
+///    being idle: the clock ends at once where the agent is kept when
+///    it starts, and ends instead of stopping the run where it has
+///    come to be kept by the time the run would be stopped.
 /// 1. **What holds the run.** While any of these is so, the clock does
 ///    not run:
 ///    - the agent is active — a loop runs in it, or an MCP exchange
@@ -51,6 +56,10 @@ use crate::daemon::Daemon;
 ///
 /// The pump hears the end and does the rest.
 pub async fn idle(daemon: Arc<Daemon>, run: Arc<AgentRun>) {
+    // Rule 0.
+    if daemon.live.is_kept_agent(run.id).await {
+        return;
+    }
     let mut active = run.loop_active.subscribe();
     let mut inflight = run.inflight.subscribe();
     let mut pending = run.pending.subscribe();
@@ -100,6 +109,10 @@ pub async fn idle(daemon: Arc<Daemon>, run: Arc<AgentRun>) {
         let deadline = last + daemon.idle;
         tokio::select! {
             () = tokio::time::sleep_until(tokio::time::Instant::from_std(deadline)) => {
+                // Rule 0.
+                if daemon.live.is_kept_agent(run.id).await {
+                    return;
+                }
                 // Rule 3.
                 let mut gate = run.gate.lock().await;
                 if !*active.borrow() && *inflight.borrow() == 0 && *pending.borrow() == 0 && *files.borrow() == 0 && *scopes.borrow() == 0 && *setup.borrow() == 0 && *touched.borrow() == last {

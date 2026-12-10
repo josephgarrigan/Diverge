@@ -143,7 +143,7 @@ two.
 | `ids`, of `daemons` | the id of the caller's record of another daemon |
 | `names`, of `roles` | a string: the name of a role |
 | `volumes` | an object of exactly two members: `provider`, an identity, and `name`, a string |
-| `compartments` | a compartment of the caller's database, as the reference crate defines one |
+| `compartments` | a compartment of the caller's Postgres server, as the reference crate defines one |
 | `identities` | an identity: an object of exactly two members, `issuer`, a string, and `subject`, a string |
 
 - **A list is the arguments', never the image's.** A record is one

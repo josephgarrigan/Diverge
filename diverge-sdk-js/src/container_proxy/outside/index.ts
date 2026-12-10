@@ -34,7 +34,7 @@
 //
 // And what stays: the program inside the container still has the
 // proxy's own listeners on the loopback — its HTTP surface, and the
-// Postgres port its driver dials — which are the program's surfaces
+// Postgres ports its driver dials, one per scope — which are the program's surfaces
 // and not wires of this module (see `inside`); what arrives on them
 // becomes a channel request on `begin`.
 

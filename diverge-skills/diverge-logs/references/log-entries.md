@@ -22,7 +22,7 @@ Only the daemon writes these. A log reads `deployed`, zero or more `active … i
 |---|---|---|
 | `deployed` | The container is up on a provider. Before anything the run does. | `identity`: the provider, `{"issuer":…,"subject":…}`; `cause`: what deployed it (below) |
 | `active` | The run began working. Agent: a loop runs in it, or an MCP exchange its own container asked for is in flight. An exchange run as it through `agents connect` is neither. Tool: an ask came in while none was in flight. Kept only on a change. | none |
-| `inactive` | The run ceased working. Never kept after `undeployed`. The idle clock (`idle_seconds`) runs from here, unless something else still holds the container. | none |
+| `inactive` | The run ceased working. Never kept after `undeployed`. The idle clock (`idle_seconds`) runs from here, unless something else still holds the container. An eager agent has no idle clock: its container stays up. | none |
 | `undeployed` | The container is down, however it went down. | `identity` (the provider), `interrupted` (true if it was working; an `inactive` then precedes this), `reason` (only when unexpected) |
 
 `deployed.cause`, always present: the one thing that found the container down and started it. What
@@ -36,7 +36,8 @@ uses the container afterwards is not recorded.
 | `agent_deployed` | standalone or connected tool | An agent the tool is attached to was deployed: every tool an agent is served is deployed with it. A dependency tool the agent's program declared says `registration`. |
 | `agent_active` | tool | The tool had gone down while an agent it is served to stayed up, and was brought back for that agent: before a message was delivered to it, or by an exchange of its own container that found the tool down. |
 | `attachment` | eager tool | An agent came to be attached to it. |
-| `restart` | eager tool | Still held, it was started again: after its container ended, or at the daemon's start. |
+| `restart` | eager agent, eager tool | An eager agent, or an eager tool still held, was started again: after its container ended, or at the daemon's start. |
+| `create` | eager agent | The agent was created, and its container started with it. |
 | `dependency_tool` | agent | A dependency tool that mounts the agent's files was deployed while the agent's container was down. |
 | `download`, `upload`, `transfer`, `filetree`, `exec`, `terminal` | agent, tool | That request into the container. A transfer's destination says `transfer`. |
 | `frontend`, `api` | tool | That request into the tool's program. |
@@ -97,7 +98,6 @@ connection):
 | `assistant_tool_call` | The model calling a tool. | `id`, `name` (as the agent sees it, prefixed), `arguments` |
 | `assistant_refusal` | The model declining. | `text` |
 | `tool_response` | A tool call's result. | `id` (the call's `id`), `content`, `structuredContent`, `isError` |
-| `usage` | Token usage so far. | `prompt_tokens`, `completion_tokens`, `total_tokens` |
 | `notification` | Something about the run itself. | `message`, `is_fatal` |
 | `error` | The run that would not start, or the message the agent refused, in the words the daemon received. | `error`: an arbitrary JSON value |
 | `command` | A request the agent's own container put to the daemon. Makes the agent neither active nor inactive. | `path`, `request`, `allowed` |
@@ -157,6 +157,6 @@ The daemon's own record of every exchange it routed into the tool; never the too
 
 `user_text_content`, `user_image_content`, `user_audio_content`, `user_resource`, `user_resource_link`,
 `assistant_reasoning`, `assistant_text_content`, `assistant_image_content`, `assistant_audio_content`,
-`assistant_tool_call`, `assistant_refusal`, `tool_response`, `usage`, `notification`, `error`, `deployed`,
+`assistant_tool_call`, `assistant_refusal`, `tool_response`, `notification`, `error`, `deployed`,
 `active`, `inactive`, `undeployed`, `call`, `call_result`, `call_error`, `call_interrupted`, `read`,
 `read_result`, `read_error`, `read_interrupted`, `command`.

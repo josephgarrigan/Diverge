@@ -37,8 +37,8 @@ provider's server, which is the client here.
 # And what stays
 
 The program inside the container still has the proxy's own listeners
-on the loopback (its HTTP surface, and the Postgres port its driver
-dials) which are the program's surfaces and not wires of this module;
+on the loopback (its HTTP surface, and the Postgres ports its driver
+dials, one per scope) which are the program's surfaces and not wires of this module;
 what arrives on them becomes a channel request on `begin`.
 
 # And a way to speak it

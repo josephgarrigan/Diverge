@@ -41,10 +41,14 @@ const doors = {
 
 /**
  * An agent's image's document: `"type":"agent"`. What every document
- * has, and how the program chats and makes structured decisions, at
- * least one of the two an object. It has no `mode` and no `scope`,
- * and neither door: an agent's program serves no frontend and no API,
- * and a document that states `frontend` or `api` is no agent's.
+ * has, how the program chats and makes structured decisions, at least
+ * one of the two an object, and how a container of it is kept running:
+ * its `mode`, required. It has no `scope`, and neither door: an
+ * agent's program serves no frontend and no API, and a document that
+ * states `scope`, `frontend` or `api` is no agent's.
+ *
+ * `mode`: `lazy`, run while something holds it, or `eager`, kept
+ * running for as long as the agent is. See `Mode`.
  */
 export const Agent = z
   .strictObject({
@@ -52,6 +56,7 @@ export const Agent = z
     ...common,
     chat: skipFalse(falseOr(Chat)),
     structured_decisions: skipFalse(falseOr(StructuredDecisions)),
+    mode: Mode,
     body,
   })
   .refine((agent) => typeof agent.chat === "object" || typeof agent.structured_decisions === "object");
@@ -78,8 +83,15 @@ export type Tool = z.infer<typeof Tool>;
 
 /**
  * `/.diverge/DIVERGE.md`, parsed: an agent's image's document or a
- * tool's, told apart by `type`. An image is one of the two and never
- * both.
+ * tool's, told apart by `type`. Both have `name`, `description`,
+ * `schema`, `memory`, `disk` and `mode`. An agent's has `chat` and
+ * `structured_decisions` besides, at least one of them an object. A
+ * tool's has `scope` besides, and `frontend` where its program serves
+ * one, and `api` where its program serves one; an agent's has none of
+ * the three. An image is one of the two and never both.
+ *
+ * `document.mode` is how an agent or a tool made from the image is
+ * kept running, whichever type it is: the Rust's `Document::mode`.
  */
 export const Document = z.union([Agent, Tool]);
 export type Document = z.infer<typeof Document>;
@@ -88,9 +100,9 @@ export type Document = z.infer<typeof Document>;
  * A document's frontmatter members less its `type`, in the Rust's
  * order and as serde writes them: the name, the description, the
  * schema, the memory, the disk; in an agent's `chat` and
- * `structured_decisions`, each left out when `false`; in a tool's
- * `mode` and `scope`, then `frontend` and `api`, each left out unless
- * `true`. The body is not among them.
+ * `structured_decisions`, each left out when `false`, then `mode`; in
+ * a tool's `mode` and `scope`, then `frontend` and `api`, each left out
+ * unless `true`. The body is not among them.
  */
 export function members(document: Document): Record<string, unknown> {
   const { name, description, schema, memory, disk } = document;
@@ -103,6 +115,7 @@ export function members(document: Document): Record<string, unknown> {
       disk,
       ...(document.chat === undefined || document.chat === false ? {} : { chat: document.chat }),
       ...(document.structured_decisions === undefined || document.structured_decisions === false ? {} : { structured_decisions: document.structured_decisions }),
+      mode: document.mode,
     };
   }
   return {
@@ -118,7 +131,11 @@ export function members(document: Document): Record<string, unknown> {
   };
 }
 
-/** An agent's frontmatter as written, less its `type`: these members and no other. */
+/**
+ * An agent's frontmatter as written, less its `type`: these members
+ * and no other. `mode` is required: absent is refused as any missing
+ * member is, by this schema's own error.
+ */
 const AgentFrontmatter = z.strictObject({
   name: z.string(),
   description: Description,
@@ -127,7 +144,15 @@ const AgentFrontmatter = z.strictObject({
   disk: z.number().int().nonnegative(),
   chat: skipFalse(falseOr(Chat)),
   structured_decisions: skipFalse(falseOr(StructuredDecisions)),
+  mode: Mode,
 });
+
+/**
+ * An agent's frontmatter as a backwards-compatible parse reads it:
+ * `AgentFrontmatter` but that `mode` may be absent, which `parse`
+ * reads as `lazy`.
+ */
+const CompatibleAgentFrontmatter = AgentFrontmatter.extend({ mode: Mode.optional() });
 
 /** A tool's frontmatter as written, less its `type`: these members and no other. */
 const ToolFrontmatter = z.strictObject({
@@ -159,7 +184,17 @@ function held(name: string, schema: unknown): void {
 
 /**
  * Read a `/.diverge/DIVERGE.md` from its text, as the Rust's
- * `Document::parse` does. The rules, in the order they are checked:
+ * `Document::parse` does.
+ *
+ * `backwardsCompatible` reads a document by the rules as they were
+ * when it may have been written, rather than as they are: it is for a
+ * party that holds documents written before a rule was made stricter —
+ * a registry, serving the images it already holds — and is `false` for
+ * every party that takes a document in now. Every rule a release makes
+ * stricter is relaxed by it, and only by it, as rule 5 states of an
+ * agent's `mode`.
+ *
+ * The rules, in the order they are checked:
  *
  * 1. The text begins with a line that is exactly `---`; a line ends at
  *    `\n`, so a fence followed by a space or a carriage return is not
@@ -170,12 +205,18 @@ function held(name: string, schema: unknown): void {
  * 4. The object's `type` is the string `agent` or the string `tool`.
  *    Otherwise `type`.
  * 5. The object's other members are exactly its type's: both have
- *    `name`, `description` (a `Description`), `schema`, `memory` and
- *    `disk`, all required; an agent's perhaps `chat` and
- *    `structured_decisions`, each `false` or an object; a tool's `mode`
- *    and `scope`, required, and perhaps `frontend` and `api`, each a
- *    boolean. A member missing, one that is none of its type's, or one
- *    of the wrong type is `json`.
+ *    `name`, `description` (a `Description`), `schema`, `memory`,
+ *    `disk` and `mode` (the string `lazy` or the string `eager`), all
+ *    six required — but that, read `backwardsCompatible`, an agent's
+ *    `mode` absent is `lazy`, as every agent was before an agent's
+ *    document stated one; an agent's perhaps `chat` and
+ *    `structured_decisions`, each `false` or an object; a tool's
+ *    `scope`, required, and perhaps `frontend` and `api`, each a
+ *    boolean. A member missing — an agent's `mode` among them, unless
+ *    the parse is backwards compatible — one that is none of its
+ *    type's (`chat` or `structured_decisions` in a tool's, `scope`,
+ *    `frontend` or `api` in an agent's), or one of the wrong type is
+ *    `json`.
  * 6. `name` is an image's name, as `named` states one. Otherwise
  *    `name`.
  * 7. `schema` is an object. Otherwise `not_object`.
@@ -189,7 +230,7 @@ function held(name: string, schema: unknown): void {
  * The text's size is not among the rules: whoever reads the file holds
  * it to `MAX_BYTES` first.
  */
-export function parse(text: string): Document {
+export function parse(text: string, backwardsCompatible: boolean): Document {
   // Rule 1.
   let newline = text.indexOf("\n");
   let end = newline === -1 ? text.length : newline + 1;
@@ -205,14 +246,14 @@ export function parse(text: string): Document {
     newline = text.indexOf("\n", end);
     const next = newline === -1 ? text.length : newline + 1;
     if (isFence(text.slice(end, next))) {
-      return of(text.slice(start, end), text.slice(next));
+      return of(text.slice(start, end), text.slice(next), backwardsCompatible);
     }
     end = next;
   }
 }
 
 /** Rules 3 to 8 of `parse`, over the frontmatter's text, with the body it closes over. */
-function of(frontmatter: string, body: string): Document {
+function of(frontmatter: string, body: string, backwardsCompatible: boolean): Document {
   // Rule 3.
   let value: unknown;
   try {
@@ -227,11 +268,11 @@ function of(frontmatter: string, body: string): Document {
   const { type, ...rest } = value as Record<string, unknown>;
   if (type === "agent") {
     // Rules 5 to 8.
-    const parsed = AgentFrontmatter.safeParse(rest);
+    const parsed = (backwardsCompatible ? CompatibleAgentFrontmatter : AgentFrontmatter).safeParse(rest);
     if (!parsed.success) {
       throw new ParseError("json", parsed.error);
     }
-    const agent = parsed.data;
+    const agent = { ...parsed.data, mode: parsed.data.mode ?? "lazy" };
     held(agent.name, agent.schema);
     if (typeof agent.chat !== "object" && typeof agent.structured_decisions !== "object") {
       throw new ParseError("neither");
@@ -255,7 +296,8 @@ function of(frontmatter: string, body: string): Document {
 /**
  * Write the document back as its text, as the Rust's
  * `Document::render` does: `---`, the frontmatter — `type` first, then
- * the members `members` gives, in that order — pretty-printed as
+ * the members `members` gives, in that order, an agent's `mode` among
+ * them — pretty-printed as
  * `serde_json` prints it, `---`, and the body, each fence on a line of
  * its own. `parse` of what it writes is this document again, member
  * for member: a pretty-printed object has no line that is exactly

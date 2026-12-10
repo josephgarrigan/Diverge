@@ -1,5 +1,5 @@
 ---
-summary: 'POST /run starts exactly one loop: its body is one JSON object whose type is chat, with one or more messages, or structured_decisions, with exactly one decision; the program answers 2xx as text/event-stream, the data of every event exactly one chunk and the end of the stream the end of the loop, or refuses with a status that is not 2xx.'
+summary: 'POST /run starts exactly one loop: its body is one JSON object whose type is chat, with one or more messages, structured_decisions, with exactly one decision, or autonomous, with no other member, a run the program asked for itself; the program answers 2xx as text/event-stream, the data of every event exactly one chunk and the end of the stream the end of the loop, or refuses with a status that is not 2xx.'
 files:
   run: diverge-sdk-rs/src/container_proxy/inside/agent/run/mod.rs
   request: diverge-sdk-rs/src/container_proxy/inside/agent/run/request/request.rs
@@ -9,7 +9,8 @@ files:
 
 `POST /run` starts exactly one [loop](../#the-loop). The proxy sends
 it when the program has accepted its registration, no loop runs, and
-the proxy holds something for the agent. The program answers with the
+the proxy holds something for the agent or the program has asked for
+a run of its own. The program answers with the
 loop itself, as a stream, or refuses. This section states the
 request, the answer, and what each status means.
 
@@ -17,8 +18,8 @@ request, the answer, and what each status means.
 
 The proxy sends `POST /run` with the header
 `Content-Type: application/json`. The body is exactly one JSON object
-whose member `type` is exactly `chat` or exactly
-`structured_decisions`.
+whose member `type` is exactly `chat`, exactly `structured_decisions`
+or exactly `autonomous`.
 
 ### Chat
 
@@ -49,6 +50,27 @@ whose member `type` is exactly `chat` or exactly
   message. [Structured Decisions](../04_Structured%20Decisions/)
   states its members and its answer.
 
+### A run of the program's own
+
+```text
+{"type":"autonomous"}
+```
+
+- **Nothing given.** The body is exactly `{"type":"autonomous"}`. It
+  carries no message and no decision, and has no member besides
+  `type`.
+- **Asked for by the program.** The proxy sends this body only
+  because the program asked for a run of its own, as
+  [Autonomous](../06_Autonomous/) states. A program that has not asked
+  is sent none.
+- **The program's own work.** The loop works from what the program
+  itself holds. The program reports what the loop does as chunks, as
+  in any other loop, and ends the stream when the loop has nothing
+  further to do.
+- **Messages join it.** Chat messages that reach the proxy while the
+  loop runs are handed to it by [`POST /enqueue`](../02_Enqueue/), as
+  they are to a loop that chat messages started.
+
 ## The answer
 
 The program answers a `POST /run` it accepts with a status in the
@@ -65,7 +87,8 @@ events, of the media type `text/event-stream`.
   the request carried: for chat, the parts of each message, in order,
   each under its message's `key`; for a structured decision, the
   decision, as one chunk. The program sends them before any other
-  chunk.
+  chunk. A run of the program's own carried nothing, and no chunk
+  reports it.
 - **The end of the stream is the end of the loop.** The program ends
   the stream when the loop has ended, and not before. The proxy
   reports the loop as ended when the stream ends, however it ends.
@@ -79,7 +102,7 @@ events, of the media type `text/event-stream`.
 ## The status
 
 - **`2xx`.** A loop has begun. Everything the request carried is
-  delivered.
+  delivered. A run of the program's own carried nothing to deliver.
 - **Any other status.** No loop ran. The answer is a refusal, as
   [A refusal](../../04_Program/#a-refusal) states, and everything the
   request carried is answered with the error, in the program's

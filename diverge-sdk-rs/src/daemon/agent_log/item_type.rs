@@ -27,7 +27,6 @@ use super::Item;
 /// | `assistant_tool_call` | [`AssistantToolCallChunk`] |
 /// | `assistant_refusal` | [`AssistantRefusalChunk`] |
 /// | `tool_response` | [`ToolResponseChunk`] |
-/// | `usage` | [`UsageChunk`] |
 /// | `notification` | [`NotificationChunk`] |
 /// | `error` | [`Error`] |
 /// | `command` | [`Command`] |
@@ -55,7 +54,6 @@ use super::Item;
 /// [`AssistantToolCallChunk`]: crate::provider::endpoints::containers::agents::run::server::response::AssistantToolCallChunk
 /// [`AssistantRefusalChunk`]: crate::provider::endpoints::containers::agents::run::server::response::AssistantRefusalChunk
 /// [`ToolResponseChunk`]: crate::provider::endpoints::containers::agents::run::server::response::ToolResponseChunk
-/// [`UsageChunk`]: crate::provider::endpoints::containers::agents::run::server::response::UsageChunk
 /// [`NotificationChunk`]: crate::provider::endpoints::containers::agents::run::server::response::NotificationChunk
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
@@ -100,9 +98,6 @@ pub enum ItemType {
     /// A tool's answer to a call.
     #[serde(rename = "tool_response")]
     ToolResponse,
-    /// Tokens consumed and produced.
-    #[serde(rename = "usage")]
-    Usage,
     /// A notification the run raised.
     #[serde(rename = "notification")]
     Notification,
@@ -160,7 +155,6 @@ impl ItemType {
             AgenticLoopChunk::UserResourceLink(_) => ItemType::UserResourceLink,
             AgenticLoopChunk::UserStructuredDecisions(_) => ItemType::UserStructuredDecisions,
             AgenticLoopChunk::StructuredDecisionsResponse(_) => ItemType::StructuredDecisionsResponse,
-            AgenticLoopChunk::Usage(_) => ItemType::Usage,
             AgenticLoopChunk::Notification(_) => ItemType::Notification,
         }
     }
@@ -182,7 +176,6 @@ impl ItemType {
             ItemType::AssistantToolCall => "assistant_tool_call",
             ItemType::AssistantRefusal => "assistant_refusal",
             ItemType::ToolResponse => "tool_response",
-            ItemType::Usage => "usage",
             ItemType::Notification => "notification",
             ItemType::Error => "error",
             ItemType::Command => "command",

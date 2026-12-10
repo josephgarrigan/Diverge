@@ -3,7 +3,7 @@
 //! The daemon keeps, for every agent it runs, every chunk the agent's
 //! run streamed — the user parts of each message that landed, each with
 //! who sent the message, everything the agent said, its tool calls and
-//! their answers, its usage and notifications — every error the run
+//! their answers, its notifications — every error the run
 //! answered with, when the agent's container came up on a provider,
 //! and which, when it began and ceased working, and when the container
 //! went down and why — each under an index that counts up

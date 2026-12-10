@@ -53,4 +53,6 @@ pub enum Cmd {
     /// enqueues: the order the driver queues the batches in, whatever
     /// order they reach it in.
     Enqueue(u64, Batch),
+    /// The program asked for a run of its own: `POST /autonomous`.
+    Autonomous,
 }

@@ -1,4 +1,5 @@
-//! Eager tools: the tools an attachment keeps.
+//! Eager tools: the tools an attachment keeps; and eager agents, the
+//! agents kept for as long as they are.
 //!
 //! An eager tool is a tool whose image's `mode` is `eager`: a
 //! dependency tool — one row under its scope key, the agent or the
@@ -38,9 +39,17 @@
 //! template's, a dependency template's, a tool's — do to the tools
 //! whose rows went with them and those they were attached to.
 //!
+//! An eager agent is an agent whose template's image's `mode` is
+//! `eager`: KEPT from its creation, or the daemon's start, to its
+//! delete — its container started, started again whenever its run
+//! ends, and never stopped by its idle clock. [`keep_agent`] keeps one,
+//! [`supervise_agent`] runs it, and [`unkeep_agent`] lets it go; the
+//! boot and the daemon's stop take the agents as they take the tools.
+//!
 //! Its own files are flattened into it, so everything is named
 //! through this module and not through the file it lives in.
 
+mod agent;
 mod boot;
 mod deleted;
 mod held;
@@ -53,6 +62,7 @@ mod stop_all;
 mod supervise;
 mod up;
 
+pub use agent::*;
 pub use boot::*;
 pub use deleted::*;
 pub use held::*;

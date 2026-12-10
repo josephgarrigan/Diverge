@@ -8,6 +8,7 @@ from typing import Annotated
 from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Model
+from diverge_sdk.daemon.endpoints.postgres.compartments.compartment import Kind
 from diverge_sdk.daemon.key.owner import Owner
 from diverge_sdk.shared.containers.request.image import Image
 from diverge_sdk.shared.containers.request.which import Index, OwnerVariant
@@ -38,6 +39,12 @@ class RequestIndex(Model):
     references under which its bytes may be fetched, absent when there
     are none; the `image` of the request that made the container,
     verbatim, as the provider carried it."""
+    kind: Kind
+    """What kind of container it is: `agent`, `standalone_tool` or
+    `dependency_tool`, which the proxy knows from the begin it was given
+    and which record of the template the container is. With the members
+    before it, it is everything the container's compartments are named
+    from, see `container_proxy.inside.role_name`."""
 
     @property
     def which(self) -> Index:
@@ -58,6 +65,7 @@ class RequestOwner(Model):
     `{"agent":{"template":...,"index":...}}` that its own two members
     make."""
     image: Image
+    kind: Kind
 
     @property
     def which(self) -> OwnerVariant:
@@ -81,13 +89,13 @@ carries to the proxy on its begin, and the proxy hands it on here.
 
 `Which` is flat beside `template`, so the request is the members
 extended per variant, in the Rust's member order (`arguments`,
-`template`, `index` or `owner`, `image`)."""
+`template`, `index` or `owner`, `image`, `kind`)."""
 
 REQUEST: TypeAdapter[Request] = TypeAdapter(Request)
 
 
-def of(arguments: JsonValue, template: str, which: Index | OwnerVariant, image: Image) -> Request:
+def of(arguments: JsonValue, template: str, which: Index | OwnerVariant, image: Image, kind: Kind) -> Request:
     """The request of these members, `which` laid flat."""
     if isinstance(which, Index):
-        return RequestIndex(arguments=arguments, template=template, index=which.index, image=image)
-    return RequestOwner(arguments=arguments, template=template, owner=which.owner, image=image)
+        return RequestIndex(arguments=arguments, template=template, index=which.index, image=image, kind=kind)
+    return RequestOwner(arguments=arguments, template=template, owner=which.owner, image=image, kind=kind)

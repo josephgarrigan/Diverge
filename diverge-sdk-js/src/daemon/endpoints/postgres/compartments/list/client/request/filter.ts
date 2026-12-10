@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { UtcDateTime } from "../../../../../../time.js";
-import { Compartment, Database, Kind } from "../../../compartment.js";
+import { Compartment, Kind, Scope } from "../../../compartment.js";
 import { skipEmpty } from "../../../../../../../wire/encode.js";
 
 /**
@@ -18,7 +18,7 @@ export const Filter = z.object({
   /** Exactly these, each as the daemon answers it: an agent by its template and index, never by name. */
   compartments: skipEmpty(z.array(Compartment)),
   /** Any one of these of a container's three: `"instance"`, `"template"`, `"image"`. */
-  databases: skipEmpty(z.array(Database)),
+  scopes: skipEmpty(z.array(Scope)),
   /** Of any one of these kinds of container. */
   kinds: skipEmpty(z.array(Kind)),
   /** Of any one of these templates, by id: a `template` compartment's own, an agent's or a tool's `instance`'s, a dependency tool's `instance`'s dependency template. */

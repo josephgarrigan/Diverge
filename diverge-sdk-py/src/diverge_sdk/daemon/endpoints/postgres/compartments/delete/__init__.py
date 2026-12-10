@@ -1,5 +1,5 @@
 """Deleting a compartment. One request, one answer. A client names a
-compartment; the daemon answers that it is gone, with every table in
+compartment; the daemon answers that it is gone, with everything in
 it, that there is none, that it is not one a delete removes now, that
 a container holds it, forbidden, or that it failed, and the scope
 finishes. Which compartments a delete removes, and when, is stated in

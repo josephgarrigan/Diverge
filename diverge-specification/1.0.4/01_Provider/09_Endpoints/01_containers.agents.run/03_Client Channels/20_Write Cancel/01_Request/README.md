@@ -1,0 +1,23 @@
+---
+summary: 'The payload of the channel request: the tag byte 23 and the number of the channel it stops.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/client/channel_request/frame.rs
+---
+
+The payload of the channel request is exactly five bytes:
+
+```text
+[23][channel: u32, big-endian]
+```
+
+- **`channel`.** The number of the channel the cancel stops, as the
+  client chose it when it opened that channel.
+- **Malformed.** A channel request whose payload is not five bytes is
+  answered by a channel response finish that no channel response
+  precedes, and the server does nothing else for it.
+
+The channel request is defined by `diverge-sdk-rs/src/provider/endpoints/containers/agents/run/client/channel_request/frame.rs`:
+
+```rust
+{{ frame }}
+```
