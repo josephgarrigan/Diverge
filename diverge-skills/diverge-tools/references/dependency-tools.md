@@ -68,8 +68,8 @@ volume's FUSE serve ends the tool's run (`mount_lost`).
 | `eager` + `instance` | agent | `{"agent":{…}}` | when that agent declares it; held while it does |
 | `eager` + `template` | dependency template | `"template"` | when the first agent declares it; held while any does |
 
-What a dependency tool keeps in Postgres does not follow its scope. Its program names a database, as
-every container does (see `postgres` in `diverge-storage`):
+What a dependency tool keeps in Postgres does not follow its scope. Its program dials the port of a
+database, as every container does (see `postgres` in `diverge-storage`):
 
 | database | shared by | removed |
 |---|---|---|

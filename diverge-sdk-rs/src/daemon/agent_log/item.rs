@@ -42,7 +42,7 @@ pub enum Item {
     /// message. Its members, and `sender`, are the item's.
     User(User),
     /// One other chunk, as the run streamed it — what the agent said,
-    /// a tool call or its answer, usage, a notification. Its members
+    /// a tool call or its answer, a notification. Its members
     /// are the item's.
     Chunk(AgenticLoopChunk),
     /// One error a run answered with: the run that would not start,

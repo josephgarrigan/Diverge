@@ -17,7 +17,7 @@ from diverge_sdk.shared.containers.oci.blob.request import request as oci_blob_r
 from diverge_sdk.shared.containers.oci.has.request import request as oci_has_request
 from diverge_sdk.shared.containers.oci.manifest.request import request as oci_manifest_request
 from diverge_sdk.shared.containers.oci.prove.request import request as oci_prove_request
-from diverge_sdk.shared.containers.postgres.request import postgres as postgres_request
+from diverge_sdk.shared.containers.postgres.request import connect as connect_request
 from diverge_sdk.shared.containers.registration.request import request as registration_request
 from diverge_sdk.shared.containers.write_bytes.request import request as write_bytes_request
 from diverge_sdk.wire.decode import DecodeError, split_tag
@@ -89,12 +89,13 @@ class Write(Strict):
 
 class Postgres(Strict):
     """The provider's half of a database connection the container
-    opened. Tag `4`.
+    opened. Tag `4`. The id the provider minted, and the scope the
+    container's driver dialled: the caller takes the scope from here.
 
     What comes back is everything the database says; the caller opens
     the other half, or declines. See `shared.containers.postgres`."""
 
-    postgres: postgres_request.Postgres
+    postgres: connect_request.Connect
 
 
 class Daemon(Strict):
@@ -282,7 +283,8 @@ _OCI_PROVE = 16
 def encode(frame: Frame) -> bytes:
     """One byte of tag, then the ask's own bytes: JSON for the OCI asks
     and the registration, four big-endian bytes for a write's or a
-    connection's id, the FUSE vocabulary's own bytes for the FUSE asks.
+    daemon connection's id, the same four then the scope's one byte
+    for a database connection, the FUSE vocabulary's own bytes for the FUSE asks.
     A FUSE id or path too long for its prefix raises the FUSE
     vocabulary's error."""
     if isinstance(frame, OciManifest):
@@ -294,7 +296,7 @@ def encode(frame: Frame) -> bytes:
     if isinstance(frame, Write):
         return tagged(_WRITE, write_bytes_request.encode(frame.write))
     if isinstance(frame, Postgres):
-        return tagged(_POSTGRES, postgres_request.encode(frame.postgres))
+        return tagged(_POSTGRES, connect_request.encode_connect(frame.postgres))
     if isinstance(frame, Daemon):
         return tagged(_DAEMON, daemon_request.encode(frame.daemon))
     if isinstance(frame, FuseRead):
@@ -342,7 +344,7 @@ def _decode(tag: int, rest: bytes) -> Frame:
     if tag == _WRITE:
         return Write(write=write_bytes_request.decode(rest))
     if tag == _POSTGRES:
-        return Postgres(postgres=postgres_request.decode(rest))
+        return Postgres(postgres=connect_request.decode_connect(rest))
     if tag == _DAEMON:
         return Daemon(daemon=daemon_request.decode(rest))
     if tag == _FUSE_READ:

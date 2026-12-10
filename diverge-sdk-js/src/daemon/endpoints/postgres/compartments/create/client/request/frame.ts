@@ -7,7 +7,7 @@ import { Compartment } from "../../../compartment.js";
 
 /**
  * Ask the daemon to make a compartment before any connection has:
- * its record, its role and its schema, exactly as the first
+ * its record, its role and its database, exactly as the first
  * connection that names it would. The rules, in order:
  *
  * 1. `forbidden` with no `create` grant at all.

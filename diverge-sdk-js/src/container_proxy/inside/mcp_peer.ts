@@ -13,7 +13,7 @@ import { Error } from "./error.js";
 export const MCP_PROTOCOL_VERSION = "2025-11-25";
 
 /** How this end names itself in `initialize`: the package, not the transport. */
-const CLIENT_INFO = { name: "diverge", version: "1.0.2" } as const;
+const CLIENT_INFO = { name: "diverge", version: "1.0.3" } as const;
 
 /** What `initialize` answered: the server's revision, capabilities and name. */
 export type Initialized = z.infer<typeof InitializeResultSchema>;

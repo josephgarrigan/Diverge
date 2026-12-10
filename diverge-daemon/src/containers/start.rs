@@ -491,7 +491,7 @@ async fn start_tool(daemon: &Arc<Daemon>, tool: &Tool, cause: Cause) -> Result<A
             index: tool.index,
             name: tool.name.clone(),
         };
-        let eager = document.mode() == Some(Mode::Eager);
+        let eager = document.mode() == Mode::Eager;
         (identity, Some(id), ToolHandle::Run(handle), mounts, attestation, eager, stream, permissions, scopes, effective.volumes())
     };
     let run = Arc::new(ToolRun {

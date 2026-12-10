@@ -14,11 +14,11 @@ use crate::shared::description::Description;
 /// style and so reads as a frontmatter anywhere one is expected. Its
 /// member `type` says which of the two it is, and what else it may
 /// hold follows from that. Both have `name`, `description`,
-/// `schema`, `memory` and `disk`. An agent's has
+/// `schema`, `memory`, `disk` and `mode`. An agent's has
 /// `chat` and `structured_decisions` besides, at least one of them an
-/// object. A tool's has `mode` and `scope` besides, and
+/// object. A tool's has `scope` besides, and
 /// `frontend` where its program serves one, and `api` where its
-/// program serves one; an agent's has neither. No frontmatter has a
+/// program serves one; an agent's has none of the three. No frontmatter has a
 /// member that is none of its type's. The body is the image's prose — what it runs,
 /// kept as the author left it — and is the long account of the image,
 /// as `description` is the short one.
@@ -64,6 +64,10 @@ struct AgentFrontmatter {
     chat: FalseOr<Chat>,
     #[serde(default, skip_serializing_if = "FalseOr::is_false")]
     structured_decisions: FalseOr<StructuredDecisions>,
+    /// Required: absent is refused, or read as `lazy` where the parse
+    /// is backwards compatible. See [`Document::parse`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mode: Option<Mode>,
 }
 
 /// A tool's frontmatter as written, less its `type`: these members
@@ -119,6 +123,14 @@ fn held(name: &str, schema: &Value) -> Result<(), ParseError> {
 impl Document {
     /// Read a `/.diverge/DIVERGE.md` from its text.
     ///
+    /// `backwards_compatible` reads a document by the rules as they
+    /// were when it may have been written, rather than as they are:
+    /// it is for a party that holds documents written before a rule
+    /// was made stricter — a registry, serving the images it already
+    /// holds — and is `false` for every party that takes a document
+    /// in now. Every rule a release makes stricter is relaxed by it,
+    /// and only by it, as rule 5 states of an agent's `mode`.
+    ///
     /// The rules, in the order they are checked:
     ///
     /// 1. The text begins with a line that is exactly `---`. A line
@@ -141,20 +153,22 @@ impl Document {
     ///      one to
     ///      [`DESCRIPTION_CHARACTERS`](crate::shared::description::DESCRIPTION_CHARACTERS)
     ///      characters; `schema`; `memory` and `disk`, each a whole
-    ///      number of bytes from 0 to 2 to the power 64 less 1; all
-    ///      five required.
+    ///      number of bytes from 0 to 2 to the power 64 less 1; and
+    ///      `mode`, the string `lazy` or the string `eager`; all six
+    ///      required — but that, read `backwards_compatible`, an
+    ///      agent's `mode` absent is `lazy`, as every agent was before
+    ///      an agent's document stated one.
     ///    - An agent's has, besides, perhaps `chat` and perhaps
     ///      `structured_decisions`, each `false` or an object as
     ///      [`FalseOr`] reads one, `false` when absent.
-    ///    - A tool's has, besides, `mode`, the string `lazy` or the
-    ///      string `eager`, and `scope`, the string `instance` or the
-    ///      string `template`, both required; and perhaps `frontend`
+    ///    - A tool's has, besides, `scope`, the string `instance` or
+    ///      the string `template`, required; and perhaps `frontend`
     ///      and perhaps `api`, each a boolean, `false` when absent.
     ///
     ///    A member of the other type's is a member that is none of
     ///    this type's, whatever its value: `chat` or
-    ///    `structured_decisions` in a tool's, `mode`, `scope`,
-    ///    `frontend` or `api` in an agent's. A member missing — a
+    ///    `structured_decisions` in a tool's, `scope`, `frontend` or
+    ///    `api` in an agent's. A member missing — a
     ///    tool's `scope` among them — a member that is none
     ///    of its type's, a member of the wrong type, or a
     ///    `description` that is no [`Description`], is
@@ -180,7 +194,7 @@ impl Document {
     /// The text's size is not among them: whoever reads the file out
     /// of an image holds it to [`MAX_BYTES`](super::MAX_BYTES) before
     /// this is called.
-    pub fn parse(text: &str) -> Result<Document, ParseError> {
+    pub fn parse(text: &str, backwards_compatible: bool) -> Result<Document, ParseError> {
         let mut lines = text.split_inclusive('\n');
         let opening = lines.next().ok_or(ParseError::NoFrontmatter)?;
         if !is_fence(opening) {
@@ -192,7 +206,7 @@ impl Document {
             let line = lines.next().ok_or(ParseError::Unterminated)?;
             if is_fence(line) {
                 let body = text[end + line.len()..].to_owned();
-                return Document::of(&text[start..end], body);
+                return Document::of(&text[start..end], body, backwards_compatible);
             }
             end += line.len();
         }
@@ -200,7 +214,7 @@ impl Document {
 
     /// Rules 3 to 8 of [`parse`](Self::parse), over the frontmatter's
     /// text, with the body it closes over.
-    fn of(frontmatter: &str, body: String) -> Result<Document, ParseError> {
+    fn of(frontmatter: &str, body: String, backwards_compatible: bool) -> Result<Document, ParseError> {
         // Rule 3.
         let mut members: Map<String, Value> = serde_json::from_str(frontmatter).map_err(ParseError::Json)?;
         // Rule 4.
@@ -212,13 +226,18 @@ impl Document {
         // Rules 5 to 8.
         Ok(match kind.as_str() {
             "agent" => {
-                let AgentFrontmatter { name, description, schema, memory, disk, chat, structured_decisions } =
+                let AgentFrontmatter { name, description, schema, memory, disk, chat, structured_decisions, mode } =
                     serde_json::from_value(members).map_err(ParseError::Json)?;
+                let mode = match (mode, backwards_compatible) {
+                    (Some(mode), _) => mode,
+                    (None, true) => Mode::Lazy,
+                    (None, false) => return Err(ParseError::Json(serde::de::Error::missing_field("mode"))),
+                };
                 held(&name, &schema)?;
                 if chat.is_false() && structured_decisions.is_false() {
                     return Err(ParseError::Neither);
                 }
-                Document::Agent(Agent { name, description, schema, memory, disk, chat, structured_decisions, body })
+                Document::Agent(Agent { name, description, schema, memory, disk, chat, structured_decisions, mode, body })
             }
             "tool" => {
                 let ToolFrontmatter { name, description, schema, memory, disk, mode, scope, frontend, api } =
@@ -232,11 +251,11 @@ impl Document {
 
     /// Write the document back as its text: `---`, the frontmatter —
     /// `type` first, then the name, the description, the schema, the
-    /// memory, the disk, in a tool's
-    /// `mode` and `scope`, and its `frontend`
+    /// memory, the disk, in a tool's the
+    /// `mode` and the `scope`, and its `frontend`
     /// and `api`, each when it is
     /// `true`, and, in an agent's, `chat` and `structured_decisions`
-    /// when they are not `false` — pretty-printed, `---`, and the
+    /// when they are not `false`, and then the `mode` — pretty-printed, `---`, and the
     /// body, each fence on a line of its own. One shape is written and
     /// read: the assembler that makes an image's file and any later
     /// writer use this, and [`parse`](Self::parse) of what it writes
@@ -257,6 +276,7 @@ impl Document {
                 disk: agent.disk,
                 chat: agent.chat,
                 structured_decisions: agent.structured_decisions,
+                mode: Some(agent.mode),
             }),
             Document::Tool(tool) => Frontmatter::Tool(ToolFrontmatter {
                 name: tool.name.clone(),
@@ -316,12 +336,12 @@ impl Document {
         }
     }
 
-    /// How a tool made from the image is kept running, where the image
-    /// is a tool's; `None` for an agent's.
-    pub fn mode(&self) -> Option<Mode> {
+    /// How an agent or a tool made from the image is kept running,
+    /// whichever type it is.
+    pub fn mode(&self) -> Mode {
         match self {
-            Document::Agent(_) => None,
-            Document::Tool(tool) => Some(tool.mode),
+            Document::Agent(agent) => agent.mode,
+            Document::Tool(tool) => tool.mode,
         }
     }
 

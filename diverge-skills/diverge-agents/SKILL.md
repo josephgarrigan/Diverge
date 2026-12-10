@@ -1,6 +1,6 @@
 ---
 name: diverge-agents
-description: Diverge agents through the `diverge run agents` commands — agent templates (`agents templates create|get|list|delete|tag|untag`; the template body with image, extra_memory, extra_disk, arguments, and an optional provider and mounts; the required `arguments` choice on `get` and `list`; the template id as a hash), agents (`agents create|get|list|edit|delete|tag|untag`, the agent's own provider and extra mounts beside its template's), asking an agent something with `agents message` (`type` `chat`: content blocks, delivery order, idle stop and restart; `type` `structured_decisions`: a prompt and typed questions — noul, choice, score — answered with numbers in the log; `watch` to get back the agent's log for that request), MCP as an agent (`agents connect list-tools|call-tool|list-resources|read-resource`), files in an agent's container (`agents filetree|download|upload|transfer`), `agents exec`, `agents terminal`, agent references (`{"name":…}` vs `{"template":…,"index":…}`), and the agent lifecycle its log shows (deployed, active, inactive, undeployed). Load it when asked to make, run, message, inspect, change, debug or delete a Diverge agent or agent template.
+description: Diverge agents through the `diverge run agents` commands — agent templates (`agents templates create|get|list|delete|tag|untag`; the template body with image, extra_memory, extra_disk, arguments, and an optional provider and mounts; the required `arguments` choice on `get` and `list`; the template id as a hash), agents (`agents create|get|list|edit|delete|tag|untag`, the agent's own provider and extra mounts beside its template's), lazy and eager agents (the image's `mode`: an eager agent is always running), asking an agent something with `agents message` (`type` `chat`: content blocks, delivery order, idle stop and restart; `type` `structured_decisions`: a prompt and typed questions — noul, choice, score — answered with numbers in the log; `watch` to get back the agent's log for that request), MCP as an agent (`agents connect list-tools|call-tool|list-resources|read-resource`), files in an agent's container (`agents filetree|download|upload|transfer`), `agents exec`, `agents terminal`, agent references (`{"name":…}` vs `{"template":…,"index":…}`), and the agent lifecycle its log shows (deployed and its cause, active, inactive, undeployed). Load it when asked to make, run, message, inspect, change, debug or delete a Diverge agent or agent template.
 ---
 
 # Diverge agents
@@ -24,9 +24,11 @@ diverge run agents create request-schema
 
 1. An image is in the provider's store and you know its digest (`diverge-images`).
 2. `agents templates create` → the template id. Any credential the image needs goes in its `arguments`.
-3. `agents create` → the agent (nothing runs yet).
+3. `agents create` → the agent (nothing runs yet, unless its image is eager: then its container starts now
+   and stays up; see "Lazy and eager agents").
 4. Attach tools if wanted (`diverge-tools`).
-5. `agents message` → the container starts, the agent works, the container is stopped when idle.
+5. `agents message` → the container starts (an eager agent's is already up), the agent works, and a lazy
+   agent's container is stopped when idle.
 6. Read what it said with `diverge run logs` (`diverge-logs`).
 
 ## Naming an agent: two references
@@ -160,9 +162,32 @@ none of it.
 Mount shapes, rules and edit patches are in [references/mounts.md](references/mounts.md). There is no
 environment, entrypoint or port to set: the mounts and the template's arguments are the only provisioning.
 
-Answers: `"created"`, `"in_use"`, `"forbidden"`, `{"error":…}`. **A create starts nothing.** The agent has no
+Answers: `"created"`, `"in_use"`, `"forbidden"`, `{"error":…}`. **A create starts nothing**, unless the
+agent is eager: then its container is started with it (its log's `deployed` says `"cause":"create"`). The agent has no
 account. Its program may still put requests to the daemon over its own daemon connection, as a tool's may,
 within the permissions the program declares each time its container starts: see "An agent's permissions".
+
+## Lazy and eager agents
+
+How an agent's container is kept running is its image's choice: the `mode` its `DIVERGE.md` states,
+`"lazy"` or `"eager"` (read it with `diverge run images read --info`, see `diverge-images`). No template
+and no create says another.
+
+- **Lazy**: the container runs while something holds it — a message on its way or a run in progress, an
+  `agents connect` scope, a file operation, an `exec` or `terminal`, a dependency tool that mounts its
+  files, a scope its own program has open on its daemon connection, a run its own program asked for —
+  and is stopped once the daemon's `idle_seconds` pass with nothing holding it. The next use starts it
+  again. Every agent behaved so before images stated a mode.
+- **Eager**: the container is always running, for as long as the agent exists. It is started when the
+  agent is created, started again whenever its container ends, and
+  started at every start of the daemon. The idle time never stops it. Deleting the agent stops it.
+- **Up is not active.** An eager agent is `active` only while a run is in progress, exactly as a lazy
+  one: it sits deployed and inactive until a message arrives, or until its own program asks for a run of
+  its own (an agent program does so by `POST /autonomous` inside its container: see `diverge-images`).
+  So an eager agent can work with nobody messaging it, when its image is built to.
+- **The log tells them apart.** An eager agent's `deployed` says `"cause":"create"` for its first start
+  and `"cause":"restart"` for every start after its container ended or the daemon started; a lazy
+  agent's says what used it.
 
 ## Getting and listing
 
@@ -185,8 +210,9 @@ Filter members (all optional; lists match any one of, except `all_tags`): `names
 
 `active` means a loop is running, or an MCP exchange the agent's own container asked for is in flight.
 Nothing else makes an agent active, and from outside only a message does: not a file operation, not
-`agents connect`. `deployed` means the container is up. An agent can be deployed
-and inactive (held by a use, or idling before it is stopped).
+`agents connect`. From inside, the agent's own program may start a run of its own. `deployed` means the
+container is up. An agent can be deployed and inactive (held by a use, idling before it is stopped, or
+eager and waiting).
 
 ## Editing
 
@@ -204,6 +230,7 @@ Answers: `"edited"`, `"not_found"`, `"in_use"` (the new name is another agent's)
 - While the container is **running**, the only change accepted is FUSE mounts appended to either list
   (`"path":"/fuse_file_mounts/-"`); they are mounted into the running container. Anything else answers
   `"active"`: wait until the agent is undeployed (about `idle_seconds` after its last use) and ask again.
+  An eager agent's container does not idle out.
 - Nothing the template says ever changes: image, limits, arguments, and its provider and mounts where it
   names them. For different ones, make a new template and a new agent.
 - The agent's own `provider` can be set, changed or cleared (`null`) while the container is not running, and
@@ -276,8 +303,8 @@ Rules:
   its own connection, so run commands one after another when order matters.
 - **Joining**: messages that are waiting while the agent starts are joined, in order, into its first turn as
   one user message. Text parts stay separate blocks.
-- **Idle stop**: once the agent is inactive and unused for the daemon's `idle_seconds` (default 10), its
-  container is stopped. A scope the agent's own program has open on its daemon connection counts as use:
+- **Idle stop**: once a lazy agent is inactive and unused for the daemon's `idle_seconds` (default 10), its
+  container is stopped. An eager agent's never is: see "Lazy and eager agents". A scope the agent's own program has open on its daemon connection counts as use:
   it holds the container up without making the agent active, an endless stream included. The record, the conversation and anything on mounted volumes persist; the next
   message starts it again. Files written only to the container's own disk are gone with the container.
 - **What the agent takes**: the daemon holds the message to the `chat` of the agent's image's `DIVERGE.md`
@@ -398,7 +425,7 @@ Only the daemon writes these four items, in this order, per run of the container
 ```
 deployed            container is up on a provider (names the provider)
   active            a loop began, or an exchange the agent's own container asked for is in flight
-    user_text_content / assistant_* / tool_response / usage …
+    user_text_content / assistant_* / tool_response …
   inactive          the work ceased; the idle clock runs from here
   active … inactive (again, for each further stretch of work)
 undeployed          container is down: {"interrupted":false} and no "reason" when it was asked to stop
@@ -407,7 +434,7 @@ undeployed          container is down: {"interrupted":false} and no "reason" whe
 - `undeployed` with a `reason` is an unexpected end: `provider_lost`, `provider_disabled`,
   `provider_edited`, `daemon_stopped`, `daemon_died` (the daemon was killed; the entry was written at its next start, so its time is the restart's), `mount_lost` (a FUSE mount lost its serve), `exited` (the container exited by itself) or `failed` (an `error`
   item just before says how). `interrupted: true` means it was working when it went down.
-- `deployed` carries `cause`, what found the container down and started it: `message`, `connect` (an `agents connect` scope opening), `dependency_tool`, or one of `download`, `upload`, `transfer`, `filetree`, `exec`, `terminal`.
+- `deployed` carries `cause`, what found the container down and started it: `message`, `connect` (an `agents connect` scope opening), `dependency_tool`, `create` (an eager agent was created, and its container started with it), `restart` (an eager agent was started again: after its container ended, or at the daemon's start), or one of `download`, `upload`, `transfer`, `filetree`, `exec`, `terminal`.
   `dependency_tool` means a dependency tool that mounts this agent's files was deployed while the agent was
   down; that tool holds the agent's container up for as long as the tool is up.
 - A run that never came up keeps an `error` item and no `deployed`.

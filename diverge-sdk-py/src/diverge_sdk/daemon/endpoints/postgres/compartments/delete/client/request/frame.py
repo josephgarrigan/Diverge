@@ -14,8 +14,8 @@ __all__ = ["Frame", "TAG", "encode", "decode"]
 
 
 class Frame(Model):
-    """Ask the daemon to delete a compartment: its role, its schema and every
-    table in it. Only a compartment whose list item says `deletable` is
+    """Ask the daemon to delete a compartment: its database, dropped with
+    everything in it, and then its role. Only a compartment whose list item says `deletable` is
     deleted; see `compartments` for which those are."""
 
     compartment: Compartment

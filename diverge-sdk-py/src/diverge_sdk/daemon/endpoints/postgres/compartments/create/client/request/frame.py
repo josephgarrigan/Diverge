@@ -15,7 +15,7 @@ __all__ = ["Frame", "TAG", "encode", "decode"]
 
 class Frame(Model):
     """Ask the daemon to make a compartment before any connection has: its
-    record, its role and its schema. See `create` for the rules."""
+    record, its role and its database. See `create` for the rules."""
 
     compartment: Compartment
     """Which compartment: see `Compartment`. An agent is named by its name or

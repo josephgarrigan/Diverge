@@ -57,7 +57,7 @@ type Open = { role: string; blocks: HTMLElement };
  *    and any other draws nothing. `active` and `inactive` draw nothing
  *    and close nothing: they only light and dim the sheet's live dot.
  *    An error is a red message of its own showing its JSON; a
- *    notification a message of its own. Usage draws nothing.
+ *    notification a message of its own.
  * 6. A chunk made inside a tool call is drawn as if it were not.
  * 7. Growing blocks are drawn again at most once an animation frame,
  *    only those that grew.
@@ -150,8 +150,6 @@ export class Fold {
         this.ensure("notification", item.is_fatal ? "fatal notification" : "notification", "tool", item.created);
         this.place(jsonBlock(item.message));
         this.close();
-        break;
-      case "usage":
         break;
       default:
         // Rule 4's parts never come without a sender; anything else is shown as it is.

@@ -28,7 +28,7 @@ it begins where that one does. The rules:
    message either way, whole and unread.
 4. **A failure before the relay is Postgres's own `ErrorResponse`**,
    in the bytes, and then the finish: a database that cannot be
-   dialled, a role that cannot be made.
+   dialled, a role or a database that cannot be made.
 5. **A `CancelRequest` is a connect of its own**, as it is a
    connection of its own to Postgres: a scope whose first packet is
    one. It is sent on for a backend key a session of the same caller
@@ -49,8 +49,9 @@ In order:
    is listed among the database's open connections, by who opened it,
    and a `delete` of the compartment answers `InUse`.
 
-The role owns its schema and nothing else: a connection reaches one
-compartment's tables, and no other's.
+The role owns its database and nothing outside it, and no other role
+may connect to that database: a connection reaches one compartment's
+database, and no other's.
 
 Split by who SENDS: the request and the channels are in `client`, what
 the database says in `server`."""

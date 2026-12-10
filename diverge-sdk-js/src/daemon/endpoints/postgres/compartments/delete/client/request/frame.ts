@@ -6,8 +6,8 @@ import { Relay } from "../../../../../../../shared/relay.js";
 import { Compartment } from "../../../compartment.js";
 
 /**
- * Ask the daemon to delete a compartment: its role, its schema and
- * every table in it. Only a compartment whose list item says
+ * Ask the daemon to delete a compartment: its database, dropped with
+ * everything in it, and then its role. Only a compartment whose list item says
  * `deletable` is deleted.
  */
 export const Frame = z.object({

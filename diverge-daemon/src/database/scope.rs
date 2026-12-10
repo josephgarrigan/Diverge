@@ -1,10 +1,9 @@
 //! Which compartments are a container's, and what each is called.
 
-use diverge_sdk::container_proxy::inside::Database;
+use diverge_sdk::container_proxy::inside;
 use diverge_sdk::daemon::endpoints::postgres::Container;
 use diverge_sdk::daemon::endpoints::postgres::compartments::{Compartment, Kind};
 use diverge_sdk::daemon::reference;
-use diverge_sdk::shared::canonical;
 use diverge_sdk::shared::containers::info::Scope;
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
@@ -44,11 +43,11 @@ pub struct Reached {
 
 impl Reached {
     /// The compartment the database names, or `None` by rule 4.
-    pub fn of(&self, database: Database) -> Option<&Compartment> {
-        match database {
-            Database::Instance => self.instance.as_ref(),
-            Database::Template => Some(&self.template),
-            Database::Image => Some(&self.image),
+    pub fn of(&self, scope: inside::Scope) -> Option<&Compartment> {
+        match scope {
+            inside::Scope::Instance => self.instance.as_ref(),
+            inside::Scope::Template => Some(&self.template),
+            inside::Scope::Image => Some(&self.image),
         }
     }
 
@@ -58,17 +57,22 @@ impl Reached {
     }
 }
 
-/// The role, and the schema, of the compartment: `diverge_`, then the
-/// first forty hexadecimal characters of the SHA-256 of the
-/// compartment's canonical bytes, an agent in it by its template and
-/// index. Forty-eight bytes of `[a-z0-9_]`, stable across restarts and
-/// providers, never reused because what the compartment is of is never
-/// reused, safe to write as a bare identifier, and computable from the
-/// compartment at any time, which is how a delete finds what to drop.
+/// The role, and the database, of the compartment: its
+/// [name](Compartment::name), which a container computes from what it
+/// was registered with as the daemon does here. A name of 1.0.2's,
+/// forty hexadecimal characters, is never one of these, nor begins
+/// one.
 pub fn role_of(compartment: &Compartment) -> String {
-    let bytes = canonical::bytes(compartment).unwrap_or_default();
-    let digest = hex::encode(Sha256::digest(&bytes));
-    format!("diverge_{}", &digest[..40])
+    compartment.name()
+}
+
+/// The role of the compartment's own named `role`: the compartment's
+/// role, `_`, and the name, which the caller has checked by
+/// [`role_error`](diverge_sdk::container_proxy::inside::role_error).
+/// Every role of a compartment begins with its role and `_`, which no
+/// other compartment's name does, and which is how a drop finds them.
+pub fn member_of(owner: &str, role: &str) -> String {
+    format!("{owner}_{role}")
 }
 
 /// The key the compartment's provisioning and its drop are serialized

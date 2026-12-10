@@ -1,7 +1,15 @@
 // What can go wrong between a program and the proxy.
 
 /** Which link failed. */
-export type ErrorKind = "mcp_connect" | "mcp_service" | "daemon_dial";
+export type ErrorKind = "mcp_connect" | "mcp_service" | "daemon_dial" | "autonomous" | "autonomous_refused";
+
+const MESSAGES: Record<ErrorKind, string> = {
+  mcp_connect: "connecting to the proxy's MCP server failed",
+  mcp_service: "an MCP exchange with the proxy failed",
+  daemon_dial: "dialing the proxy's daemon failed",
+  autonomous: "asking the proxy for a run of the program's own failed",
+  autonomous_refused: "the proxy refused a run of the program's own",
+};
 
 /**
  * A failure of the client's own link to the proxy. What a tool SAID is
@@ -15,21 +23,21 @@ export type ErrorKind = "mcp_connect" | "mcp_service" | "daemon_dial";
  *   it answered with a JSON-RPC error, which is the `cause`.
  * - `daemon_dial`: dialing the proxy's `/daemon` failed: the socket,
  *   or the upgrade.
+ * - `autonomous`: asking the proxy for a run of the program's own
+ *   could not be carried: see `Client.autonomous`.
+ * - `autonomous_refused`: the proxy refused a run of the program's
+ *   own, with `status`: `404` in a tool container.
  */
 export class Error extends globalThis.Error {
   /** Which. */
   readonly kind: ErrorKind;
+  /** The status the proxy answered with: `autonomous_refused`'s alone, `undefined` for every other kind. */
+  readonly status: number | undefined;
 
-  constructor(kind: ErrorKind, cause?: unknown) {
-    super(
-      kind === "mcp_connect"
-        ? "connecting to the proxy's MCP server failed"
-        : kind === "mcp_service"
-          ? "an MCP exchange with the proxy failed"
-          : "dialing the proxy's daemon failed",
-      cause === undefined ? undefined : { cause },
-    );
+  constructor(kind: ErrorKind, cause?: unknown, status?: number) {
+    super(status === undefined ? MESSAGES[kind] : `${MESSAGES[kind]}: ${status}`, cause === undefined ? undefined : { cause });
     this.name = "Error";
     this.kind = kind;
+    this.status = status;
   }
 }

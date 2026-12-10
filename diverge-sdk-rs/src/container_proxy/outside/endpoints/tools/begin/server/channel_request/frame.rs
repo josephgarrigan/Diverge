@@ -32,11 +32,12 @@ pub enum Frame {
     /// The proxy's half of a database connection the container's
     /// driver opened. Tag `0`.
     ///
-    /// An id the proxy minted. What comes back is everything the
-    /// database says; the server opens the other half, or declines by
-    /// finishing this one with nothing before it. See
+    /// An id the proxy minted, and the scope whose listener the
+    /// driver dialled. What comes back is everything the database
+    /// says; the server opens the other half, or declines by finishing
+    /// this one with nothing before it. See
     /// [`postgres`](crate::shared::containers::postgres).
-    Postgres(postgres::request::Postgres),
+    Postgres(postgres::request::Connect),
     /// A daemon connection the program opened, by the id the proxy
     /// minted. Tag `1`.
     ///
@@ -80,7 +81,7 @@ impl Decode<'_> for Frame {
     fn decode(bytes: &[u8]) -> Result<Self, Self::Error> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
-            POSTGRES => postgres::request::Postgres::decode(rest)
+            POSTGRES => postgres::request::Connect::decode(rest)
                 .map(Frame::Postgres)
                 .map_err(FrameError::Postgres),
             DAEMON => daemon::request::Daemon::decode(rest)
@@ -99,7 +100,7 @@ pub enum FrameError {
     /// A tag that is none of this frame's two.
     UnknownTag(u8),
     /// The connection id was not four bytes.
-    Postgres(postgres::request::PostgresError),
+    Postgres(postgres::request::ConnectError),
     /// The daemon connection's id was not four bytes.
     Daemon(daemon::request::DaemonError),
 }

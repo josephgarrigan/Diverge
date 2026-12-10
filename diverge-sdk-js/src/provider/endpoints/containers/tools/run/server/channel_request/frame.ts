@@ -14,7 +14,7 @@ import * as blob from "../../../../../../../shared/containers/oci/blob/request/r
 import * as has from "../../../../../../../shared/containers/oci/has/request/request.js";
 import * as manifest from "../../../../../../../shared/containers/oci/manifest/request/request.js";
 import * as prove from "../../../../../../../shared/containers/oci/prove/request/request.js";
-import * as postgres from "../../../../../../../shared/containers/postgres/request/postgres.js";
+import * as connect from "../../../../../../../shared/containers/postgres/request/connect.js";
 import * as registration from "../../../../../../../shared/containers/registration/request/request.js";
 import * as write_bytes from "../../../../../../../shared/containers/write_bytes/request/request.js";
 
@@ -29,7 +29,7 @@ import * as write_bytes from "../../../../../../../shared/containers/write_bytes
  * | `1` | `oci_blob`: a blob of the run's image, by digest |
  * | `2` | `oci_has`: whether the caller holds an image, and under what name |
  * | `3` | `write`: the content of a write the caller started, by its id |
- * | `4` | `postgres`: a database connection the container opened |
+ * | `4` | `postgres`: a database connection the container opened, by the id the provider minted and the scope the container's driver dialled, which the caller takes from here |
  * | `5` | `daemon`: a daemon connection the container's program opened |
  * | `6`–`14` | `fuse_read`, `fuse_write`, `fuse_list`, `fuse_remove`, `fuse_rename`, `fuse_mkdir`, `fuse_stat`, `fuse_truncate`, `fuse_setattr`: the files the caller mounted live |
  * | `15` | `registration`: the container's registration, its permissions to hold |
@@ -45,7 +45,7 @@ export type Frame =
   | { readonly oci_blob: blob.Request }
   | { readonly oci_has: has.Request }
   | { readonly write: write_bytes.Request }
-  | { readonly postgres: postgres.Postgres }
+  | { readonly postgres: connect.Connect }
   | { readonly daemon: daemon.Daemon }
   | { readonly fuse_read: fuse_read.Request }
   | { readonly fuse_write: fuse_write.Request }
@@ -83,7 +83,7 @@ export function encode(frame: Frame): Uint8Array {
   if ("oci_blob" in frame) return tagged(OCI_BLOB, blob.encode(frame.oci_blob));
   if ("oci_has" in frame) return tagged(OCI_HAS, has.encode(frame.oci_has));
   if ("write" in frame) return tagged(WRITE, write_bytes.encode(frame.write));
-  if ("postgres" in frame) return tagged(POSTGRES, postgres.encode(frame.postgres));
+  if ("postgres" in frame) return tagged(POSTGRES, connect.encodeConnect(frame.postgres));
   if ("daemon" in frame) return tagged(DAEMON, daemon.encode(frame.daemon));
   if ("fuse_read" in frame) return tagged(FUSE_READ, fuse_read.encode(frame.fuse_read));
   if ("fuse_write" in frame) return tagged(FUSE_WRITE, fuse_write.encode(frame.fuse_write));
@@ -120,7 +120,7 @@ export function decode(bytes: Uint8Array): Frame {
     case WRITE:
       return { write: body(() => write_bytes.decode(rest)) };
     case POSTGRES:
-      return { postgres: body(() => postgres.decode(rest)) };
+      return { postgres: body(() => connect.decodeConnect(rest)) };
     case DAEMON:
       return { daemon: body(() => daemon.decode(rest)) };
     case FUSE_READ:

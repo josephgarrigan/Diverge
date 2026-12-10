@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { Image } from "../../../../shared/containers/request/image.js";
 import { Which } from "../../../../shared/containers/request/which.js";
+import { Kind } from "../../../../daemon/endpoints/postgres/compartments/compartment.js";
 
 /**
  * What the program is handed once: the `arguments` of the request that
@@ -49,6 +50,14 @@ export const Request = z.intersection(
      * there are none — verbatim, as the provider carried it.
      */
     image: Image,
+    /**
+     * What kind of container it is: `agent`, `standalone_tool` or
+     * `dependency_tool`, which the proxy knows from the begin it was
+     * given and which record of the template the container is. With
+     * the members before it, it is everything the container's
+     * compartments are named from, see `roleName`.
+     */
+    kind: Kind,
   }),
 );
 export type Request = z.infer<typeof Request>;

@@ -4,6 +4,7 @@
 //! declares and the permissions it holds.
 
 use diverge_sdk::container_proxy::inside::register::request::Request;
+use diverge_sdk::daemon::endpoints::postgres::compartments::Kind;
 use diverge_sdk::container_proxy::inside::register::response::Response;
 use diverge_sdk::shared::containers::dependencies::Template;
 use diverge_sdk::shared::containers::request::{Image, Which};
@@ -27,8 +28,9 @@ pub struct Registered {
 
 /// Register `arguments`, `template`, the id of the template the
 /// container is made from, `which`, the record of that template the
-/// container is, and `image`, the image it runs as the
-/// server's begin carried it, with the program's server. A `2xx` is
+/// container is, `image`, the image it runs as the
+/// server's begin carried it, and `kind`, what kind of container it
+/// is, with the program's server. A `2xx` is
 /// the four held for the container's life, and its body the dependencies
 /// the program declares and the permissions it
 /// holds; a non-`2xx` is the
@@ -38,8 +40,8 @@ pub struct Registered {
 /// part of
 /// registration, and a registration the proxy cannot read has not
 /// happened.
-pub async fn register(upstream: &Upstream, arguments: Value, template: String, which: Which, image: Image) -> Result<Registered, Error> {
-    let body = serde_json::to_vec(&Request { arguments, template, which, image }).map_err(|error| {
+pub async fn register(upstream: &Upstream, arguments: Value, template: String, which: Which, image: Image, kind: Kind) -> Result<Registered, Error> {
+    let body = serde_json::to_vec(&Request { arguments, template, which, image, kind }).map_err(|error| {
         Error(serde_json::json!({
             "kind": "program",
             "error": format!("the arguments did not serialize: {error}"),

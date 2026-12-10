@@ -530,7 +530,7 @@ refused. An administrator's log is the daemon's own admin log.
 - If a load fails, the line says so and the next scroll to the top
   tries again. Entries arriving live are not affected.
 - Entries the sheet draws nothing for (an agent or a tool going active
-  or inactive, token usage) are never loaded, so each 25 is 25 there is
+  or inactive) are never loaded, so each 25 is 25 there is
   something to see of.
 - Loading older entries closes any tool-call card you had opened.
 

@@ -1,6 +1,6 @@
 ---
 name: diverge-images
-description: Container images in Diverge — what an image reference is (`{digest, references:[{registry,name}]}`), where a provider gets an image from (its Store, its podman cache, a listed registry, the caller), how to build an image on a provider with `diverge run images build` and get its digest, the image's `/.diverge/DIVERGE.md` (frontmatter `type` of `agent` or `tool`, `name`, `description`, `schema`, `memory`, `disk`, a tool's `mode`, `scope`, `frontend` and `api`), the `diverge run images read` command (the one way to an image's `DIVERGE.md`), and a reference of every image in the repository — the six agent-loop images (python, lone, openrouter, codex, hermes, cc) and the example images (courier, taskboard, memory, alarm, chat, human, human-desk) with each one's `arguments`, the credential members among them, dependencies and a minimal template body. Load it when you need an image digest for a template, when a deploy fails with the image unavailable or "the provider pulls from no registry the image's references name", when you need to know what `arguments` an image takes or which of them carries its credential, when you build or rebuild an image, or when you read an image's DIVERGE.md.
+description: Container images in Diverge — what an image reference is (`{digest, references:[{registry,name}]}`), where a provider gets an image from (its Store, its podman cache, a listed registry, the caller), how to build an image on a provider with `diverge run images build` and get its digest, the image's `/.diverge/DIVERGE.md` (frontmatter `type` of `agent` or `tool`, `name`, `description`, `schema`, `memory`, `disk`, `mode`, a tool's `scope`, `frontend` and `api`), the `diverge run images read` command (the one way to an image's `DIVERGE.md`), and a reference of every image in the repository — the six agent-loop images (python, lone, openrouter, codex, hermes, cc) and the example images (courier, taskboard, memory, alarm, chat, human, human-desk) with each one's `arguments`, the credential members among them, dependencies and a minimal template body. Load it when you need an image digest for a template, when a deploy fails with the image unavailable or "the provider pulls from no registry the image's references name", when you need to know what `arguments` an image takes or which of them carries its credential, when you build or rebuild an image, or when you read an image's DIVERGE.md.
 ---
 
 # Diverge images
@@ -489,13 +489,15 @@ Another tool's frontmatter, and an agent's:
   "schema": { "type": "object" },
   "memory": 536870912,
   "disk": 1073741824,
-  "chat": { "prompt_modalities": { "image": true, "audio": true, "file": true } }
+  "chat": { "prompt_modalities": { "image": true, "audio": true, "file": true } },
+  "mode": "lazy"
 }
 ```
 
 An image is exactly one of two kinds:
 
-- `"type": "agent"`: an agent. An agent template names it.
+- `"type": "agent"`: an agent. An agent template names it. `mode` applies to it as to a tool: `lazy`
+  agents run while something holds them, `eager` agents are kept running for as long as they exist.
 - `"type": "tool"`: a tool. The same image can be used two ways, and does not say which: made by hand
   into a **standalone tool** from a tool template, or declared by an agent's program as a **dependency
   tool**. `mode` applies both ways. `scope` is required, but only matters when the image is a dependency;
@@ -514,14 +516,15 @@ The parse rules, in the order they are checked:
    anything else (`"standalone_tool"` and `"dependency_tool"` among them), is an error. The type decides which members are allowed.
 5. Both types: `name` (string, required: see rule 6), `description` (string, required: one line, 1 to 132
    characters, no line break or other control character, no space at either end), `schema` (required),
-   `memory` and `disk` (each required: a whole number of bytes).
+   `memory` and `disk` (each required: a whole number of bytes), and `mode` (required: `"lazy"` or
+   `"eager"`; there is no default, for an agent as for a tool).
    An agent's also: `chat` and `structured_decisions` (each
-   `false` or an object, never `true`; optional, `false` when absent). A tool's also: `mode`
-   (required: `"lazy"` or `"eager"`; there is no default), `scope` (required: `"instance"` or
-   `"template"`; there is no default), and `frontend` and `api` (each a boolean,
-   optional, `false` when absent). **A tool's must not have `chat`
+   `false` or an object, never `true`; optional, `false` when absent). A tool's also: `scope`
+   (required: `"instance"` or `"template"`; there is no default), and `frontend` and `api` (each a
+   boolean, optional, `false` when absent). **A tool's must not have `chat`
    or `structured_decisions` at all, not even as `false`.** **An agent's must not have `frontend` or `api`
-   at all, not even as `false`**, nor `mode` or `scope`. A missing member, **any member that is not
+   at all, not even as `false`**, nor `scope`. An agent image built before agents stated `mode` has
+   none, and is refused: add `"mode"` to its document and build it again. A missing member, **any member that is not
    one of its type's** (`secrets` among them: no document has one), or a wrong type is an error.
 6. **`name` is what a repository may be named, but that it may have capitals**: 1 to 128 bytes,
    letters `a` to `z` and `A` to `Z` and digits `0` to `9` in runs joined by a separator, where a
@@ -536,8 +539,10 @@ The parse rules, in the order they are checked:
    `false`, both absent, or one `false` and one absent, is an error.
 9. The body is everything after the closing fence, verbatim.
 
-Written out, the members are in this order: `type`, `name`, `description`, `schema`, `memory`, `disk`,
-`mode`, `scope`, `frontend`, `api`, `chat`, `structured_decisions`.
+Written out, the members are in this order. A tool's: `type`, `name`, `description`, `schema`, `memory`,
+`disk`, `mode`, `scope`, `frontend`, `api`. An agent's: `type`, `name`, `description`, `schema`, `memory`,
+`disk`, `chat`, `structured_decisions`, `mode`. The order a file is written in does not matter to the
+parse.
 
 There is no `icons` member: an `icons` in the frontmatter is an unknown member, and an error.
 
@@ -566,9 +571,17 @@ What each member means:
 - `memory`, `disk` — whole numbers of bytes: what a container of the image needs. A template or a
   dependency declaration does not repeat them. It states `extra_memory` and `extra_disk`, what the
   container gets beyond them, and the container's limit is the sum.
-- `mode` — a tool's image only. `lazy`: every tool made from the image runs while anything holds it.
-  `eager`: it is held as well by any agent attached to it, running or not. No template and no declaration
-  says another (see `diverge-tools` for the list of holds).
+- `mode` — both types, required. No template and no declaration says another.
+  - A tool's: `lazy`: every tool made from the image runs while anything holds it. `eager`: it is held as
+    well by any agent attached to it, running or not (see `diverge-tools` for the list of holds).
+  - An agent's: `lazy`: the agent's container runs while something holds it (a message, an
+    `agents connect`, a file operation, a command or terminal, a run its own program asked for) and is
+    stopped once the daemon's idle time passes with nothing holding it. This is every agent before
+    agents stated a mode. `eager`: the container is kept running for as long as the agent exists:
+    started when the agent is made, started again whenever it ends, and started at every start of the
+    daemon. The idle time never stops it. Being kept running is not being active: the agent is active
+    only while a run is in progress, so an eager agent that is to work on its own asks for a run of its
+    own (`POST /autonomous`, below).
 - `scope` — a tool's image only, and required. How far a dependency tool made from the image is shared:
   `instance` (one per agent) or `template` (one for all). No declaration says another. A standalone tool
   made from the image ignores it. It does not decide
@@ -627,15 +640,24 @@ What each member means:
   tool, `"owner": "template"` or `"owner": {"agent":{"template":…,"index":…}}` for a dependency tool. The
   template and that member are the record's own name in anything the program asks of the daemon, so an
   agent can name its own `instance` dependency tools: `{"template":"<dependency template id>","owner":{"agent":{"template":"<its template>","index":<its index>}}}`.
-- **What a program is handed.** Its `POST /run` body is tagged: `{"type":"chat","messages":[…]}` or
-  `{"type":"structured_decisions","key":…,"content":[…],"questions":[…]}`. A program that declares
+- **What a program is handed.** Its `POST /run` body is tagged: `{"type":"chat","messages":[…]}`,
+  `{"type":"structured_decisions","key":…,"content":[…],"questions":[…]}`, or `{"type":"autonomous"}`
+  (nothing given: a run the program asked for itself, below). A program that declares
   structured decisions answers that run by echoing the decision as one `user_structured_decisions` chunk,
   saying its answers in one `structured_decisions_response` chunk, and ending the stream. Its answers are
   probabilities only — `{"noul":n}`, `{"probabilities":{"<option value>":n,…}}` for a choice,
   `{"probabilities":[n,…]}` for a score, one per level in order. It names no `choice` and states no
   `score`: a `score` member makes the chunk malformed, and the daemon computes both for the log. `POST /enqueue`
   is chat only: the proxy never enqueues a decision, and hands a program nothing while a decision's run is
-  open.
+  open. Chat messages are enqueued onto an autonomous run as onto a chat run.
+- **A run of its own: `POST /autonomous`.** An agent's program asks the proxy for a run with nothing
+  given by `POST http://127.0.0.1:80/autonomous`, no body (the Rust SDK's `Client::autonomous()`). The
+  proxy answers `204` and posts the program's `/run` with `{"type":"autonomous"}`: at once if no run is in
+  progress, otherwise right after the current one ends. Several asks during one run make one more run,
+  not one each. A structured decision waiting at the same time goes first. The agent is `active` before
+  the run's first chunk and `inactive` after its last, as for every run. A tool container's proxy answers
+  `404`. The run carries no message, so there is nothing to echo: the program works from its own state
+  and ends the stream when it is done.
 - **Echo what you take.** A program says a request back as it takes it up: a chat message as its user
   parts, a decision as its `user_structured_decisions` chunk, each under the `key` it was handed. The echo
   is how the daemon logs the request with its sender, and how a sender watching (`"watch":true`) finds its
@@ -651,7 +673,7 @@ image's program with `--schema` prints the same schema as the frontmatter carrie
 
 ## `diverge run images read`: can the daemon supply an image, and one ask of it
 
-When: you have a digest and need the image's `DIVERGE.md` (its type, its argument schema, the memory and disk it needs, a tool's mode and scope),
+When: you have a digest and need the image's `DIVERGE.md` (its type, its argument schema, the memory and disk it needs, its mode, a tool's scope),
 or you need to know whether any source the daemon reaches can supply the image at all. It is the one way
 to an image's document. Its manifests, blobs and possession proof are on the same command and are rarely
 needed by hand: they are how providers move images between each other.
@@ -710,7 +732,7 @@ Lines printed: first the daemon's answer; after a `{"held":…}`, any further `{
 | `"not_found"` | no source the daemon asked holds any platform wanted |
 | `"forbidden"` | the account holds neither `read` over any provider nor `relay` over any remote daemon record |
 | `{"error":…}` | a failure; after a `held`, the source could not read the document, or it is not one |
-| `{"info":{"type":"agent","name":…,"description":"…","schema":{…},"memory":N,"disk":N,"chat":{…},"body":"…"}}` | the document, parsed (`type` is `agent` or `tool`; `mode` and `scope` in a tool's; `frontend` and `api` only in a tool's, `chat` and `structured_decisions` only in an agent's, each absent when false) |
+| `{"info":{"type":"agent","name":…,"description":"…","schema":{…},"memory":N,"disk":N,"chat":{…},"mode":"lazy","body":"…"}}` | the document, parsed (`type` is `agent` or `tool`; `mode` in both; `scope` in a tool's; `frontend` and `api` only in a tool's, `chat` and `structured_decisions` only in an agent's, each absent when false) |
 | `"missing"` | the image ships no `/.diverge/DIVERGE.md` |
 | `{"media_type":"…","body":"…"}` | the manifest asked for |
 | `{"path":"…","bytes":N}` | the blob asked for, written |

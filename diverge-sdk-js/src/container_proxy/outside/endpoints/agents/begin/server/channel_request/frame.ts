@@ -4,7 +4,7 @@
 import { DecodeError, splitTag } from "../../../../../../../wire/decode.js";
 import { tagged } from "../../../../../../../wire/encode.js";
 import * as daemon from "../../../../../../../shared/containers/daemon/request/daemon.js";
-import * as postgres from "../../../../../../../shared/containers/postgres/request/postgres.js";
+import * as connect from "../../../../../../../shared/containers/postgres/request/connect.js";
 import * as call_tool from "../../../../../../../shared/mcp/call_tool/request/request.js";
 import * as list_resources from "../../../../../../../shared/mcp/list_resources/request/request.js";
 import * as list_tools from "../../../../../../../shared/mcp/list_tools/request/request.js";
@@ -18,7 +18,7 @@ import * as read_resource from "../../../../../../../shared/mcp/read_resource/re
  *
  * | tag | asks for |
  * |-----|----------|
- * | `0` | `postgres`: the proxy's half of a database connection the container's driver opened, by an id the proxy minted; what comes back is everything the database says, and the server opens the other half, or declines by finishing this one with nothing before it |
+ * | `0` | `postgres`: the proxy's half of a database connection the container's driver opened, by an id the proxy minted and the scope whose listener the driver dialled; what comes back is everything the database says, and the server opens the other half, or declines by finishing this one with nothing before it |
  * | `1` | `mcp_list_tools`: what tools the caller's servers have |
  * | `2` | `mcp_list_resources`: what resources they have |
  * | `3` | `mcp_call_tool`: run one of their tools |
@@ -35,7 +35,7 @@ import * as read_resource from "../../../../../../../shared/mcp/read_resource/re
  * mount it belongs to.
  */
 export type Frame =
-  | { readonly postgres: postgres.Postgres }
+  | { readonly postgres: connect.Connect }
   | { readonly mcp_list_tools: list_tools.Request }
   | { readonly mcp_list_resources: list_resources.Request }
   | { readonly mcp_call_tool: call_tool.Request }
@@ -57,7 +57,7 @@ export function encode(frame: Frame): Uint8Array {
     return tagged(MCP_NOTIFICATIONS, notifications.encode(null));
   }
   if ("postgres" in frame) {
-    return tagged(POSTGRES, postgres.encode(frame.postgres));
+    return tagged(POSTGRES, connect.encodeConnect(frame.postgres));
   }
   if ("daemon" in frame) {
     return tagged(DAEMON, daemon.encode(frame.daemon));
@@ -88,7 +88,7 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case POSTGRES:
-      return { postgres: postgres.decode(rest) };
+      return { postgres: connect.decodeConnect(rest) };
     case MCP_LIST_TOOLS:
       return { mcp_list_tools: params(() => list_tools.decode(rest)) };
     case MCP_LIST_RESOURCES:

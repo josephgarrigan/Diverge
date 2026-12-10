@@ -7,6 +7,15 @@ import { z } from "zod";
  * the one thing that found the container down and started it. What
  * uses the container after that is not told here.
  *
+ * An agent's run is deployed by a `message`, a `connect`, a
+ * `dependency_tool`, a `create` or a `restart` of an eager agent's, or
+ * one of the six requests into its container: a download, an upload, a
+ * transfer, a file tree, a command, a terminal. A tool's run is
+ * deployed by a `registration`, an `agent_deployed`, an
+ * `agent_active`, an `attachment`, a `restart`, a `connect` or one of
+ * the eight requests into its container: those six, a `frontend`
+ * request and an `api` request.
+ *
  * - `message`: a message for the agent, which starts a loop. An
  *   agent's alone.
  * - `connect`: a connect scope: on an agent's and on a standalone
@@ -25,9 +34,11 @@ import { z } from "zod";
  *   of its own container that found the tool down. A tool's alone.
  * - `attachment`: an agent came to be attached to an eager tool. A
  *   tool's alone.
- * - `restart`: an eager tool that is still held was started again:
- *   after its container ended, or at the daemon's start. A tool's
- *   alone.
+ * - `restart`: an eager agent, or an eager tool that is still held,
+ *   was started again: after its container ended, or at the daemon's
+ *   start.
+ * - `create`: an eager agent was made, and its container started with
+ *   it. An agent's alone.
  * - `dependency_tool`: a dependency tool of the agent's that mounts
  *   the agent's files was deployed while the agent's container was
  *   down. An agent's alone.
@@ -46,6 +57,7 @@ export const Cause = z.enum([
   "agent_active",
   "attachment",
   "restart",
+  "create",
   "dependency_tool",
   "download",
   "upload",

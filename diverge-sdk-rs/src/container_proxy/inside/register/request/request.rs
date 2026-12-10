@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::daemon::endpoints::postgres::compartments::Kind;
 use crate::shared::containers::request::{Image, Which};
 
 /// What the program is handed once: the `arguments` of the request
@@ -47,4 +48,11 @@ pub struct Request {
     /// of the request that made the container, verbatim, as the
     /// provider carried it.
     pub image: Image,
+    /// What kind of container it is: `agent`, `standalone_tool` or
+    /// `dependency_tool`, which the proxy knows from the begin it was
+    /// given and which record of the template the container is. With
+    /// the members before it, it is everything the container's
+    /// compartments are named from, see
+    /// [`role_name`](crate::container_proxy::inside::role_name).
+    pub kind: Kind,
 }

@@ -39,7 +39,8 @@ use crate::store::AgentId;
 /// of only where this says. The rules:
 ///
 /// 1. **The stream ends: the run ends.** Its finish, the connection, a
-///    frame that cannot be read, the provider's error: each is the end
+///    frame that cannot be read, the provider's error, the log that
+///    cannot be read back to number a structured decision: each is the end
 ///    of the run, kept as above, and the run taken down.
 /// 2. **The pump is aborted: the run was stopped.** Only the run's own
 ///    end aborts it — [`down_agent`](stop::ended_agent), once the run is
@@ -94,13 +95,25 @@ async fn read(daemon: &Arc<Daemon>, run: &Arc<AgentRun>, mut stream: ExecuteStre
                     AgenticLoopChunk::UserStructuredDecisions(chunk) => {
                         let (sender, echo) = echoed(&run, &chunk.decision.key).await;
                         let mut decisions = run.decisions.lock().await;
-                        let id = numbering(&daemon, &run, &mut decisions).await.decision();
+                        let id = match numbering(&daemon, &run, &mut decisions).await {
+                            Ok(numbering) => numbering.decision(),
+                            Err(error) => {
+                                ended = failed(&daemon, &run, error.to_string()).await;
+                                break;
+                            }
+                        };
                         let item = Item::UserStructuredDecisions(log::UserStructuredDecisions { id, sender, chunk });
                         say(echo, kept(&daemon, &run, item).await);
                     }
                     AgenticLoopChunk::StructuredDecisionsResponse(chunk) => {
                         let mut decisions = run.decisions.lock().await;
-                        let id = numbering(&daemon, &run, &mut decisions).await.response();
+                        let id = match numbering(&daemon, &run, &mut decisions).await {
+                            Ok(numbering) => numbering.response(),
+                            Err(error) => {
+                                ended = failed(&daemon, &run, error.to_string()).await;
+                                break;
+                            }
+                        };
                         let item = Item::StructuredDecisionsResponse(log::StructuredDecisionsResponse::new(id, chunk));
                         let _ = append(&daemon, &run, item).await;
                     }
@@ -139,19 +152,7 @@ async fn read(daemon: &Arc<Daemon>, run: &Arc<AgentRun>, mut stream: ExecuteStre
                 break;
             }
             Err(error) => {
-                let _ = append(
-                    &daemon,
-                    &run,
-                    Item::Error(log::Error {
-                        r#type: Default::default(),
-                        error: diverge_sdk::shared::error::Error(serde_json::json!({
-                            "kind": "run",
-                            "error": error.to_string(),
-                        })),
-                    }),
-                )
-                .await;
-                ended = Ended::Failed(error.to_string());
+                ended = failed(&daemon, &run, error.to_string()).await;
                 break;
             }
         }
@@ -159,15 +160,34 @@ async fn read(daemon: &Arc<Daemon>, run: &Arc<AgentRun>, mut stream: ExecuteStre
     ended
 }
 
+/// A failure that ends the run: kept as a `run` error item, and the
+/// end it makes.
+async fn failed(daemon: &Daemon, run: &AgentRun, words: String) -> Ended {
+    let _ = append(
+        daemon,
+        run,
+        Item::Error(log::Error {
+            r#type: Default::default(),
+            error: diverge_sdk::shared::error::Error(serde_json::json!({
+                "kind": "run",
+                "error": words,
+            })),
+        }),
+    )
+    .await;
+    Ended::Failed(words)
+}
+
 /// Where the numbering of the agent's structured decisions stands,
 /// read back from its log the first time a run needs it: the highest
 /// id any decision or response there has, and the latest decision's
-/// where no response follows it. A log that cannot be read numbers
-/// from nothing, which is `0` again: the items are kept either way.
-async fn numbering<'a>(daemon: &Daemon, run: &AgentRun, decisions: &'a mut Option<Decisions>) -> &'a mut Decisions {
+/// where no response follows it. A log that cannot be read is the
+/// run's failure: numbering from nothing would give an id the log
+/// already holds again.
+async fn numbering<'a>(daemon: &Daemon, run: &AgentRun, decisions: &'a mut Option<Decisions>) -> Result<&'a mut Decisions, logs::Error> {
     if decisions.is_none() {
         let mut read = Decisions::default();
-        let kept = logs::read(&daemon.logs, run.id, 1, u64::MAX).await.unwrap_or_default();
+        let kept = logs::read(&daemon.logs, run.id, 1, u64::MAX).await?;
         for entry in kept {
             match entry.item {
                 Item::UserStructuredDecisions(item) => {
@@ -183,7 +203,7 @@ async fn numbering<'a>(daemon: &Daemon, run: &AgentRun, decisions: &'a mut Optio
         }
         *decisions = Some(read);
     }
-    decisions.get_or_insert_default()
+    Ok(decisions.get_or_insert_default())
 }
 
 /// Who sent the message enqueued under `key`, and — for the first item

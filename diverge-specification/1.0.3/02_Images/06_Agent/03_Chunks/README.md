@@ -1,5 +1,5 @@
 ---
-summary: 'A chunk is one JSON object, one event of a loop, told from every other kind by its member type, which is exactly one of sixteen strings: six that the assistant says, one a tool answers, five that are the parts of a message, two of a structured decision, and two of the run itself.'
+summary: 'A chunk is one JSON object, one event of a loop, told from every other kind by its member type, which is exactly one of fifteen strings: six that the assistant says, one a tool answers, five that are the parts of a message, two of a structured decision, and one of the run itself.'
 files:
   chunk: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/chunk.rs
   user_parts: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/user_parts.rs
@@ -7,21 +7,20 @@ files:
   assistant_tool_call: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/assistant_tool_call_chunk.rs
   tool_response: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/tool_response_chunk.rs
   user_text: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/user_text_content_chunk.rs
-  usage: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/usage_chunk.rs
   notification: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/notification_chunk.rs
 ---
 
 A **chunk** is one event of a [loop](../#the-loop): exactly one JSON
 object. The stream that answers a [`POST /run`](../01_Run/) is chunks
 and nothing else. This section states the form every chunk has, the
-sixteen kinds, the order of a stream, and what a chunk carries under
+fifteen kinds, the order of a stream, and what a chunk carries under
 `_meta`.
 
 ## The form
 
 - **One JSON object.** A chunk is exactly one JSON object.
 - **`type`.** Every chunk has the member `type`, a string. Its value
-  is exactly one of the sixteen strings this section states, and it
+  is exactly one of the fifteen strings this section states, and it
   states which kind the chunk is. An object whose `type` is none of
   them is not a chunk.
 - **No wrapper.** The object is the event itself. No member wraps it,
@@ -29,7 +28,7 @@ sixteen kinds, the order of a stream, and what a chunk carries under
 - **`_meta`.** Every chunk may have the member `_meta`, a JSON
   object. [Who spoke](#who-spoke) states what it carries.
 
-## The sixteen kinds
+## The fifteen kinds
 
 ### What the assistant says
 
@@ -104,7 +103,6 @@ sixteen kinds, the order of a stream, and what a chunk carries under
 
 | `type` | The chunk is | Members besides `type` |
 |--------|--------------|------------------------|
-| `usage` | the tokens used so far | `prompt_tokens`, `completion_tokens` and `total_tokens`, each an unsigned whole number |
 | `notification` | something about the loop itself | `is_fatal`, a boolean, and `message`, any JSON value |
 
 - **A fatal notification.** A `notification` whose `is_fatal` is
@@ -113,15 +111,16 @@ sixteen kinds, the order of a stream, and what a chunk carries under
 - **A notification that is not fatal.** A `notification` whose
   `is_fatal` is `false` states something of the loop, and the loop
   goes on.
-- **Not of a thread.** A chunk of these two kinds, and a chunk of a
-  structured decision, has no `parent_tool_call_id`.
+- **Not of a thread.** A `notification`, and a chunk of a structured
+  decision, has no `parent_tool_call_id`.
 
 ## The order
 
 - **What the request carried, first.** The first chunks of a stream
   report what the `POST /run` carried, before any other chunk: the
   user parts of each of its messages, or the one
-  `user_structured_decisions`.
+  `user_structured_decisions`. A `POST /run` whose `type` is
+  `autonomous` carried nothing, and no chunk reports it.
 - **In the order produced.** The program sends every other chunk in
   the order in which the event it reports occurred.
 - **Messages taken later.** The user parts of the messages a loop
@@ -178,12 +177,6 @@ A text part of a message is defined by `diverge-sdk-rs/src/provider/endpoints/co
 
 ```rust
 {{ user_text }}
-```
-
-Usage is defined by `diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/usage_chunk.rs`:
-
-```rust
-{{ usage }}
 ```
 
 A notification is defined by `diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/notification_chunk.rs`:

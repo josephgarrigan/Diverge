@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
+use diverge_sdk::container_proxy::inside::agent::run::request::Request;
 use diverge_sdk::container_proxy::outside::endpoints::agents::begin::server::response::INACTIVE;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::shared::containers::enqueue::request::{Item, Message};
@@ -30,6 +31,9 @@ enum Mode {
     Chat,
     /// One structured decision: nothing joins it, chat or decision.
     Decision,
+    /// Nothing, the program's own run: chat messages join it by
+    /// `/enqueue`, as they join a chat run.
+    Autonomous,
 }
 
 /// Whether a run is open.
@@ -95,6 +99,10 @@ struct Driver {
     /// take one: nothing more is sent to it, and the next loop starts
     /// on the queue once it ends.
     closed: bool,
+    /// The program asked for a run of its own, and none has started
+    /// on the asking yet. Asked again before one starts, it is still
+    /// one run.
+    autonomous: bool,
 }
 
 /// Start the driver for an agent container that has begun, and hand
@@ -125,12 +133,16 @@ pub fn driver(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>) -> mpsc::UnboundedSend
 ///    error.
 /// 4. The loop's end makes the run idle and open to batches again,
 ///    in the step that writes `Inactive`.
+/// 5. The program's ask for a run of its own is kept until a run
+///    starts on it: one ask, however many times it is made before.
 ///
 /// The post-step runs after EVERY event. While an `/enqueue` is on
 /// the wire it sends nothing; otherwise, with
-/// a queue, it sends the head of it as invariants 4 and 5 state: with
-/// no run open, a `/run` — on the chat batches at the head, joined,
-/// or on the one structured decision there; with a chat run open and
+/// a queue or an ask, it sends as invariants 4 and 5 state: with
+/// no run open, a `/run` — on the one structured decision at the head
+/// of the queue; else, where the program asked for one, on nothing,
+/// `{"type":"autonomous"}`; else on the chat batches at the head,
+/// joined; with a chat run or a run of the program's own open and
 /// not closed, one `/enqueue` of the chat batches at the head, where
 /// there are any; and nothing while a decision's run is open. That is what closes the race between a batch
 /// and the loop's end: a loop ending before its batch's `409` leaves
@@ -150,6 +162,7 @@ async fn drive(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, mut commands: mpsc::U
         delivering: None,
         run: Run::Idle,
         closed: false,
+        autonomous: false,
     };
     let mut starting: Option<oneshot::Receiver<Result<reqwest::Response, Error>>> = None;
     let mut ended: Option<oneshot::Receiver<()>> = None;
@@ -170,6 +183,8 @@ async fn drive(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, mut commands: mpsc::U
                         driver.next += 1;
                     }
                 }
+                // Rule 5.
+                Some(Cmd::Autonomous) => driver.autonomous = true,
             },
             started = wait(starting.as_mut()), if starting.is_some() => {
                 starting = None;
@@ -248,11 +263,12 @@ async fn drive(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, mut commands: mpsc::U
 
         // The post-step: the only place a run is launched or a batch
         // delivered.
-        if driver.delivering.is_none() && !driver.queue.is_empty() {
+        if driver.delivering.is_none() && (!driver.queue.is_empty() || driver.autonomous) {
             match driver.run {
-                // Invariant 4: no run open, so the head starts one —
-                // the one decision there, alone, or the chat batches
-                // as far as the first decision, joined.
+                // Invariant 4: no run open, so one starts — on the one
+                // decision at the head, alone; else on nothing, where
+                // the program asked for a run of its own; else on the
+                // chat batches as far as the first decision, joined.
                 Run::Idle => {
                     let decision = match driver.queue.front().map(|batch| &batch.item) {
                         Some(Item::StructuredDecisions(decision)) => Some(decision.clone()),
@@ -261,19 +277,25 @@ async fn drive(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, mut commands: mpsc::U
                     match decision {
                         Some(decision) => {
                             let batches: Vec<Batch> = driver.queue.pop_front().into_iter().collect();
-                            starting = Some(run::start(Arc::clone(&proxy), Item::StructuredDecisions(decision)));
+                            starting = Some(run::start(Arc::clone(&proxy), Request::StructuredDecisions(decision)));
                             driver.run = Run::Starting(batches, Mode::Decision);
+                        }
+                        None if driver.autonomous => {
+                            driver.autonomous = false;
+                            starting = Some(run::start(Arc::clone(&proxy), Request::Autonomous));
+                            driver.run = Run::Starting(Vec::new(), Mode::Autonomous);
                         }
                         None => {
                             let batches = chats(&mut driver.queue);
-                            starting = Some(run::start(Arc::clone(&proxy), Item::Chat { messages: messages(&batches) }));
+                            starting = Some(run::start(Arc::clone(&proxy), Request::Chat { messages: messages(&batches) }));
                             driver.run = Run::Starting(batches, Mode::Chat);
                         }
                     }
                 }
-                // Invariant 4: a chat run takes the chat batches at
-                // the head, and a decision there waits for its end.
-                Run::Active(Mode::Chat) if !driver.closed => {
+                // Invariant 4: a chat run, or a run of the program's
+                // own, takes the chat batches at the head, and a
+                // decision there waits for its end.
+                Run::Active(Mode::Chat | Mode::Autonomous) if !driver.closed => {
                     let batches = chats(&mut driver.queue);
                     if !batches.is_empty() {
                         driver.delivering = Some(Delivering {

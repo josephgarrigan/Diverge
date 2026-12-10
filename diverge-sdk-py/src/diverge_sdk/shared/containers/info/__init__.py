@@ -10,8 +10,9 @@ what it is, in one line; `schema`, the JSON Schema of the arguments
 the image's program accepts; `memory` and `disk`, what a container of
 the image needs, in bytes; in an agent's, `chat` and
 `structured_decisions`, each `false` or what the agent says of itself,
-at least one of them said; in a tool's, `mode`, `scope`, and perhaps
-`frontend` and `api`; and no member besides) and then a markdown body:
+at least one of them said; in both, `mode`, how its agents or its tools
+are kept running (`Mode`); in a tool's, `scope`, and perhaps `frontend`
+and `api`; and no member besides) and then a markdown body:
 what the image runs. `Document` is that file parsed, and `parse`
 states the rules; `render` writes one back, so that one shape is
 written and read. The image's icons are files beside this one: see

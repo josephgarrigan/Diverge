@@ -1,6 +1,7 @@
 // One ask a run scope's provider makes, owned.
 
 import type { Attrs } from "../../../../shared/containers/fuse/setattr/attrs.js";
+import type { Connect } from "../../../../shared/containers/postgres/request/connect.js";
 import type { Image } from "../../../../shared/containers/request/image.js";
 import type * as prove from "../../../../shared/containers/oci/prove/request/request.js";
 import type { Template } from "../../../../shared/containers/dependencies/template.js";
@@ -44,8 +45,8 @@ export type Ask =
   | { readonly kind: "registration"; readonly id: string; readonly dependencies: readonly Template[]; readonly permissions: readonly Grant[] }
   /** The content of a write this caller started, by its id. */
   | { readonly kind: "write"; readonly write_id: number }
-  /** A database connection the container opened, by the id the provider minted. */
-  | { readonly kind: "postgres"; readonly connection_id: number }
+  /** A database connection the container opened: the id the provider minted, and the scope the container's driver dialled. */
+  | { readonly kind: "postgres"; readonly connect: Connect }
   /** A daemon connection the container's program opened, by the id the provider minted. */
   | { readonly kind: "daemon"; readonly connection_id: number }
   /** `tools/list`. */
@@ -88,7 +89,7 @@ type Asked =
   | { readonly oci_has: Image }
   | { readonly registration: registration.Request }
   | { readonly write: { readonly write_id: number } }
-  | { readonly postgres: { readonly connection_id: number } }
+  | { readonly postgres: Connect }
   | { readonly mcp_list_tools: list_tools.Request }
   | { readonly mcp_list_resources: list_resources.Request }
   | { readonly mcp_call_tool: call_tool.Request }
@@ -121,7 +122,7 @@ export function of(frame: Asked): Ask {
     };
   }
   if ("write" in frame) return { kind: "write", write_id: frame.write.write_id };
-  if ("postgres" in frame) return { kind: "postgres", connection_id: frame.postgres.connection_id };
+  if ("postgres" in frame) return { kind: "postgres", connect: frame.postgres };
   if ("daemon" in frame) return { kind: "daemon", connection_id: frame.daemon.connection_id };
   if ("mcp_list_tools" in frame) return { kind: "mcp_list_tools", params: frame.mcp_list_tools };
   if ("mcp_list_resources" in frame) return { kind: "mcp_list_resources", params: frame.mcp_list_resources };

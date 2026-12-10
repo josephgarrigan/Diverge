@@ -47,6 +47,9 @@ across everything its program serves.
 - **No tool call outward.** A tool's program calls no tool. The
   [MCP server](../05_Proxy/01_MCP/#to-whom) the proxy offers an
   agent's program answers a tool's program with an error.
+- **No run of its own.** A tool's program asks for no run of its own.
+  The proxy answers a [`POST /autonomous`](../06_Agent/06_Autonomous/)
+  that a tool's program sends with `404`.
 
 ## One program, many callers
 

@@ -3,12 +3,15 @@
 //!
 //! The daemon protocol as a WebSocket at `/daemon`, either kind of
 //! container's, an agent's and a tool's alike; a compliant MCP server
-//! at `/mcp` for an agent container; and a pgwire listener that is a
+//! at `/mcp` for an agent container; `/autonomous`, an agent
+//! container's ask for a run of its own, which becomes no channel but
+//! the driver's next run; and a pgwire listener per scope, each a
 //! database to the program's driver. None of them changes with the
 //! wire outside: each is the proxy's own ask, a channel on the begin
 //! scope, and its answer handed back untouched; what a family does
 //! not have answers the program that it has none.
 
+pub mod autonomous;
 pub mod daemon;
 pub mod pairs;
 pub mod mcp;

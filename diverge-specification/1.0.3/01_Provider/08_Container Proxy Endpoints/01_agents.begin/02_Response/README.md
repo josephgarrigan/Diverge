@@ -52,7 +52,10 @@ files:
   produced it. The first chunks of a loop are the
   user parts of the message it started on — one chunk per content
   block, each carrying the message's `key` — or of every message it
-  started on, in the order sent.
+  started on, in the order sent. A loop that the program asked for
+  itself, by
+  [`POST /autonomous`](../../../../02_Images/06_Agent/06_Autonomous/),
+  started on no message, and no user part begins it.
 - **`_meta`.** The server sets nothing under `_meta`. Every member of
   `_meta`, and every other member of the chunk, is sent as the
   agent's server produced it.

@@ -1,9 +1,11 @@
-//! Postgres, from the inside: the loopback listener the driver dials,
-//! each socket announced and then carried.
+//! Postgres, from the inside: the loopback listeners the driver dials,
+//! one per scope, each socket announced and then carried.
 //!
 //! The proxy is a database to the container. A driver that dials
-//! `127.0.0.1:81` gets a socket that is one ask on the begin scope —
-//! `Postgres`, with an id the proxy minted — and, once the server
+//! `127.0.0.1:81`, `:82` or `:83` gets a socket that is one ask on the
+//! begin scope — `Postgres`, with an id the proxy minted and the
+//! scope whose listener it dialled, which is all the proxy knows of
+//! the socket and all it says of it — and, once the server
 //! opens its half, a conduit: the driver's bytes out as responses on
 //! the server's channel, the ask's frames in as the driver's bytes,
 //! nothing parsed, until either side hangs up.
@@ -13,6 +15,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
+use diverge_sdk::container_proxy::inside::Scope;
 use diverge_sdk::shared::containers::postgres;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
@@ -42,13 +45,13 @@ pub async fn attach(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, channel: u32, co
     }
 }
 
-/// Accept the driver's connections for the proxy's whole life, one
-/// task each.
-pub async fn accept(listener: TcpListener, proxy: Arc<Proxy>) {
+/// Accept the driver's connections to one scope's listener for the
+/// proxy's whole life, one task each.
+pub async fn accept(listener: TcpListener, scope: Scope, proxy: Arc<Proxy>) {
     loop {
         match listener.accept().await {
             Ok((stream, _)) => {
-                tokio::spawn(connection(stream, Arc::clone(&proxy)));
+                tokio::spawn(connection(stream, scope, Arc::clone(&proxy)));
             }
             Err(_) => tokio::time::sleep(ACCEPT_PAUSE).await,
         }
@@ -76,7 +79,7 @@ pub async fn accept(listener: TcpListener, proxy: Arc<Proxy>) {
 /// whichever comes first — and shuts the socket as it goes, so a
 /// connection either side gave up on leaves no task behind waiting on
 /// the other.
-async fn connection(stream: TcpStream, proxy: Arc<Proxy>) {
+async fn connection(stream: TcpStream, scope: Scope, proxy: Arc<Proxy>) {
     // pgwire is chatty in small messages; Nagle would only add
     // latency to each one.
     let _ = stream.set_nodelay(true);
@@ -84,7 +87,7 @@ async fn connection(stream: TcpStream, proxy: Arc<Proxy>) {
     let (id, half) = proxy.pairs.announce().await;
     let Ok((begun, mut channel)) = ask::open(
         &proxy,
-        Own::Postgres(postgres::request::Postgres { connection_id: id }),
+        Own::Postgres(postgres::request::Connect { connection_id: id, scope }),
     )
     .await
     else {

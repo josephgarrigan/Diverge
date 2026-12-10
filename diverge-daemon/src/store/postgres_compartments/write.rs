@@ -34,10 +34,38 @@ pub async fn set_tags(conn: &mut PgConnection, role: &str, tags: &[String]) -> R
     Ok(())
 }
 
-/// Take the compartment off record. Its role and its schema are the
-/// caller's to drop, in the same transaction.
+/// Take the compartment off record, and put its role among those whose
+/// database and role are still to be dropped, in the caller's
+/// transaction: see [`dropping`].
 pub async fn delete(conn: &mut PgConnection, role: &str) -> Result<(), Error> {
     sqlx::query("DELETE FROM diverge.postgres_compartments WHERE role = $1")
+        .bind(role)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("INSERT INTO diverge.postgres_compartments_dropping (role) VALUES ($1) ON CONFLICT (role) DO NOTHING")
+        .bind(role)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
+/// The compartment's database and role are dropped: take it out of
+/// those still to be, and of those whose database was made.
+pub async fn dropped(conn: &mut PgConnection, role: &str) -> Result<(), Error> {
+    sqlx::query("DELETE FROM diverge.postgres_compartments_made WHERE role = $1")
+        .bind(role)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("DELETE FROM diverge.postgres_compartments_dropping WHERE role = $1")
+        .bind(role)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
+/// The compartment's database is made whole: see [`is_made`].
+pub async fn made(conn: &mut PgConnection, role: &str) -> Result<(), Error> {
+    sqlx::query("INSERT INTO diverge.postgres_compartments_made (role) VALUES ($1) ON CONFLICT (role) DO NOTHING")
         .bind(role)
         .execute(&mut *conn)
         .await?;

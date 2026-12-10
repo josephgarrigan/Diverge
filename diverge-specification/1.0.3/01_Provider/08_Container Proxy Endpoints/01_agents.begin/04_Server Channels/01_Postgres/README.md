@@ -1,15 +1,18 @@
 ---
-summary: 'Tag 0: the server announces a database connection the container’s driver opened, under a connection id it minted; the client answers with everything the database says, which the server writes to the driver, and its channel response finish closes the driver’s socket.'
+summary: 'Tag 0: the server announces a database connection the container’s driver opened, under a connection id it minted and with the scope of the port the driver dialed; the client answers with everything the database says, which the server writes to the driver, and its channel response finish closes the driver’s socket.'
 ---
 
 The server opens this channel when a program in the container opens a
-connection to the server's database listener. It is the server's half
+connection to one of the server's three Postgres listeners, one
+for each scope. It is
+the server's half
 of the connection; the client's half is a
 [postgres](../../03_Client%20Channels/01_Postgres/) channel the client opens,
 quoting the same id.
 
-- **The request.** The tag byte `0` followed by a connection id, four
-  bytes, that the server minted. [Request](01_Request/)
+- **The request.** The tag byte `0`, followed by a connection id of
+  four bytes that the server minted and by one byte that names the
+  scope of the port the driver dialed. [Request](01_Request/)
   states its form.
 - **The response.** What the database says, as channel responses,
   and the channel response finish, which closes the driver's socket.

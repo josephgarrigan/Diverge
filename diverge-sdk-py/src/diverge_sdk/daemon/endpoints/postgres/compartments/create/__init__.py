@@ -5,7 +5,7 @@ there, forbidden, or that it failed, and the scope finishes.
 
 A compartment is otherwise made by the first connection that names it
 — see `compartments`. This makes one early, exactly as that connection
-would: its record, its role and its schema. The rules, in order:
+would: its record, its role and its database. The rules, in order:
 
 1. `Forbidden` with no `create` grant at all.
 2. A compartment on record already is `Exists`, or `Forbidden` where

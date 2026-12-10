@@ -8,9 +8,11 @@ use serde::{Deserialize, Serialize};
 /// told here. Snake case on the wire.
 ///
 /// An agent's run is deployed by a [`Message`](Self::Message), a
-/// [`Connect`](Self::Connect), a [`DependencyTool`](Self::DependencyTool)
-/// or one of the six requests into its container: a download, an
-/// upload, a transfer, a file tree, a command, a terminal. A tool's run is
+/// [`Connect`](Self::Connect), a [`DependencyTool`](Self::DependencyTool),
+/// a [`Create`](Self::Create) or a [`Restart`](Self::Restart) of an
+/// eager agent's, or one of the six requests into its container: a
+/// download, an upload, a transfer, a file tree, a command, a
+/// terminal. A tool's run is
 /// deployed by a [`Registration`](Self::Registration), an
 /// [`AgentDeployed`](Self::AgentDeployed), an
 /// [`AgentActive`](Self::AgentActive), an
@@ -44,9 +46,13 @@ pub enum Cause {
     AgentActive,
     /// An agent came to be attached to an eager tool. A tool's alone.
     Attachment,
-    /// An eager tool that is still held was started again: after its
-    /// container ended, or at the daemon's start. A tool's alone.
+    /// An eager agent, or an eager tool that is still held, was
+    /// started again: after its container ended, or at the daemon's
+    /// start.
     Restart,
+    /// An eager agent was made, and its container started with it. An
+    /// agent's alone.
+    Create,
     /// A dependency tool of the agent's that mounts the agent's files
     /// was deployed while the agent's container was down. An agent's
     /// alone.

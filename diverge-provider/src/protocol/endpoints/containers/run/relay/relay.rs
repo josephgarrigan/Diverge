@@ -31,7 +31,7 @@ pub(crate) async fn relay<R: Runs>(run: Arc<Run>, mut asks: Asks<Ask>) {
 async fn answer<R: Runs>(run: Arc<Run>, channel: u32, ask: Ask) {
     match ask {
         Ask::Daemon(proxy_id) => daemon::daemon::<R>(run, channel, proxy_id).await,
-        Ask::Postgres(proxy_id) => postgres::postgres::<R>(run, channel, proxy_id).await,
+        Ask::Postgres(request) => postgres::postgres::<R>(run, channel, request).await,
         Ask::McpNotifications => stream::stream::<R>(run, channel, &ask).await,
         _ => one::one::<R>(run, channel, &ask).await,
     }

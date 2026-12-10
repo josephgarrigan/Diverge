@@ -129,6 +129,10 @@ pub struct Live {
     /// tool's row whose template is one — while any agent is attached
     /// to it: its supervisor, and what its last start came to.
     eager: Mutex<HashMap<ToolKey, Arc<State>>>,
+    /// Every eager agent kept now, run or no run, by its id — an agent
+    /// whose template's image's mode is eager — for as long as it is on
+    /// record: its supervisor, and what its last start came to.
+    eager_agents: Mutex<HashMap<AgentId, Arc<State>>>,
     /// What holds each tool up from outside its run — the active
     /// agents it is served to, an eager tool's attachments — by its
     /// key, run or no run: see [`Holds`].
@@ -1018,6 +1022,32 @@ impl Live {
         self.eager.lock().await.values().cloned().collect()
     }
 
+    /// Keep `state` for the eager agent, unless one is kept already:
+    /// the one kept, and whether it is this one.
+    pub async fn keep_eager_agent(&self, id: AgentId, state: Arc<State>) -> (Arc<State>, bool) {
+        let mut kept = self.eager_agents.lock().await;
+        if let Some(state) = kept.get(&id) {
+            return (Arc::clone(state), false);
+        }
+        kept.insert(id, Arc::clone(&state));
+        (state, true)
+    }
+
+    /// The eager agent is kept no more: its state, once.
+    pub async fn remove_eager_agent(&self, id: AgentId) -> Option<Arc<State>> {
+        self.eager_agents.lock().await.remove(&id)
+    }
+
+    /// Whether the agent is kept: an eager agent on record.
+    pub async fn is_kept_agent(&self, id: AgentId) -> bool {
+        self.eager_agents.lock().await.contains_key(&id)
+    }
+
+    /// Every eager agent's state.
+    pub async fn eager_agent_states(&self) -> Vec<Arc<State>> {
+        self.eager_agents.lock().await.values().cloned().collect()
+    }
+
     /// The role's password, live: the one there is, or one minted
     /// now.
     pub async fn scope(&self, role: String) -> Arc<Scope> {
@@ -1025,9 +1055,14 @@ impl Live {
         Arc::clone(scopes.entry(role.clone()).or_insert_with(|| Arc::new(Scope::new(role))))
     }
 
-    /// The compartment is removed: its role's password is forgotten.
-    pub async fn forget_scope(&self, role: &str) {
-        self.scopes.lock().await.remove(role);
+    /// The compartment is removed: its role's password is forgotten,
+    /// and every one of its roles', which begin with its role and `_`.
+    pub async fn forget_scopes_of(&self, role: &str) {
+        let members = format!("{role}_");
+        self.scopes
+            .lock()
+            .await
+            .retain(|name, _| name != role && !name.starts_with(&members));
     }
 
     /// A session of the holder's was given the backend key.

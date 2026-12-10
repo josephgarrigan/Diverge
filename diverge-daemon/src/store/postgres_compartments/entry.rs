@@ -7,7 +7,7 @@ use diverge_sdk::daemon::endpoints::postgres::compartments::{Compartment, Kind};
 /// A compartment row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
-    /// Its role, and its schema: what names the row.
+    /// Its role, and its database: what names the row.
     pub role: String,
     /// The compartment, an agent in it by its template and index.
     pub compartment: Compartment,

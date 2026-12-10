@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from diverge_sdk.shared.containers.dependencies.template import Template
 from diverge_sdk.shared.containers.fuse.setattr.attrs import Attrs
 from diverge_sdk.shared.containers.oci.prove.request import request as prove
+from diverge_sdk.shared.containers.postgres.request.connect import Connect
 from diverge_sdk.shared.containers.request.image import Image
 from diverge_sdk.shared.permission.grant import Grant
 
@@ -95,10 +96,10 @@ class Write:
 
 @dataclass(frozen=True, slots=True)
 class Postgres:
-    """A database connection the container opened, by the id the
-    provider minted."""
+    """A database connection the container opened: the id the provider
+    minted, and the scope the container's driver dialled."""
 
-    connection_id: int
+    connect: Connect
 
 
 @dataclass(frozen=True, slots=True)
@@ -284,7 +285,7 @@ def of(frame: BaseModel) -> Ask:
     if name == "write":
         return Write(value.write_id)
     if name == "postgres":
-        return Postgres(value.connection_id)
+        return Postgres(value)
     if name == "daemon":
         return Daemon(value.connection_id)
     if name == "mcp_list_tools":

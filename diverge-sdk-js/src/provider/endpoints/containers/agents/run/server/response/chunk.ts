@@ -1,4 +1,4 @@
-// One chunk of the agentic loop: one of sixteen kinds.
+// One chunk of the agentic loop: one of fifteen kinds.
 
 import { z } from "zod";
 import * as rmcp from "../../../../../../../shared/mcp/rmcp.js";
@@ -11,7 +11,6 @@ import { AssistantToolCallChunk } from "./assistant_tool_call_chunk.js";
 import { NotificationChunk } from "./notification_chunk.js";
 import { StructuredDecisionsResponseChunk } from "./structured_decisions_response_chunk.js";
 import { ToolResponseChunk } from "./tool_response_chunk.js";
-import { UsageChunk } from "./usage_chunk.js";
 import { UserAudioContentChunk } from "./user_audio_content_chunk.js";
 import { UserImageContentChunk } from "./user_image_content_chunk.js";
 import { UserResourceChunk } from "./user_resource_chunk.js";
@@ -56,7 +55,6 @@ export const AgenticLoopChunk = z.discriminatedUnion("type", [
   UserResourceLinkChunk,
   UserStructuredDecisionsChunk,
   StructuredDecisionsResponseChunk,
-  UsageChunk,
   NotificationChunk,
 ]).overwrite((chunk) => written(chunk) as typeof chunk);
 export type AgenticLoopChunk = z.infer<typeof AgenticLoopChunk>;
@@ -110,8 +108,6 @@ export function written(chunk: AgenticLoopChunk): unknown {
     }
     case "structured_decisions_response":
       return rmcp.ordered(chunk, ["type", "decisions", "_meta"]);
-    case "usage":
-      return rmcp.ordered(chunk, ["type", "completion_tokens", "prompt_tokens", "total_tokens", "_meta"]);
     case "notification":
       return rmcp.ordered(chunk, ["type", "is_fatal", "message", "_meta"]);
   }

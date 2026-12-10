@@ -1,0 +1,32 @@
+---
+summary: 'The sequence of channel responses that answers the channel, what ends it, and what a finish with nothing before it means.'
+files:
+  mcp_list_tools_frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/tools/begin/server/channel_response/mcp_list_tools/frame.rs
+  response_frame: diverge-sdk-rs/src/shared/mcp/list_tools/response/frame.rs
+---
+
+```text
+[0][result JSON …]    the result of the method
+[1][error JSON …]     the MCP error
+```
+
+- **The sequence.** Exactly one channel response, the result or the
+  error, followed by the channel response finish. A channel response
+  finish that no channel response precedes states that the server did
+  not serve the exchange.
+- **`_meta`.** The server sets nothing under `_meta`, on the result or
+  on any tool of it. Every member of `_meta`, and every other member
+  of the result, is sent as the container's server sent it. The error
+  is sent as the container's server sent it.
+
+The channel response is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/tools/begin/server/channel_response/mcp_list_tools/frame.rs`:
+
+```rust
+{{ mcp_list_tools_frame }}
+```
+
+and by `diverge-sdk-rs/src/shared/mcp/list_tools/response/frame.rs`:
+
+```rust
+{{ response_frame }}
+```

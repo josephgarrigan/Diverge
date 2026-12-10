@@ -20,10 +20,12 @@ protocol over one WebSocket at `/daemon`, either kind of container's,
 served under the permissions its program declared); Postgres (the
 caller's database on the container's loopback, whose functions are the
 address and the URL the program's driver dials, one URL for each of the
-container's three databases).
+container's three scopes); and, an agent container's alone, a run of the
+program's own, asked for by `POST /autonomous`, in `autonomous.py`.
 
 The MCP session is spoken over `httpx`, as MCP's Streamable HTTP
-transport (see `McpPeer`); the daemon over this package's own wire.
+transport (see `McpPeer`), and so is the ask for a run of the program's
+own; the daemon over this package's own wire.
 
 The program's own server is not here. Every container's program is its
 own HTTP server, on the loopback at the port `port()` names, and the

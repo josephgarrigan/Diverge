@@ -12,7 +12,7 @@ import { Error } from "../../../../../../../shared/error.js";
  * An `error` is the absence of an answer, and nothing was made.
  */
 export const Frame = z.union([
-  /** The compartment is made: its record, its role and its schema, holding nothing and carrying no tag. Tag `0`. */
+  /** The compartment is made: its record, its role and its database, holding nothing and carrying no tag. Tag `0`. */
   z.literal("created"),
   /** The compartment was on record already; nothing changed. Tag `1`. */
   z.literal("exists"),

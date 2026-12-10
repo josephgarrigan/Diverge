@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// What the daemon says it is: its version.
 ///
 /// ```json
-/// {"version":"1.0.2"}
+/// {"version":"1.0.3"}
 /// ```
 ///
 /// A member this version does not know is ignored, so a newer daemon's

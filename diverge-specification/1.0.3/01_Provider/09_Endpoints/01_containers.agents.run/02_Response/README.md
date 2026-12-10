@@ -30,7 +30,6 @@ files:
   choice_option: diverge-sdk-rs/src/shared/containers/structured_decisions/choice_option.rs
   answer: diverge-sdk-rs/src/shared/containers/structured_decisions/answer.rs
   notification_chunk: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/notification_chunk.rs
-  usage_chunk: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/usage_chunk.rs
   logprobs: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/logprobs.rs
 ---
 
@@ -162,7 +161,10 @@ follows the finish.
   in the message's order. The first
   chunks the server sends after the id are the user parts of the
   message the loop started on, or of every message it started on,
-  in the order sent. A structured decision of the client's lands as
+  in the order sent. A loop that the agent's program asked for
+  itself, by
+  [`POST /autonomous`](../../../../02_Images/06_Agent/06_Autonomous/),
+  started on no message, and no user part begins it. A structured decision of the client's lands as
   exactly one chunk, of type `user_structured_decisions`, which
   carries the decision's `key`, `content` and `questions` as the
   enqueue gave them, and is the first chunk the server sends of the
@@ -368,12 +370,6 @@ and by `diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/respo
 
 ```rust
 {{ notification_chunk }}
-```
-
-and by `diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/usage_chunk.rs`:
-
-```rust
-{{ usage_chunk }}
 ```
 
 and by `diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/logprobs.rs`:

@@ -1,6 +1,6 @@
 ---
 name: diverge-storage
-description: Storage in Diverge through the `diverge` CLI — volumes (`diverge run volumes create|get|list|edit|delete|stat|tag|untag|filetree|download|upload|transfer`; modes persistent/ephemeral/read_only, sizes in bytes and the provider's 4 MiB floor, stored vs fixed volumes, mounting a volume into an agent or tool as a volume mount or a FUSE mount, what the provider's volume capabilities mean, `held` and `in_use` answers), and postgres (`diverge run postgres get|list` and `diverge run postgres compartments list|get|tag|untag|create|connect|delete`; the one database the daemon serves, the three compartments every container reaches by naming `instance`, `template` or `image`, which of them are shared, how each is removed, listing open container connections). Load it when you create or resize a volume, put files into or take files out of a volume, mount storage into a container, debug a start error about a volume, or need to know where a container's database is.
+description: Storage in Diverge through the `diverge` CLI — volumes (`diverge run volumes create|get|list|edit|delete|stat|tag|untag|filetree|download|upload|transfer`; modes persistent/ephemeral/read_only, sizes in bytes and the provider's 4 MiB floor, stored vs fixed volumes, mounting a volume into an agent or tool as a volume mount or a FUSE mount, what the provider's volume capabilities mean, `held` and `in_use` answers), and postgres (`diverge run postgres get|list` and `diverge run postgres compartments list|get|tag|untag|create|connect|delete`; the one Postgres server the daemon serves, each compartment a database of its own on it, the three compartments every container reaches, one per scope `instance`, `template` or `image`, the owner `admin` and the roles a program makes in a compartment and grants rights to, computing a role's real name with `role_name`, which of them are shared, how each is removed, listing open container connections). Load it when you create or resize a volume, put files into or take files out of a volume, mount storage into a container, debug a start error about a volume, or need to know where a container's database is.
 ---
 
 # Diverge storage: volumes, postgres
@@ -9,8 +9,9 @@ Two kinds of state outlive a container:
 
 - A **volume** is a directory a *provider* keeps on its disk, mounted into containers. It belongs to
   the provider, is named by `{provider, name}`, and outlives every container and connection.
-- **Postgres** is the one database the *daemon* serves into its containers. Each container reaches
-  three compartments of it with no credential: its own, its template's and its image's.
+- **Postgres** is the one Postgres server the *daemon* serves into its containers. Each container
+  reaches three compartments on it with no credential: its own, its template's and its image's. Each
+  compartment is a database of its own.
 
 Every command is `diverge run <family> <leaf> [BODY]`, the body one JSON object. `request-schema` and
 `response-schema` beneath any leaf print the exact shapes and dial nothing. Global flags
@@ -270,23 +271,36 @@ judged here only by `relay` over that record; a FUSE mount whose serve is lost e
 
 # Postgres
 
-The daemon serves exactly **one** database into its containers, and keeps its own records in it too.
-Which database is the daemon's `postgres` setting (`diverge daemon postgres get`: `local`, a
+The daemon serves exactly **one** Postgres server into its containers, and keeps its own records on
+it too. Which server is the daemon's `postgres` setting (`diverge daemon postgres get`: `local`, a
 Postgres the daemon runs beside itself, the default; or `remote`, one it dials), read at start.
 Nothing on the wire changes it; see `diverge-config`.
 
-What a container sees: its driver dials its own proxy at `127.0.0.1:81`, user `diverge`, **no
-password**, and names one of three databases. The daemon authenticates toward the real database for
-it. Each name is one **compartment**: a login role and a schema of the same name, search path pinned
-to it. Unqualified table names land there, and another compartment's tables are `permission denied`.
+What a container sees: its own proxy listens for Postgres on three loopback ports, one per **scope**,
+**no password**. The **port** the driver dials picks the scope: `81` is `instance`, `82` is
+`template`, `83` is `image`. The **user** picks the role (see Roles below): `admin` is the owner.
+The URL has no path; a database name the driver sends anyway is read by no one. The daemon
+authenticates toward the real database for it.
 
 ```
-postgres://diverge@127.0.0.1:81/instance?sslmode=disable
-postgres://diverge@127.0.0.1:81/template?sslmode=disable
-postgres://diverge@127.0.0.1:81/image?sslmode=disable
+postgres://admin@127.0.0.1:81?sslmode=disable
+postgres://admin@127.0.0.1:82?sslmode=disable
+postgres://admin@127.0.0.1:83?sslmode=disable
 ```
 
-Which compartment each name is:
+Each scope reaches one **compartment**: a Postgres database on the daemon's server, its owner role,
+and any roles of its own the program makes. The database and the owner role share the compartment's
+name, `d` and 25 base-36 characters, which the daemon and the program both compute from the
+compartment (see Roles below).
+
+- The owner owns its database, every schema and every object in it, including the `public` schema.
+  Unqualified names land in `public` (the default search path).
+- Inside its database the owner may create schemas of its own, and extensions Postgres marks
+  trusted (`CREATE EXTENSION` of a trusted extension).
+- Only the compartment's own roles connect to the database. A connection reaches its one
+  compartment's database and no other, so another compartment's tables cannot be reached at all.
+
+Which compartment each scope reaches:
 
 | container | `instance` | `template` | `image` |
 |---|---|---|---|
@@ -296,16 +310,74 @@ Which compartment each name is:
 | a dependency tool, scope `template` | **none**: the connection is refused | the same | the same |
 
 - One connection reaches exactly one compartment. A program may hold any number of connections to
-  each, so a pool per database is the ordinary case. No single query reaches two compartments.
-- Any other database name, `diverge` included, is refused with Postgres's own error for a database
-  that does not exist (SQLSTATE `3D000`). So is `instance` from a `template` dependency tool, which runs
-  for no one agent.
-- A compartment is made by the first connection that names it: its record, its role and its schema
-  together. Before that it does not exist: it is not listed and cannot be tagged or deleted. A
+  each, so a pool per scope is the ordinary case. No single query reaches two compartments.
+- A connection to port `81` from a `template` dependency tool, which runs for no one agent, is
+  refused with Postgres's own error for a database that does not exist (SQLSTATE `3D000`). A wrong
+  name in the URL changes nothing: the port alone decides.
+- A compartment is made by the first connection to it (or by `postgres compartments create`): its
+  record, its role and its database together. Before that it does not exist: it is not listed and cannot be tagged or deleted. A
   container that never opens a connection to one of its three leaves that one unmade, and a connection
-  makes only the one compartment it names.
-- A program built with the Rust SDK asks for the URL with
-  `client.postgres_url(Database::Instance)` (or `Template`, `Image`).
+  makes only the one compartment its port reaches.
+- A program built with the Rust SDK asks for the owner's URL with
+  `client.postgres_url(Scope::Instance)` (or `Template`, `Image`), and for a role's with
+  `client.postgres_url_as(Scope::Instance, "reader")`.
+
+## Roles
+
+The user of a connection names its role in the compartment. `admin` is the **owner**. Any other user
+is a **role of the compartment's own**, which the program makes and the owner gives rights:
+
+```
+postgres://reader@127.0.0.1:82?sslmode=disable
+```
+
+- **Names**: 1 to 36 bytes, only `a`-`z`, `0`-`9` and `_`. `diverge` is an ordinary name like any
+  other. No user, or a user that breaks these rules, is refused with Postgres's `ErrorResponse`,
+  SQLSTATE `28000`, and the connection closes.
+- **Made by its first connection.** A role that does not exist yet is made when a connection first
+  names it. Many connections of one new role at once all succeed; the role is made once.
+- **Connect, and nothing else.** A new role can connect and that is all: it reads nothing and creates
+  nothing until the owner grants it rights, with ordinary `GRANT`, `REVOKE` and row-level security.
+- **Its name in Postgres** is not the user. The owner's real name is the compartment's name, and a
+  role `reader`'s is the compartment's name, `_`, and `reader`. A `GRANT ... TO` and a row-level
+  security policy's `TO` need that real name. Compute it from what the program was registered with
+  (the body of its `POST /register`) with the SDK's `role_name(registered, scope, role)`:
+
+  ```rust
+  use diverge_sdk::container_proxy::inside::{role_name, Scope};
+
+  // registered: the register request the program's server was handed.
+  let reader = role_name(&registered, Scope::Template, "reader")?;   // "d…_reader"
+  let owner = role_name(&registered, Scope::Template, "admin")?;     // "d…", the owner
+  sql.execute(&format!("GRANT SELECT ON ALL TABLES IN SCHEMA reports TO {reader}"), &[]).await?;
+  ```
+
+  In the JS SDK it is `await roleName(registered, "template", "reader")`. The name is only `a`-`z`,
+  `0`-`9` and `_`, so it goes into SQL unquoted. It fails for scope `instance` in a dependency tool
+  whose owner is `template` (that tool has no `instance` compartment), and for a user the role rules
+  refuse.
+
+  The compartment's name is `d` and 25 base-36 digits: the first 16 bytes of the SHA-256 of the
+  compartment's JSON form (keys sorted, compact) as one 128-bit number, zeros leading. Its JSON form is
+  built from the registration's `template`, `index` or `owner`, `kind` and image `digest`, exactly as
+  the `postgres compartments` forms below write it, an agent always by template and index. The SDK
+  function is that computation; there is no need to write it by hand.
+
+  As an aside, inside a session of the compartment the same name is
+  `current_database() || '_' || 'reader'`, so SQL alone can grant with a `DO` block:
+
+  ```sql
+  DO $$
+  BEGIN
+    EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA reports TO %I',
+                   current_database() || '_reader');
+  END
+  $$;
+  ```
+
+- **Connect once before granting.** A grant needs the role to exist, so the program opens one
+  connection as the role (and closes it) before the owner grants to it.
+- **Removal**: a compartment's roles stay until the compartment is removed, and go with it.
 
 How each compartment goes away:
 
@@ -319,7 +391,8 @@ How each compartment goes away:
 | a dependency template's `template` | only by `postgres compartments delete`, and only while no agent's latest registration declares that dependency template. While it exists it keeps the template's tools on record |
 | an `image` | only by `postgres compartments delete`. An agent's image: only while no existing agent template contains the digest. A tool's image: only while no existing tool template contains the digest and no agent's latest registration declares a dependency template of that digest |
 
-Removing a compartment drops its role, its schema and every table in it. It cannot be undone.
+Removing a compartment drops its database with everything in it (every schema, table and extension),
+then its roles, the owner and every role of its own. It cannot be undone.
 
 ## `postgres get`: which database
 
@@ -368,7 +441,7 @@ The daemon always answers an agent or a tool by template and index. A list filte
 ```bash
 diverge run postgres compartments list                              # {"added":…}… "listed"
 diverge run postgres compartments list '{"deletable":true}'         # what a delete would be allowed for now
-diverge run postgres compartments list '{"databases":["image"]}' --watch
+diverge run postgres compartments list '{"scopes":["image"]}' --watch
 diverge run postgres compartments get '{"compartment":{"image":{"digest":"sha256:…"}}}'
 diverge run postgres compartments tag '{"compartment":{"template":{"kind":"dependency_tool","template":"<id>"}},"tags":["keep"]}'
 diverge run postgres compartments untag '{"compartment":{"instance":{"agent":{"name":"echo"}}},"tags":["keep"]}'
@@ -383,7 +456,7 @@ For working on the data itself, such as moving what an old compartment holds int
 # Make a compartment before any connection has. -> "created" | "exists" | "not_found" | "forbidden" | {"error":…}
 diverge run postgres compartments create '{"compartment":{"instance":{"agent":{"name":"echo"}}}}'
 
-# Run SQL in a compartment, as its role, and print what it returns.
+# Run SQL in a compartment, as its owner, and print what it returns.
 diverge run postgres compartments connect '{"compartment":{"instance":{"agent":{"name":"echo"}}}}' \
   --sql 'SELECT id, name FROM notes ORDER BY id'
 # {"row":{"id":"1","name":"first"}}
@@ -399,7 +472,7 @@ diverge run postgres compartments connect '{"compartment":{"instance":{"agent":{
   row (`{"row":{<column>:<text or null>}}`, every value as text), `{"done":"<tag>"}` per statement,
   `{"notice":{…}}`, and `{"error":{"severity":…,"code":"<SQLSTATE>","message":…}}` for a statement that
   failed. Then it ends. It is not an interactive session.
-- The role owns its own schema and nothing else: a `connect` reads and writes that one compartment only.
+- The owner owns its own database and nothing else: a `connect` reads and writes that one compartment only.
 - A `delete` of the compartment answers `"in_use"` while a `connect` is open on it.
 
 One list item:
@@ -422,7 +495,7 @@ List filter, all optional; a list matches any one of its items:
 | member | matches |
 |---|---|
 | `compartments` | exactly these, each in the answered form |
-| `databases` | `"instance"`, `"template"`, `"image"` |
+| `scopes` | `"instance"`, `"template"`, `"image"` |
 | `kinds` | `"agent"`, `"standalone_tool"`, `"dependency_tool"` |
 | `templates` | template ids: a `template` compartment's own, an agent's or a tool's `instance`'s template, a dependency tool's `instance`'s dependency template |
 | `images` | image digests: an `image` compartment's own |

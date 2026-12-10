@@ -1,17 +1,22 @@
 //! A database connection the container opened, carried to the caller.
 //!
-//! Something inside the container dials Postgres, and the database
-//! lives with the caller. The provider carries every such connection
-//! out as a PAIR of channels, one per direction, correlated by a
-//! [`request::Postgres`] each carries:
+//! Something inside the container dials Postgres, on the listener of
+//! one of its three scopes, and the database lives with the caller.
+//! The provider carries every such connection out as a PAIR of
+//! channels, one per direction, correlated by the id each carries:
 //!
-//! - The provider opens a channel on the scope with the id it minted.
-//!   What comes back on it is everything the DATABASE says, as
+//! - The provider opens a channel on the scope carrying a
+//!   [`request::Connect`]: the id it minted, and the scope. What
+//!   comes back on it is everything the DATABASE says, as
 //!   [`response::Frame`]s; its finish is the database connection
 //!   closed — and an empty finish is the caller declining to dial.
-//! - The caller opens a channel quoting the same id. What comes back
-//!   on it is everything the CONTAINER wrote, as [`response::Frame`]s;
-//!   its finish is the container's socket ended.
+//! - The caller opens a channel carrying a [`request::Postgres`],
+//!   quoting the same id. What comes back on it is everything the
+//!   CONTAINER wrote, as [`response::Frame`]s; its finish is the
+//!   container's socket ended.
+//!
+//! The proxy and the provider's server pair the same way on the begin
+//! scope, the proxy opening with the `Connect`.
 //!
 //! # Why a connection is two channels
 //!

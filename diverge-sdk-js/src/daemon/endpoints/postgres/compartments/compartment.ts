@@ -2,28 +2,25 @@
 
 import { z } from "zod";
 import { Container } from "../container.js";
+import { bytes } from "../../../../shared/canonical/bytes.js";
+import type { Scope } from "../../../../container_proxy/inside/postgres.js";
+
+export { Scope } from "../../../../container_proxy/inside/postgres.js";
 
 /**
- * Which of its databases a container's connection reaches: what the
- * driver names as the database. `instance` is the container's own;
- * `template` every container's made from the same template; `image`
- * every container's of the same image. A dependency tool whose
- * image's `scope` is `template` has no `instance`. Snake case on the
- * wire.
- */
-export const Database = z.enum(["instance", "template", "image"]);
-export type Database = z.infer<typeof Database>;
-
-/**
- * What kind of container a compartment is of: the `type` of an
- * image's document. Snake case on the wire.
+ * What kind of container a compartment is of: the family of the
+ * container that first reached it. Snake case on the wire: `"agent"`,
+ * `"standalone_tool"`, `"dependency_tool"`. It is not the `type` of an
+ * image's document, which is `agent` or `tool`: an `image` compartment
+ * of a tool's image is one compartment, whichever of the two tool
+ * families reached it first, and both reach it.
  */
 export const Kind = z.enum(["agent", "standalone_tool", "dependency_tool"]);
 export type Kind = z.infer<typeof Kind>;
 
 /**
- * One compartment of the database: what a container's connection
- * reaches when its driver names `instance`, `template` or `image`.
+ * One compartment: what a container's connection reaches on the
+ * listener of its scope, `instance`, `template` or `image`.
  * Externally tagged, the member naming which of the three it is:
  * `{"instance":<container>}`, one container's own;
  * `{"template":{"kind":…,"template":…}}`, every container's made from
@@ -53,3 +50,46 @@ export const Compartment = z.union([
   }),
 ]);
 export type Compartment = z.infer<typeof Compartment>;
+
+/** The digits of base 36, in order of their value. */
+const BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz";
+
+/**
+ * How many base-36 digits a 128-bit number takes at most: 36 to the
+ * 25th exceeds 2 to the 128th, and 36 to the 24th does not.
+ */
+const BASE36_WIDTH = 25;
+
+/**
+ * The compartment's name in Postgres: its database's, and its owner
+ * role's. `d`, then the first sixteen bytes of the SHA-256 of the
+ * compartment's canonical bytes (`shared.canonical.bytes`) — an agent
+ * in it by its template and index — as one 128-bit number written in
+ * base 36, `0`–`9` then `a`–`z`, to twenty-five digits, zeros leading.
+ * Twenty-six bytes of `[a-z0-9]`: stable, safe to write as a bare
+ * identifier — the `d` makes it begin with a letter, which an unquoted
+ * name must and a base-36 number may not — and short enough that `_`
+ * and a role's name of up to `ROLE_MAX_LEN` bytes still fit Postgres's
+ * sixty-three.
+ * The daemon names the compartment by it, and a container computes it
+ * from what it was registered with, see `roleName`. The Rust's
+ * `Compartment::name`; a promise, since the SHA-256 is Web Crypto's.
+ */
+export async function name(compartment: Compartment): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes(compartment) as Uint8Array<ArrayBuffer>));
+  let value = 0n;
+  for (const byte of digest.subarray(0, 16)) {
+    value = (value << 8n) | BigInt(byte);
+  }
+  let digits = "";
+  for (let place = 0; place < BASE36_WIDTH; place++) {
+    digits = BASE36[Number(value % 36n)]! + digits;
+    value /= 36n;
+  }
+  return `d${digits}`;
+}
+
+/** Which of a container's three scopes this is. The Rust's `Compartment::scope`. */
+export function scope(compartment: Compartment): Scope {
+  return "instance" in compartment ? "instance" : "template" in compartment ? "template" : "image";
+}

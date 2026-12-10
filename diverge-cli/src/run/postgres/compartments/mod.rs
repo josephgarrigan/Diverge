@@ -23,7 +23,7 @@ pub enum Compartments {
     Connect(connect::Arguments),
     /// Making a compartment before any connection has.
     Create(create::Arguments),
-    /// Deleting a compartment, with every table in it.
+    /// Deleting a compartment, with everything in it.
     Delete(delete::Arguments),
     /// Getting one compartment.
     Get(get::Arguments),

@@ -29,8 +29,12 @@ class Remote(Model):
     parameters the daemon's own driver takes). The daemon dials it anew
     for every container connection, as that connection's other end;
     what it does with the user and the database the container named is
-    the daemon's. A password in it is kept and never answered: a get
-    reports the URL with the password taken out."""
+    the daemon's. The server is Postgres 16 or newer, and the role the
+    URL names holds `CREATEROLE` and `CREATEDB`, or is a superuser: each
+    compartment is a role and a database the daemon makes. One daemon
+    serves one server; two on one server are not supported. A password
+    in it is kept and never answered: a get reports the URL with the
+    password taken out."""
 
 
 Mode = Annotated[Local | Remote, Field(discriminator="kind")]

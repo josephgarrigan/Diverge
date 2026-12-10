@@ -1,6 +1,6 @@
 [package]
 name = "diverge-example-alarm"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2024"
 authors = ["Diverge <admin@diverge.network>"]
 description = "An example Diverge tool container: alarms an agent sets to wake itself later, once or on a schedule"

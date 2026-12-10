@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Strict
+from diverge_sdk.shared.containers.postgres.request.connect import Connect
 from diverge_sdk.shared.mcp.call_tool.request import request as call_tool
 from diverge_sdk.shared.mcp.list_resources.request import request as list_resources
 from diverge_sdk.shared.mcp.list_tools.request import request as list_tools
@@ -33,9 +34,9 @@ U32 = Annotated[int, Field(ge=0, le=0xFFFF_FFFF)]
 
 class Postgres(Strict):
     """The proxy's half of a database connection, by the id the proxy
-    minted."""
+    minted and the scope the driver dialled."""
 
-    postgres: U32
+    postgres: Connect
 
 
 class Daemon(Strict):
@@ -87,7 +88,7 @@ ASK: TypeAdapter[Ask] = TypeAdapter(Ask)
 def from_agents(frame: agents.Frame) -> Ask:
     """An agent container's ask, as an `Ask`."""
     if isinstance(frame, agents.Postgres):
-        return Postgres(postgres=frame.postgres.connection_id)
+        return Postgres(postgres=frame.postgres)
     if isinstance(frame, agents.Daemon):
         return Daemon(daemon=frame.daemon.connection_id)
     if isinstance(frame, agents.McpListTools):
@@ -104,5 +105,5 @@ def from_agents(frame: agents.Frame) -> Ask:
 def from_tools(frame: tools.Frame) -> Ask:
     """A tool container's ask, as an `Ask`."""
     if isinstance(frame, tools.Postgres):
-        return Postgres(postgres=frame.postgres.connection_id)
+        return Postgres(postgres=frame.postgres)
     return Daemon(daemon=frame.daemon.connection_id)

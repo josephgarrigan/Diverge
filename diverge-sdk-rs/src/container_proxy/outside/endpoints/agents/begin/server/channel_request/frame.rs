@@ -37,11 +37,12 @@ pub enum Frame {
     /// The proxy's half of a database connection the container's
     /// driver opened. Tag `0`.
     ///
-    /// An id the proxy minted. What comes back is everything the
-    /// database says; the server opens the other half, or declines by
-    /// finishing this one with nothing before it. See
+    /// An id the proxy minted, and the scope whose listener the
+    /// driver dialled. What comes back is everything the database
+    /// says; the server opens the other half, or declines by finishing
+    /// this one with nothing before it. See
     /// [`postgres`](crate::shared::containers::postgres).
-    Postgres(postgres::request::Postgres),
+    Postgres(postgres::request::Connect),
     /// What tools the caller's servers have. Tag `1`.
     ///
     /// The container asking OUTWARD: an agent's tool calls go to
@@ -162,7 +163,7 @@ impl Decode<'_> for Frame {
     fn decode(bytes: &[u8]) -> Result<Self, Self::Error> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
-            POSTGRES => postgres::request::Postgres::decode(rest)
+            POSTGRES => postgres::request::Connect::decode(rest)
                 .map(Frame::Postgres)
                 .map_err(FrameError::Postgres),
             MCP_LIST_TOOLS => mcp::list_tools::request::Request::decode(rest)
@@ -201,7 +202,7 @@ pub enum FrameError {
     /// A tag that is none of this frame's seven.
     UnknownTag(u8),
     /// The connection id was not four bytes.
-    Postgres(postgres::request::PostgresError),
+    Postgres(postgres::request::ConnectError),
     /// One of the five MCP exchanges' params did not parse.
     ///
     /// One variant for five tags, because they fail the same way and

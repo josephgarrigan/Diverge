@@ -8,8 +8,8 @@ channel of its own, quoting the connection id. The server sends on
 it everything the container's driver writes.
 
 - **The request.** The tag byte `5` followed by the connection id,
-  four bytes. [Request](01_Request/) states
-  its form.
+  four bytes. The request names no scope: the server's half names
+  it. [Request](01_Request/) states its form.
 - **The response.** The bytes the driver wrote, as channel responses,
   and the channel response finish when the driver's socket ends.
   [Response](02_Response/) states the

@@ -14,7 +14,7 @@
 //! | the proxy calls | with | the program answers |
 //! |-----------------|------|---------------------|
 //! | `POST /register` | the [`register::request::Request`](crate::container_proxy::inside::register::request::Request) JSON | `2xx` with the [`register::response::Response`](crate::container_proxy::inside::register::response::Response) JSON, the dependencies the program declares and the permissions it holds, the arguments, the template id and the image held for the container's life; or a non-`2xx` |
-//! | `POST /run` | the [`run::request::Request`] JSON: chat messages, or one structured decision, by its `type` | `2xx` as `text/event-stream`, every `data:` one `AgenticLoopChunk` JSON — the messages' user parts first, or the decision as one chunk — the stream's end the run ended; or a non-`2xx` |
+//! | `POST /run` | the [`run::request::Request`] JSON: chat messages, one structured decision, or nothing — a run the program asked for itself by [`autonomous`](crate::container_proxy::inside::Client::autonomous) — by its `type` | `2xx` as `text/event-stream`, every `data:` one `AgenticLoopChunk` JSON — the messages' user parts first, or the decision as one chunk — the stream's end the run ended; or a non-`2xx` |
 //! | `POST /enqueue` | the [`enqueue::request::Request`] JSON, the proxy's queue joined | `204` at once, the messages accepted; `409` `{"kind":"closed"}` once the loop's last look has closed the run; or another `4xx`, content the program will not take, checked before accepting |
 //!
 //! # Registration comes first, and once

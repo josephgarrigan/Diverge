@@ -10,7 +10,7 @@ import { Error } from "../../../../../../../shared/error.js";
  * one per scope, before the finish.
  */
 export const Frame = z.union([
-  /** The compartment is gone, with every table in it. A dependency template's took the template's tools and its body with it. Tag `0`. */
+  /** The compartment is gone: its database, with everything in it, and its role. A dependency template's took the template's tools and its body with it. Tag `0`. */
   z.literal("deleted"),
   /** No compartment is the one named; nothing changed. Tag `1`. */
   z.literal("not_found"),

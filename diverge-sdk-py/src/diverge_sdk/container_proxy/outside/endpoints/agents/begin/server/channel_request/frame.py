@@ -9,7 +9,7 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared.containers.daemon.request import daemon as daemon_request
-from diverge_sdk.shared.containers.postgres.request import postgres as postgres_request
+from diverge_sdk.shared.containers.postgres.request import connect as connect_request
 from diverge_sdk.shared.mcp.call_tool.request import request as call_tool
 from diverge_sdk.shared.mcp.list_resources.request import request as list_resources
 from diverge_sdk.shared.mcp.list_tools.request import request as list_tools
@@ -33,12 +33,13 @@ __all__ = [
 
 class Postgres(Strict):
     """The proxy's half of a database connection the container's driver
-    opened. Tag `0`. An id the proxy minted. What comes back is everything
+    opened. Tag `0`. An id the proxy minted, and the scope whose listener
+    the driver dialled. What comes back is everything
     the database says; the server opens the other half, or declines by
     finishing this one with nothing before it. See
     `shared.containers.postgres`."""
 
-    postgres: postgres_request.Postgres
+    postgres: connect_request.Connect
 
 
 class McpListTools(Strict):
@@ -126,7 +127,7 @@ def encode(frame: Frame) -> bytes:
     """The tag, then the ask's own bytes: an id's four, MCP's params as
     JSON, or nothing."""
     if isinstance(frame, Postgres):
-        return tagged(_POSTGRES, postgres_request.encode(frame.postgres))
+        return tagged(_POSTGRES, connect_request.encode_connect(frame.postgres))
     if isinstance(frame, McpListTools):
         return tagged(_MCP_LIST_TOOLS, list_tools.encode(frame.mcp_list_tools))
     if isinstance(frame, McpListResources):
@@ -142,11 +143,12 @@ def encode(frame: Frame) -> bytes:
 
 def decode(data: bytes) -> Frame:
     """An ask out of its payload: no bytes is `empty`, a tag none of the
-    seven is `unexpected_tag`, an id not four bytes or MCP params that do
-    not parse its own error."""
+    seven is `unexpected_tag`, a connect not five bytes or naming no
+    scope, a daemon id not four bytes, or MCP params that do not parse
+    its own error."""
     tag, rest = split_tag(data)
     if tag == _POSTGRES:
-        return Postgres(postgres=postgres_request.decode(rest))
+        return Postgres(postgres=connect_request.decode_connect(rest))
     if tag == _MCP_LIST_TOOLS:
         return McpListTools(mcp_list_tools=list_tools.decode(rest))
     if tag == _MCP_LIST_RESOURCES:

@@ -1,6 +1,6 @@
 {
   "name": "@diverge/sdk",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "The Diverge SDK for TypeScript: every protocol as zod schemas, spoken over the wire or through a Tauri proxy, and, from @diverge/sdk/node, what a Node host needs: identities, file locks and the wire's server half.",
   "type": "module",
   "exports": {

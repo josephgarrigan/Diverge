@@ -1,14 +1,29 @@
-//! How a tool is kept running.
+//! How an agent or a tool is kept running.
 
 use serde::{Deserialize, Serialize};
 
-/// Lazy or eager: how every tool made from an image is kept running,
-/// as the image itself says. A [`Tool`](super::Tool)'s document states
-/// one, read alike where the image is made into a standalone tool and
-/// where it is declared as a dependency, and none
-/// leaves it out: it is what the program is built to be, and no
-/// template and no declaration says another. An agent's document has
-/// none. Snake case on the wire: `"lazy"`, `"eager"`.
+/// Lazy or eager: how every agent or tool made from an image is kept
+/// running, as the image itself says. Every document states one — an
+/// [`Agent`](super::Agent)'s and a [`Tool`](super::Tool)'s, a tool's
+/// read alike where the image is made into a standalone tool and where
+/// it is declared as a dependency — and none leaves it out: it is what
+/// the program is built to be, and no template and no declaration says
+/// another. Snake case on the wire: `"lazy"`, `"eager"`.
+///
+/// # A lazy agent runs while something holds it
+///
+/// Its container is started for the first thing that uses it — a
+/// message, a connect, a file operation, a run its own program asks
+/// for — and stopped once the caller's idle time has passed with
+/// nothing holding it.
+///
+/// # An eager agent is kept running
+///
+/// Its container is held for as long as the agent is: started when the
+/// agent is made, started again whenever its run ends, and started at
+/// every start of the caller's. The idle time never stops it. Whether
+/// it is active is its runs' to say, as a lazy agent's: a run its own
+/// program asks for, with nothing given it, is how it works on its own.
 ///
 /// # A lazy tool runs while something holds it
 ///
@@ -41,7 +56,8 @@ pub enum Mode {
     /// after the last hold leaves.
     #[default]
     Lazy,
-    /// Held as a lazy tool is, and as well by any agent attached to
-    /// it, running or not.
+    /// An agent: kept running for as long as it is. A tool: held as a
+    /// lazy tool is, and as well by any agent attached to it, running
+    /// or not.
     Eager,
 }

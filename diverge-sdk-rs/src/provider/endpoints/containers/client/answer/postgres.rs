@@ -28,7 +28,7 @@ pub(crate) async fn postgres<P: PostgresDialer>(
     handle: &Handle,
     scope: u32,
     channel: u32,
-    connection_id: u32,
+    request: postgres::request::Connect,
     dialer: Arc<P>,
     encoders: Encoders,
 ) -> Result<(), Stop> {
@@ -36,7 +36,8 @@ pub(crate) async fn postgres<P: PostgresDialer>(
     // and so gives the container room for another — only once the
     // dialer has taken this one.
     let (from_container, receiver) = mpsc::channel(1);
-    let Some(from_database) = dialer.dial(connection_id, receiver).await else {
+    let postgres::request::Connect { connection_id, scope: dialled } = request;
+    let Some(from_database) = dialer.dial(connection_id, dialled, receiver).await else {
         return finish(handle, scope, channel).await;
     };
     let mut from_database = std::pin::pin!(from_database);

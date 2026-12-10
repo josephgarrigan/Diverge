@@ -1,0 +1,30 @@
+---
+summary: 'The payload is the tag byte 11 followed by the name of the volume as a varint length and UTF-8 bytes, in the postcard wire format.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/volumes/edit_capacity/client/request/frame.rs
+---
+
+The payload of the request is the tag byte followed by the request in
+the postcard wire format, as the postcard reading of
+[Notation](../../#notation) provides:
+
+```text
+[11][name_len: varint][name: utf8 …]
+```
+
+- **`name`.** The name of the volume, UTF-8, preceded by its byte
+  length as a varint. It is the `name` of a volume in the client's
+  [volumes.list](../../04_volumes.list/) listing.
+- **Bytes after the request.** A server ignores every byte that
+  follows the `name` field. A request whose payload extends past the
+  request is not malformed.
+- **Malformed.** A payload with no byte, a payload whose first byte
+  is not `11`, and a payload whose bytes after the tag do not decode
+  as the request are malformed. [Endpoints](../../) states how a
+  server answers a request it cannot read.
+
+The request is defined by `diverge-sdk-rs/src/provider/endpoints/volumes/edit_capacity/client/request/frame.rs`:
+
+```rust
+{{ frame }}
+```

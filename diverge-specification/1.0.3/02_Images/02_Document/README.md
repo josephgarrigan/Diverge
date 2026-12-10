@@ -47,8 +47,8 @@ part.
 
 ## The members of every type
 
-A frontmatter of either type has exactly the six members of this
-table, and the members of its type besides. Each of the six is
+A frontmatter of either type has exactly the seven members of this
+table, and the members of its type besides. Each of the seven is
 required.
 
 | Member | Value | States |
@@ -59,6 +59,7 @@ required.
 | `schema` | a JSON object | the JSON Schema of the arguments a container of the image accepts |
 | `memory` | a whole number, at least `0` and at most `18446744073709551615` | the memory a container of the image needs, in bytes |
 | `disk` | a whole number, at least `0` and at most `18446744073709551615` | the bytes a container of the image needs to write to its own filesystem |
+| `mode` | exactly the string `lazy` or exactly the string `eager` | how a container of the image is kept running |
 
 - **`type`.** The string `standalone_tool` is not a `type`, and the
   string `dependency_tool` is not a `type`. A `type` that is absent,
@@ -79,6 +80,16 @@ required.
   writes to its own filesystem that is the sum of this value and of
   what the template adds. The layers of the image are not counted,
   and no mount is counted.
+- **`mode`.** The value states how a caller keeps a container of the
+  image running. [Mode](../06_Agent/05_Mode/) states what each value
+  determines of an agent, and
+  [Mode and Scope](../07_Tool/04_Mode%20and%20Scope/) states what each
+  determines of a tool.
+- **A document written under earlier rules.** A party that serves
+  documents written before an agent's document stated `mode` may read
+  an agent's frontmatter that lacks `mode` as one whose `mode` is
+  `lazy`; no other party reads it so, and every document this
+  revision governs states `mode`.
 - **`18446744073709551615`** is 2 to the power 64 less 1.
 
 ### The name
@@ -112,7 +123,7 @@ required.
 
 ## The members of an agent's
 
-An agent's frontmatter has at most two members besides the six:
+An agent's frontmatter has at most two members besides the seven:
 `chat` and `structured_decisions`.
 
 - **`chat`.** The value is the boolean `false`, or an object of
@@ -170,14 +181,9 @@ three members, each a boolean and each required.
 
 ## The members of a tool's
 
-A tool's frontmatter has the members `mode` and `scope` besides the
-six, both required, and at most two members further: `frontend` and
-`api`.
+A tool's frontmatter has the member `scope` besides the seven,
+required, and at most two members further: `frontend` and `api`.
 
-- **`mode`.** The value is exactly the string `lazy` or exactly the
-  string `eager`. It states how a container of the image is kept
-  running. [Mode and Scope](../07_Tool/04_Mode%20and%20Scope/) states
-  what each determines.
 - **`scope`.** The value is exactly the string `instance` or exactly
   the string `template`. It states how far one container of the image
   is shared among the agent containers whose programs declare the
@@ -198,8 +204,9 @@ six, both required, and at most two members further: `frontend` and
 ## No other member
 
 - **A member of the other type.** `chat` and `structured_decisions`
-  are members of an agent's frontmatter only. `mode`, `scope`,
-  `frontend` and `api` are members of a tool's only. A frontmatter
+  are members of an agent's frontmatter only. `scope`, `frontend` and
+  `api` are members of a tool's only. `mode` is a member of the
+  frontmatter of either type. A frontmatter
   that has a member of the type that is not its own, whatever the
   member's value, `false` among them, is not a document.
 - **No further member.** A frontmatter has no member that is not a
@@ -219,10 +226,10 @@ whose `/.diverge/DIVERGE.md` is not a document does not conform.
 3. The frontmatter is not exactly one JSON object.
 4. The object has no member `type`, or the value of `type` is not
    exactly the string `agent` or exactly the string `tool`.
-5. The object lacks `name`, `description`, `schema`, `memory` or
-   `disk`; the object is a tool's and lacks `mode` or lacks `scope`;
-   or a member the object has is not of the form this section states
-   for it.
+5. The object lacks `name`, `description`, `schema`, `memory`,
+   `disk` or `mode`; the object is a tool's and lacks `scope`; or a
+   member the object has is not of the form this section states for
+   it.
 6. The object has a member that is not a member of its type.
 7. The value of `name` is not as [The name](#the-name) states.
 8. The value of `schema` is not a JSON object.
@@ -243,6 +250,7 @@ whose `/.diverge/DIVERGE.md` is not a document does not conform.
   "schema": { "type": "object", "properties": {}, "additionalProperties": false },
   "memory": 268435456,
   "disk": 67108864,
+  "mode": "lazy",
   "chat": { "prompt_modalities": { "image": false, "audio": false, "file": false } }
 }
 ---

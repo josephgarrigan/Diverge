@@ -9,7 +9,7 @@ use crate::shared::relay::Relay;
 use crate::daemon::endpoints::postgres::compartments::Compartment;
 
 /// Ask the daemon to make a compartment before any connection has:
-/// its record, its role and its schema. See
+/// its record, its role and its database. See
 /// [`create`](super::super::super) for the rules.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]

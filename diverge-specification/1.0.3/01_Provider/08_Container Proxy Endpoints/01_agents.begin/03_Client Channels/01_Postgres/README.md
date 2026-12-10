@@ -8,10 +8,11 @@ channel of its own, quoting the connection id. The server sends on it
 everything the driver writes.
 
 - **The request.** The tag byte `0` followed by the connection id,
-  four bytes. [Request](../../04_Server%20Channels/01_Postgres/01_Request/) states its form.
+  four bytes. The request names no scope: the server's half names
+  it. [Request](01_Request/) states its form.
 - **The response.** The bytes the driver wrote, as channel responses,
   and the channel response finish when the driver's socket ends.
-  [Response](../../04_Server%20Channels/01_Postgres/02_Response/) states the sequence.
+  [Response](02_Response/) states the sequence.
 - **Nothing is lost.** The server reads nothing from the driver before
   this channel opens, and sends what the driver wrote from the
   moment it does, in order.

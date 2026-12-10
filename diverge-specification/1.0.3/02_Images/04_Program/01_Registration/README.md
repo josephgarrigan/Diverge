@@ -1,5 +1,5 @@
 ---
-summary: 'The proxy sends every program exactly one POST /register, before any other request: a JSON object of the arguments, the template id, which record of the template the container is, and the image; the program answers 2xx with a JSON object of the dependencies it declares and the permissions it holds, or refuses.'
+summary: 'The proxy sends every program exactly one POST /register, before any other request: a JSON object of the arguments, the template id, which record of the template the container is, the image, and the kind of the container; the program answers 2xx with a JSON object of the dependencies it declares and the permissions it holds, or refuses.'
 files:
   register: diverge-sdk-rs/src/container_proxy/inside/register/mod.rs
   request: diverge-sdk-rs/src/container_proxy/inside/register/request/request.rs
@@ -20,7 +20,7 @@ and what follows the answer.
 
 The proxy sends `POST /register` with the header
 `Content-Type: application/json`. The body is exactly one JSON object
-of exactly four members.
+of exactly five members.
 
 | Member | Value | States |
 |--------|-------|--------|
@@ -28,6 +28,7 @@ of exactly four members.
 | `template` | a string of exactly 64 characters, each a digit or a letter of `a` to `f` | the id of the template the container was made from |
 | `index`, or `owner` | as [Which record](#which-record) states | which record of that template the container is |
 | `image` | a JSON object, as [The image](#the-image) states | the image the container runs |
+| `kind` | exactly one of the strings `agent`, `standalone_tool` and `dependency_tool` | the kind of the container |
 
 - **`arguments`.** The value is the `arguments` of the request that
   made the container, as the caller sent them. The proxy does not
@@ -41,7 +42,20 @@ of exactly four members.
   its own choice, and a
   [dependency template](../02_Dependencies/#the-id) for a tool
   container that an agent's program declared.
-- **Held for the life of the container.** The four members do not
+- **`kind`.** The value is the string `agent` in the registration of
+  an agent container. In the registration of a tool container, it is
+  the string `standalone_tool` where the registration carries
+  `index`, and the string `dependency_tool` where the registration
+  carries `owner`. The proxy fills it from the begin it was given and
+  from which record of the template the container is; the provider's
+  server does not send it.
+- **What names the compartments.** The `template`, the `index` or
+  the `owner`, the `kind` and the `digest` of the `image` are what the
+  name of each of the container's compartments is computed from, as
+  [The compartment's name](../../05_Proxy/03_Postgres/#the-compartments-name)
+  states. The program computes the name of every role of its
+  compartments from them.
+- **Held for the life of the container.** The five members do not
   change for the life of the container. The proxy hands them to the
   program once and never again.
 
@@ -118,7 +132,7 @@ range `200` to `299` and a body that is exactly one JSON object.
 - **`2xx` with the answer.** A status in the range `200` to `299`
   whose body is the JSON object of [The answer](#the-answer) is the
   registration accepted. The program holds the arguments, the
-  template, the record and the image from then on.
+  template, the record, the image and the kind from then on.
 - **`2xx` with any other body.** A status in that range whose body is
   not such an object is a refusal. The registration has not happened.
 - **Any other status.** A status outside that range is the program

@@ -5,7 +5,7 @@ use rmcp::model::{CallToolRequestParams, PaginatedRequestParams, ReadResourceReq
 
 use crate::provider::endpoints::containers::{agents, tools};
 use crate::shared::containers::fuse::Attrs;
-use crate::shared::containers::oci;
+use crate::shared::containers::{oci, postgres};
 use crate::shared::containers::request::Image;
 use crate::shared::containers::dependencies::Template;
 use crate::shared::permission::Grant;
@@ -50,8 +50,9 @@ pub enum Ask {
     /// The content of a write this caller started, by its id.
     Write(u32),
     /// A database connection the container opened, by the id the
-    /// provider minted.
-    Postgres(u32),
+    /// provider minted, and the scope the container's driver
+    /// dialled.
+    Postgres(postgres::request::Connect),
     /// A daemon connection the container's program opened, by the id
     /// the provider minted.
     Daemon(u32),
@@ -101,7 +102,7 @@ impl From<agents::run::server::channel_request::Frame<'_>> for Ask {
                 permissions: request.permissions.into_owned(),
             },
             Frame::Write(request) => Ask::Write(request.write_id),
-            Frame::Postgres(request) => Ask::Postgres(request.connection_id),
+            Frame::Postgres(request) => Ask::Postgres(request),
             Frame::Daemon(request) => Ask::Daemon(request.connection_id),
             Frame::McpListTools(request) => Ask::McpListTools(request.0),
             Frame::McpListResources(request) => Ask::McpListResources(request.0),
@@ -155,7 +156,7 @@ impl From<tools::run::server::channel_request::Frame<'_>> for Ask {
                 permissions: request.permissions.into_owned(),
             },
             Frame::Write(request) => Ask::Write(request.write_id),
-            Frame::Postgres(request) => Ask::Postgres(request.connection_id),
+            Frame::Postgres(request) => Ask::Postgres(request),
             Frame::Daemon(request) => Ask::Daemon(request.connection_id),
             Frame::FuseRead(request) => Ask::FuseRead(
                 request.id.to_string(),

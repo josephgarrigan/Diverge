@@ -8,7 +8,7 @@ use crate::logs;
 use crate::store;
 
 /// What [`run`](super::run) fails with: the store, a log, a folder,
-/// or a log's own `deployed`.
+/// a log's own `deployed`, or a 1.0.2 log's line.
 pub enum Error {
     /// The store refused.
     Store(store::Error),
@@ -24,6 +24,16 @@ pub enum Error {
     /// A log's latest `deployed` names no provider that can be read,
     /// so its `undeployed` cannot be written.
     Deployed(PathBuf),
+    /// A line of a 1.0.2 agent's log that [`upgrade`](super::upgrade)
+    /// could not carry forward.
+    Line {
+        /// The log.
+        path: PathBuf,
+        /// The line's number in it, from `1`.
+        number: u64,
+        /// Why.
+        why: String,
+    },
 }
 
 impl fmt::Display for Error {
@@ -33,6 +43,7 @@ impl fmt::Display for Error {
             Error::Logs(error) => write!(f, "{error}"),
             Error::Folder { path, source } => write!(f, "{}: {source}", path.display()),
             Error::Deployed(path) => write!(f, "{}: its latest `deployed` names no provider", path.display()),
+            Error::Line { path, number, why } => write!(f, "{}: line {number}: {why}", path.display()),
         }
     }
 }
@@ -49,7 +60,7 @@ impl std::error::Error for Error {
             Error::Store(error) => Some(error),
             Error::Logs(error) => Some(error),
             Error::Folder { source, .. } => Some(source),
-            Error::Deployed(_) => None,
+            Error::Deployed(_) | Error::Line { .. } => None,
         }
     }
 }

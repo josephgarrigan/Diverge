@@ -39,7 +39,8 @@ says in reply is the main stream of the scope, as
   decision, and hands them to the program in one call, in order. The
   call is a `/run` when the program has no run open, and an
   `/enqueue` when the program has a run open that chat messages
-  started.
+  started or that the program asked for itself, by
+  [`POST /autonomous`](../../../../../02_Images/06_Agent/06_Autonomous/).
 - **A structured decision at the head.** When the first request of
   the queue is a structured decision, the server sends the program
   nothing while the program has a run open. When the program has no

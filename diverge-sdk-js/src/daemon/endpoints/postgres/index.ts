@@ -3,7 +3,7 @@
 //
 // Something inside a container dials Postgres, and the connection is
 // carried out to the daemon, which holds the database and relays it;
-// which database is the daemon's `Mode`, its configuration. `get`
+// which Postgres server is the daemon's `Mode`, its configuration. `get`
 // answers the mode; `list` lists the container connections open
 // through the database now; `compartments` are what those connections
 // reach, three to a container.

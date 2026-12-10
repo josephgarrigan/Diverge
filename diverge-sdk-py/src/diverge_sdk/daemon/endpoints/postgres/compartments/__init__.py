@@ -1,12 +1,12 @@
 """The compartments of the database: the three a container reaches,
 listed, tagged, made early, connected to and deleted.
 
-A container's driver names one of three databases, `instance`,
+A container's driver dials one of three scopes, `instance`,
 `template` or `image`, and each is a `Compartment`: one login role and
-one schema of the same name in the daemon's one database, reached by
-every container the compartment is of and by no other. A compartment
-is made by the first connection that names it: its record, its role
-and its schema together. Until then it is on no record, is not listed,
+one database of the same name, owned by the role, on the daemon's
+Postgres server, reached by every container the compartment is of and
+by no other. A compartment is made by the first connection that names
+it: its record, its role and its database together. Until then it is on no record, is not listed,
 and cannot be tagged or deleted; a container that never names one of
 its three leaves that one unmade. Only the compartment a connection
 names is made by it.

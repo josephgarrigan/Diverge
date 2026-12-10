@@ -15,8 +15,11 @@ made into a standalone tool, which is one container of its own. An
 agent's document has none.
 
 The scope names the tool: the same declaration under the same scope
-key is the same tool, joined and not made again. A template-scoped
-tool runs for no one agent, and so has no `instance` database. Snake
+key is the same tool, joined and not made again. It does not name what
+the tool's compartments are (those are of the same three scopes for
+every container, see `container_proxy.inside.Scope`) but for one
+thing: a template-scoped tool runs for no one agent, and so has no
+`instance` compartment. Snake
 case on the wire:
 
 - `instance`: one tool per parent agent; the one scope under which a

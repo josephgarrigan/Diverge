@@ -12,6 +12,7 @@ from diverge_sdk.shared.error import JsonValue
 
 from .chat import Chat
 from .false_or import FalseOr, is_false
+from .mode import Mode
 from .structured_decisions import StructuredDecisions
 
 __all__ = ["Agent"]
@@ -23,8 +24,8 @@ class Agent(Strict):
     """The document of an image whose program is an agent: its `type`
     is `agent`. What every image says of itself (its name, what it is,
     what it takes, what it needs) and how the agent's program chats and
-    makes structured decisions. It has no `mode` and no `scope`: those
-    are a tool's.
+    makes structured decisions, and how a container of it is kept
+    running: its `Mode`. It has no `scope`: that is a tool's.
 
     An agent does at least one of the two: at least one of `chat` and
     `structured_decisions` is an object. `parse` refuses a frontmatter
@@ -61,6 +62,10 @@ class Agent(Strict):
     structured_decisions: FalseOr[StructuredDecisions] = Field(default=False, exclude_if=is_false)
     """Whether the program makes structured decisions, and how: `False`,
     or a `StructuredDecisions`. Never `True`. Absent, `False`."""
+    mode: Mode
+    """How a container of the image is kept running: `lazy`, run while
+    something holds it, or `eager`, kept running for as long as the
+    agent is. See `Mode`. Required."""
     body: str
     """Everything after the closing `---` line, verbatim: leading blank
     lines, trailing newline and all."""

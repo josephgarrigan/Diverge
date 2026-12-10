@@ -3,14 +3,14 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Chat, FalseOr, StructuredDecisions};
+use super::{Chat, FalseOr, Mode, StructuredDecisions};
 use crate::shared::description::Description;
 
 /// The document of an image whose program is an agent: its `type` is
 /// `agent`. What every image says of itself — its name, what it is, what
 /// it takes, what it needs — and how the agent's program chats and
-/// makes structured decisions. It has no `mode` and no `scope`: those
-/// are a tool's.
+/// makes structured decisions, and how a container of it is kept
+/// running: its [`Mode`]. It has no `scope`: that is a tool's.
 ///
 /// An agent does at least one of the two: at least one of `chat` and
 /// `structured_decisions` is an object. [`Document::parse`](super::Document::parse)
@@ -76,6 +76,10 @@ pub struct Agent {
     /// `false`.
     #[serde(default, skip_serializing_if = "FalseOr::is_false")]
     pub structured_decisions: FalseOr<StructuredDecisions>,
+    /// How a container of the image is kept running: `lazy`, run while
+    /// something holds it, or `eager`, kept running for as long as the
+    /// agent is. See [`Mode`]. Required.
+    pub mode: Mode,
     /// Everything after the closing `---` line, verbatim: leading
     /// blank lines, trailing newline and all.
     pub body: String,

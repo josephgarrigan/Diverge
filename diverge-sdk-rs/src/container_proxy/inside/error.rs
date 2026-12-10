@@ -19,6 +19,12 @@ pub enum Error {
     /// Dialing the proxy's `/daemon` failed: the socket, or the
     /// upgrade.
     DaemonDial(tokio_tungstenite::tungstenite::Error),
+    /// Asking the proxy for a run of the program's own could not be
+    /// carried: see [`Client::autonomous`](super::Client::autonomous).
+    Autonomous(reqwest::Error),
+    /// The proxy refused a run of the program's own, with this status:
+    /// `404` in a tool container.
+    AutonomousRefused(u16),
 }
 
 impl fmt::Display for Error {
@@ -33,6 +39,12 @@ impl fmt::Display for Error {
             Error::DaemonDial(error) => {
                 write!(f, "dialing the proxy's daemon failed: {error}")
             }
+            Error::Autonomous(error) => {
+                write!(f, "asking the proxy for a run of the program's own failed: {error}")
+            }
+            Error::AutonomousRefused(status) => {
+                write!(f, "the proxy refused a run of the program's own: {status}")
+            }
         }
     }
 }
@@ -43,6 +55,8 @@ impl error::Error for Error {
             Error::McpConnect(error) => Some(error),
             Error::McpService(error) => Some(error),
             Error::DaemonDial(error) => Some(error),
+            Error::Autonomous(error) => Some(error),
+            Error::AutonomousRefused(_) => None,
         }
     }
 }

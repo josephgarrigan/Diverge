@@ -76,10 +76,12 @@ pub enum Frame<'a> {
     /// The provider's half of a database connection the container
     /// opened. Tag `4`.
     ///
-    /// What comes back is everything the database says; the caller
-    /// opens the other half, or declines. See
+    /// An id the provider minted, and the scope the container's
+    /// driver dialled: the caller takes the scope from here. What
+    /// comes back is everything the database says; the caller opens
+    /// the other half, or declines. See
     /// [`postgres`](crate::shared::containers::postgres).
-    Postgres(postgres::request::Postgres),
+    Postgres(postgres::request::Connect),
     /// A daemon connection the program opened, by the id the provider
     /// minted. Tag `5`.
     ///
@@ -332,7 +334,7 @@ impl<'a> Decode<'a> for Frame<'a> {
             WRITE => write_bytes::request::Request::decode(rest)
                 .map(Frame::Write)
                 .map_err(FrameError::Write),
-            POSTGRES => postgres::request::Postgres::decode(rest)
+            POSTGRES => postgres::request::Connect::decode(rest)
                 .map(Frame::Postgres)
                 .map_err(FrameError::Postgres),
             DAEMON => daemon::request::Daemon::decode(rest)
@@ -390,7 +392,7 @@ pub enum FrameError {
     /// The write content request did not decode.
     Write(write_bytes::request::RequestError),
     /// The connection id was not four bytes.
-    Postgres(postgres::request::PostgresError),
+    Postgres(postgres::request::ConnectError),
     /// A fuse ask did not decode.
     Fuse(fuse::RequestError),
     /// The daemon connection's id was not four bytes.

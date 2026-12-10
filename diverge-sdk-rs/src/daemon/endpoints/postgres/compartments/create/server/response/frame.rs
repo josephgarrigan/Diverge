@@ -40,7 +40,7 @@ use crate::shared::error::Error;
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Frame {
-    /// The compartment is made: its record, its role and its schema,
+    /// The compartment is made: its record, its role and its database,
     /// holding nothing and carrying no tag. Tag `0`.
     Created,
     /// The compartment was on record already; nothing changed. Tag
