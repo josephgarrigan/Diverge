@@ -55,6 +55,7 @@ fn permissions(plane: &Plane) -> Result<Vec<Grant>, String> {
 mod tests {
     use super::*;
     use crate::arguments::{Building, ServiceKind};
+    use diverge_sdk::shared::permission::{Tags, agents::{Over, Permission, Within}};
 
     /// A plane of two rooms, so that a reach that intersects can be told
     /// from one that unites: with one room the two are identical, which
@@ -69,20 +70,42 @@ mod tests {
         }
     }
 
-    /// Two grants and no more: a list over every agent, which is the only
-    /// door to the tags, and a message over **any** of the plane's rooms.
+    /// Two grants and no more: a list over every agent — the only door to
+    /// the tags that say where an agent stands — and a message over
+    /// **any** of the plane's rooms. Neither may tag: the page is a
+    /// person's view, not a hand on the world.
     #[test]
     fn the_declaration_is_a_list_over_all_and_a_message_over_any_room() {
         let world = Plane::of(&two_rooms()).expect("the arguments are a plane");
-        let declared = serde_json::to_value(permissions(&world).expect("the declaration decodes")).expect("the declaration is JSON");
+        let declared = permissions(&world).expect("the declaration decodes");
+        let json = serde_json::to_value(&declared).expect("the declaration is JSON");
         assert_eq!(
-            declared,
+            json,
             json!([
                 { "agents": { "actions": ["list"], "within": "any" } },
                 { "agents": { "actions": ["message"], "within": { "any_tags": ["at:first", "at:second"] } } },
             ])
         );
-        let grants: Vec<Grant> = serde_json::from_value(declared).expect("the daemon reads them as grants");
-        assert_eq!(grants.len(), 2);
+        assert_eq!(declared.len(), 2, "two grants and no more");
+        match &declared[0] {
+            Grant::Agents(Permission::Over { actions, within }) => {
+                assert_eq!(actions, &vec![Over::List], "a list, and nothing else");
+                assert!(matches!(within, Within::Any), "every agent: a list of who stands where");
+            }
+            other => panic!("the first grant is a list, and this decoded as {other:?}"),
+        }
+        match &declared[1] {
+            Grant::Agents(Permission::Over { actions, within }) => {
+                assert_eq!(actions, &vec![Over::Message], "a message, and nothing else");
+                match within {
+                    Within::Only(Tags { any_tags, all_tags }) => {
+                        assert_eq!(any_tags, &vec!["at:first".to_string(), "at:second".to_string()], "any of the rooms: the union");
+                        assert!(all_tags.is_empty(), "all_tags would intersect, and reach nobody");
+                    }
+                    other => panic!("the reach is a tag test, and this decoded as {other:?}"),
+                }
+            }
+            other => panic!("the second grant is a message, and this decoded as {other:?}"),
+        }
     }
 }

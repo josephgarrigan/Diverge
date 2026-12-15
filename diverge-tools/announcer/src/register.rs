@@ -55,21 +55,35 @@ fn permissions(arguments: &Arguments) -> Result<Vec<Grant>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use diverge_sdk::shared::permission::{Tags, agents::{Over, Permission, Within}};
 
-    /// The declaration is one message grant, and its reach is a **union**:
-    /// an announcer given two rooms may reach either, which is the whole
-    /// difference between `any_tags` and `all_tags` — the latter decodes,
-    /// deploys, and then refuses every agent, since an agent carries one
-    /// place.
+    /// The one grant is a message, and its reach is a **union**: an
+    /// announcer given two rooms may reach either. `all_tags` decodes,
+    /// deploys, and then refuses every agent — no agent carries two
+    /// places, so the test intersects to nothing — and this asserts the
+    /// member is empty for that reason.
     #[test]
     fn the_declaration_is_a_message_over_any_of_the_tags() {
         let arguments = Arguments { tags: vec!["at:first".to_string(), "at:second".to_string()] };
-        let declared = serde_json::to_value(permissions(&arguments).expect("the declaration decodes")).expect("the declaration is JSON");
+        let declared = permissions(&arguments).expect("the declaration decodes");
+        let json = serde_json::to_value(&declared).expect("the declaration is JSON");
         assert_eq!(
-            declared,
+            json,
             json!([{ "agents": { "actions": ["message"], "within": { "any_tags": ["at:first", "at:second"] } } }])
         );
-        let grants: Vec<Grant> = serde_json::from_value(declared).expect("the daemon reads it as a grant");
-        assert_eq!(grants.len(), 1);
+        assert_eq!(declared.len(), 1, "one grant and no more");
+        match &declared[0] {
+            Grant::Agents(Permission::Over { actions, within }) => {
+                assert_eq!(actions, &vec![Over::Message], "a message, and nothing else");
+                match within {
+                    Within::Only(Tags { any_tags, all_tags }) => {
+                        assert_eq!(any_tags, &vec!["at:first".to_string(), "at:second".to_string()], "any of the tags: the union");
+                        assert!(all_tags.is_empty(), "all_tags would intersect, and reach nobody");
+                    }
+                    other => panic!("the reach is a tag test, and this decoded as {other:?}"),
+                }
+            }
+            other => panic!("the announcer declares a message grant, and this decoded as {other:?}"),
+        }
     }
 }
