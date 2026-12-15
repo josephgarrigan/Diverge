@@ -172,17 +172,16 @@ function compartmentOf(registered: Request, scope: Scope): Compartment {
   switch (scope) {
     case "instance":
       if ("index" in registered) {
-        const index = registered.index;
-        return registered.kind === "agent"
-          ? { instance: { agent: { template, index } } }
-          : { instance: { tool: { template, index } } };
+        return { instance: { agent: { template, index: registered.index } } };
       }
-      if (registered.owner === "template") {
+      // Nobody's in particular has no compartment of its own, and
+      // another daemon's tool registers with that daemon.
+      if (registered.owner === "template" || "daemon" in registered.owner) {
         throw new RoleNameError("no_instance");
       }
       return {
         instance: {
-          dependency: {
+          tool: {
             template,
             owner: { agent: { template: registered.owner.agent.template, index: registered.owner.agent.index } },
           },
@@ -201,8 +200,9 @@ export type RoleNameErrorKind = "role" | "no_instance";
 /**
  * Why `roleName` has no name: `role`, the role is no role — see
  * `roleError`, the `RoleError` its `role` and its cause; or
- * `no_instance`, the `instance` scope of a dependency tool whose owner
- * is `template`, which runs for no one agent and has no `instance`.
+ * `no_instance`, the `instance` scope of a tool that is nobody's in
+ * particular, its owner `template`: it runs for no one agent, and has
+ * no `instance`.
  */
 export class RoleNameError extends Error {
   /** Which. */
@@ -212,7 +212,7 @@ export class RoleNameError extends Error {
 
   constructor(kind: RoleNameErrorKind, role?: RoleError) {
     super(
-      role !== undefined ? role.message : "a dependency tool whose owner is `template` has no `instance` scope",
+      role !== undefined ? role.message : "a tool whose owner is `template` has no `instance` scope",
       role === undefined ? undefined : { cause: role },
     );
     this.name = "RoleNameError";
@@ -227,14 +227,13 @@ export class RoleNameError extends Error {
  * `"instance"`, `"template"`, `"image"`. The rules, which are the
  * caller's to keep:
  *
- * 1. **`instance` is the container's own.** An agent's, a standalone
- *    tool's, or a dependency tool's for the one agent it runs for.
- *    Nothing else reaches it.
+ * 1. **`instance` is the container's own.** An agent's, or a tool's
+ *    that one agent owns. Nothing else reaches it.
  * 2. **`template` is every container's made from the same template.**
- *    An agent template's, a tool template's, or a dependency
- *    template's across every agent that declares it.
+ *    An agent template's, or a tool template's across every tool made
+ *    from it.
  * 3. **`image` is every container's of the same image**, by digest.
- * 4. **A dependency tool whose image's `scope` is `template` has no
+ * 4. **A tool whose image's `scope` is `template` has no
  *    `instance`.** It runs for no one agent, and a connection that
  *    names `instance` is refused, as a database that does not exist
  *    is.

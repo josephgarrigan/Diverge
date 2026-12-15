@@ -1,0 +1,152 @@
+---
+summary: 'Responses of the byte 0, 1 or 2 followed by one volume in the postcard wire format, added, changed or removed; the byte 3, once, when the listing is whole; the byte 4, alone and first, when the server keeps no volume; or the byte 5 followed by an error as one JSON value, last; or the byte 6, alone and first, when the connection has a volume listing open already; and the response finish.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/volumes/list/server/response/frame.rs
+  volume: diverge-sdk-rs/src/provider/endpoints/volumes/list/server/response/volume.rs
+  error: diverge-sdk-rs/src/shared/error.rs
+---
+
+```text
+[0][volume, postcard …]   per volume added
+[1][volume, postcard …]   per volume changed, after it was added
+[2][volume, postcard …]   per volume removed, after it was added
+[3]                       once, when the listing is whole
+[4]                       once, alone: the server keeps no volume
+[5][error JSON …]         at most once, last
+[6]                       once, alone: a listing is open on the connection already
+```
+
+- **The sequence.** Zero or more responses of the byte `0` followed
+  by one volume, one per volume available to the client when the
+  scope opened; exactly one response of the byte `3` and nothing
+  else; then zero or more responses of the byte `0`, `1` or `2`, each
+  followed by one volume, as volumes are created, edited and deleted;
+  the response finish follows the last of them, when the client cancels
+  or the client's connection ends. Or: the responses sent so far,
+  exactly one response of the byte `5` followed by an error, and the
+  response finish. Or: exactly one response of the byte `4` and
+  nothing else, and the response finish. Or: exactly one response of
+  the byte `6` and nothing else, and the response finish. No response
+  follows the error. The server sends no response of the byte `1` or `2` before
+  the byte `3`.
+- **The volume.** A payload whose first byte is `0`, `1` or `2`
+  carries one volume after that byte, running to the end of the
+  payload. The volume is the `Volume` defined below, encoded as the
+  postcard reading of [Notation](../../#notation) provides: its
+  `name` as a varint byte length followed by that many bytes of
+  UTF-8, followed by `bytes` as a varint, followed by `created` as a
+  varint, followed by `mode` as one byte, followed by `provided` as
+  one byte.
+- **Added.** A response of the byte `0` states that the volume is
+  available to the client. The server sends it exactly once per name
+  while the volume is listed: for every volume available when the
+  scope opened, before the byte `3`; for a volume that becomes
+  available after, when it does.
+- **Changed.** A response of the byte `1` states that the volume's
+  `bytes` or `mode` are now what the response carries. The server
+  sends it only for a volume it has sent as added on this scope and
+  not since as removed, and only when `bytes` or `mode` differ from
+  what it last sent for that name. The `name`, the `created` and the
+  `provided` of a volume do not change.
+- **Removed.** A response of the byte `2` states that the volume is
+  no longer available to the client, and carries the volume as the
+  server last sent it. The server sends it only for a volume it has
+  sent as added on this scope and not since as removed, and exactly
+  once for it.
+- **Whole.** A payload that is the byte `3` and nothing else states
+  that every volume available to the client when the scope opened has
+  been sent as added. A client that wants the listing once reads to
+  this byte and [cancels](../03_Client%20Channels/01_Cancel/). A
+  payload whose first byte is `3` is read by that byte alone; bytes
+  after it are not read.
+- **`name`.** The name of the volume, UTF-8. The name is the only
+  handle of a volume: every request of this specification that names
+  a volume names it by this string. No two volumes listed at once
+  share a name.
+- **`bytes`.** The size of the volume, in bytes. For a volume the
+  client created, `bytes` is the size the client last stated for it,
+  in its [volumes.create](../../11_volumes.create/) request or in a
+  later [volumes.edit](../../13_volumes.edit/) request. The number
+  of bytes in use is reported by
+  [volumes.stat](../../05_volumes.stat/).
+- **`created`.** The time at which the volume came into being, in
+  seconds since `1970-01-01T00:00:00Z`, unsigned. What "came into
+  being" marks is the server's to determine.
+- **`mode`.** The mode of the volume, as one byte, the postcard
+  discriminant of the enum: `0` is `persistent`, `1` is `ephemeral`,
+  `2` is `read_only`. For a volume the client created, `mode` is the
+  mode the client last stated for it, in its
+  [volumes.create](../../11_volumes.create/) request or in a later
+  [volumes.edit](../../13_volumes.edit/) request; for another
+  volume, the mode is the server's to determine. What each mode means
+  for a container that mounts the volume, for a
+  [volumes.fuse_serve](../../09_volumes.fuse_serve/) of it, and
+  for how many may hold it at once at most,
+  [volumes.create](../../11_volumes.create/) states; how many this
+  server lets hold it at once is the
+  [mode object](../../../06_Capabilities/#the-mode-object) the server holds out
+  for the mode, and the listing contains no volume of a mode the
+  server holds out no mode object for. Every container the client
+  mounts the volume in and every FUSE serve of it is bound under this
+  mode. A byte other than `0`, `1` and
+  `2` does not decode.
+- **`provided`.** Whether the server provides the volume as it is,
+  as one byte: `0` is `false`, `1` is `true`. The byte is present in
+  every volume. A byte other than `0` and `1` does not decode. A
+  volume whose `provided` is `true` is a provided volume: the server
+  changes neither its size nor its mode for a
+  [volumes.edit](../../13_volumes.edit/) request, and does not
+  delete it for a [volumes.delete](../../14_volumes.delete/)
+  request, and answers each with the response its page states for a
+  provided volume; the
+  [volumes.edit_capacity](../../12_volumes.edit_capacity/) of a
+  provided volume is the number `0`. A volume whose `provided` is
+  `false` is edited and deleted as those pages state. A volume a
+  [volumes.create](../../11_volumes.create/) request of the client
+  made has `provided` `false`. Which other volumes are provided is
+  the server's to determine. `provided` states what may be done with
+  the volume, and states nothing of how the server keeps it. A
+  provided volume is listed, examined, read, written, walked, served
+  and mounted as its `mode` and the mode object of that mode state,
+  and as any other volume is.
+- **Order.** The order of the volumes is not prescribed. A client
+  reads nothing into the position of a volume.
+- **A finish with nothing before it.** The request was not served, as
+  [Endpoints](../../) provides, or the client cancelled before the
+  server had sent anything. The server does not say which.
+- **Unsupported.** A payload that is the byte `4` and nothing else
+  states that the server holds out none of the three mode objects
+  and keeps no volume, as [Capabilities](../../../06_Capabilities/#the-volume-modes)
+  provides. It is the only response of the scope, sent before
+  anything is looked up; bytes after it are not read.
+- **Already open.** A payload that is the byte `6` and nothing else
+  states that a volumes.list scope is open on the connection already,
+  as [One open at a time](../../#one-open-at-a-time) provides. It
+  is the only response of the scope, sent before anything is looked
+  up; bytes after it are not read.
+- **The error.** A payload whose first byte is `5` carries an error
+  after that byte, running to the end of the payload. The error is
+  exactly one JSON value. This revision prescribes nothing about its
+  content.
+- **Malformed.** A payload with no byte, a payload whose first byte
+  is none of `0` to `6`, a payload whose bytes after `0`, `1` or `2`
+  do not decode as one volume, and a payload whose bytes after `5`
+  are not one JSON value are malformed.
+
+The response is defined by `diverge-sdk-rs/src/provider/endpoints/volumes/list/server/response/frame.rs`:
+
+```rust
+{{ frame }}
+```
+
+and by `diverge-sdk-rs/src/provider/endpoints/volumes/list/server/response/volume.rs`:
+
+```rust
+{{ volume }}
+```
+
+and the error by `diverge-sdk-rs/src/shared/error.rs`:
+
+```rust
+{{ error }}
+```

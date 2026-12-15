@@ -1,28 +1,19 @@
-//! Which container: an agent or a tool, by record or by deployment.
+//! Which container: an agent or a tool.
 
-use diverge_sdk::daemon::creator::Creator;
+use diverge_sdk::daemon::creator::{self, Creator};
 
 use crate::store::agents::Agent;
-use crate::store::connected_standalone_tools::ConnectedTool;
 use crate::store::tools::Tool;
-use crate::store::{AgentId, ConnectedToolId, DependencyToolId, ToolId};
+use crate::store::{AgentId, ToolId};
 
-/// One tool run of the daemon's: a standalone tool's, a connected
-/// tool's — the connect this daemon holds on another daemon's tool —
-/// or a dependency tool's, by its row — a lazy tool's for its
-/// agent's run, an eager tool's for as long as the daemon keeps it up; at
-/// most one run per row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ToolKey {
-    /// A standalone tool on record, by its row.
-    Record(ToolId),
-    /// A connected standalone tool, by its row.
-    Connected(ConnectedToolId),
-    /// A dependency tool, by its row.
-    Dependency(DependencyToolId),
-}
+/// One tool of the daemon's, by its row: what its run, its log, its
+/// holds and its exposures are kept by. A tool this daemon runs and
+/// one another daemon runs alike — the row says which — and at most
+/// one run per row: a container, or the connect this daemon holds on
+/// the other daemon's tool.
+pub type ToolKey = ToolId;
 
-/// A connect scope's number among those another daemon has opened
+/// A connect scope's number among those opened on the daemon's tools
 /// since the daemon started: minted by [`Live`](crate::daemon::Live),
 /// never given twice. What holds a tool's run up for the scope's
 /// life — a real connection, beside the real use that is an exchange
@@ -31,7 +22,7 @@ pub enum ToolKey {
 pub struct ConnectionId(pub u64);
 
 /// One container of the daemon's: an agent, by the record it is made
-/// from; or a tool, by its record or by its dependency tool's row.
+/// from; or a tool, by its row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Key {
     /// An agent.
@@ -40,41 +31,18 @@ pub enum Key {
     Tool(ToolKey),
 }
 
-/// What a container is as a maker and as a sender: the agent's or the
-/// tool's template, index and name, which is what its log items and
-/// its messages carry.
+/// What an agent is as a maker and as a sender: its template, index
+/// and name, which is what its log items and its messages carry.
 pub fn sender_of_agent(agent: &Agent) -> Creator {
     Creator::Agent(agent.snapshot())
 }
 
-/// The tool as a sender: its template, index and name.
-pub fn sender_of_tool(tool: &Tool) -> Creator {
-    Creator::Tool(tool.snapshot())
-}
-
-/// A connected tool as a sender: never a party of its own — another
-/// daemon's tool, it has no row in the graph — so it stands as its
-/// creator, who made it here.
-pub fn sender_of_connected(tool: &ConnectedTool) -> Creator {
-    tool.creator.clone()
-}
-
-/// The serve-name of an attached tool in an agent's tool listing: its
-/// name as it is called, else the first eight hex digits of its
-/// template and its index.
-pub fn serve_name(tool: &Tool) -> String {
-    if let Some(name) = &tool.name {
-        return name.clone();
-    }
-    format!("{}-{}", tool.template.chars().take(8).collect::<String>(), tool.index)
-}
-
-/// The serve-name of an attached connected tool: its name as it is
-/// called, else `connected-` and its daemon record's ID and its index,
-/// which no standalone tool's serve-name can be.
-pub fn serve_name_connected(tool: &ConnectedTool) -> String {
-    if let Some(name) = &tool.name {
-        return name.clone();
-    }
-    format!("connected-{}-{}", tool.daemon, tool.index)
+/// The tool as a maker and as a sender: its template and whose it is,
+/// `owner` being its owning agent's row where it has one. `None` for
+/// an agent's tool whose agent was not given.
+pub fn sender_of_tool(tool: &Tool, owner: Option<&Agent>) -> Option<Creator> {
+    Some(Creator::Tool(creator::Tool {
+        template: tool.template.clone(),
+        owner: tool.owner(owner)?,
+    }))
 }

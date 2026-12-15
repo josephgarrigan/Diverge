@@ -4,6 +4,7 @@
 
 import * as Phaser from "phaser";
 import type { Point } from "../world/geometry";
+import { formOf } from "../world/model";
 import type { Edge, EdgeType } from "./edges";
 import { type Nodes, where } from "./nodes";
 import { type Pattern, STYLES } from "./styles";
@@ -165,8 +166,8 @@ export function makeLinks(scene: Phaser.Scene, nodes: Nodes, first: Edge[]): Lin
     const p = where(A);
     const q = where(B);
     const length = Math.hypot(q.x - p.x, q.y - p.y);
-    const sa = REACH[A.entity.kind] + 5;
-    const sb = REACH[B.entity.kind] + 5;
+    const sa = REACH[formOf(A.entity)] + 5;
+    const sb = REACH[formOf(B.entity)] + 5;
     if (length <= sa + sb) return null;
     const d = { x: (q.x - p.x) / length, y: (q.y - p.y) / length };
     const left = { x: d.y, y: -d.x };

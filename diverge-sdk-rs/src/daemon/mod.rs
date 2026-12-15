@@ -8,10 +8,11 @@
 //! the one error shape in [`shared::error`](crate::shared::error), and
 //! the frame-level cores of each half — and defines its own
 //! [`endpoints`] on top, as the [`provider`](crate::provider) defines
-//! its own: agents, the tools attached to them, the templates both are
-//! made from — one shape, [`template`], shared by the two families'
-//! endpoints, as what their creates share is one [`create`](mod@create)
-//! and what their edits share one [`patch`](mod@patch) — the providers
+//! its own: agents, the tools they have, the templates both are
+//! made from — an agent's a [`template`], a tool's the template an
+//! agent's program declares — what an agent's create names, a
+//! [`create`](mod@create), and what an edit carries, a
+//! [`patch`](mod@patch) — the providers
 //! it dials and the credentials of
 //! those that dial it, the volumes those providers hold, and the one
 //! [database](endpoints::postgres) it serves into every container, its

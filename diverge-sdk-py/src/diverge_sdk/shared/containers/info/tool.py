@@ -24,20 +24,19 @@ def _is_false(flag: object) -> bool:
 
 class Tool(Strict):
     """The document of an image whose program is a tool: its `type` is
-    `tool`. A tool's image is used in either of two ways, and the image
-    does not say which:
+    `tool`. A tool is made from the image by a tool template of it (see
+    `shared.containers.dependencies`) and an agent comes to have one two
+    ways, which the image does not choose between:
 
-    1. **As a standalone tool**, made by hand from a tool template and
-       attached to the agents it serves. Its `Scope` is not read: every
-       standalone tool is one container of its own.
-    2. **As a dependency tool**, declared by an agent's program at its
-       registration, see `dependencies`. Its `Scope` says how far the
-       tool is shared.
+    1. **Declared**: the agent's program names the template at its
+       registration, a dependency.
+    2. **Listed**: the caller names the template on the agent's record.
 
-    One image may be used both ways at once. Its `Mode` is read in
-    both. It has no `chat` and no `structured_decisions`, which are an
-    agent's: a frontmatter that states either, whatever its value, is
-    not this document."""
+    One template may be had both ways at once, and is one tool. The
+    image's `Mode` and its `Scope` are read either way: how the tool is
+    kept running, and how far it is shared. It has no `chat` and no
+    `structured_decisions`, which are an agent's: a frontmatter that
+    states either, whatever its value, is not this document."""
 
     type: Literal["tool"] = "tool"
     name: str
@@ -56,9 +55,8 @@ class Tool(Strict):
     """How every tool made from the image is kept running: lazy or
     eager. See `Mode`. Required."""
     scope: Scope
-    """How far a dependency tool made from the image is shared: one per
-    agent, or one for all. See `Scope`. Required of every tool's image,
-    and not read where the image is made into a standalone tool."""
+    """How far a tool made from the image is shared: one per agent, or
+    one for all. See `Scope`. Required."""
     frontend: StrictBool = Field(default=False, exclude_if=_is_false)
     """Whether the program serves a frontend beneath `/frontend`: `True`
     only where the frontmatter says so. Absent, `False`."""

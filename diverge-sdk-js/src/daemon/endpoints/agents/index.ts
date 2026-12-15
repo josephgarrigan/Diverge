@@ -4,6 +4,9 @@
 // the daemon keeps, and runs as a container on a provider from its
 // first message. Its log is the daemon's; its container's files are
 // reached through download, upload, transfer and a filetree watch.
+// `edit` changes one's name, its mounts and the tools its record
+// lists. The MCP servers an agent calls are `tools`: those its
+// program declares at its registration, and those its record lists.
 
 export * as create from "./create/index.js";
 export * as get from "./get/index.js";

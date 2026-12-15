@@ -15,9 +15,11 @@ use crate::daemon::create::Inner;
 /// [`template`](Inner::template), named by its id; what is this
 /// agent's own is here: a provider where the template names none,
 /// mounts beside the template's, and the name
-/// the agent is held under from then on. The dependencies its program
-/// declares are deployed by the daemon when its container starts,
-/// and nothing of them is named here. What a caller may not choose is not here at
+/// the agent is held under from then on. The tools its program
+/// declares are deployed by the daemon when its container starts, and
+/// the tools its record lists are given it by an
+/// [`edit`](crate::daemon::endpoints::agents::edit):
+/// nothing of either is named here. What a caller may not choose is not here at
 /// all rather than here and ignored: the container's name, its ports,
 /// its entrypoint and its environment are the provider's, because they
 /// are how the provider reaches the container and how the container
@@ -39,7 +41,7 @@ use crate::daemon::create::Inner;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
-    /// What an agent's create and a tool's share — the template, and
+    /// The template, and
     /// what the container has beyond it: see [`Inner`].
     /// Flattened, so its members are this object's own. No account:
     /// an agent container holds none.

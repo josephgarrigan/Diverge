@@ -1,5 +1,5 @@
 ---
-summary: 'A tool image is an image whose document states the type tool; its program answers the registration and is an MCP server at /mcp, and, where its document states them, serves a frontend beneath /frontend and an API beneath /api; its document states a mode and a scope, which determine how its containers are kept and shared.'
+summary: 'A tool image is an image whose document states the type tool; its program answers the registration and is an MCP server at /mcp that names itself, and, where its document states them, serves a frontend beneath /frontend and an API beneath /api; its document states a mode and a scope, which determine how its containers are kept and shared.'
 files:
   tool: diverge-sdk-rs/src/container_proxy/inside/tool/mod.rs
 ---
@@ -29,6 +29,18 @@ across everything its program serves.
 
 - **The MCP server is required.** Every tool's program is an MCP
   server at `/mcp`. No member of the document makes it optional.
+- **The server names itself.** The server answers `initialize` with a
+  `serverInfo` whose `name` holds at least one ASCII letter or digit,
+  and it answers by the time its program answers the registration,
+  as [MCP Server](01_MCP%20Server/#the-name) states. A container of a
+  server that does not is a container that does not begin.
+- **One family.** There is exactly one family of tools. A tool is one
+  [tool template](../04_Program/02_Dependencies/#the-tool-template)
+  under one owner, whether an agent's program declared the template
+  or the record of an agent lists it. The program is registered in
+  the same form either way, with the `kind` `tool` and an `owner`,
+  and no request of this part tells the program which of the two ways
+  an agent has it.
 - **The two doors are optional, and stated.** A program serves a
   frontend only where its document states `frontend` as `true`, and
   an API only where its document states `api` as `true`. Each of the
@@ -54,9 +66,9 @@ across everything its program serves.
 ## One program, many callers
 
 - **One container serves many.** One tool container serves every
-  agent it is attached to, and every other caller that reaches it.
-  The program is not told of an agent being attached or detached by
-  any request of this part.
+  agent that has the tool, and every other caller that reaches it.
+  The program is not told by any request of this part that an agent
+  has come to have the tool, or has it no more.
 - **Who is calling is stated on every request.** Every request that
   reaches the program states its caller, as the page of each states:
   on the `initialize` and on each request of an MCP session, and in a

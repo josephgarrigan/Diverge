@@ -125,6 +125,19 @@ set_toml_package_version() {
     "version = \"$NEW_VERSION\""
 }
 
+# The version a published crate names another crate of the workspace
+# by: `diverge-sdk = { path = "…", version = "=1.0.4" }`. The three
+# that are published beside the SDK, the daemon, the provider and the
+# CLI, name what they depend on by its path, for a build here, and by
+# its version, for crates.io, and the version is the release's own.
+set_toml_workspace_dependency_versions() {
+  local file="$1"
+  inline_substitute "$file" \
+    '^diverge-(sdk|daemon|provider) = \{.*path = ' \
+    'version = "=[^"]+"' \
+    "version = \"=$NEW_VERSION\""
+}
+
 # Root "version": "..." in a package.json or a tauri.conf.json. Relies on the standard layout
 # where "version" is the first occurrence in the file (right after "name").
 set_package_json_version() {
@@ -159,6 +172,14 @@ CARGO_TOMLS=(
   diverge-examples/tools/memory/Cargo.toml
   diverge-examples/tools/taskboard/Cargo.toml
   diverge-viewer/src-tauri/Cargo.toml
+)
+
+# The crates published to crates.io beside the SDK: each names the
+# crates of the workspace it depends on by version too.
+PUBLISHED_CARGO_TOMLS=(
+  diverge-provider/Cargo.toml
+  diverge-daemon/Cargo.toml
+  diverge-cli/Cargo.toml
 )
 
 # Python projects: the `[project]` table's `version`, the first
@@ -203,6 +224,9 @@ update() {
     cargo)
       set_toml_package_version "$file"
       ;;
+    pins)
+      set_toml_workspace_dependency_versions "$file"
+      ;;
     pkg)
       set_package_json_version "$file"
       ;;
@@ -215,6 +239,7 @@ update() {
 echo "Setting version to $NEW_VERSION (was $OLD_VERSION)"
 
 for rel in "${CARGO_TOMLS[@]}";   do update cargo "$rel"; done
+for rel in "${PUBLISHED_CARGO_TOMLS[@]}"; do update pins "$rel"; done
 for rel in "${PYPROJECTS[@]}";    do update cargo "$rel"; done
 for rel in "${PACKAGE_JSONS[@]}"; do update pkg   "$rel"; done
 

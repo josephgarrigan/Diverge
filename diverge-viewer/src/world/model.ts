@@ -1,38 +1,73 @@
-// What the world shows: every account, agent, standalone tool,
-// connected standalone tool, dependency tool, volume, provider and
-// daemon, and who has sent to whom.
+// What the world shows: every account, agent, tool, volume, provider
+// and daemon, and who has sent to whom.
 
 import { type daemon, provider } from "@diverge/sdk";
 import type { Snapshot } from "./snapshot";
 
-/** The eight kinds of entity. */
-export type Kind = "account" | "agent" | "standalone_tool" | "connected_standalone_tool" | "dependency_tool" | "volume" | "provider" | "daemon";
+/** The six kinds of entity. */
+export type Kind = "account" | "agent" | "tool" | "volume" | "provider" | "daemon";
 
 /** Whose log an entity is: what the root `logs` read names. */
 export type Subject = daemon.endpoints.logs.client.request.Subject;
 
 /**
- * Whose files an entity's are: a container's — an agent's, a tool's, a
- * dependency tool's — or a volume's, as each family's `filetree` names it.
+ * Whose files an entity's are: a container's — an agent's, a tool's —
+ * or a volume's, as each family's `filetree` names it.
  */
 export type Files =
   | { agent: daemon.reference.Agent }
   | { tool: daemon.reference.Tool }
-  | { dependency: daemon.reference.Dependency }
   | { volume: daemon.reference.Volume };
 
 /**
  * One entity: its key, its kind, the name on its plate, a longer
  * line of detail, an agent's template and index, and — a listed agent's or
- * tool's — whose log it is, and — a listed agent's, created tool's,
- * dependency tool's or volume's — whose files. A connected tool's files
- * are the other daemon's, and none are here. A provider's or a
+ * tool's — whose log it is, and — a listed agent's, a tool's of this
+ * daemon or a volume's — whose files. Another daemon's tool's files
+ * are that daemon's, and none are here. A provider's or a
  * daemon's `line` is the sheet's second line, where no log names it: a
  * provider's direction and where the daemon stands with it, a
  * daemon's account there and whether the daemon is connected to it. A
- * daemon's `daemon` is its record's ID: the hop a route to it takes.
+ * daemon's `daemon` is its record's ID: the hop a route to it takes. A
+ * tool's `owner` is whose it is, which decides the shape it is drawn
+ * in (`formOf`).
  */
-export type Entity = { key: string; kind: Kind; label: string; detail: string; agent?: { template: string; index: number }; subject?: Subject; files?: Files; frontend?: Frontend; live?: Live; line?: string; daemon?: { id: string }; capacity?: Capacity };
+export type Entity = { key: string; kind: Kind; label: string; detail: string; agent?: { template: string; index: number }; owner?: daemon.key.Owner; subject?: Subject; files?: Files; frontend?: Frontend; live?: Live; line?: string; daemon?: { id: string }; capacity?: Capacity };
+
+/**
+ * The shape an entity is drawn in: its kind, for everything but a
+ * tool; for a tool, one of three, by whose it is.
+ */
+export type Form = Exclude<Kind, "tool"> | "template_tool" | "agent_tool" | "daemon_tool";
+
+/**
+ * An entity's form.
+ *
+ * The rules:
+ *
+ * 1. Everything but a tool is drawn as its kind.
+ * 2. A tool is still one kind — one chip, one section, one column, one
+ *    colour — and only its shape goes by its owner: nobody's in
+ *    particular (`template`), `template_tool`; one agent's own,
+ *    `agent_tool`; another daemon's, `daemon_tool`.
+ * 3. A tool's owner is part of what names it, so its form never
+ *    changes for its life. A tool known only from an event carries the
+ *    owner its party names, and is formed the same way.
+ */
+export function formOf(entity: Pick<Entity, "kind" | "owner">): Form {
+  // Rule 1.
+  if (entity.kind !== "tool") return entity.kind;
+  // Rule 2.
+  const owner = entity.owner;
+  if (owner === undefined || owner === "template") return "template_tool";
+  return away(owner) ? "daemon_tool" : "agent_tool";
+}
+
+/** The kind a form is of: a tool's three forms are the one kind. */
+export const kindOf = (form: Form): Kind => (form === "template_tool" || form === "agent_tool" || form === "daemon_tool" ? "tool" : form);
+
+/** The form a kind is shown by where one mark stands for the whole kind — a chip, a section's head: a tool's is the one nobody in particular owns. */
+export const kindForm = (kind: Kind): Form => (kind === "tool" ? "template_tool" : kind);
 
 /**
  * A provider's capacity, as its list has it now: whether the daemon
@@ -50,8 +85,8 @@ export type Capacity = {
   offers: { volumes: boolean; images: boolean; containers: boolean; fuse: boolean };
 };
 
-/** Whose frontend an entity serves: a standalone tool's or a dependency tool's, as the daemon's `frontend` names it. An agent has none. */
-export type Frontend = { tool: daemon.reference.Tool } | { dependency: daemon.reference.Dependency };
+/** Whose frontend an entity serves: a tool's, as the daemon's `frontend` names it. An agent has none. */
+export type Frontend = { tool: daemon.reference.Tool };
 
 /**
  * Whether a listed entity is live, as its list says: an agent or a
@@ -63,31 +98,49 @@ export type Live = { kind: "active" | "connected"; on: boolean; at?: string };
 
 type Account = daemon.endpoints.accounts.list.server.response.Account;
 type Agent = daemon.endpoints.agents.list.server.response.Agent;
-type Connected = daemon.endpoints.connected_standalone_tools.list.server.response.ConnectedStandaloneTool;
+type Tool = daemon.endpoints.tools.list.server.response.Listed;
 type Provider = daemon.endpoints.providers.list.server.response.Provider;
 type Daemon = daemon.endpoints.daemons.list.server.response.Daemon;
 
-/** A connected tool's tool on the other daemon, as one string: its template and index there. */
-const remote = (tool: daemon.reference.RemoteTool) => `${tool.template}:${tool.index}`;
+/** Whose a tool is, as a list answers it (`key.Owner`) or as a request names it (`reference.Owner`). */
+export type Owner = daemon.key.Owner | daemon.reference.Owner;
+
+/** An agent as one string: its template and index, a name beside them left off; or, one named by name alone, that name. */
+const agentId = (agent: daemon.key.Agent | daemon.reference.Agent) => ("template" in agent ? `${agent.template}:${agent.index}` : `name:${agent.name}`);
+
+/**
+ * Whose a tool is, as one string: the agent, `template`, or the other
+ * daemon — its ID, each daemon of the way beyond it after a `.`, and
+ * the agent the tool is for there, nothing where it is nobody's in
+ * particular. A route absent is the empty one it is.
+ */
+export function ownerId(owner: Owner): string {
+  if (owner === "template") return "template";
+  if ("agent" in owner) return `agent:${agentId(owner.agent)}`;
+  const { daemon, route, agent } = owner.daemon;
+  return `daemon:${[daemon, ...(route ?? [])].join(".")}:${agent === undefined ? "" : agentId(agent)}`;
+}
+
+/** Whether the tool is another daemon's: one that daemon runs, held here over its connect. */
+export const away = (owner: Owner): owner is { daemon: daemon.reference.Remote } => owner !== "template" && "daemon" in owner;
 
 /** The keys the lists' items are drawn under, one per kind, as `model` makes them. */
 export const accountKey = (a: Account) => `account:${a.identity.issuer}:${a.identity.subject}`;
 export const agentKey = (a: Agent) => `agent:${a.template}:${a.index}`;
-export const toolKey = (t: { template: string; index: number }) => `standalone_tool:${t.template}:${t.index}`;
-/** A connected tool's key, by what names it once and for all: the daemon, the tool there and its index. */
-export const connectedKey = (t: { daemon: string; tool: daemon.reference.RemoteTool; index: number }) => `connected_standalone_tool:${t.daemon}:${remote(t.tool)}:${t.index}`;
-export const dependencyKey = (d: Dependency) => `dependency_tool:${d.id}:${d.index}`;
+/** A tool's key, by what names it once and for all: its template and whose it is (`ownerId`). A tool has no name and no index. */
+export const toolAt = (tool: { template: string; owner: Owner }) => `tool:${tool.template}:${ownerId(tool.owner)}`;
+export const toolKey = (t: Tool) => toolAt({ template: t.id, owner: t.owner });
 export const volumeKey = (v: Volume) => `volume:${v.provider.issuer}:${v.provider.subject}:${v.name}`;
 /** A provider's key, by its identity alone: what a deployment's `provider` names it by, as its record does. */
 export const providerAt = (identity: { issuer: string; subject: string }) => `provider:${identity.issuer}:${identity.subject}`;
 export const providerKey = (p: Provider) => providerAt(p.identity);
-/** A daemon's key, by its record's ID: what a connected tool's `daemon` names it by. */
+/** A daemon's key, by its record's ID: what the owner of another daemon's tool names it by. */
 export const daemonAt = (id: string) => `daemon:${id}`;
 export const daemonKey = (d: Daemon) => daemonAt(d.id);
 
 /** An account's live state: connected. */
 export const accountLive = (a: Account): Live => ({ kind: "connected", on: a.connected, at: a.last_connected });
-/** An agent's, a tool's, a connected tool's or a dependency tool's live state: active. */
+/** An agent's or a tool's live state: active. */
 export const activeLive = (x: { active: boolean; last_active?: string }): Live => ({ kind: "active", on: x.active, at: x.last_active });
 /** A provider's live state: connected — a connection the daemon uses; one held open at a different version is not. */
 export const providerLive = (p: Provider): Live => ({ kind: "connected", on: p.status.type === "connected" });
@@ -102,19 +155,17 @@ export type Pair = { a: string; b: string; ab: boolean; ba: boolean; mount?: boo
 
 /**
  * The world as entities and the pairs among them, and the image name
- * of every listed dependency tool by its template's first eight
- * characters — the prefix its MCP tools are called by.
+ * of every listed tool whose image said one, by its template's id: what
+ * a tool that sent a message is called.
  */
 export type Model = { entities: Entity[]; pairs: Pair[]; images: Map<string, string> };
 
 type Party = daemon.endpoints.events.Party;
-type Tool = daemon.endpoints.standalone_tools.list.server.response.Tool;
-type Dependency = daemon.endpoints.dependency_tools.list.server.response.Listed;
 type Volume = daemon.endpoints.volumes.list.server.response.Volume;
 
-/** A dependency tool's owner, as a request names it: the list's key, an agent's name left off. */
-function ownerRef(owner: Dependency["owner"]): daemon.reference.Owner {
-  if (owner === "template") return "template";
+/** A tool's owner, as a request names it: the list's key, an agent's name left off. */
+function ownerRef(owner: daemon.key.Owner): daemon.reference.Owner {
+  if (owner === "template" || away(owner)) return owner;
   return { agent: { template: owner.agent.template, index: owner.agent.index } };
 }
 
@@ -124,6 +175,16 @@ const named = (snapshot: Snapshot, digest: string | undefined, fallback: string)
 
 /** A template and an index, as a label: the template's first eight characters. */
 const short = (template: string, index: number) => `${template.slice(0, 8)} #${index}`;
+
+/** A tool's template, as a label: its id's first eight characters. A tool has no index. */
+const brief = (template: string) => template.slice(0, 8);
+
+/** Whose a tool is, in a word or two: the agent, by its name or its template and index; `template`; or the daemon it is from. */
+function whose(owner: daemon.key.Owner): string {
+  if (owner === "template") return "template";
+  if (away(owner)) return `from ${owner.daemon.daemon}`;
+  return owner.agent.name ?? short(owner.agent.template, owner.agent.index);
+}
 
 /** The entity an event's party is, for a party no list holds. */
 function partyEntity(party: Party): Entity {
@@ -138,36 +199,41 @@ function partyEntity(party: Party): Entity {
         detail: `${party.template} #${party.index}`,
         agent: { template: party.template, index: party.index },
       };
-    case "standalone_tool":
-      return { key: `standalone_tool:${party.template}:${party.index}`, kind: "standalone_tool", label: short(party.template, party.index), detail: `${party.template} #${party.index}` };
-    case "dependency_tool":
-      return { key: `dependency_tool:${party.template}:${party.index}`, kind: "dependency_tool", label: short(party.template, party.index), detail: `${party.template} #${party.index}` };
+    case "tool":
+      return { key: toolAt(party), kind: "tool", label: brief(party.template), detail: `${party.template} · ${whose(party.owner)}`, owner: party.owner };
   }
 }
 
 /**
- * The entity a listed tool is: named by its image, else by the name
- * its create gave it, else by its template and index.
+ * The entity a listed tool is.
+ *
+ * The rules:
+ *
+ * 1. It is named by its image's name (`imageNames`) where the image
+ *    said one, else by its template's first eight characters. Another
+ *    daemon's tool has no image here, and is named by those characters.
+ *    Nothing of its run names it: a name does not change as a tool
+ *    starts and stops.
+ * 2. Its log is the `tool` subject of its template and its owner,
+ *    another daemon's tool's too: every call and read this daemon
+ *    routed into it.
+ * 3. A tool of this daemon has files — its container's — and, where
+ *    its image declares one, a frontend. Another daemon's has neither:
+ *    its image, its files and its container are that daemon's.
+ * 4. It carries its owner, which its shape goes by (`formOf`).
  */
 function toolEntity(snapshot: Snapshot, tool: Tool): Entity {
-  const image = snapshot.templates.find((listed) => listed.id === tool.template)?.template.image;
-  const label = named(snapshot, image?.digest, tool.name ?? short(tool.template, tool.index));
-  const subject: Subject = { type: "standalone_tool", template: tool.template, index: tool.index };
-  const reference = { template: tool.template, index: tool.index };
+  const reference = { template: tool.id, owner: ownerRef(tool.owner) };
+  // Rule 1.
+  const image = tool.template?.image;
+  const label = named(snapshot, image?.digest, brief(tool.id));
+  // Rule 2.
+  const subject: Subject = { type: "tool", ...reference };
+  const detail = `${label} — ${tool.id} · ${whose(tool.owner)}`;
+  if (away(tool.owner)) return { key: toolKey(tool), kind: "tool", label, detail, owner: tool.owner, subject };
+  // Rule 3.
   const frontend = image !== undefined && snapshot.frontends.has(image.digest) ? { tool: reference } : undefined;
-  return { key: toolKey(tool), kind: "standalone_tool", label, detail: `${label} — ${tool.template} #${tool.index}`, subject, files: { tool: reference }, frontend };
-}
-
-/**
- * The entity a connected tool is — another daemon's standalone tool,
- * held here: named by the name its create gave it, else by its daemon
- * and index. Its image, its files and its container are the other
- * daemon's, so it has a log here and nothing more.
- */
-function connectedEntity(tool: Connected): Entity {
-  const label = tool.name ?? `${tool.daemon} #${tool.index}`;
-  const subject: Subject = { type: "connected_standalone_tool", daemon: tool.daemon, tool: tool.tool, index: tool.index };
-  return { key: connectedKey(tool), kind: "connected_standalone_tool", label, detail: `${label} — connected from ${tool.daemon}`, subject };
+  return { key: toolKey(tool), kind: "tool", label, detail, owner: tool.owner, subject, files: { tool: reference }, frontend };
 }
 
 /** Where the daemon stands with a provider, in a word or two. */
@@ -215,12 +281,12 @@ function daemonEntity(d: Daemon): Entity {
  *
  * The rules:
  *
- * 1. Every listed account, agent, standalone tool, connected standalone
- *    tool and dependency tool is an entity, linked or not, with its live
- *    state (`Live`). A created tool is named by its image's name
- *    (`imageNames`) where the image said one; each carries whose log
- *    it is (`Subject`), and an agent, a created tool or a dependency
- *    tool whose files (`Files`). A connected tool has no files here.
+ * 1. Every listed account, agent and tool is an entity, linked or not,
+ *    with its live state (`Live`). A tool is named by its image's name
+ *    (`imageNames`) where the image said one (`toolEntity`); each
+ *    carries whose log it is (`Subject`), and an agent or a tool of
+ *    this daemon whose files (`Files`). Another daemon's tool has no
+ *    files here.
  * 2. An event's party that no list holds is an entity too, made from
  *    the event, and carries no subject: its log is not asked for.
  * 3. Every event joins its sender to its receiver, that way. An event
@@ -255,14 +321,6 @@ export function model(snapshot: Snapshot): Model {
     put({ key: agentKey(a), kind: "agent", label, detail: `${label} — ${a.template} #${a.index}`, agent, subject: { type: "agent", ...agent }, files: { agent }, live: activeLive(a) });
   }
   for (const tool of snapshot.tools) put({ ...toolEntity(snapshot, tool), live: activeLive(tool) });
-  for (const tool of snapshot.connectedTools) put({ ...connectedEntity(tool), live: activeLive(tool) });
-  for (const d of snapshot.dependencies) {
-    const label = named(snapshot, d.template.image.digest, short(d.id, d.index));
-    const subject: Subject = { type: "dependency_tool", template: d.id, owner: ownerRef(d.owner) };
-    const dependency = { template: d.id, owner: ownerRef(d.owner) };
-    const frontend = snapshot.frontends.has(d.template.image.digest) ? { dependency } : undefined;
-    put({ key: dependencyKey(d), kind: "dependency_tool", label, detail: `${label} — ${d.id} #${d.index}`, subject, files: { dependency }, frontend, live: activeLive(d) });
-  }
   for (const v of snapshot.volumes) {
     const mib = Math.round(v.bytes / 1048576);
     put({ key: volumeKey(v), kind: "volume", label: v.name, detail: `${v.name} — ${mib} MiB, ${v.mode}`, files: { volume: { provider: v.provider, name: v.name } } });
@@ -296,9 +354,10 @@ export function model(snapshot: Snapshot): Model {
     }
   }
   const images = new Map<string, string>();
-  for (const d of snapshot.dependencies) {
-    const name = snapshot.names.get(d.template.image.digest);
-    if (name !== undefined) images.set(d.id.slice(0, 8), name);
+  for (const tool of snapshot.tools) {
+    const digest = tool.template?.image.digest;
+    const name = digest === undefined ? undefined : snapshot.names.get(digest);
+    if (name !== undefined) images.set(tool.id, name);
   }
   return { entities: [...entities.values()], pairs: [...pairs.values()], images };
 }

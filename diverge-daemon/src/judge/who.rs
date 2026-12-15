@@ -9,8 +9,7 @@ use crate::store::AccountId;
 /// nothing else — not its identity and not its grants, since both may
 /// change while the connection lives, a rename, a role edited, and
 /// every request reads them fresh as a [`Standing`](super::Standing);
-/// or a container — an agent's, or a tool's, standalone or dependency
-/// — by what its program declared at its registration, which nothing
+/// or a container — an agent's or a tool's — by what its program declared at its registration, which nothing
 /// changes for the run, and which container it is, whose attachments
 /// attaching and detaching change and every request reads fresh; or
 /// an administrator, by its identity, which the configuration fixes

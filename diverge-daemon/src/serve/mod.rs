@@ -18,8 +18,7 @@
 //! every request,
 //! read as a [`ClientRequest`](diverge_sdk::daemon::endpoints::ClientRequest)
 //! and handed by [`dispatch`] to its handler — [`accounts`],
-//! [`roles`], [`providers`], [`agents`], [`standalone_tools`],
-//! [`connected_standalone_tools`], [`dependency_tools`],
+//! [`roles`], [`providers`], [`agents`], [`tools`],
 //! [`volumes`], [`postgres`] and [`events`] have one per request, every request
 //! of the wire served — or, when the request carries `relay`, by
 //! [`relay`], this daemon as a conduit to another; what the file
@@ -72,9 +71,7 @@ pub use turn::*;
 
 pub mod accounts;
 pub mod agents;
-pub mod connected_standalone_tools;
 pub mod daemons;
-pub mod dependency_tools;
 pub mod events;
 pub mod identities;
 pub mod images;
@@ -88,5 +85,5 @@ pub mod requests;
 pub mod roles;
 pub mod stream;
 pub mod usage;
-pub mod standalone_tools;
+pub mod tools;
 pub mod volumes;

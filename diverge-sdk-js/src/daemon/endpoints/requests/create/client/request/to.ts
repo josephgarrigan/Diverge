@@ -3,7 +3,6 @@
 import { z } from "zod";
 import { Identity } from "../../../../../agent_log/identity.js";
 import { Agent } from "../../../../../reference/agent.js";
-import { Dependency } from "../../../../../reference/dependency.js";
 import { Tool } from "../../../../../reference/tool.js";
 import { skipEmpty } from "../../../../../../wire/encode.js";
 
@@ -11,7 +10,8 @@ import { skipEmpty } from "../../../../../../wire/encode.js";
  * The accounts, agents and tools a request is made of, each named by itself
  * or by a tag. A party is addressed where any member names it. A
  * kind's tags are that kind's: `account_tags` name accounts and
- * nothing else, `agent_tags` agents, and so the two tool kinds. A tag names every record
+ * nothing else, `agent_tags` agents, `tool_tags` tools: a tag an account and a tool both
+ * carry addresses each only through its own member. A tag names every record
  * that carries it, those that come to carry it while the request is
  * pending included. What is named and the caller's `request` grant for
  * its kind does not reach is not addressed, and neither is a name that
@@ -27,14 +27,10 @@ export const Only = z.strictObject({
   agents: skipEmpty(z.array(Agent)),
   /** Every agent that carries any of these tags. */
   agent_tags: skipEmpty(z.array(z.string())),
-  /** Standalone tools, each by its name, or its template and index. */
-  standalone_tools: skipEmpty(z.array(Tool)),
-  /** Every standalone tool that carries any of these tags. */
-  standalone_tool_tags: skipEmpty(z.array(z.string())),
-  /** Dependency tools, each by its template and its owner. */
-  dependency_tools: skipEmpty(z.array(Dependency)),
-  /** Every dependency tool that carries any of these tags. */
-  dependency_tool_tags: skipEmpty(z.array(z.string())),
+  /** Tools, each by its template and its owner. Another daemon's tool is asked nothing, and one named here is not addressed. */
+  tools: skipEmpty(z.array(Tool)),
+  /** Every tool that carries any of these tags. */
+  tool_tags: skipEmpty(z.array(z.string())),
 });
 export type Only = z.infer<typeof Only>;
 

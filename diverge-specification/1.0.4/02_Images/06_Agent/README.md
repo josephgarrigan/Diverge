@@ -41,6 +41,21 @@ image, and the rules that hold across its requests.
 - **Dependencies.** The program may declare
   [dependencies](../04_Program/02_Dependencies/). Only an agent's
   program has them.
+- **How an agent comes to have a tool.** An agent has a tool in
+  exactly two ways: its program declares the tool's template as a
+  dependency, or the caller's record of the agent lists the tool's
+  template, as
+  [Dependencies](../04_Program/02_Dependencies/#what-a-registration-does)
+  states. The program is served the tools of both ways through the
+  one [MCP server](../05_Proxy/01_MCP/) of the proxy, and nothing in
+  that server's lists states by which way the agent has a tool.
+- **A tool may come and go while the program runs.** The record of
+  an agent may come to list a tool, and may list one no more, while
+  the agent's container runs and while a loop runs in it. The program
+  is told by the notification that the list of tools changed, as
+  [MCP](../05_Proxy/01_MCP/#the-notifications) states. No tool is
+  attached to an agent template: an agent made from a template has,
+  when it is made, no tool that its record lists.
 
 ## The loop
 

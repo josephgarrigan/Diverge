@@ -15,7 +15,7 @@ pub fn test(filter: &Filter, agent: &Agent, state: AgentState) -> bool {
         && (filter.creators.is_empty() || filter.creators.contains(&agent.creator))
         && filter.active.is_none_or(|wanted| wanted.test(state.active, agent.last_active.is_some()))
         && filter.deployed.is_none_or(|wanted| state.deployed == wanted)
-        && (filter.dependency_tool_templates.is_empty() || agent.dependencies.iter().any(|id| filter.dependency_tool_templates.contains(id)))
+        && (filter.tool_templates.is_empty() || filter.tool_templates.iter().any(|id| agent.dependencies.contains(id) || agent.tools.contains_key(id)))
         && filter.all_tags.iter().all(|tag| agent.tags.contains(tag))
         && (filter.any_tags.is_empty() || filter.any_tags.iter().any(|tag| agent.tags.contains(tag)))
         && filter.created_from.is_none_or(|from| agent.created >= from)

@@ -31,7 +31,8 @@ pub enum Frame {
     NotFound,
     /// The provider is enabled: disable it first; nothing changed. Tag `2`.
     Enabled,
-    /// An agent or a tool is pinned to the provider or mounts one of
+    /// An agent, a tool or a template is pinned to the provider or
+    /// mounts one of
     /// its volumes; nothing changed. Tag `3`.
     InUse,
     /// The account the request is served for holds no grant allowing

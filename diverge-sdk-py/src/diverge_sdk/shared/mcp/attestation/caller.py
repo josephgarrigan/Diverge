@@ -50,14 +50,13 @@ class Client(Model):
 class ToolVariant(Model):
     """A tool container of this daemon's, calling over its own daemon
     connection by a connect, a frontend request or an API request:
-    `{"kind":"tool","tool":{"kind":"created",...},"scope":...}`."""
+    `{"kind":"tool","tool":{"kind":"tool",...},"scope":...}`."""
 
     kind: Literal["tool"] = "tool"
     tool: Tool
-    """The tool calling, as the daemon attests a tool: its kind
-    (`created` or `dependency`; a connected tool runs on another daemon
-    and never calls here), its image, its template, and its index or its
-    owner. See `Tool`."""
+    """The tool calling, as the daemon attests a tool: its image, its
+    template and whose it is. A tool another daemon runs never calls
+    here, so its owner is never that. See `Tool`."""
     scope: str
     """The scope the call came on, as a client's is: a random version 4
     UUID the daemon minted for that one connect, frontend or API

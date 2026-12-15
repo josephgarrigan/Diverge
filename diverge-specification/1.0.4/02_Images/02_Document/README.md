@@ -61,10 +61,8 @@ required.
 | `disk` | a whole number, at least `0` and at most `18446744073709551615` | the bytes a container of the image needs to write to its own filesystem |
 | `mode` | exactly the string `lazy` or exactly the string `eager` | how a container of the image is kept running |
 
-- **`type`.** The string `standalone_tool` is not a `type`, and the
-  string `dependency_tool` is not a `type`. A `type` that is absent,
-  that is not a string, or that is any string other than the two, is
-  not a `type`.
+- **`type`.** A `type` that is absent, that is not a string, or that
+  is any string other than the two, is not a `type`.
 - **`schema`.** The value is a JSON object, which is a JSON Schema.
   It constrains the arguments and nothing else: it is the schema of
   the one JSON value that the
@@ -185,13 +183,13 @@ A tool's frontmatter has the member `scope` besides the seven,
 required, and at most two members further: `frontend` and `api`.
 
 - **`scope`.** The value is exactly the string `instance` or exactly
-  the string `template`. It states how far one container of the image
-  is shared among the agent containers whose programs declare the
-  image as a dependency.
+  the string `template`. It states whose a tool of the image is, one
+  agent's or no one agent's, and so how far one container of the
+  image is shared among the agents that have a tool of one template
+  of the image.
   [Mode and Scope](../07_Tool/04_Mode%20and%20Scope/) states what
-  each determines. Every tool's frontmatter has the member. It states
-  nothing of a tool container that no agent container's program
-  declared.
+  each determines. Every tool's frontmatter has the member, and it is
+  read of every tool of the image.
 - **`frontend`.** The value is a boolean. An absent `frontend` has
   the value `false`. The value `true` states that the program serves
   a [frontend](../07_Tool/02_Frontend/). The value `false` states

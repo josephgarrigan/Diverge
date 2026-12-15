@@ -11,7 +11,7 @@
 //! [`handshake`](diverge_sdk::wire::handshake), in which the remote
 //! admits our account as one of its accounts — kept as a [`Peer`] in
 //! [`Live`](crate::daemon::Live), by the record's ID, until it ends. What a connection is FOR is acting as this
-//! daemon on that one as that account: a connected tool, whose
+//! daemon on that one as that account: a remote tool, whose
 //! `tools::connect` is opened on the peer's handle for the tool's MCP
 //! exchanges to travel on for as long as it is held; and a relayed
 //! request, put on the peer's handle whole. The other direction — a

@@ -1,6 +1,6 @@
 ---
 name: diverge-access
-description: Who may do what on a Diverge daemon. Covers accounts (an (issuer, subject) identity the daemon admits), the daemon's administrators, roles and grants (every grant kind, every action, the make / over / tagging shapes, `within` and tags), creators, requests (a question put to accounts and tools, and the one answer it gets), the host's identities as the daemon lists them, and how to diagnose a `forbidden` answer or a connection the daemon closes. Load it before running any `diverge run accounts …`, `diverge run roles …`, `diverge run requests …` or `diverge run identities …` command, when creating an account or a role for a person, an agent host or another daemon, when writing or narrowing a grant, when tagging records so grants can reach them, when disconnecting an account, when asking an account or a tool a question and waiting for its answer, when listening for the questions asked of this account, or whenever a Diverge request answers `forbidden`.
+description: Who may do what on a Diverge daemon. Covers accounts (an (issuer, subject) identity the daemon admits), the daemon's administrators, roles and grants (every grant kind, every action, the make / over / tagging shapes, the attach grant that gives agents tools, `within` and tags), creators, requests (a question put to accounts and tools, and the one answer it gets), the host's identities as the daemon lists them, and how to diagnose a `forbidden` answer or a connection the daemon closes. Load it before running any `diverge run accounts …`, `diverge run roles …`, `diverge run requests …` or `diverge run identities …` command, when creating an account or a role for a person, an agent host or another daemon, when writing or narrowing a grant, when tagging records so grants can reach them, when disconnecting an account, when asking an account or a tool a question and waiting for its answer, when listening for the questions asked of this account, or whenever a Diverge request answers `forbidden`.
 ---
 
 # Diverge access: accounts, roles, grants
@@ -55,6 +55,7 @@ parse; it is not `forbidden`).
 | **Make** | `{"agents":["create"]}` | A bare array of the kind's making actions. Holding it is the whole test. |
 | **Over** | `{"agents":{"actions":["get","message"],"within":"any"}}` | Actions on things that exist, and how far they reach. |
 | **Tagging** | `{"agents":{"actions":["tag","untag"],"within":"any","tags":["crew"]}}` | `tag`/`untag`, how far, and which tags (`"any"` or a list). |
+| **Attach** | `{"tools_templates":{"actions":["attach","detach"],"within":"any","agents":"any"}}` | For `tools_templates` only: giving agents tools and taking them. Two reaches, the templates (`within`) and the agents (`agents`), and one grant must reach both. |
 | **The one thing** | `{"events":["list"]}` | For `postgres` and `events`: a bare array; nothing to narrow. |
 | **Through a provider** | `{"images":{"actions":["build","push","list"],"within":{"identities":[…]}}}` | For `providers`, `providers_daemons`, `images`: `within` is `"any"` or a provider reach, by identity, by the provider record's tags, or both. `images` has no bare-array form. |
 
@@ -92,13 +93,42 @@ Which member names records differs per kind; the table and the narrowing members
 
 ### The kinds
 
-`agents`, `agents_templates`, `standalone_tools`, `standalone_tools_templates`, `connected_standalone_tools`,
-`dependency_tools`, `providers`, `providers_daemons`, `daemons`, `accounts`, `roles`, `volumes`,
+`agents`, `agents_templates`, `tools`, `tools_templates`, `providers`, `providers_daemons`, `daemons`,
+`accounts`, `roles`, `volumes`,
 `postgres`, `postgres_compartments`, `events`, `images`, `identities`. There is no separate `logs`, `frontend`, `api`, `exec` or `terminal`
 kind: those are *actions* inside the kinds that have them (`logs` over agents, tools and accounts;
-`exec` over agents, standalone tools and dependency tools; `frontend` and `api` over standalone tools and
-dependency tools only; a terminal is judged as `exec`; `usage` over agents and all three kinds of tool, for
-`memory-usage` and `disk-usage`).
+`exec` over agents and tools; `frontend` and `api` over tools only; a terminal is judged as `exec`; `usage`
+over agents and tools, for `memory-usage` and `disk-usage`).
+
+There is one kind for tools, `tools`, and one for tool templates, `tools_templates`. Nothing makes, edits
+or deletes a tool by a request, so `tools` has no `create`, `edit` or `delete`. A role that lists a kind or
+an action that does not exist does not decode.
+
+### The attach grant: giving agents tools
+
+Changing which tools an agent's record lists (`agents edit` on `/tools/<tool template id>`) is judged by one
+grant of its own shape, over `tools_templates`:
+
+```json
+{"tools_templates":{"actions":["attach","detach"],"within":<which tool templates>,"agents":<which agents>}}
+```
+
+- `attach` adds an entry, `detach` removes one.
+- **One grant must reach both the template and the agent.** A grant reaching the template and another
+  reaching the agent allow nothing together.
+- It is the whole permission for a `tools` change: no `edit` over the agent is needed for a patch that
+  changes only `tools`.
+
+```json
+{"tools_templates":{"actions":["attach","detach"],"within":{"ids":["<tool template id>"]},"agents":"any"}}
+{"tools_templates":{"actions":["attach","detach"],"within":"any","agents":{"names":["echo"]}}}
+{"tools_templates":{"actions":["attach","detach"],"within":{"all_tags":["approved"]},"agents":{"all_tags":["crew"]}}}
+```
+
+The first is one template on any agent; the second any template on one agent; the third tag to tag.
+Another daemon's tool has no template here: the attach grant reaches it only by `"within":"any"` or by a
+filter naming only its id in `ids`, and adding it also needs `relay` over the daemon's record. More in
+[references/grants.md](references/grants.md).
 
 **Every action of every kind, and which command needs it, is in
 [references/grants.md](references/grants.md).** Read it before writing a role.
@@ -110,17 +140,19 @@ A request naming several things is allowed only when every one is:
 - `accounts create` / `accounts edit` naming roles: `create` (or `edit`) over accounts **and** `grant` over
   each role named. An edit that changes the roles needs `grant` over every role in the resulting list, the
   ones kept included; an edit that leaves the roles as they were needs none.
-- Attaching or detaching a tool and one agent: `attach`/`detach` over the tool **and** `edit` over the agent.
-  With an agent template: `attach`/`detach` over the tool **and** `attach` over the template.
-- `connected-standalone-tools create`: `create` over connected tools **and** `relay` over the remote
-  daemon's record.
+- `agents edit` that changes both `tools` and something else (name, provider, mounts): `edit` over the
+  agent for the rest **and** an attach grant for each tool entry. The rest is judged first; if it is
+  refused, nothing is made.
+- `agents edit` adding **another daemon's** tool: an attach grant that reaches it **and** `relay` over the
+  remote daemon's record.
+- `tools templates create` naming volumes: `create` over tool templates **and** `mount` over each volume.
 - Mounting a volume in a container's create or edit: the container's grant **and** `mount` over the volume.
   A FUSE mount of a volume on **another daemon** (the mount names `daemon`): the container's grant **and**
   `relay` over that daemon's record, and nothing over the volume here; the other daemon judges its own
   `fuse_serve` grant for the account the record names.
 - Seeing a template's arguments (`"arguments": true` on `agents templates get|list`,
-  `standalone-tools templates get|list`, `dependency-tools get|list`): the `get` or `list` grant **and**
-  `arguments` over the same template. Arguments carry credentials, so give `arguments` narrowly.
+  `tools templates get|list`, `tools get|list`): the `get` or `list` grant **and**
+  `arguments` over the same template or tool. Arguments carry credentials, so give `arguments` narrowly.
 - A transfer: `transfer` over the source **and** `upload` over where it lands.
 - Any request with `relay`: `relay` over the daemons record that is the first ID, on this daemon; the
   request itself is then judged on the remote daemon, as the account the record names.
@@ -139,7 +171,7 @@ that reach. With `"arguments": false` the list is judged as any other and no ite
 
 - **Tags** are plain strings on a record, put on with the family's `tag` request and taken off with `untag`.
   They exist so grants (and list filters) can reach groups of records without naming them. Agents, both
-  kinds of template, standalone / connected / dependency tools, providers, remote daemon records, accounts,
+  kinds of template, tools, providers, remote daemon records, accounts,
   roles, volumes and the host's identities all carry tags.
 - A tagging grant limits *which* tags: `{"roles":{"actions":["tag"],"within":"any","tags":["team-a"]}}`
   lets the holder put only `team-a` on roles. Putting several tags in one request needs one grant that
@@ -148,8 +180,8 @@ that reach. With `"arguments": false` the list is judged as any other and no ite
   with a narrow `tags` list.
 - **A creator** is who made a record, carried on every list item as `creator`:
   `{"type":"client","identity":{…}}` for an account (or administrator) over an endpoint,
-  `{"type":"agent","template":…,"index":…,"name":…}` for an agent, or `{"type":"tool",…}` for a tool that
-  made it through the daemon. Only the direct maker is carried. Records are not owned: an account sees and
+  `{"type":"agent","template":…,"index":…,"name":…}` for an agent, or
+  `{"type":"tool","template":…,"owner":…}` for a tool that made it through the daemon. Only the direct maker is carried. Records are not owned: an account sees and
   acts on exactly what its grants reach, whoever made it. To give an account "its own things only", use
   `within: {"creators":[{"type":"client","identity":<that account>}]}`.
 
@@ -268,10 +300,8 @@ diverge run requests create '{"request":[{"type":"text","text":"ready?"}],"to":{
   "account_tags":["oncall"],
   "agents":[{"name":"helper"}],
   "agent_tags":[],
-  "standalone_tools":[{"name":"reviewer"}],
-  "standalone_tool_tags":[],
-  "dependency_tools":[{"template":"<dependency template id>","owner":"template"}],
-  "dependency_tool_tags":[]}}}'
+  "tools":[{"template":"<tool template id>","owner":"template"}],
+  "tool_tags":[]}}}'
 
 # Listen. Prints each request made of this account; answers are read from standard input, one JSON object a line.
 diverge run requests listen
@@ -298,8 +328,9 @@ diverge run requests listen
   line that is not `{"id":…,"response":[…]}` ends the command with an error.
 - **Ignore a `withdrawn` for an ID you never saw.**
 - **Who may be asked.** Listening needs no grant. Creating needs the `request` action, which exists in
-  four kinds, each with its own `within` and its own tags: `accounts`, `agents`, `standalone_tools`,
-  `dependency_tools`. A tag in `account_tags` names accounts only; an agent or a tool carrying the same
+  three kinds, each with its own `within` and its own tags: `accounts`, `agents`, `tools`. The members of
+  `to.only` are `accounts`, `account_tags`, `agents`, `agent_tags`, `tools` (each
+  `{"template":…,"owner":…}`) and `tool_tags`. A tag in `account_tags` names accounts only; an agent or a tool carrying the same
   tag is not addressed by it.
   - A request goes to **everything it names that you may ask**, and silently skips the rest: an account,
     agent or tool the grant for its kind does not reach, the unreached members of a tag, a name that names
@@ -307,13 +338,14 @@ diverge run requests listen
   - It is refused only when it would go to nobody: `"no_recipient"` when no existing account, agent or tool is
     both named and reachable (also `{"only":{}}`, and `"all"` with nothing reachable).
   - Recipients that exist but are not listening do not refuse it: the request is created and waits.
-  - No `request` grant of any of the four kinds: `"forbidden"`.
-- **Containers.** An agent, a standalone tool and a dependency tool can each listen and create, as
-  itself, with the grants its image declares. A connected standalone tool (another daemon's) does neither.
+  - No `request` grant of any of the three kinds: `"forbidden"`.
+- **Containers.** An agent and a tool can each listen and create, as itself, with the grants its image
+  declares. Another daemon's tool that an agent here lists is asked nothing: one named in `tools` is not
+  addressed.
 - An administrator is addressed like any account: by its identity in `accounts`, or by a tag it carries.
 - `from` and `to` name a party as a creator is named: `{"type":"client","identity":{…}}` for an account,
   `{"type":"agent","template":…,"index":…,"name":…}` for an agent,
-  `{"type":"tool","record":{…}}` or `{"type":"tool","dependency":{…}}` for a tool.
+  `{"type":"tool","template":…,"owner":…}` for a tool.
 
 ## The host's identities (`diverge run identities …`)
 
@@ -407,7 +439,7 @@ For `"forbidden"`, work through this list:
    not carry reaches nothing. `forbidden` is also what a record that exists but is out of reach answers;
    with no grant of the action at all, `forbidden` comes before the record is even looked up.
 5. **Does the request name a second thing?** See "Requests that need more than one grant": roles named in
-   an account, the agent or template of an attach, the daemons record of a connected tool, a volume
+   an account, the daemons record of another daemon's tool added to an agent, a volume
    mounted, a template's `arguments` asked for, a transfer's destination, the first `relay` ID.
 6. **Tagging:** the grant's `tags` must cover every tag in the request, or be `"any"`.
 7. **Relayed?** With `relay`, `forbidden` can come from this daemon (no `relay` grant reaching the record)
@@ -416,7 +448,7 @@ For `"forbidden"`, work through this list:
    everything there.
 8. **Is the requester a container?** A tool's container and an agent's container each hold only what
    their image's program declared at registration, and are no account. No request is closed to a
-   container as such: `frontend`, `api` and `standalone-tools connect` are judged for it as for an
+   container as such: `frontend`, `api` and `tools connect` are judged for it as for an
    account. See
    "Grants a container's image declares" in the grants reference.
 9. **Read the command log.** The daemon keeps every request a requester put, with whether it was let

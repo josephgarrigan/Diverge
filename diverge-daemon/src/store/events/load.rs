@@ -7,25 +7,29 @@ use super::party::party;
 use crate::store::Error;
 
 /// Every event, by id ascending: the order the edges were added in,
-/// each end joined to the row it names for that row's template and
-/// index — at most one of an end's three joins finds a row, the one
-/// its kind uses, and none does for an account.
+/// each end joined to the row it names: an agent's for its template
+/// and index, a tool's for its template and, where an agent owns it,
+/// that agent's template and index — at most one of an end's two
+/// joins finds a row, the one its kind uses, and none does for an
+/// account.
 pub async fn all(conn: &mut PgConnection) -> Result<Vec<Event>, Error> {
     let rows = sqlx::query(
         "SELECT e.id, e.count, \
          e.sender_kind, e.sender_issuer, e.sender_subject, \
-         COALESCE(sa.template, st.template, sd.template) AS sender_template, \
-         COALESCE(sa.index, st.index, sd.index) AS sender_index, \
+         COALESCE(sa.template, st.template) AS sender_template, \
+         sa.index AS sender_index, \
+         so.template AS sender_owner_template, so.index AS sender_owner_index, \
          e.receiver_kind, e.receiver_issuer, e.receiver_subject, \
-         COALESCE(ra.template, rt.template, rd.template) AS receiver_template, \
-         COALESCE(ra.index, rt.index, rd.index) AS receiver_index \
+         COALESCE(ra.template, rt.template) AS receiver_template, \
+         ra.index AS receiver_index, \
+         ro.template AS receiver_owner_template, ro.index AS receiver_owner_index \
          FROM diverge.events e \
          LEFT JOIN diverge.agents sa ON sa.id = e.sender_agent \
          LEFT JOIN diverge.tools st ON st.id = e.sender_tool \
-         LEFT JOIN diverge.dependency_tools sd ON sd.id = e.sender_dependency \
+         LEFT JOIN diverge.agents so ON so.id = st.owner_agent \
          LEFT JOIN diverge.agents ra ON ra.id = e.receiver_agent \
          LEFT JOIN diverge.tools rt ON rt.id = e.receiver_tool \
-         LEFT JOIN diverge.dependency_tools rd ON rd.id = e.receiver_dependency \
+         LEFT JOIN diverge.agents ro ON ro.id = rt.owner_agent \
          ORDER BY e.id",
     )
     .fetch_all(&mut *conn)

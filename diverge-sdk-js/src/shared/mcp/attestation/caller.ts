@@ -44,9 +44,10 @@ export const Caller = z.discriminatedUnion("kind", [
   /**
    * A tool container of the daemon's, calling over its own daemon
    * connection by a connect, a frontend request or an API request: the
-   * tool as the daemon attests one — `created` or `dependency`; a
-   * connected tool runs on another daemon and never calls here — and
-   * the scope's id, as a client's is.
+   * tool as the daemon attests one — its image, its template and
+   * whose it is; a tool another daemon runs never calls here, so its
+   * owner is never that — and the scope's id, as a client's is:
+   * `{"kind":"tool","tool":{"kind":"tool",…},"scope":…}`.
    */
   z.object({ kind: z.literal("tool"), tool: Tool, scope: z.string() }),
   /**

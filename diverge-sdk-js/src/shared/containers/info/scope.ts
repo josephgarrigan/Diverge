@@ -1,20 +1,31 @@
-// How far a dependency tool is shared.
+// How far a tool is shared.
 
 import { z } from "zod";
 
 /**
- * What a dependency tool is one of: one per parent agent, or one for
- * every agent that declares it, whatever template they are made
- * from. A tool's document states one, read where the image is
- * declared as a dependency and not where it is made into a standalone
- * tool; an agent's has none. The scope names the tool — the
- * same declaration under the same scope key is the same tool, joined
+ * What a tool is one of: one per agent that has it, or one per tool
+ * template, for every agent that has it, whatever agent template
+ * they are made from. A tool's document states one, and no template
+ * says another: how far a tool is shared is what its program is
+ * built for. It is read wherever a tool is made from the image:
+ * where an agent's program declares a template of it, and where an
+ * agent's record lists one. An agent's document has none.
+ *
+ * The scope names the tool: the same template under the same owner —
+ * the one agent, or nobody in particular — is the same tool, joined
  * and not made again. It does not name what the tool's compartments
  * are — those are of the same three scopes for every container, see
- * `container_proxy.inside.Scope` — but for one thing: a
- * template-scoped tool runs for no one agent, and so has no `instance`
- * compartment.
- * Snake case on the wire: `"instance"`, `"template"`.
+ * `container_proxy.inside.Scope` — but for one thing: a tool of the
+ * `template` scope runs for no one agent, and so has no `instance`
+ * compartment. Snake case on the wire: `"instance"`, `"template"`.
+ *
+ * - `instance`: one tool per agent: the tool deployed for one agent
+ *   is its own, and two agents' tools of this image are two
+ *   containers. The one scope under which a lazy tool mounts the
+ *   agent's files.
+ * - `template`: one tool per tool template: every agent that has a
+ *   tool of that template, from whatever agent template, has the one
+ *   tool.
  */
 export const Scope = z.enum(["instance", "template"]);
 export type Scope = z.infer<typeof Scope>;

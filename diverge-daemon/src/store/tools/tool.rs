@@ -1,109 +1,137 @@
-//! One tool, as the store holds it.
+//! A tool of this daemon, as the store reads its row.
 
 use chrono::{DateTime, Utc};
-use diverge_sdk::daemon::creator::{self, Creator};
-use diverge_sdk::daemon::endpoints::agents::create::client::request::{FuseMount, VolumeMount};
-use diverge_sdk::daemon::agent_log::{self as logs, Identity};
-use diverge_sdk::daemon::expose::{Expose, Exposure};
-use diverge_sdk::daemon::endpoints::standalone_tools::list::server::response;
-use diverge_sdk::shared::containers::info::Mode;
+use diverge_sdk::daemon::creator::Creator;
+use diverge_sdk::daemon::endpoints::tools::list::server::response::{Attached, Listed, Run};
+use diverge_sdk::daemon::endpoints::tools::templates::{Shown, Template};
 use diverge_sdk::daemon::key;
-
-use crate::store::ToolId;
+use diverge_sdk::shared::containers::info::{self, Mode, Scope};
 use diverge_sdk::shared::permission::Grant;
 
-/// A tool row: made from a template, to run on the provider in
-/// effect for it with that provider's volumes, or on one the daemon
-/// chooses.
-#[derive(Debug, Clone, PartialEq, Eq)]
+use crate::store::agents::Agent;
+use crate::store::{AgentId, ToolId};
+
+/// A tool this daemon runs, with the template it is made from and what
+/// its image's document says of it: the row, the template's body and
+/// the image's document, read together. Another daemon's tool is a
+/// [`RemoteTool`](super::RemoteTool), and never one of these.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Tool {
     /// The row.
     pub id: ToolId,
-    /// The template it was made from, by id.
+    /// The tool template, by id.
     pub template: String,
-    /// Its own provider, where its template names none and it names
-    /// one. What is in effect is
-    /// [`Effective`](crate::containers::effective::Effective).
-    pub provider: Option<Identity>,
-    /// Its own volume mounts, on the provider in effect, beside its
-    /// template's.
-    pub volume_mounts: Vec<VolumeMount>,
-    /// Its index among tools made from its template.
-    pub index: u64,
-    /// The name, if the tool has one.
-    pub name: Option<String>,
-    /// Files of other providers' volumes, served across the daemon.
-    pub fuse_file_mounts: Vec<FuseMount>,
-    /// Directories of other providers' volumes, likewise.
-    pub fuse_directory_mounts: Vec<FuseMount>,
-    /// What of it is reached at a public URL beside what its template
-    /// exposes: its own.
-    pub expose: Vec<Expose>,
-    /// What its container declared it may ask of the daemon when it
-    /// last started; empty for one that declared none or has never
-    /// started.
+    /// The template's body.
+    pub declared: Template,
+    /// The image's document: its mode, its scope, its limits.
+    pub document: info::Tool,
+    /// Whose it is, as the image's scope said when the row was made.
+    pub scope: Scope,
+    /// The agent it is for, where the scope is `instance`.
+    pub owner_agent: Option<AgentId>,
+    /// Its tags.
+    pub tags: Vec<String>,
+    /// What its container declared when it last started.
     pub permissions: Vec<Grant>,
-    /// The provider it last ran on, if it ever did.
-    pub last_provider: Option<Identity>,
     /// When its container last came up or went down.
     pub last_deployed: Option<DateTime<Utc>>,
     /// When its calls and reads in flight last began or ceased.
     pub last_active: Option<DateTime<Utc>>,
-    /// Its tags, sorted bytewise.
-    pub tags: Vec<String>,
-    /// When it was made.
+    /// When the row was made.
     pub created: DateTime<Utc>,
     /// Who made it.
     pub creator: Creator,
 }
 
 impl Tool {
-    /// The tool as a key: its template, its index, and its name as it
-    /// is called now.
-    pub fn key(&self) -> key::Tool {
-        key::Tool::Record {
-            template: self.template.clone(),
-            index: self.index,
-            name: self.name.clone(),
-        }
+    /// Whether the image's mode is eager: kept up while anything has
+    /// the tool.
+    pub fn is_eager(&self) -> bool {
+        self.document.mode == Mode::Eager
     }
 
-    /// The tool as a creator: its template, its index and its name.
-    pub fn snapshot(&self) -> creator::Tool {
-        creator::Tool::Record {
-            template: self.template.clone(),
-            index: self.index,
-            name: self.name.clone(),
-        }
+    /// The container's limits: the image's own and what the template
+    /// adds, or why they cannot be said.
+    pub fn limits(&self) -> Result<(u64, u64), String> {
+        let memory = self.document.memory.checked_add(self.declared.extra_memory).ok_or("the image's memory and the template's extra_memory are together more than a limit can be")?;
+        let disk = self.document.disk.checked_add(self.declared.extra_disk).ok_or("the image's disk and the template's extra_disk are together more than a limit can be")?;
+        Ok((memory, disk))
     }
 
-    /// The record as a list reports it, given whether it is active now
-    /// (a call or a read in flight), whether it is deployed, its
-    /// container's id while it runs, the agents and the agent
-    /// templates it is attached to, and its image's mode — the
-    /// default for a template that is gone.
-    pub fn report(&self, active: bool, deployed: bool, running: Option<String>, agents: Vec<key::Agent>, templates: Vec<String>, mode: Option<Mode>) -> response::Tool {
-        response::Tool {
-            name: self.name.clone(),
+    /// Whether it is a lazy tool of one agent's own: the only kind
+    /// that may mount its agent's files, and so the kind that goes
+    /// down with its agent's container.
+    pub fn own(&self) -> bool {
+        !self.is_eager() && self.scope == Scope::Instance
+    }
+
+    /// Whose it is, on the wire: `owner_agent` being its owner's row
+    /// where its scope is `instance`. `None` for an `instance` tool
+    /// whose owner was not given.
+    pub fn owner(&self, owner_agent: Option<&Agent>) -> Option<key::Owner> {
+        Some(match self.scope {
+            Scope::Instance => key::Owner::Agent(owner_agent?.key()),
+            Scope::Template => key::Owner::Template,
+        })
+    }
+
+    /// The tool, once and for all.
+    pub fn key(&self, owner_agent: Option<&Agent>) -> Option<key::Tool> {
+        Some(key::Tool {
             template: self.template.clone(),
-            index: self.index,
-            mode: mode.unwrap_or_default(),
-            provider: self.last_provider.clone().map(|identity| logs::Provider { identity }),
-            id: running,
-            creator: self.creator.clone(),
+            owner: self.owner(owner_agent)?,
+        })
+    }
+
+    /// The tool as a list reports it.
+    pub fn report(&self, owner: key::Owner, agents: Vec<Attached>, active: bool, run: Option<Run>, arguments: bool) -> Listed {
+        Listed {
+            id: self.template.clone(),
+            owner,
+            mode: Some(self.document.mode),
+            scope: Some(self.scope),
             created: self.created,
+            creator: self.creator.clone(),
+            tags: self.tags.clone(),
+            template: Some(Shown::of(&self.declared, arguments)),
+            agents,
             active,
             last_active: self.last_active,
-            deployed,
+            deployed: run.is_some(),
             last_deployed: self.last_deployed,
-            attached_agent_instances: agents,
-            attached_agent_templates: templates,
+            run,
             permissions: self.permissions.clone(),
-            tags: self.tags.clone(),
-            // What each exposure came to is nobody's record: whoever
-            // reports the tool writes it in, from the daemon's
-            // exposures.
-            exposures: Vec::<Exposure>::new(),
+            // Written in by whoever reports the tool, from the
+            // daemon's exposures.
+            exposures: Vec::new(),
         }
     }
+}
+
+/// A scope, as the row holds it.
+pub fn scope_name(scope: Scope) -> &'static str {
+    match scope {
+        Scope::Instance => "instance",
+        Scope::Template => "template",
+    }
+}
+
+/// A row's scope read back; `None` for `remote`, which is no image's
+/// scope, and for anything else.
+pub fn scope_of(name: &str) -> Option<Scope> {
+    match name {
+        "instance" => Some(Scope::Instance),
+        "template" => Some(Scope::Template),
+        _ => None,
+    }
+}
+
+/// What a row is, read before it is read whole: a tool this daemon
+/// runs, or another daemon's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Where {
+    /// A tool of this daemon: a [`Tool`].
+    Here,
+    /// Another daemon's: a [`RemoteTool`](super::RemoteTool).
+    Remote,
 }

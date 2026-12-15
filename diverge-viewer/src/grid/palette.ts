@@ -10,7 +10,7 @@ import type { Kind } from "../world/model";
  * The rules:
  *
  * 1. Three families, not a colour per kind: who acts (accounts,
- *    agents) in the accent; what they use (the three kinds of tool) in
+ *    agents) in the accent; what they use (tools) in
  *    ink; where it runs (volumes, providers, daemons) in the quietest
  *    words. A node's shape tells kinds apart inside a family.
  * 2. Gold (`here`) is never a kind's: it marks only where you are.
@@ -18,9 +18,7 @@ import type { Kind } from "../world/model";
 export const FAMILY: Record<Kind, string> = {
   account: "accent",
   agent: "accent",
-  standalone_tool: "text",
-  connected_standalone_tool: "text",
-  dependency_tool: "text",
+  tool: "text",
   volume: "text-3",
   provider: "text-3",
   daemon: "text-3",

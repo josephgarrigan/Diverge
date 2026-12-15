@@ -6,12 +6,11 @@ provider it runs on and not its own mounts. A caller makes one with
 `create` and names it afterwards by its id, so the same template made
 twice is one template; an agent is created from a template by that id,
 with a name, a provider and mounts of its own; `get` answers one by id;
-`list` lists them, narrowed, with their tags and the tools attached to
-them; `delete` removes one no agent was made from, its attachments with
-it; `tag` and `untag` change a template's tags, which are the caller's
-and not in the template's hash. A tool attached to a template, by
-`standalone_tools.attach_agent_template`, is every agent's that is made
-from it."""
+`list` lists them, narrowed, with their tags; `delete` removes one no
+agent was made from; `tag` and `untag` change a template's tags, which
+are the caller's and not in the template's hash. A template lists no
+tools: the tools an agent has are its own record's and its program's:
+see `daemon.endpoints.tools`."""
 
 from typing import TYPE_CHECKING
 

@@ -2,18 +2,20 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::daemon::key;
+
 /// One party to an [`Event`](super::Event), named once and for all by
 /// what never changes and never by its name: an account by its
-/// identity, and an agent, a standalone tool or a dependency tool by
-/// its template and its index among those made from that template.
+/// identity, an agent by
+/// its template and its index among those made from that template,
+/// and a tool by its template and whose it is.
 /// Internally tagged on the wire by `kind`, snake case:
 /// `{"kind":"account","issuer":…,"subject":…}`,
 /// `{"kind":"agent","template":…,"index":…}`,
-/// `{"kind":"standalone_tool","template":…,"index":…}` or
-/// `{"kind":"dependency_tool","template":…,"index":…}`.
+/// `{"kind":"tool","template":…,"owner":…}`.
 ///
-/// A tool connected from another daemon is never a party: it stands
-/// as the party that connected it.
+/// Another daemon's tool is never a party: it stands
+/// as the party that first listed it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -34,22 +36,13 @@ pub enum Party {
         /// as its list item carries it.
         index: u64,
     },
-    /// A tool made from a template: see
-    /// [`standalone_tools`](crate::daemon::endpoints::standalone_tools).
-    StandaloneTool {
-        /// The template it was made from, by id.
+    /// A tool: see [`tools`](crate::daemon::endpoints::tools).
+    Tool {
+        /// The tool template it was made from, by id.
         template: String,
-        /// Its number among all tools ever made from that template,
-        /// as its list item's origin carries it.
-        index: u64,
-    },
-    /// A dependency tool: see
-    /// [`dependency_tools`](crate::daemon::endpoints::dependency_tools).
-    DependencyTool {
-        /// The dependency template it runs from, by id.
-        template: String,
-        /// Its number among all dependency tools ever made from that
-        /// template, as its list item carries it.
-        index: u64,
+        /// Whose it is: the agent, or nobody in particular — never
+        /// another daemon. The agent's name is not carried: a party is
+        /// told apart by what never changes.
+        owner: key::Owner,
     },
 }

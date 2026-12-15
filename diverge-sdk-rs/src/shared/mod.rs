@@ -27,7 +27,7 @@
 //!
 //! [`permission`] is what a grant is made of — the actions over each
 //! kind of thing the daemon holds, and the grants that reach by tags
-//! alone, which a dependency tool template carries and the daemon's
+//! alone, which a container's program declares and the daemon's
 //! own grants are built of.
 //!
 //! [`daemons`] is what a daemon connecting to another daemon through a

@@ -4,8 +4,8 @@ import { z } from "zod";
 
 /**
  * A remote daemon's record, by the hash of what it reaches and as whom:
- * the one way every relay, every connected tool, every key, reference
- * and attestation, and every list filter and grant names a record. A
+ * the one way every relay, every agent's listing of another daemon's
+ * tool, every key, reference and attestation, and every list filter and grant names a record. A
  * base62 string — `0-9A-Za-z`, the shortest form, one to eleven
  * characters — of a 64-bit value: the first eight bytes, big-endian, of
  * the SHA-256 of the record's `daemon`, `identity`, `providers`, `ips`

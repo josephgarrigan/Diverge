@@ -3,7 +3,7 @@
 import type { EdgeType } from "../grid/edges";
 import type { Link } from "../lib/links";
 import type { Route } from "../lib/wire";
-import type { Kind } from "../world/model";
+import type { Form, Kind } from "../world/model";
 
 /** The registry key of the `Status`. */
 export const STATUS = "status";
@@ -33,8 +33,8 @@ export type Kinds = Record<Kind, boolean>;
 /** The registry key of the `Outline`: every node on the board, as the outliner lists it. */
 export const OUTLINE = "outline";
 
-/** Every node on the board: its key, its kind, its name, and whether it is bright. */
-export type Outline = { key: string; kind: Kind; label: string; bright: boolean }[];
+/** Every node on the board: its key, its kind, the form its row's shape is drawn in, its name, and whether it is bright. */
+export type Outline = { key: string; kind: Kind; form: Form; label: string; bright: boolean }[];
 
 /** The registry key of the key of the node whose sheet is open, or `null`. */
 export const SELECTED = "selected";

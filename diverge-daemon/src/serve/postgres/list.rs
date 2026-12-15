@@ -45,7 +45,7 @@ async fn serve(scope: &ScopeHandle, _: request::Frame, who: Who, daemon: &Daemon
         return Ok(());
     }
     let source = Open { daemon };
-    stream::listing(scope, daemon, &[Kind::Postgres, Kind::Agents, Kind::StandaloneTools], None, &source, Frame::from)
+    stream::listing(scope, daemon, &[Kind::Postgres, Kind::Agents, Kind::Tools], None, &source, Frame::from)
     .await
 }
 

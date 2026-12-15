@@ -1,7 +1,7 @@
 // The bottom sheet: one entity's log, files and console, in HTML over the map.
 
 import type { Route } from "../lib/wire";
-import type { Capacity, Entity, Subject } from "../world/model";
+import { away, type Capacity, type Entity, type Subject } from "../world/model";
 import { CapacityPane } from "./capacity";
 import { Composer } from "./composer";
 import { type Container, Console } from "./console";
@@ -18,7 +18,7 @@ const HEIGHT = 40;
 const LEAST = 20;
 const MOST = 90;
 
-/** What the sheet is opened on: the entity, the image names for an agent's tools, and the route to the daemon it is on. */
+/** What the sheet is opened on: the entity, the tools' image names by template id — what a tool that sent a message is called — and the route to the daemon it is on. */
 export type Opened = { entity: Entity; images: Map<string, string>; route: Route };
 
 /** The sheet's six tabs. */
@@ -30,9 +30,9 @@ const TABS = ["logs", "files", "console", "frontend", "daemon", "capacity"] as c
 /**
  * The tabs an entity has, in order: logs with a log, a filesystem with
  * files, a console with a container, a frontend with one, a daemon
- * tab for a daemon, and a capacity tab for a provider. A connected
- * tool has its log alone: its files and its container are the other
- * daemon's. A provider has its capacity alone: no log, no files, no
+ * tab for a daemon, and a capacity tab for a provider. Another
+ * daemon's tool has its log alone: its files and its container are
+ * that daemon's. A provider has its capacity alone: no log, no files, no
  * container of its own; a daemon has its own tab alone.
  */
 export function tabsOf(entity: Entity): Tab[] {
@@ -46,7 +46,7 @@ export function tabsOf(entity: Entity): Tab[] {
   return tabs;
 }
 
-/** The entity's container, when it runs in one: an agent, a tool, a dependency tool — never a volume. */
+/** The entity's container, when it runs in one here: an agent or a tool of this daemon — never a volume. */
 function container(entity: Entity): Container | null {
   return entity.files && !("volume" in entity.files) ? entity.files : null;
 }
@@ -58,9 +58,9 @@ let chosen: Tab = "logs";
 const short = (template: string, index: number) => `${template.slice(0, 8)} #${index}`;
 
 /**
- * The header's second line: an agent's or a standalone tool's template
- * and index; a connected tool's daemon; a dependency tool's template
- * and whose it is.
+ * The header's second line: an agent's template and index; a tool's
+ * template and whose it is — the agent it is for, `template` for
+ * nobody in particular, or the daemon another daemon's tool is from.
  */
 function subline(subject: Subject): string {
   switch (subject.type) {
@@ -69,15 +69,11 @@ function subline(subject: Subject): string {
     case "admin":
       return `admin at ${subject.issuer}`;
     case "agent":
-    case "standalone_tool":
       if ("template" in subject) return short(subject.template, subject.index);
       return subject.name;
-    case "connected_standalone_tool":
-      if ("daemon" in subject) return `from ${subject.daemon}`;
-      return subject.name;
-    case "dependency_tool": {
+    case "tool": {
       const owner = subject.owner;
-      const whose = owner === "template" ? "template" : "template" in owner.agent ? short(owner.agent.template, owner.agent.index) : owner.agent.name;
+      const whose = owner === "template" ? "template" : away(owner) ? `from ${owner.daemon.daemon}` : "template" in owner.agent ? short(owner.agent.template, owner.agent.index) : owner.agent.name;
       return `${subject.template.slice(0, 8)} · ${whose}`;
     }
   }
@@ -102,9 +98,9 @@ function subline(subject: Subject): string {
  *    however many it has, one among them; the fill button; and ✕, which
  *    closes it and tells `closed`.
  * 3. An entity with a log (`subject`) has the logs tab, one with files
- *    (`files`) the filesystem tab, one with a container (an agent, a
- *    standalone tool, a dependency tool — never a connected tool, whose
- *    container is the other daemon's) the console tab, a standalone or a dependency tool whose
+ *    (`files`) the filesystem tab, one with a container (an agent or a
+ *    tool of this daemon — never another daemon's tool, whose
+ *    container is that daemon's) the console tab, a tool whose
  *    image declares a frontend (`frontend`) the frontend tab — never an agent, which has none — a daemon
  *    (`daemon`) the daemon tab alone, a provider (`capacity`) the
  *    capacity tab alone (`tabsOf`). It opens on
@@ -122,8 +118,8 @@ function subline(subject: Subject): string {
  *    read): its last entries first, every new one as it is kept, and
  *    the ones before a batch at a time as it is scrolled to its top,
  *    one load at a time — drawn by
- *    `Fold` for an agent, `ToolFold` for a tool — standalone,
- *    connected or dependency — or an account (whose log is commands
+ *    `Fold` for an agent, `ToolFold` for a tool — this daemon's or
+ *    another's — or an account (whose log is commands
  *    alone), each entry unwrapped from its kind. A line at its top
  *    (`earlier`) says a batch is on its way, or could not be had. It is held at its bottom while the opening read comes in: it
  *    cannot be scrolled (`loading`) until the read is live, or ends.
@@ -411,17 +407,7 @@ export class Sheet {
       });
     } else {
       const tool = (entry: Entry) =>
-        "standalone_tool" in entry
-          ? entry.standalone_tool
-          : "connected_standalone_tool" in entry
-            ? entry.connected_standalone_tool
-            : "dependency_tool" in entry
-              ? entry.dependency_tool
-              : "account" in entry
-                ? entry.account
-                : "admin" in entry
-                  ? entry.admin
-                  : null;
+        "tool" in entry ? entry.tool : "account" in entry ? entry.account : "admin" in entry ? entry.admin : null;
       this.history = new History({
         ...place,
         make: () => new ToolFold(this.log, live),

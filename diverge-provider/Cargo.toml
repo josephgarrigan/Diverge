@@ -1,13 +1,17 @@
 [package]
 name = "diverge-provider"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2024"
 authors = ["Diverge <admin@diverge.network>"]
 description = "The reference provider of the Diverge provider protocol — the server half for any provider, and one provider built on it"
 license = "MIT"
 repository = "https://github.com/divergenetwork/Diverge"
 homepage = "https://diverge.network"
-publish = false
+# Published to crates.io with every release, after the SDK: the CLI
+# depends on it there, and a program that imports the CLI has it from
+# there. What is the repository's own is left out of the package.
+publish = true
+exclude = ["install.sh", "reports/"]
 
 [lib]
 path = "src/lib.rs"
@@ -17,11 +21,11 @@ name = "diverge-provider"
 path = "src/main.rs"
 
 [dependencies]
-# Path-only: this crate rides the workspace and is never published, so
-# the SDK is named by where it lives rather than by a version pin
-# version.sh would have to chase. The wire, the frames and the clients;
+# By its path in the workspace, and by its version on crates.io, where
+# this crate is published: the version is this crate's own, always,
+# and version.sh keeps it so. The wire, the frames and the clients;
 # the server half is this crate's `protocol`.
-diverge-sdk = { path = "../diverge-sdk-rs", features = ["identities"] }
+diverge-sdk = { path = "../diverge-sdk-rs", version = "=1.0.4", features = ["identities"] }
 # The volume cache: one lock per identity and per name, so callers
 # of different volumes never wait on each other.
 dashmap = "6.2.1"

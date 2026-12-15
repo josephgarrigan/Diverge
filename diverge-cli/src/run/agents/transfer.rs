@@ -1,5 +1,5 @@
 //! `diverge run agents transfer`: copying a file or a directory out of
-//! an agent's container into an agent, a tool, a dependency tool or a
+//! an agent's container into an agent, a tool or a
 //! volume, without the client in between, as
 //! [`transfer`](diverge_sdk::daemon::endpoints::agents::transfer)
 //! states it.
@@ -10,7 +10,7 @@ use diverge_sdk::daemon::endpoints::agents::transfer::{client::request, server::
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
 /// Copying a file or a directory out of an agent's container into an
-/// agent, a tool, a dependency tool or a volume, without the client in
+/// agent, a tool or a volume, without the client in
 /// between.
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]

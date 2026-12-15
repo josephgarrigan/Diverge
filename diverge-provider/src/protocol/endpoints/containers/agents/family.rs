@@ -148,6 +148,7 @@ impl Runs for Agents {
                     activity: None,
                     dependencies: registered.dependencies,
                     permissions: registered.permissions,
+                    name: None,
                 }),
                 Err(begin::ExecuteError::Refused(error)) => Err(error),
                 Err(error) => Err(render::proxy(error)),
@@ -183,7 +184,7 @@ impl Runs for Agents {
         fuse(mount_id, ask)
     }
 
-    fn id(id: &Id) -> Option<Vec<u8>> {
+    fn id(id: &Id, _name: Option<&str>) -> Option<Vec<u8>> {
         encoded(&response::Frame::Id(id.clone()))
     }
 

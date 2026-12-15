@@ -10,13 +10,13 @@ import { Error } from "../../../../../../../shared/error.js";
  * one per scope, before the finish.
  */
 export const Frame = z.union([
-  /** The compartment is gone: its database, with everything in it, and its role. A dependency template's took the template's tools and its body with it. Tag `0`. */
+  /** The compartment is gone: its database, with everything in it, and its role. Tag `0`. */
   z.literal("deleted"),
   /** No compartment is the one named; nothing changed. Tag `1`. */
   z.literal("not_found"),
   /** The compartment goes with what it is of and by no delete of its own, or what would keep it is there still; nothing changed. Tag `2`. */
   z.literal("not_deletable"),
-  /** A container holds a connection through the compartment, or a dependency tool of its template runs; nothing changed. Tag `3`. */
+  /** A container holds a connection through the compartment. Nothing changed: wait for the container to stop, and ask again. Tag `3`. */
   z.literal("in_use"),
   /** The account the request is served for holds no grant allowing it; nothing changed. Tag `4`. */
   z.literal("forbidden"),

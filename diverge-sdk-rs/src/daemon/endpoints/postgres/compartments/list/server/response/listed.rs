@@ -27,8 +27,8 @@ pub struct Listed {
     /// has not taken off. Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
-    /// Since when it is on record: when the first agent, tool or
-    /// dependency tool it is of was made. On the wire an RFC 3339
+    /// Since when it is on record: when the first connection that
+    /// named it, or a create, made it. On the wire an RFC 3339
     /// timestamp in UTC.
     pub created: DateTime<Utc>,
     /// Whether a

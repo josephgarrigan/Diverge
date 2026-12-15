@@ -1,7 +1,7 @@
 //! Reading a log, and watching it: the one `logs` endpoint.
 //!
-//! The request names its subject — an agent, a standalone tool or a
-//! dependency tool. [`handle`] judges the request by that subject's own
+//! The request names its subject — an agent, a tool, an account or
+//! the administrators. [`handle`] judges the request by that subject's own
 //! family's `logs` grant, finds whose log it is and subscribes to it;
 //! [`send`] then runs the filter over the log as it stands, oldest
 //! first, one frame per item, and — watching — over each item as it

@@ -1,6 +1,6 @@
 //! What a link is to.
 
-use crate::daemon::endpoints::daemons::DaemonId;
+use crate::daemon::reference::Remote;
 use crate::shared::Identity;
 
 use super::Tab;
@@ -22,34 +22,24 @@ pub enum Target {
     Account(Identity),
     /// An agent.
     Agent(Agent),
-    /// A standalone tool, by its template and its index.
-    StandaloneTool {
+    /// A tool of the daemon the link is read against, by its template
+    /// and whose it is.
+    Tool {
         /// The tool template, by id.
         template: String,
-        /// Its number among the tools ever made from that template.
-        index: u64,
-    },
-    /// A connected tool: another daemon's standalone tool, held on
-    /// the daemon the link is read against.
-    ConnectedStandaloneTool {
-        /// The daemon the tool is on, by the ID of the record the
-        /// daemon the link is read against keeps of it.
-        daemon: DaemonId,
-        /// The tool's template on that daemon, by id.
-        template: String,
-        /// The tool's index on that daemon.
-        tool_index: u64,
-        /// Its number among the connected tools ever held from that
-        /// tool.
-        index: u64,
-    },
-    /// A dependency tool, by its template and whose it is.
-    DependencyTool {
-        /// The dependency template, by id.
-        template: String,
-        /// The one agent it is for, where its scope is `instance`;
-        /// `None` where its scope is `template`.
+        /// The one agent it is for, where its image's scope is
+        /// `instance`; `None` where it is `template`.
         agent: Option<Agent>,
+    },
+    /// Another daemon's tool, which an agent of the daemon the link is
+    /// read against lists.
+    RemoteTool {
+        /// The tool template, by id.
+        template: String,
+        /// Where the tool is: the daemon, by the ID of the record the
+        /// daemon the link is read against keeps of it, the way beyond
+        /// it, and the agent it is for there, as the listing names it.
+        remote: Remote,
     },
 }
 
@@ -59,9 +49,8 @@ impl Target {
         match self {
             Target::Account(_) => "accounts",
             Target::Agent(_) => "agents",
-            Target::StandaloneTool { .. } => "standalone-tools",
-            Target::ConnectedStandaloneTool { .. } => "connected-standalone-tools",
-            Target::DependencyTool { .. } => "dependency-tools",
+            Target::Tool { .. } => "tools",
+            Target::RemoteTool { .. } => "remote-tools",
         }
     }
 
@@ -70,9 +59,9 @@ impl Target {
     /// is found when the link is pressed.
     pub fn has(&self, tab: Tab) -> bool {
         match self {
-            Target::Account(_) | Target::ConnectedStandaloneTool { .. } => tab == Tab::Logs,
+            Target::Account(_) | Target::RemoteTool { .. } => tab == Tab::Logs,
             Target::Agent(_) => tab != Tab::Frontend,
-            Target::StandaloneTool { .. } | Target::DependencyTool { .. } => true,
+            Target::Tool { .. } => true,
         }
     }
 }

@@ -9,14 +9,11 @@ pub const REDACTED: &str = "[redacted]";
 ///
 /// The rules:
 ///
-/// 1. `agents/templates/create`, `standalone_tools/templates/create`:
+/// 1. `agents/templates/create`, `tools/templates/create`:
 ///    `arguments`, which may hold a credential, whole; that it was
 ///    there stays.
-/// 2. `agents/exec`, `standalone_tools/exec`, `dependency_tools/exec`:
-///    every value of `env`, which may be a secret; the names stay.
-/// 3. `standalone_tools/frontend`, `dependency_tools/frontend`,
-///    `standalone_tools/api`, `dependency_tools/api`: every
-///    header's value, which may be a secret — a cookie, a credential;
+/// 2. `agents/exec`, `tools/exec`: every value of `env`, which may be a secret; the names stay.
+/// 3. `tools/frontend`, `tools/api`: every header's value, which may be a secret — a cookie, a credential;
 ///    the names stay.
 /// 4. `images/publish`: the `password` of `credential`, which is what
 ///    the registry takes; the username stays.
@@ -30,7 +27,7 @@ pub fn body(path: &str, payload: &[u8]) -> serde_json::Value {
     let mut body: serde_json::Value = serde_json::from_slice(json).unwrap_or(serde_json::Value::Null);
     match path {
         // Rule 1.
-        "agents/templates/create" | "standalone_tools/templates/create" => {
+        "agents/templates/create" | "tools/templates/create" => {
             if let Some(object) = body.as_object_mut()
                 && object.contains_key("arguments")
             {
@@ -38,7 +35,7 @@ pub fn body(path: &str, payload: &[u8]) -> serde_json::Value {
             }
         }
         // Rule 2.
-        "agents/exec" | "standalone_tools/exec" | "dependency_tools/exec" => {
+        "agents/exec" | "tools/exec" => {
             if let Some(env) = body.get_mut("env").and_then(serde_json::Value::as_object_mut) {
                 for value in env.values_mut() {
                     *value = serde_json::Value::String(REDACTED.to_string());
@@ -46,7 +43,7 @@ pub fn body(path: &str, payload: &[u8]) -> serde_json::Value {
             }
         }
         // Rule 3.
-        "standalone_tools/frontend" | "dependency_tools/frontend" | "standalone_tools/api" | "dependency_tools/api" => {
+        "tools/frontend" | "tools/api" => {
             if let Some(headers) = body.get_mut("headers").and_then(serde_json::Value::as_array_mut) {
                 for header in headers {
                     if let Some(value) = header.as_array_mut().and_then(|pair| pair.get_mut(1)) {

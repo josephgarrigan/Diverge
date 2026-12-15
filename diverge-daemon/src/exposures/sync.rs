@@ -7,26 +7,21 @@ use diverge_sdk::daemon::expose::Exposure;
 use diverge_sdk::provider::endpoints::expose::run::client::execute::{self as run, ExecuteError};
 use diverge_sdk::provider::endpoints::expose::run::client::request;
 use diverge_sdk::provider::endpoints::expose::url::client::execute as url;
-use sqlx::PgConnection;
-use tokio::sync::{MutexGuard, watch};
+use tokio::sync::watch;
 
-use super::check::conflicts;
 use super::serve;
 use super::table::{Held, Slot};
-use super::wanted::{Wanted, entries, exposing, resolve, wanted};
-use crate::containers::ToolKey;
+use super::wanted::{Wanted, wanted};
 use crate::daemon::{Daemon, Kind};
-use crate::store;
 
 /// Make the scopes held the scopes the records want, and what every
 /// tool shows what each of its entries came to.
 ///
 /// It is called wherever what is wanted, or what may be opened, may
-/// have changed: the daemon started; a provider connected, or gone; a
-/// standalone tool made, edited or deleted; an agent's registration
-/// recorded, which attaches and detaches dependency tools; an agent
-/// deleted; a dependency template's tools deleted; an exposure ended
-/// by itself. So an exposure is held for as long as its tool has it,
+/// have changed: the daemon started; a provider connected, or gone; an
+/// agent's registration recorded, or its record edited, either of
+/// which may make a tool and may leave one nothing has; an agent
+/// deleted; a tool removed; an exposure ended by itself. So an exposure is held for as long as its tool has it,
 /// and asked for again whenever it may be had. The rules:
 ///
 /// 1. **One at a time.** A sync holds the exposures for its whole
@@ -51,8 +46,7 @@ use crate::store;
 /// 6. **Nothing is retried by a clock.** What did not open is asked
 ///    for again at the next sync, which whatever may have changed it
 ///    asks for.
-/// 7. **The lists are told**, the standalone tools' and the dependency
-///    tools', once what is shown is written.
+/// 7. **The tools' list is told**, once what is shown is written.
 pub async fn sync(daemon: &Arc<Daemon>) {
     // Rule 1.
     let _one = daemon.exposures.syncing.lock().await;
@@ -110,8 +104,7 @@ async fn settle(daemon: &Arc<Daemon>) {
     }
     daemon.exposures.state.lock().await.shown = shown;
     // Rule 7.
-    daemon.live.changed(Kind::StandaloneTools);
-    daemon.live.changed(Kind::DependencyTools);
+    daemon.live.changed(Kind::Tools);
 }
 
 /// [`sync`], on a task of its own: for where what is wanted changed
@@ -160,105 +153,4 @@ async fn open(daemon: &Arc<Daemon>, want: &Wanted, slot: Slot) -> Result<String,
         },
     );
     Ok(url)
-}
-
-/// The exposures of one standalone tool opened before the transaction
-/// that wrote them is committed, and the exposures held until it is:
-/// what [`trial`] answers, and what its caller [`settles`](Self::settle)
-/// once it has committed.
-pub struct Trial<'a> {
-    /// The exposures, held as a sync holds them.
-    _one: MutexGuard<'a, ()>,
-}
-
-impl Trial<'_> {
-    /// The transaction is committed: what is held and shown is made
-    /// what the records now want, as a [`sync`] makes it, with the
-    /// exposures still held.
-    pub async fn settle(self, daemon: &Arc<Daemon>) {
-        settle(daemon).await;
-    }
-}
-
-/// Open every exposure `tool` has as `conn`'s transaction wrote it,
-/// before that transaction is committed: rule 9 of
-/// [`expose`](diverge_sdk::daemon::expose), by which a standalone
-/// tool is made, or edited, only with every exposure of its open.
-/// The [`Trial`] to settle after the commit; or why the tool may not
-/// be as written, in a sentence, with nothing left open that this
-/// opened. The rules:
-///
-/// 1. **The exposures are held** from here until the trial is settled
-///    or dropped: no sync runs between, to end as unwanted what the
-///    uncommitted record wants.
-/// 2. **No conflict**: [`conflicts`], judged of this tool.
-/// 3. **Every entry of the tool's is open.** One held for this tool
-///    through the same door at the same place stays as it is. A place
-///    held otherwise — by an entry the edit removes, through the
-///    other door — refuses: the entry is removed first, and added
-///    after. Every other is opened now, on its provider by
-///    [`resolve`]; one with no provider, or that does not open,
-///    refuses.
-/// 4. **Refused, nothing of it stays**: every scope this opened is
-///    ended and read to its finish. What the tool held before is left
-///    as it was.
-/// 5. **Not committed after all** — the caller's transaction failed —
-///    what this opened is wanted by no record, and the next sync ends
-///    it.
-pub async fn trial<'a>(daemon: &'a Arc<Daemon>, conn: &mut PgConnection, tool: ToolKey) -> Result<Result<Trial<'a>, String>, store::Error> {
-    // Rule 1.
-    let one = daemon.exposures.syncing.lock().await;
-    // Rule 2.
-    if let Some(why) = conflicts(conn, &[tool]).await? {
-        return Ok(Err(why));
-    }
-    // Rule 3.
-    let exposing = exposing(daemon).await;
-    let own: Vec<Wanted> = {
-        let entries = entries(conn).await?;
-        let mut state = daemon.exposures.state.lock().await;
-        entries.iter().filter(|entry| entry.tool == tool).map(|entry| resolve(entry, &exposing, &mut state.picks)).collect()
-    };
-    let mut opened = Vec::new();
-    let mut refused = None;
-    for want in &own {
-        let provider = match &want.provider {
-            Ok(provider) => provider.clone(),
-            Err(why) => {
-                refused = Some(format!("the exposure at `{}` cannot be opened: {why}", want.path));
-                break;
-            }
-        };
-        let slot = Slot {
-            provider,
-            path: want.path.clone(),
-        };
-        let standing = daemon.exposures.state.lock().await.held.get(&slot).map(|held| kept(want, &slot, held));
-        match standing {
-            Some(true) => {}
-            Some(false) => {
-                refused = Some(format!("the path `{}` is held by another exposure on the provider: remove that one first", want.path));
-                break;
-            }
-            None => match open(daemon, want, slot.clone()).await {
-                Ok(_) => opened.push(slot),
-                Err(why) => {
-                    refused = Some(format!("the exposure at `{}` cannot be opened: {why}", want.path));
-                    break;
-                }
-            },
-        }
-    }
-    let Some(why) = refused else {
-        return Ok(Ok(Trial { _one: one }));
-    };
-    // Rule 4.
-    for slot in opened {
-        let held = daemon.exposures.state.lock().await.held.remove(&slot);
-        if let Some(held) = held {
-            held.stop.send_replace(true);
-            let _ = held.task.await;
-        }
-    }
-    Ok(Err(why))
 }

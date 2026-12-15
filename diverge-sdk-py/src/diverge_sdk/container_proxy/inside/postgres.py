@@ -180,25 +180,23 @@ def _compartment_of(registered: Request, scope: Scope) -> Compartment:
     from diverge_sdk.daemon.endpoints.postgres.compartments import compartment
     from diverge_sdk.daemon.key.owner import AgentVariant as KeyOwnerAgent
     from diverge_sdk.daemon.reference.agent import AgentTemplateIndex
-    from diverge_sdk.daemon.reference.dependency import Dependency
     from diverge_sdk.daemon.reference.owner import AgentVariant as OwnerAgent
-    from diverge_sdk.daemon.reference.tool import ToolTemplateIndex
+    from diverge_sdk.daemon.reference.tool import Tool
 
     template = registered.template
     if scope == "instance":
         if isinstance(registered, RequestIndex):
-            index = registered.index
-            if registered.kind == "agent":
-                return compartment.Instance(
-                    instance=container.AgentVariant(agent=AgentTemplateIndex(template=template, index=index))
-                )
-            return compartment.Instance(instance=container.ToolVariant(tool=ToolTemplateIndex(template=template, index=index)))
+            return compartment.Instance(
+                instance=container.AgentVariant(agent=AgentTemplateIndex(template=template, index=registered.index))
+            )
+        # Nobody's in particular has no compartment of its own, and
+        # another daemon's tool registers with that daemon.
         if not isinstance(registered.owner, KeyOwnerAgent):
             raise RoleNameError("no_instance")
         agent = registered.owner.agent
         return compartment.Instance(
-            instance=container.DependencyVariant(
-                dependency=Dependency(
+            instance=container.ToolVariant(
+                tool=Tool(
                     template=template,
                     owner=OwnerAgent(agent=AgentTemplateIndex(template=agent.template, index=agent.index)),
                 )
@@ -216,8 +214,9 @@ RoleNameErrorKind = Literal["role", "no_instance"]
 class RoleNameError(ValueError):
     """Why `role_name` has no name: `role`, the role is no role (see
     `role_error`; the `RoleError` is its `role` and its cause); or
-    `no_instance`, the `instance` scope of a dependency tool whose owner
-    is `template`, which runs for no one agent and has no `instance`."""
+    `no_instance`, the `instance` scope of a tool that is nobody's in
+    particular, its owner `template`: it runs for no one agent, and has
+    no `instance`."""
 
     kind: RoleNameErrorKind
     """Which."""
@@ -226,7 +225,7 @@ class RoleNameError(ValueError):
 
     def __init__(self, kind: RoleNameErrorKind, role: RoleError | None = None) -> None:
         super().__init__(
-            str(role) if role is not None else "a dependency tool whose owner is `template` has no `instance` scope"
+            str(role) if role is not None else "a tool whose owner is `template` has no `instance` scope"
         )
         self.kind = kind
         self.role = role
@@ -238,14 +237,13 @@ listener the driver dials (`scope_port`). Snake case in JSON:
 `"instance"`, `"template"`, `"image"`. The rules, which are the caller's
 to keep:
 
-1. **`instance` is the container's own.** An agent's, a standalone
-   tool's, or a dependency tool's for the one agent it runs for. Nothing
-   else reaches it.
+1. **`instance` is the container's own.** An agent's, or a tool's that
+   one agent owns. Nothing else reaches it.
 2. **`template` is every container's made from the same template.** An
-   agent template's, a tool template's, or a dependency template's across
-   every agent that declares it.
+   agent template's, or a tool template's across every tool made from
+   it.
 3. **`image` is every container's of the same image**, by digest.
-4. **A dependency tool whose image's `scope` is `template` has no
+4. **A tool whose image's `scope` is `template` has no
    `instance`.** It runs for no one agent, and a connection that names
    `instance` is refused, as a database that does not exist is.
 5. **No other name is a scope.** A connection that names anything else

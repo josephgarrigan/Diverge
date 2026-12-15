@@ -1,5 +1,7 @@
-"""Deleting a remote daemon's record. Refused while a connected tool
-names it: those are deleted first. A connection held to it is dropped.
+"""Deleting a remote daemon's record. Refused while something names it
+as the daemon it is on — a tool of that daemon's an agent lists, or a
+FUSE mount of a volume there, an agent's or a template's: those are
+taken first. A connection held to it is dropped.
 
 Split by who SENDS, as everywhere else. A client asks — so the
 question is in `client` — and the daemon answers, so the answer is in

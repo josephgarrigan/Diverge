@@ -2,7 +2,7 @@
 // sheet is open.
 
 import type * as Phaser from "phaser";
-import type { Kind } from "../world/model";
+import type { Form } from "../world/model";
 import { here } from "./palette";
 import { REACH } from "./textures";
 
@@ -11,8 +11,8 @@ const WIDTH = 3;
 const ARM = 10;
 const PAST = 10;
 
-/** The corners: shown round a node of a kind at a place, moved with it, hidden. */
-export type Here = { show(kind: Kind, x: number, y: number): void; move(x: number, y: number): void; hide(): void };
+/** The corners: shown round a node of a form at a place, moved with it, hidden. */
+export type Here = { show(form: Form, x: number, y: number): void; move(x: number, y: number): void; hide(): void };
 
 /**
  * The corners.
@@ -27,8 +27,8 @@ export type Here = { show(kind: Kind, x: number, y: number): void; move(x: numbe
  */
 export function makeHere(scene: Phaser.Scene): Here {
   const g = scene.add.graphics().setDepth(7).setVisible(false);
-  const draw = (kind: Kind) => {
-    const h = REACH[kind] + PAST;
+  const draw = (form: Form) => {
+    const h = REACH[form] + PAST;
     g.clear();
     g.lineStyle(WIDTH, here(), 1);
     for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
@@ -41,8 +41,8 @@ export function makeHere(scene: Phaser.Scene): Here {
   };
   return {
     // Rule 1.
-    show(kind, x, y) {
-      draw(kind);
+    show(form, x, y) {
+      draw(form);
       g.setPosition(x, y).setVisible(true);
     },
     // Rule 2.

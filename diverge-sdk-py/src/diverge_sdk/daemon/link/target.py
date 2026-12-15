@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from diverge_sdk.daemon.reference.remote import Remote
 from diverge_sdk.shared.identity import Identity
 
 from .tab import Tab
@@ -13,9 +14,8 @@ __all__ = [
     "Agent",
     "Account",
     "AgentVariant",
-    "StandaloneTool",
-    "ConnectedStandaloneTool",
-    "DependencyTool",
+    "Tool",
+    "RemoteTool",
 ]
 
 
@@ -60,17 +60,19 @@ class AgentVariant:
 
 
 @dataclass(frozen=True)
-class StandaloneTool:
-    """A standalone tool, by its template and its index."""
+class Tool:
+    """A tool of the daemon the link is read against, by its template
+    and whose it is."""
 
     template: str
     """The tool template, by id."""
-    index: int
-    """Its number among the tools ever made from that template."""
+    agent: Agent | None
+    """The one agent it is for, where its image's scope is `instance`;
+    `None` where it is `template`."""
 
     def family(self) -> str:
         """The family's word, as a link writes it."""
-        return "standalone-tools"
+        return "tools"
 
     def has(self, tab: Tab) -> bool:
         """Whether a thing of this kind has the tab: rule 4."""
@@ -78,49 +80,27 @@ class StandaloneTool:
 
 
 @dataclass(frozen=True)
-class ConnectedStandaloneTool:
-    """A connected tool: another daemon's standalone tool, held on the
-    daemon the link is read against."""
+class RemoteTool:
+    """Another daemon's tool, which an agent of the daemon the link is
+    read against lists."""
 
-    daemon: str
-    """The daemon the tool is on, by the ID of the record the daemon the
-    link is read against keeps of it."""
     template: str
-    """The tool's template on that daemon, by id."""
-    tool_index: int
-    """The tool's index on that daemon."""
-    index: int
-    """Its number among the connected tools ever held from that tool."""
+    """The tool template, by id."""
+    remote: Remote
+    """Where the tool is: the daemon, by the ID of the record the daemon
+    the link is read against keeps of it, the way beyond it, and the
+    agent it is for there, as the listing names it."""
 
     def family(self) -> str:
         """The family's word, as a link writes it."""
-        return "connected-standalone-tools"
+        return "remote-tools"
 
     def has(self, tab: Tab) -> bool:
         """Whether a thing of this kind has the tab: rule 4."""
         return tab == "logs"
 
 
-@dataclass(frozen=True)
-class DependencyTool:
-    """A dependency tool, by its template and whose it is."""
-
-    template: str
-    """The dependency template, by id."""
-    agent: Agent | None
-    """The one agent it is for, where its scope is `instance`; `None`
-    where its scope is `template`."""
-
-    def family(self) -> str:
-        """The family's word, as a link writes it."""
-        return "dependency-tools"
-
-    def has(self, tab: Tab) -> bool:
-        """Whether a thing of this kind has the tab: rule 4."""
-        return True
-
-
-Target = Account | AgentVariant | StandaloneTool | ConnectedStandaloneTool | DependencyTool
+Target = Account | AgentVariant | Tool | RemoteTool
 """The thing a link is to, named once and for all: rule 3 of `link`.
 Each variant has the Rust's `family()` and `has(tab)`: whether a thing of
 this kind has the tab. Whether this one does is found when the link is

@@ -4,12 +4,24 @@
 // A container's driver dials one of three scopes, `instance`,
 // `template` or `image`, and each is a `Compartment`: one login role
 // and one database of the same name, owned by the role, on the
-// daemon's Postgres server. An agent's or a tool's
-// `instance` goes with its delete, and its `template` with the
-// template's; a dependency tool's `instance` goes with its agent's.
-// A dependency template's `template` and every `image` go by `delete`
-// alone, and only while nothing keeps them: each item's `deletable`
-// says whether one would be allowed now.
+// daemon's Postgres server. A compartment goes with what it is of:
+//
+// 1. **An agent's `instance`** goes with the agent's delete.
+// 2. **A tool's `instance`** goes with the tool: when nothing has the
+//    tool any more — no agent declares it or lists it and no connect
+//    is open on it — or with the delete of the agent that owns it. A
+//    tool that is nobody's in particular has none.
+// 3. **A `template`** goes with its template's delete, an agent
+//    template's or a tool template's, and by nothing else: a tool
+//    template's stays as the tools made from the template come and
+//    go.
+// 4. **An `image`** goes by `delete` alone: an agent's image's only
+//    while no agent template there is contains the image; a tool's
+//    image's only while no tool template there is contains the image.
+//
+// Each item's `deletable` says whether a delete would be allowed now:
+// `false` for the compartments of rules 1 to 3, always. A delete of a
+// compartment a container holds a connection through is `InUse`.
 
 export * from "./compartment.js";
 export * as list from "./list/index.js";

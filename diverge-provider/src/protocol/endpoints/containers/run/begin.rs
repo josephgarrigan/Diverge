@@ -99,4 +99,8 @@ pub(crate) struct Begun {
     /// `Begun`: what the caller holds it to, an agent container or a
     /// tool container.
     pub permissions: Vec<Grant>,
+    /// The name a tool container's MCP server gives itself, off its
+    /// `Begun`: what the run's id carries to the caller, as the proxy
+    /// said it. [`None`] for an agent container, which serves none.
+    pub name: Option<String>,
 }

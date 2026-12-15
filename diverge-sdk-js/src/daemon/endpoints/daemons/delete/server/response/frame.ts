@@ -10,7 +10,7 @@ export const Frame = z.union([
   z.literal("deleted"),
   /** No record has the ID; nothing changed. Tag `1`. */
   z.literal("not_found"),
-  /** A connected tool names it; nothing changed. Tag `2`. */
+  /** A tool an agent lists, or a FUSE mount, names it; nothing changed. Tag `2`. */
   z.literal("in_use"),
   /** The account the request is served for holds no grant allowing it; nothing changed. Tag `3`. */
   z.literal("forbidden"),

@@ -111,7 +111,8 @@ use crate::daemon::endpoints::daemons::DaemonId;
 /// 3. **Fixed at the create.** The record and the route are part of
 ///    the mount, and a mount is never changed, only added.
 /// 4. **The record is in use.** A remote daemon's record a mount names
-///    is not deleted while the agent or the tool that names it exists.
+///    is not deleted while the agent or the template that names it
+///    exists.
 ///
 /// # A serve that ends ends the run
 ///

@@ -4,24 +4,26 @@ Seven small images that show what a tool or an agent container can be. All take 
 (any member is refused, so a misspelled setting is never silently ignored) and take **no credential**.
 Build each from the workspace root: `-f diverge-examples/tools/<name>/Containerfile .` (`diverge-examples/agents/human/Containerfile` for `human`) (see the main file).
 
-Six are **tools** (`"type":"tool"` in their `DIVERGE.md`), one is an **agent**. Any tool image can be used
-either way: declared by an agent as a dependency, or made by hand into a standalone tool from a tool
-template. Five are written to be dependencies: an agent declares them in its own `arguments.dependencies`
-(`human-desk` is declared by the `human` agent's own program), and the daemon deploys them. One, `chat`,
-is written to be a standalone tool.
+Six are **tools** (`"type":"tool"` in their `DIVERGE.md`), one is an **agent**. An agent can come to have
+any tool image either way: its own image declares a tool template of it as a dependency, or its record
+lists one (`agents edit`, in `diverge-tools`). It is the same kind of tool either way. In the setups below
+five are declared: an agent declares them in its own `arguments.dependencies` (`human-desk` is declared by
+the `human` agent's own program), and the daemon deploys them. One, `chat`, is listed on an agent by hand.
 
-The mode and scope below are what each tool image's own document states. No template and no
-dependency entry says another.
+The mode and scope below are what each tool image's own document states. No template says another, and
+they apply however an agent came to have the tool. Each tool's MCP server names itself after the image
+(`courier`, `taskboard`, `memory`, `alarm`, `chat`, `human-desk`), and that name is the prefix an agent
+sees its MCP tools under: `memory_remember`, `chat_send_message`.
 
 | image | kind | mode / scope | permissions it declares at registration | database |
 |---|---|---|---|---|
-| `courier` | dependency tool | eager, `template` | `get`, `list`, `message` over agents `attached` and over agents `never_active` | yes |
-| `taskboard` | dependency tool | eager, `template` | none | yes |
-| `memory` | dependency tool | lazy, `instance` | none | yes |
-| `alarm` | dependency tool | eager, `template` | `message` over agents `attached` | yes |
-| `chat` | standalone tool, frontend | eager | `get`, `list`, `message` over agents `attached`; `get` over agent templates (any); `info` over images | yes |
-| `human-desk` | dependency tool, frontend and API | eager, `instance` | none | yes |
-| `human` | agent | — | `api` over dependency tools `attached` | — |
+| `courier` | tool | eager, `template` | `get`, `list`, `message` over agents `attached` and over agents `never_active` | yes |
+| `taskboard` | tool | eager, `template` | none | yes |
+| `memory` | tool | lazy, `instance` | none | yes |
+| `alarm` | tool | eager, `template` | `message` over agents `attached` | yes |
+| `chat` | tool, frontend | eager, `instance` | `get`, `list`, `message` over agents `attached`; `get` over agent templates (any); `read` over providers; `relay` over remote daemons | yes |
+| `human-desk` | tool, frontend and API | eager, `instance` | none | yes |
+| `human` | agent | — | `api` over the tools `attached` to it | — |
 
 Each tool image states `"memory":268435456,"disk":268435456`; `human` states
 `"memory":536870912,"disk":1073741824`. Every body below gives `"extra_memory":0,"extra_disk":0`: what
@@ -71,9 +73,9 @@ Dependency entry (put it in each participating agent's `arguments.dependencies`)
 - The image's document says `"mode":"eager","scope":"template"`: one courier container and one database for every agent that declares this exact entry, from any
   agent template. The entry's hash is what the mail is kept under, so a different entry (another
   digest, other extras) is a different mail system.
-- `attached` reaches agents whose last registration declared the courier; `never_active` reaches
+- `attached` reaches agents that have the courier, declared or listed; `never_active` reaches
   agents that have never run, so they can be written to before their first start. An agent that has
-  run and does not declare the courier is reachable by neither.
+  run and does not have the courier is reachable by neither.
 - Every sender is recorded as the daemon attests the caller. Only agents may use it.
 
 ## taskboard — a shared board of tasks
@@ -128,10 +130,12 @@ Dependency entry:
 ```
 
 - The image's document says `"mode":"lazy","scope":"instance"`: deployed when the agent's container starts, and undeployed once nothing holds it. The notes stay in the
-  tool's `instance` database between runs, which is the parent agent's own.
-- The tool tells no caller apart and records no owner: each agent that declares it has a notebook of its own.
-- It is written to be a dependency, but like any tool image it can also be made into a standalone tool
-  from a tool template. Its `scope` is then not read, and it keeps one notebook for whoever calls it.
+  tool's `instance` database between runs, which is that agent's tool's own.
+- The tool tells no caller apart and records no owner: each agent that has it has a notebook of its own.
+- The notebook lasts as long as the agent has the tool. An agent that stops declaring it (or declares it
+  with different arguments, which is a different tool) loses the notes, unless its record lists the tool.
+- The same holds however the agent has it: listed with `agents edit` instead of declared, it is still one
+  notebook per agent, because the image's `scope` is `instance`.
 
 ## alarm — alarms an agent sets to wake itself
 
@@ -168,9 +172,9 @@ Dependency entry:
   due is dropped (a recurring one moves on). Alarms that fell due while the tool was down fire once
   when it comes back; missed repeats are skipped. Only agents may use it.
 
-## chat — a person talks to the attached agents (standalone tool, frontend)
+## chat — a person talks to the agent that has it (frontend)
 
-The person writes in the tool's frontend, one tab per attached agent, and the agent is told exactly:
+The person writes in the tool's frontend, and the agent is told exactly:
 
 ```text
 <chat>
@@ -183,12 +187,12 @@ You have a new message
 | `read_messages` | `include_read` (optional, false) | the person's messages to the caller, oldest first; unread ones handed back are marked read |
 | `send_message` | `text` | sends the person a message, shown in every open page at once |
 
-A standalone tool, made by hand. Its document says `"type":"tool"` and `"mode":"eager"`, so
-the template states no mode. Tool template body for `diverge run standalone-tools templates create`:
+Listed on an agent by hand. Its document says `"type":"tool"`, `"mode":"eager"` and `"scope":"instance"`, so
+the template states neither, and each agent that has it gets a chat tool of its own. Tool template body for
+`diverge run tools templates create`:
 
 ```json
 {
-  "type": "tool",
   "image": { "digest": "<digest>", "references": [{ "registry": "docker.io", "name": "diverge-local/chat" }] },
   "extra_memory": 0,
   "extra_disk": 0,
@@ -196,15 +200,16 @@ the template states no mode. Tool template body for `diverge run standalone-tool
 }
 ```
 
-Then make a tool of the template (`standalone-tools create`), attach it to the agents that chat
-(`standalone-tools attach-agent-instance` or `attach-agent-template`), and open its frontend (see
-`diverge-tools`). A person's message carries the account the daemon stamped the page's request with;
+Then list the template on each agent that chats
+(`diverge run agents edit '{"agent":{"name":"<agent>"},"patch":[{"op":"add","path":"/tools/<tool template id>","value":{}}]}'`),
+and open its frontend (`diverge run tools frontend`, naming the tool
+`{"template":"<tool template id>","owner":{"agent":{"name":"<agent>"}}}`; see `diverge-tools`). A person's message carries the account the daemon stamped the page's request with;
 an agent's, the agent the daemon attested. Every message is kept in the tool's database.
 
-## human and human-desk — an agent with no model: you are the agent (agent, and its dependency tool)
+## human and human-desk — an agent with no model: you are the agent (agent, and the tool it declares)
 
 Two images, since an agent has no frontend. `human` is the agent: it has no page, declares one
-dependency tool, `human-desk`, and the grant `api` over its attached dependency tools. `human-desk`
+tool, `human-desk`, and the grant `api` over the tools attached to it. `human-desk`
 (`"mode":"eager"`, `"scope":"instance"`, `"frontend":true`, `"api":true`) is the page and the desk
 behind it; the agent reaches it over `api`, and the person over `frontend`.
 
@@ -228,7 +233,7 @@ Agent template body for `diverge run agents templates create`:
 
 `arguments.desk` is required: it names the `human-desk` image the agent declares as its desk.
 
-Then `agents create`, attach the tools you want to call as it, and open the desk's frontend: the
-`dependency-tools frontend` command in `diverge-tools`, naming the desk by its template id (the agent's
-`dependencies` entry on `agents get`) and the owner `{"agent":{"name":"<the agent>"}}`, or its
-frontend tab in diverge-viewer.
+Then `agents create`, give it the tools you want to call as it (`agents edit`, as for `chat` above), and
+open the desk's frontend: the `tools frontend` command in `diverge-tools`, naming the desk by its template
+id (the agent's `dependencies` entry on `agents get`) and the owner `{"agent":{"name":"<the agent>"}}`, or
+its frontend tab in diverge-viewer.

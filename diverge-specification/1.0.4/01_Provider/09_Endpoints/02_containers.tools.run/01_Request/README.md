@@ -33,8 +33,8 @@ as JSON, read as [Notation](../../#notation) provides.
   supplies that value from this request. The client sends it in no
   other request, and the server asks no other party for it.
 - **`template`.** A string: the id of the template the container is
-  made from, as the client names it — an agent template's, a tool
-  template's, or a dependency tool template's. The server carries it
+  made from, as the client names it — an agent template's for an
+  agent container, a tool template's for a tool container. The server carries it
   verbatim in the begin scope's request beside `arguments`, so the
   container's program is told which template it runs as, and reads
   it for nothing else.
@@ -44,7 +44,10 @@ as JSON, read as [Notation](../../#notation) provides.
   integer. `owner` is exactly the string `template`, or an object of
   exactly one member, `agent`, an object of `template`, a string,
   `index`, an unsigned integer, and `name`, a string, absent where
-  the agent has none. The server carries the member
+  the agent has none. An agent is named by its template and its
+  index, and a tool by its template and its owner: the request of an
+  agent container carries `index`, and the request of a tool
+  container carries `owner`. A tool has no index. The server carries the member
   verbatim in the begin scope's request beside `template`, so the
   container's program is told which record it is, and reads it for
   nothing else.

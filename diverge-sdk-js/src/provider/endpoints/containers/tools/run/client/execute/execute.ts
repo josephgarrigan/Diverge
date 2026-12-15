@@ -5,7 +5,7 @@ import type { Handle, Scope } from "../../../../../../../wire/client/index.js";
 import type { Answerers } from "../../../../../../../provider/client/answerers.js";
 import { encoded, of, Scoped, Writes, type Ask, type Encoders } from "../../../../client/index.js";
 import { serve } from "../../../../client/serve.js";
-import type { Id } from "../../../../../../../shared/containers/response/id.js";
+import type { Id } from "../../server/response/id.js";
 import type { VolumeFuseServed } from "../../../../../../../shared/containers/response/volume_fuse_served.js";
 import type { VolumeHeld } from "../../../../../../../shared/containers/response/volume_held.js";
 import type { VolumeMode } from "../../../../../../../shared/containers/response/volume_mode.js";

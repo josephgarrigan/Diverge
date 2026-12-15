@@ -19,8 +19,8 @@ U64 = Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)]
 
 
 class FrameIndex(Model):
-    """A begin of an agent's or a standalone tool's container, the record
-    named by its `index`. See `Frame`."""
+    """A begin of an agent's container, the record named by its `index`.
+    See `Frame`."""
 
     arguments: JsonValue
     """The arguments, as the image defines them."""
@@ -42,8 +42,8 @@ class FrameIndex(Model):
 
 
 class FrameOwner(Model):
-    """A begin of a dependency tool's container, the record named by its
-    `owner`. See `Frame`."""
+    """A begin of a tool's container, the record named by its `owner`: a
+    tool's is always its `owner`. See `Frame`."""
 
     arguments: JsonValue
     template: str

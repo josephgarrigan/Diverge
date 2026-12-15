@@ -3,7 +3,7 @@
 
 import * as Phaser from "phaser";
 import type { WorldMap } from "../world/map";
-import type { Entity } from "../world/model";
+import { type Entity, formOf } from "../world/model";
 import { iconKey, tileShape } from "./icons";
 import { pixel, SIZE } from "./scale";
 
@@ -26,7 +26,7 @@ export function drawEntities(scene: Phaser.Scene, map: WorldMap, select: (entity
     const at = map.at.get(entity.key);
     if (!at) continue;
     const { x: cx, y: cy } = pixel(at);
-    const icon = scene.add.image(cx, cy, iconKey(entity.kind)).setDepth(2).setInteractive({ hitArea: tileShape(), hitAreaCallback: Phaser.Geom.Polygon.Contains, useHandCursor: true });
+    const icon = scene.add.image(cx, cy, iconKey(formOf(entity))).setDepth(2).setInteractive({ hitArea: tileShape(), hitAreaCallback: Phaser.Geom.Polygon.Contains, useHandCursor: true });
     if (entity.subject) {
       icon.on("pointerup", (pointer: Phaser.Input.Pointer) => {
         if (Math.hypot(pointer.upX - pointer.downX, pointer.upY - pointer.downY) < CLICK) select(entity);

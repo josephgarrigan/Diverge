@@ -1,10 +1,9 @@
 //! Grants: what a role allows, kind by kind.
 //!
 //! A GRANT is one permission over one kind of thing the daemon holds —
-//! agents, agent templates, standalone tools, their templates,
-//! connected tools, dependency tools, providers, daemons,
-//! accounts, roles, volumes, the database, the events,
-//! images — and a
+//! agents, agent templates, tools, tool templates, providers, daemons,
+//! accounts, roles, volumes, the database, its compartments, the
+//! events, images, the host's identities — and a
 //! [role](crate::daemon::endpoints::roles) is a
 //! list of them, held by
 //! [accounts](crate::daemon::endpoints::accounts). On the wire a grant
@@ -39,10 +38,17 @@
 //! `tags`, which tags may be put on or taken off: `"any"`, or the list
 //! of them.
 //! `{"agents":{"actions":["tag"],"within":"any","tags":["crew","idle"]}}`.
+//! - **Giving agents tools.** For tool templates alone, an object of
+//!   `actions`, `attach` or `detach` or both, `within`, the templates
+//!   they reach, and `agents`, the agents they reach:
+//! `{"tools_templates":{"actions":["attach"],"within":"any","agents":{"all_tags":["crew"]}}}`.
+//! A change to the tools an agent's record lists is judged by it, and
+//! one grant must reach both the template and the agent: see
+//! [`tools_templates::Permission`].
 //! - **Over the one thing.** For the database, of which the daemon
 //!   serves exactly one, and the events, one graph of which it keeps,
 //!   a bare array of the kind's actions,
-//!   `{"postgres":["get","connections"]}`, `{"events":["list"]}`: there
+//!   `{"postgres":["get","list"]}`, `{"events":["list"]}`: there
 //! is nothing to name and nothing to narrow, so holding the action is
 //! the whole of it, as for making.
 //!
@@ -66,30 +72,27 @@
 //! `Forbidden` only when no grant allows `list` over the kind at all. A
 //! container created under no account holds no grant.
 //!
-//! Two actions name no endpoint of their own kind: `assign` over
-//! accounts, naming the account as a container's `account` at an
-//! [agent's](crate::daemon::endpoints::agents::create) or a
-//! [tool's](crate::daemon::endpoints::standalone_tools::create) create or edit;
-//! and `grant` over roles, naming the role in an account's `roles` at
+//! One action names no endpoint of its own kind: `grant` over roles,
+//! naming the role in an account's `roles` at
 //! the account's create or edit. A request that names several things — an account and its roles, a
-//! tool and an agent — is allowed when every one of them is.
+//! tool template and an agent — is allowed when every one of them is.
 //!
 //! Moving files is two-sided. A download takes `download` over its
-//! source; an upload takes `upload` over the agent, the tool, the
-//! dependency template or the volume it lands in; a transfer takes
-//! `transfer` over its source and `upload` over the agent, the tool,
-//! the dependency template or the volume it lands in. A grant reaches
+//! source; an upload takes `upload` over the agent, the tool or the
+//! volume it lands in; a transfer takes
+//! `transfer` over its source and `upload` over the agent, the tool
+//! or the volume it lands in. A grant reaches
 //! a container or a volume whole: which paths within it may be read
-//! or written is not a grant's to narrow. A tool running from a
-//! dependency template is reached by the grant's reach over the
-//! template: the four file actions over dependencies name a running
-//! tool and are judged by its template.
+//! or written is not a grant's to narrow. A tool is reached as its
+//! own record, by the tools list filter, whichever agent has it and
+//! however it came to be.
 //!
 //! Mounting is two-sided the same way: naming a volume in a container's
 //! mounts — a volume mount of the provider it is pinned to, or a FUSE
-//! mount of a file or a directory in it — at the container's create or
-//! edit takes `mount` over the volume, beside the `create` or `edit`
-//! grant over the container.
+//! mount of a file or a directory in it — at an agent's create or
+//! edit, or at an agent template's or a tool template's create, takes
+//! `mount` over the volume, beside the `create` or `edit`
+//! grant the request takes.
 //!
 //! # The actions are the shared ones
 //!
@@ -98,11 +101,14 @@
 //! and re-exported here: the grants a container's program declares
 //! are made of the same actions, reaching all, the records listed or
 //! by tags, and a grant here reaches by the kind's own filter. The kinds that carry tags —
-//! agents, templates, tools, connected tools, dependency tools,
+//! agents, agent templates, tools, tool templates,
 //! providers, remote
-//! daemons, accounts, roles, volumes and the host's
-//! identities — have the tagging shape, and all of them but dependency
-//! tools, which a registration makes, the making shape. The database
+//! daemons, accounts, roles, volumes, the database's compartments and
+//! the host's
+//! identities — have the tagging shape, and all of them but tools and
+//! compartments the making shape: a tool comes to be by an agent's
+//! having it, and a compartment's `create` reaches as its other
+//! actions do. The database
 //! and the events carry none, and their grants are bare lists of
 //! actions. A grant a container's program declares becomes one of these by
 //! [`From`]: the same actions, reaching by a filter that names the
@@ -125,10 +131,8 @@ pub use crate::shared::permission::{Tagging, Within};
 
 pub mod agents;
 pub mod agents_templates;
-pub mod standalone_tools;
-pub mod standalone_tools_templates;
-pub mod connected_standalone_tools;
-pub mod dependency_tools;
+pub mod tools;
+pub mod tools_templates;
 pub mod providers;
 pub mod providers_daemons;
 pub mod daemons;

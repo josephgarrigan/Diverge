@@ -10,7 +10,7 @@ import { KIND_ORDER } from "../scenes/kinds";
 import { type Bounds, FOCUS, HOVER, KINDS, type Kinds, LINES, type Lines, OUTLINE, OUTLINER, type Outline, SELECTED, STATUS, type Status } from "../scenes/status";
 import { TABS } from "../tabs/tabs";
 import type { Kind } from "../world/model";
-import { glyph, kindIcon, lineIcon } from "./icons";
+import { formIcon, glyph, kindIcon, lineIcon } from "./icons";
 import "./outliner.css";
 
 /** The card's and the rail's width (the viewer's rail), the widest a card is resized to, and the shapes' column's. */
@@ -33,10 +33,8 @@ const CLICK = 6;
 const GROUPS: [string, Kind[]][] = [
   ["accounts", ["account"]],
   ["agents", ["agent"]],
-  ["standalone tools", ["standalone_tool"]],
-  ["connected tools", ["connected_standalone_tool"]],
+  ["tools", ["tool"]],
   ["daemons", ["daemon"]],
-  ["dependency tools", ["dependency_tool"]],
   ["volumes", ["volume"]],
   ["providers", ["provider"]],
 ];
@@ -113,7 +111,8 @@ type Stood = { form: Form; docked: boolean; left: number | null; top: number; ed
  *    sample and count (`LINES`), each kind by its shape (`KINDS`), pressed
  *    while shown; then every node shown, by kind (`GROUPS`), every kind
  *    a head that folds its rows away, even one with none.
- * 3. A row is a node: its shape in its family's colour, its name. A node
+ * 3. A row is a node: its shape — its form's (`formIcon`), so a tool's
+ *    row is drawn as its node is — in its family's colour, its name. A node
  *    not bright is faint: its shape in the strong edge, its name in the
  *    quietest words. The node whose sheet is open (`SELECTED`) is bold on
  *    a raised band with the gold bar down its left.
@@ -236,7 +235,7 @@ export function outliner(game: Phaser.Game): void {
     const said = words(status);
     // Rule 9.
     const counts = status?.kind === "drawn" ? TYPES.map((type) => status.counts[type]) : null;
-    const showing = JSON.stringify([form, docked, [...folded].sort(), selected ?? null, kinds ?? null, lines ?? null, said, counts, outline.map((e) => [e.key, e.kind, e.label, e.bright])]);
+    const showing = JSON.stringify([form, docked, [...folded].sort(), selected ?? null, kinds ?? null, lines ?? null, said, counts, outline.map((e) => [e.key, e.kind, e.form, e.label, e.bright])]);
     if (showing === drawn) {
       place();
       return;
@@ -338,7 +337,7 @@ export function outliner(game: Phaser.Game): void {
           types.append(b);
         }
         show.append(types);
-        for (const half of [ORDER.slice(0, 4), ORDER.slice(4)]) {
+        for (const half of [ORDER.slice(0, ORDER.length / 2), ORDER.slice(ORDER.length / 2)]) {
           const row = document.createElement("div");
           row.className = "chips";
           row.append(...half.map(kindChip));
@@ -366,7 +365,7 @@ export function outliner(game: Phaser.Game): void {
           list.append(group);
           if (shut) continue;
           for (const entry of entries) {
-            const row = button(`row fam-${FAMILY[entry.kind]}${entry.bright ? "" : " faint"}${entry.key === selected ? " open" : ""}`, entry.label, `row:${entry.key}`, `${kindIcon(entry.kind)}<span class="name"></span>`);
+            const row = button(`row fam-${FAMILY[entry.kind]}${entry.bright ? "" : " faint"}${entry.key === selected ? " open" : ""}`, entry.label, `row:${entry.key}`, `${formIcon(entry.form)}<span class="name"></span>`);
             (row.querySelector(".name") as HTMLElement).textContent = entry.label;
             row.removeAttribute("aria-label");
             if (entry.key === selected) row.setAttribute("aria-current", "true");

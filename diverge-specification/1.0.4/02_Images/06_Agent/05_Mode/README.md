@@ -37,7 +37,7 @@ the following holds an agent container.
 4. A caller has a connection open through the daemon on which it
    calls tools as the agent.
 5. A file operation, a command or a terminal is in progress on it.
-6. A dependency tool of the agent's that mounts the agent's files
+6. A tool that the agent owns and that mounts the agent's files
    runs.
 7. Its own program has a scope open on its connection to the
    [daemon](../../05_Proxy/02_Daemon/).

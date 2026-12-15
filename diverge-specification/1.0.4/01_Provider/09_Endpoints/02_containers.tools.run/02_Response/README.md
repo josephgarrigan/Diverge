@@ -1,8 +1,8 @@
 ---
-summary: 'The server sends the id, one of six refusals, the failed nonce check, or an error, as the first response; after the id it sends active whenever an exchange is in flight where none was and inactive whenever the last in flight is answered, and nothing else until the finish; the finish carries no error.'
+summary: 'The server sends the id, with the name the container’s MCP server gives itself, one of six refusals, the failed nonce check, or an error, as the first response; after the id it sends active whenever an exchange is in flight where none was and inactive whenever the last in flight is answered, and nothing else until the finish; the finish carries no error.'
 files:
   frame: diverge-sdk-rs/src/provider/endpoints/containers/tools/run/server/response/frame.rs
-  id: diverge-sdk-rs/src/shared/containers/response/id.rs
+  id: diverge-sdk-rs/src/provider/endpoints/containers/tools/run/server/response/id.rs
   source: diverge-sdk-rs/src/shared/containers/response/source.rs
   volume_held: diverge-sdk-rs/src/shared/containers/response/volume_held.rs
   volume_mounted: diverge-sdk-rs/src/shared/containers/response/volume_mounted.rs
@@ -11,7 +11,8 @@ files:
   volume_mode: diverge-sdk-rs/src/shared/containers/response/volume_mode.rs
 ---
 
-The server sends the id; or one of six refusals — the server's
+The server sends the id, with the name the container's MCP server
+gives itself; or one of six refusals — the server's
 refusal to run containers, or the volume that refused the run,
 named, and why; or the word that the nonce check failed; or an error; and, after the id,
 zero or more periods of activity: for each, the word that an MCP
@@ -20,7 +21,7 @@ flight was answered, for the life of the run. The response finish ends the
 scope. No frame bearing the scope follows the finish.
 
 ```text
-[0][id JSON …]                          once, when the container is running
+[0][id JSON …]                          once, when the container is running: the id, the source and the name
 [1][volume-held JSON …]                 once, when an operation holds a named volume
 [2][volume-mounted JSON …]              once, when a running container holds a named volume and the server mounts a volume of its mode once
 [3][volume-fuse-served JSON …]          once, when a FUSE serve holds a named volume and the server does not mount a volume of its mode beside one
@@ -49,13 +50,24 @@ scope. No frame bearing the scope follows the finish.
   [Endpoints](../../) provides, or that the run ended before the
   server had an id to send.
 - **The id.** A payload whose first byte is `0` carries the id after
-  that byte as JSON, an object with the member `id`, a string, and
-  the member `source`, the source from which the server obtained the
+  that byte as JSON, an object of exactly three members: `id`, a
+  string; `source`, the source from which the server obtained the
   image, as [Image sources](../../#image-sources) defines it:
   exactly the string `"store"`, exactly the string `"client"`, or an
   object with the one member `registry`, an object with the one
-  member `reference`, a string. The server sends it after every FUSE mount is complete and after the
+  member `reference`, a string; and `name`, a string. The server sends it after every FUSE mount is complete and after the
   container is registered, as [containers.tools.run](../)
+  states.
+- **The name.** `name` is the name the container's MCP server gives
+  itself, exactly as the proxy stated it in the `Begun` of the
+  [tools.begin](../../../08_Container%20Proxy%20Endpoints/02_tools.begin/02_Response/)
+  scope. It is always present. The server carries it as the proxy
+  sent it, does not fold it, and reads nothing of it. The id of an
+  [agents run](../../01_containers.agents.run/02_Response/) has no
+  such member: an agent container serves no MCP server of its own.
+  A client that merges the container's tools into the list of an
+  agent names them under this name, folded as the
+  [tools.begin response](../../../08_Container%20Proxy%20Endpoints/02_tools.begin/02_Response/)
   states.
 - **The refusals, and their order.** A server that does not hold
   out [`containers`](../../../06_Capabilities/#containers) sends the byte `9`
@@ -157,7 +169,7 @@ The response is defined by `diverge-sdk-rs/src/provider/endpoints/containers/too
 {{ frame }}
 ```
 
-and by `diverge-sdk-rs/src/shared/containers/response/id.rs`:
+and by `diverge-sdk-rs/src/provider/endpoints/containers/tools/run/server/response/id.rs`:
 
 ```rust
 {{ id }}

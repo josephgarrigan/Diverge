@@ -39,8 +39,8 @@ class Filter(Model):
     and then any kind."""
     templates: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Of any one of these templates, by id: a `template` compartment's own,
-    an agent's or a tool's `instance`'s, a dependency tool's `instance`'s
-    dependency template. Absent when empty, and then any."""
+    an agent's `instance`'s agent template, a tool's `instance`'s tool
+    template. Absent when empty, and then any."""
     images: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Of any one of these images, by digest: an `image` compartment's own.
     Absent when empty, and then any."""

@@ -13,10 +13,10 @@ use diverge_sdk::shared::mcp::{self, attestation::Caller};
 use futures_util::StreamExt as _;
 use tokio::sync::{mpsc, watch};
 
-use crate::containers::{self, Door, Opened, ToolKey};
+use crate::containers::{Door, Opened, ToolKey};
 use crate::daemon::{Daemon, Kind};
 use crate::serve::files;
-use crate::store::{dependency_tools, tools, tools_templates};
+use crate::store::tools;
 
 /// Hold one exposure: read every request the provider forwards on its
 /// scope and answer each on a task of its own, until the exposure is
@@ -46,8 +46,7 @@ pub(super) async fn hold(daemon: Arc<Daemon>, id: u64, tool: ToolKey, door: Expo
                 // Rule 3.
                 None => {
                     daemon.exposures.ended(id, "the exposure ended: the provider's connection, or the provider, closed it").await;
-                    daemon.live.changed(Kind::StandaloneTools);
-                    daemon.live.changed(Kind::DependencyTools);
+                    daemon.live.changed(Kind::Tools);
                     // Held for as long as its tool has it: asked
                     // for again, at once, wherever it may be had.
                     super::sync_soon(&daemon);
@@ -186,32 +185,15 @@ async fn request(daemon: Arc<Daemon>, tool: ToolKey, door: Exposed, incoming: In
 /// frontend request or an API request of a client's opens it. `None`
 /// where the request cannot be served: the tool, or its template, is
 /// on record no more; its image's document does not state the door,
-/// or could not be read; or the tool could not be started. A connected
-/// tool is another daemon's, and is never exposed here.
-async fn open(daemon: &Arc<Daemon>, tool: ToolKey, door: Door) -> Option<Opened> {
-    match tool {
-        ToolKey::Record(id) => {
-            let (tool, image) = {
-                let mut conn = daemon.store.acquire().await.ok()?;
-                let tool = tools::by_id(&mut conn, id, false).await.ok()??;
-                let template = tools_templates::by_id(&mut conn, &tool.template, false).await.ok()??;
-                (tool, containers::image(&template.template.image))
-            };
-            if !matches!(files::declares(daemon, &image, door).await, Ok(Ok(true))) {
-                return None;
-            }
-            files::open_tool(daemon, &tool, door.cause()).await.ok()
-        }
-        ToolKey::Dependency(id) => {
-            let tool = {
-                let mut conn = daemon.store.acquire().await.ok()?;
-                dependency_tools::by_id(&mut conn, id, false).await.ok()??
-            };
-            if !matches!(files::declares(daemon, &tool.declared.image, door).await, Ok(Ok(true))) {
-                return None;
-            }
-            files::open_dependency(daemon, id, door.cause()).await.ok()
-        }
-        ToolKey::Connected(_) => None,
+/// or could not be read; or the tool could not be started. Another
+/// daemon's tool is no row this reads, and is never exposed here.
+async fn open(daemon: &Arc<Daemon>, id: ToolKey, door: Door) -> Option<Opened> {
+    let tool = {
+        let mut conn = daemon.store.acquire().await.ok()?;
+        tools::by_id(&mut conn, id, false).await.ok()??
+    };
+    if !matches!(files::declares(daemon, &tool.declared.image, door).await, Ok(Ok(true))) {
+        return None;
     }
+    files::open_tool(daemon, id, door.cause()).await.ok()
 }

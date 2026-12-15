@@ -8,29 +8,37 @@ import type { Scope } from "../../../../container_proxy/inside/postgres.js";
 export { Scope } from "../../../../container_proxy/inside/postgres.js";
 
 /**
- * What kind of container a compartment is of: the family of the
- * container that first reached it. Snake case on the wire: `"agent"`,
- * `"standalone_tool"`, `"dependency_tool"`. It is not the `type` of an
- * image's document, which is `agent` or `tool`: an `image` compartment
- * of a tool's image is one compartment, whichever of the two tool
- * families reached it first, and both reach it.
+ * What kind of container a compartment is of. Snake case on the wire:
+ * `"agent"`, `"tool"`: the `type` of the container's image's document.
  */
-export const Kind = z.enum(["agent", "standalone_tool", "dependency_tool"]);
+export const Kind = z.enum(["agent", "tool"]);
 export type Kind = z.infer<typeof Kind>;
 
 /**
  * One compartment: what a container's connection reaches on the
  * listener of its scope, `instance`, `template` or `image`.
  * Externally tagged, the member naming which of the three it is:
- * `{"instance":<container>}`, one container's own;
+ * `{"instance":<container>}`, one container's own —
+ * `{"instance":{"agent":{…}}}` or
+ * `{"instance":{"tool":{"template":…,"owner":{"agent":{…}}}}}`;
  * `{"template":{"kind":…,"template":…}}`, every container's made from
  * one template; `{"image":{"digest":…}}`, every container's of one
- * image. A request names an agent either way, by name or by template
- * and index; the daemon answers template and index, and a filter and
- * a grant match that form alone.
+ * image.
+ *
+ * # Whose each is
+ *
+ * | container | `instance` | `template` | `image` |
+ * |---|---|---|---|
+ * | an agent | the agent | its agent template | its image |
+ * | a tool whose owner is an agent | the tool: its template and that agent | its tool template | its image |
+ * | a tool whose owner is `template` | none: the connection is refused | its tool template | its image |
+ *
+ * A request names an agent either way, by name or by template and
+ * index; the daemon answers template and index, and a filter and a
+ * grant match that form alone.
  */
 export const Compartment = z.union([
-  /** One container's own. A dependency tool's owner is an agent, never `"template"`. */
+  /** One container's own: see `Container`. A tool's owner is an agent, never `"template"`: a tool that is nobody's in particular has none. */
   z.strictObject({ instance: Container }),
   /** Every container's made from one template. */
   z.strictObject({

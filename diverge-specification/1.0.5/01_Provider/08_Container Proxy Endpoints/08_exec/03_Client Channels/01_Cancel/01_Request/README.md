@@ -1,0 +1,21 @@
+---
+summary: 'The payload of the channel request is empty; the channel carries no tag.'
+files:
+  frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/exec/client/channel_request/frame.rs
+---
+
+```text
+[]
+```
+
+- **No parameter.** The channel request carries nothing. The frame
+  itself, on a channel of this scope, is the whole of the cancel.
+- **Bytes in the payload.** The server ignores every byte of a payload
+  that is not empty. A channel request with a payload is not
+  malformed, and it is the cancel.
+
+The channel request is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/exec/client/channel_request/frame.rs`:
+
+```rust
+{{ frame }}
+```

@@ -7,8 +7,8 @@ use diverge_sdk::daemon::grant::{self, Grant};
 use diverge_sdk::shared::Identity;
 use sqlx::PgConnection;
 
-use super::{Container, ToolRef, Who};
-use crate::store::{self, AgentId, ConnectedToolId, DependencyToolId, ToolId, agents, connected_standalone_tools, dependency_tools, tools};
+use super::{Container, Who};
+use crate::store::{self, AgentId, ToolId, agents, tools};
 
 /// Who is asking, for the length of one request: the identity they
 /// are served under, every grant they hold, and — a container's — the
@@ -25,29 +25,24 @@ use crate::store::{self, AgentId, ConnectedToolId, DependencyToolId, ToolId, age
 /// 1. **The other side of an attachment.** The word reaches the
 ///    records attached to the container that asks, and nothing on the
 ///    container's own side.
-/// 2. **A tool's is agents.** A standalone tool's, those it is
-///    attached to directly and every agent of every template it is
-///    attached to; a dependency tool's, those attached to its row —
-///    its one agent for a tool of the `instance` scope, every agent
-///    that declares it for one of the `template` scope. Over a tool
-///    kind, a tool's `attached` reaches nothing.
-/// 3. **An agent's is tools.** The standalone tools and the connected
-///    tools attached to it directly or to the template it was made
-///    from, and the dependency tools its latest registration
-///    declared. Over agents, an agent's `attached` reaches nothing.
+/// 2. **A tool's is agents**: those that have it, declared by their
+///    latest registration or listed on their record — its one agent
+///    for a tool of the `instance` scope, every agent that has it for
+///    one of the `template` scope. Over tools, a tool's `attached`
+///    reaches nothing.
+/// 3. **An agent's is tools**: those it has, either way, another
+///    daemon's among them. Over agents, an agent's `attached` reaches
+///    nothing.
 /// 4. **Held only where it reaches something.** An action within
 ///    `attached` is held at all — what a list, and a request judged
 ///    before any record is read, asks — only while at least one
 ///    record of that kind is attached.
 /// 5. **The templates of what is attached.** Over agent templates, a
 ///    tool's `attached` reaches the template of every agent rule 2
-///    gives it, and — a standalone tool's — every template it is
-///    attached to, whether or not an agent was made from it. Over
-///    standalone tool templates, an agent's reaches the template of
-///    every standalone tool rule 3 gives it; a connected tool's
-///    template is another daemon's and a dependency tool's is no
-///    record of the kind, and neither is reached. A tool's reaches no
-///    tool template, and an agent's no agent template.
+///    gives it. Over tool templates, an agent's reaches the template
+///    of every tool of this daemon rule 3 gives it; another daemon's
+///    tool has no template here. A tool's reaches no tool template,
+///    and an agent's no agent template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Standing {
     /// The account's identity, for an account; none for a container,
@@ -64,19 +59,18 @@ pub struct Standing {
     /// The agents `attached` reaches: a tool's attached agents, and
     /// none for an account or an agent.
     attached_agents: HashSet<AgentId>,
-    /// The standalone tools `attached` reaches: an agent's, and none
-    /// for an account or a tool.
-    attached_standalone_tools: HashSet<ToolId>,
-    /// The connected tools `attached` reaches, likewise.
-    attached_connected_standalone_tools: HashSet<ConnectedToolId>,
-    /// The dependency tools `attached` reaches, likewise.
-    attached_dependency_tools: HashSet<DependencyToolId>,
+    /// The tools `attached` reaches: an agent's, and none for an
+    /// account or a tool.
+    attached_tools: HashSet<ToolId>,
     /// The agent templates `attached` reaches, by id: a tool's, and
     /// none for an account or an agent. Rule 5.
     attached_agents_templates: HashSet<String>,
-    /// The standalone tool templates `attached` reaches, by id: an
+    /// The tool templates `attached` reaches, by id: an
     /// agent's, and none for an account or a tool. Rule 5.
-    attached_standalone_tools_templates: HashSet<String>,
+    attached_tools_templates: HashSet<String>,
+    /// The attach grants one of whose reaches is `attached` or `self`:
+    /// a container's, and none for an account.
+    attaching: Vec<grant::Attaching>,
     /// The actions held within `self`, kind by kind, in no order: a
     /// container's, and none for an account.
     own: grant::Own,
@@ -97,11 +91,10 @@ impl Standing {
             grants,
             attached: grant::Attached::default(),
             attached_agents: HashSet::new(),
-            attached_standalone_tools: HashSet::new(),
-            attached_connected_standalone_tools: HashSet::new(),
-            attached_dependency_tools: HashSet::new(),
+            attached_tools: HashSet::new(),
             attached_agents_templates: HashSet::new(),
-            attached_standalone_tools_templates: HashSet::new(),
+            attached_tools_templates: HashSet::new(),
+            attaching: Vec::new(),
             own: grant::Own::default(),
             itself: None,
             admin,
@@ -121,46 +114,32 @@ impl Standing {
                     grants: declared.fixed.grants.clone(),
                     attached: declared.fixed.attached.clone(),
                     attached_agents: HashSet::new(),
-                    attached_standalone_tools: HashSet::new(),
-                    attached_connected_standalone_tools: HashSet::new(),
-                    attached_dependency_tools: HashSet::new(),
+                    attached_tools: HashSet::new(),
                     attached_agents_templates: HashSet::new(),
-                    attached_standalone_tools_templates: HashSet::new(),
+                    attached_tools_templates: HashSet::new(),
+                    attaching: declared.fixed.attaching.clone(),
                     own: declared.fixed.own.clone(),
                     itself: Some(declared.container),
                     admin: false,
                 };
                 match declared.container {
                     // Rule 2.
-                    Container::Tool(ToolRef::Standalone(tool)) => {
-                        standing.attached_agents = tools::attached_agents(conn, tool).await?.into_iter().collect();
-                        // Rule 5: an agent of an attached template is
-                        // of that template, so the two reads are all.
-                        standing.attached_agents_templates = tools::attached_agents_templates(conn, tool).await?.into_iter().collect();
-                    }
-                    Container::Tool(ToolRef::Dependency(tool)) => {
-                        standing.attached_agents = dependency_tools::attachments::attached(conn, tool)
-                            .await?
-                            .into_iter()
-                            .map(|attachment| attachment.agent)
-                            .collect();
+                    Container::Tool(tool) => {
+                        standing.attached_agents = tools::holds::of_tool(conn, tool).await?.into_iter().map(|hold| hold.agent).collect();
                         // Rule 5.
                         let attached: Vec<AgentId> = standing.attached_agents.iter().copied().collect();
                         standing.attached_agents_templates = agents::templates_of(conn, &attached).await?.into_iter().collect();
                     }
                     // Rule 3.
                     Container::Agent(id) => {
-                        let Some(agent) = agents::by_id(conn, id, false).await? else {
+                        if agents::by_id(conn, id, false).await?.is_none() {
                             return Ok(None);
-                        };
-                        standing.attached_standalone_tools = tools::attachments::of_agent(conn, id).await?.into_iter().collect();
-                        standing.attached_standalone_tools.extend(tools::template_attachments::of_template(conn, &agent.template).await?);
-                        standing.attached_connected_standalone_tools = connected_standalone_tools::attachments::of_agent(conn, id).await?.into_iter().collect();
-                        standing.attached_connected_standalone_tools.extend(connected_standalone_tools::template_attachments::of_template(conn, &agent.template).await?);
-                        standing.attached_dependency_tools = dependency_tools::of_agent(conn, id).await?.into_iter().map(|tool| tool.id).collect();
-                        // Rule 5.
-                        let attached: Vec<ToolId> = standing.attached_standalone_tools.iter().copied().collect();
-                        standing.attached_standalone_tools_templates = tools::templates_of(conn, &attached).await?.into_iter().collect();
+                        }
+                        standing.attached_tools = tools::holds::of_agent(conn, id).await?.into_iter().map(|hold| hold.tool).collect();
+                        // Rule 5: `of_agent` reads this daemon's tools
+                        // alone, which are the ones with a template
+                        // here.
+                        standing.attached_tools_templates = tools::of_agent(conn, id).await?.into_iter().map(|tool| tool.template).collect();
                     }
                 }
                 Ok(Some(standing))
@@ -175,6 +154,27 @@ impl Standing {
         self.admin
     }
 
+    /// The attach grants one of whose reaches is a word: see
+    /// [`grant::Attaching`].
+    pub fn attaching(&self) -> &[grant::Attaching] {
+        &self.attaching
+    }
+
+    /// Whether the agent is one a tool's `attached` reaches.
+    pub fn is_attached_agent(&self, agent: AgentId) -> bool {
+        self.attached_agents.contains(&agent)
+    }
+
+    /// Whether the tool template is one an agent's `attached` reaches.
+    pub fn is_attached_tools_template(&self, template: &str) -> bool {
+        self.attached_tools_templates.contains(template)
+    }
+
+    /// Whether the agent is the one the container is of.
+    pub fn is_itself(&self, agent: AgentId) -> bool {
+        self.itself == Some(Container::Agent(agent))
+    }
+
     /// Whether `action` over agents is held within `attached` at all:
     /// rule 4.
     pub fn attached_agents_hold(&self, action: grant::agents::Over) -> bool {
@@ -186,40 +186,16 @@ impl Standing {
         self.attached.agents.contains(&action) && self.attached_agents.contains(&agent)
     }
 
-    /// Whether `action` over standalone tools is held within
+    /// Whether `action` over tools is held within
     /// `attached` at all: rule 4.
-    pub fn attached_standalone_tools_hold(&self, action: grant::standalone_tools::Over) -> bool {
-        !self.attached_standalone_tools.is_empty() && self.attached.standalone_tools.contains(&action)
-    }
-
-    /// Whether `action` is held within `attached` over the standalone
-    /// tool.
-    pub fn attached_standalone_tool(&self, action: grant::standalone_tools::Over, tool: ToolId) -> bool {
-        self.attached.standalone_tools.contains(&action) && self.attached_standalone_tools.contains(&tool)
-    }
-
-    /// Whether `action` over connected tools is held within
-    /// `attached` at all: rule 4.
-    pub fn attached_connected_standalone_tools_hold(&self, action: grant::connected_standalone_tools::Over) -> bool {
-        !self.attached_connected_standalone_tools.is_empty() && self.attached.connected_standalone_tools.contains(&action)
-    }
-
-    /// Whether `action` is held within `attached` over the connected
-    /// tool.
-    pub fn attached_connected_standalone_tool(&self, action: grant::connected_standalone_tools::Over, tool: ConnectedToolId) -> bool {
-        self.attached.connected_standalone_tools.contains(&action) && self.attached_connected_standalone_tools.contains(&tool)
-    }
-
-    /// Whether `action` over dependency tools is held within
-    /// `attached` at all: rule 4.
-    pub fn attached_dependency_tools_hold(&self, action: grant::dependency_tools::Over) -> bool {
-        !self.attached_dependency_tools.is_empty() && self.attached.dependency_tools.contains(&action)
+    pub fn attached_tools_hold(&self, action: grant::tools::Over) -> bool {
+        !self.attached_tools.is_empty() && self.attached.tools.contains(&action)
     }
 
     /// Whether `action` is held within `attached` over the dependency
     /// tool.
-    pub fn attached_dependency_tool(&self, action: grant::dependency_tools::Over, tool: DependencyToolId) -> bool {
-        self.attached.dependency_tools.contains(&action) && self.attached_dependency_tools.contains(&tool)
+    pub fn attached_tool(&self, action: grant::tools::Over, tool: ToolId) -> bool {
+        self.attached.tools.contains(&action) && self.attached_tools.contains(&tool)
     }
 
     /// Whether the tagging `action` over agents is held within
@@ -234,40 +210,16 @@ impl Standing {
         self.attached_agents.contains(&agent) && self.attached.agents_tagging.iter().any(|tagged| tagged.covers(action, tags))
     }
 
-    /// Whether the tagging `action` over standalone tools is held within
+    /// Whether the tagging `action` over tools is held within
     /// `attached` at all: rule 4.
-    pub fn attached_standalone_tools_tagging_hold(&self, action: grant::Tagging) -> bool {
-        !self.attached_standalone_tools.is_empty() && self.attached.standalone_tools_tagging.iter().any(|tagged| tagged.actions.contains(&action))
+    pub fn attached_tools_tagging_hold(&self, action: grant::Tagging) -> bool {
+        !self.attached_tools.is_empty() && self.attached.tools_tagging.iter().any(|tagged| tagged.actions.contains(&action))
     }
 
     /// Whether the tagging `action` is held within `attached` over
-    /// the standalone tool, for every one of `tags`.
-    pub fn attached_standalone_tool_tagging(&self, action: grant::Tagging, tool: ToolId, tags: &[String]) -> bool {
-        self.attached_standalone_tools.contains(&tool) && self.attached.standalone_tools_tagging.iter().any(|tagged| tagged.covers(action, tags))
-    }
-
-    /// Whether the tagging `action` over connected standalone tools is held within
-    /// `attached` at all: rule 4.
-    pub fn attached_connected_standalone_tools_tagging_hold(&self, action: grant::Tagging) -> bool {
-        !self.attached_connected_standalone_tools.is_empty() && self.attached.connected_standalone_tools_tagging.iter().any(|tagged| tagged.actions.contains(&action))
-    }
-
-    /// Whether the tagging `action` is held within `attached` over
-    /// the connected tool, for every one of `tags`.
-    pub fn attached_connected_standalone_tool_tagging(&self, action: grant::Tagging, tool: ConnectedToolId, tags: &[String]) -> bool {
-        self.attached_connected_standalone_tools.contains(&tool) && self.attached.connected_standalone_tools_tagging.iter().any(|tagged| tagged.covers(action, tags))
-    }
-
-    /// Whether the tagging `action` over dependency tools is held within
-    /// `attached` at all: rule 4.
-    pub fn attached_dependency_tools_tagging_hold(&self, action: grant::Tagging) -> bool {
-        !self.attached_dependency_tools.is_empty() && self.attached.dependency_tools_tagging.iter().any(|tagged| tagged.actions.contains(&action))
-    }
-
-    /// Whether the tagging `action` is held within `attached` over
-    /// the dependency tool, for every one of `tags`.
-    pub fn attached_dependency_tool_tagging(&self, action: grant::Tagging, tool: DependencyToolId, tags: &[String]) -> bool {
-        self.attached_dependency_tools.contains(&tool) && self.attached.dependency_tools_tagging.iter().any(|tagged| tagged.covers(action, tags))
+    /// the tool, for every one of `tags`.
+    pub fn attached_tool_tagging(&self, action: grant::Tagging, tool: ToolId, tags: &[String]) -> bool {
+        self.attached_tools.contains(&tool) && self.attached.tools_tagging.iter().any(|tagged| tagged.covers(action, tags))
     }
 
     /// Whether `action` over agent templates is held within `attached` at
@@ -293,27 +245,27 @@ impl Standing {
         self.attached_agents_templates.contains(template) && self.attached.agents_templates_tagging.iter().any(|tagged| tagged.covers(action, tags))
     }
 
-    /// Whether `action` over standalone tool templates is held within `attached` at
+    /// Whether `action` over tool templates is held within `attached` at
     /// all: rule 4.
-    pub fn attached_standalone_tools_templates_hold(&self, action: grant::standalone_tools_templates::Over) -> bool {
-        !self.attached_standalone_tools_templates.is_empty() && self.attached.standalone_tools_templates.contains(&action)
+    pub fn attached_tools_templates_hold(&self, action: grant::tools_templates::Over) -> bool {
+        !self.attached_tools_templates.is_empty() && self.attached.tools_templates.contains(&action)
     }
 
     /// Whether `action` is held within `attached` over the template.
-    pub fn attached_standalone_tools_template(&self, action: grant::standalone_tools_templates::Over, template: &str) -> bool {
-        self.attached.standalone_tools_templates.contains(&action) && self.attached_standalone_tools_templates.contains(template)
+    pub fn attached_tools_template(&self, action: grant::tools_templates::Over, template: &str) -> bool {
+        self.attached.tools_templates.contains(&action) && self.attached_tools_templates.contains(template)
     }
 
-    /// Whether the tagging `action` over standalone tool templates is held within
+    /// Whether the tagging `action` over tool templates is held within
     /// `attached` at all: rule 4.
-    pub fn attached_standalone_tools_templates_tagging_hold(&self, action: grant::Tagging) -> bool {
-        !self.attached_standalone_tools_templates.is_empty() && self.attached.standalone_tools_templates_tagging.iter().any(|tagged| tagged.actions.contains(&action))
+    pub fn attached_tools_templates_tagging_hold(&self, action: grant::Tagging) -> bool {
+        !self.attached_tools_templates.is_empty() && self.attached.tools_templates_tagging.iter().any(|tagged| tagged.actions.contains(&action))
     }
 
     /// Whether the tagging `action` is held within `attached` over
     /// the template, for every one of `tags`.
-    pub fn attached_standalone_tools_template_tagging(&self, action: grant::Tagging, template: &str, tags: &[String]) -> bool {
-        self.attached_standalone_tools_templates.contains(template) && self.attached.standalone_tools_templates_tagging.iter().any(|tagged| tagged.covers(action, tags))
+    pub fn attached_tools_template_tagging(&self, action: grant::Tagging, template: &str, tags: &[String]) -> bool {
+        self.attached_tools_templates.contains(template) && self.attached.tools_templates_tagging.iter().any(|tagged| tagged.covers(action, tags))
     }
 
     /// Whether `action` over agents is held within `self` at all: by
@@ -340,52 +292,28 @@ impl Standing {
         self.itself == Some(Container::Agent(agent)) && self.own.agents_tagging.iter().any(|tagged| tagged.covers(action, tags))
     }
 
-    /// Whether `action` over standalone tools is held within `self`
-    /// at all: by a standalone tool's container that declared it.
-    pub fn own_standalone_tools_hold(&self, action: grant::standalone_tools::Over) -> bool {
-        matches!(self.itself, Some(Container::Tool(ToolRef::Standalone(_)))) && self.own.standalone_tools.contains(&action)
-    }
-
-    /// Whether `action` is held within `self` over the standalone
-    /// tool.
-    pub fn own_standalone_tool(&self, action: grant::standalone_tools::Over, tool: ToolId) -> bool {
-        self.itself == Some(Container::Tool(ToolRef::Standalone(tool))) && self.own.standalone_tools.contains(&action)
-    }
-
-    /// Whether the tagging `action` over standalone tools is held
-    /// within `self` at all.
-    pub fn own_standalone_tools_tagging_hold(&self, action: grant::Tagging) -> bool {
-        matches!(self.itself, Some(Container::Tool(ToolRef::Standalone(_)))) && self.own.standalone_tools_tagging.iter().any(|tagged| tagged.actions.contains(&action))
-    }
-
-    /// Whether the tagging `action` is held within `self` over the
-    /// standalone tool, for every one of `tags`.
-    pub fn own_standalone_tool_tagging(&self, action: grant::Tagging, tool: ToolId, tags: &[String]) -> bool {
-        self.itself == Some(Container::Tool(ToolRef::Standalone(tool))) && self.own.standalone_tools_tagging.iter().any(|tagged| tagged.covers(action, tags))
-    }
-
-    /// Whether `action` over dependency tools is held within `self`
-    /// at all: by a dependency tool's container that declared it.
-    pub fn own_dependency_tools_hold(&self, action: grant::dependency_tools::Over) -> bool {
-        matches!(self.itself, Some(Container::Tool(ToolRef::Dependency(_)))) && self.own.dependency_tools.contains(&action)
+    /// Whether `action` over tools is held within `self`
+    /// at all: by a tool's container that declared it.
+    pub fn own_tools_hold(&self, action: grant::tools::Over) -> bool {
+        matches!(self.itself, Some(Container::Tool(_))) && self.own.tools.contains(&action)
     }
 
     /// Whether `action` is held within `self` over the dependency
     /// tool.
-    pub fn own_dependency_tool(&self, action: grant::dependency_tools::Over, tool: DependencyToolId) -> bool {
-        self.itself == Some(Container::Tool(ToolRef::Dependency(tool))) && self.own.dependency_tools.contains(&action)
+    pub fn own_tool(&self, action: grant::tools::Over, tool: ToolId) -> bool {
+        self.itself == Some(Container::Tool(tool)) && self.own.tools.contains(&action)
     }
 
-    /// Whether the tagging `action` over dependency tools is held
+    /// Whether the tagging `action` over tools is held
     /// within `self` at all.
-    pub fn own_dependency_tools_tagging_hold(&self, action: grant::Tagging) -> bool {
-        matches!(self.itself, Some(Container::Tool(ToolRef::Dependency(_)))) && self.own.dependency_tools_tagging.iter().any(|tagged| tagged.actions.contains(&action))
+    pub fn own_tools_tagging_hold(&self, action: grant::Tagging) -> bool {
+        matches!(self.itself, Some(Container::Tool(_))) && self.own.tools_tagging.iter().any(|tagged| tagged.actions.contains(&action))
     }
 
     /// Whether the tagging `action` is held within `self` over the
-    /// dependency tool, for every one of `tags`.
-    pub fn own_dependency_tool_tagging(&self, action: grant::Tagging, tool: DependencyToolId, tags: &[String]) -> bool {
-        self.itself == Some(Container::Tool(ToolRef::Dependency(tool))) && self.own.dependency_tools_tagging.iter().any(|tagged| tagged.covers(action, tags))
+    /// tool, for every one of `tags`.
+    pub fn own_tool_tagging(&self, action: grant::Tagging, tool: ToolId, tags: &[String]) -> bool {
+        self.itself == Some(Container::Tool(tool)) && self.own.tools_tagging.iter().any(|tagged| tagged.covers(action, tags))
     }
 
     /// The grants over accounts.
@@ -438,17 +366,17 @@ impl Standing {
     }
 
     /// The grants over tool templates.
-    pub fn standalone_tools_templates(&self) -> impl Iterator<Item = &grant::standalone_tools_templates::Permission> {
+    pub fn tools_templates(&self) -> impl Iterator<Item = &grant::tools_templates::Permission> {
         self.grants.iter().filter_map(|grant| match grant {
-            Grant::StandaloneToolsTemplates(permission) => Some(permission),
+            Grant::ToolsTemplates(permission) => Some(permission),
             _ => None,
         })
     }
 
-    /// The grants over dependency templates.
-    pub fn dependency_tools(&self) -> impl Iterator<Item = &grant::dependency_tools::Permission> {
+    /// The grants over tools.
+    pub fn tools(&self) -> impl Iterator<Item = &grant::tools::Permission> {
         self.grants.iter().filter_map(|grant| match grant {
-            Grant::DependencyTools(permission) => Some(permission),
+            Grant::Tools(permission) => Some(permission),
             _ => None,
         })
     }
@@ -457,23 +385,6 @@ impl Standing {
     pub fn agents(&self) -> impl Iterator<Item = &grant::agents::Permission> {
         self.grants.iter().filter_map(|grant| match grant {
             Grant::Agents(permission) => Some(permission),
-            _ => None,
-        })
-    }
-
-    /// The grants over tools.
-    pub fn standalone_tools(&self) -> impl Iterator<Item = &grant::standalone_tools::Permission> {
-        self.grants.iter().filter_map(|grant| match grant {
-            Grant::StandaloneTools(permission) => Some(permission),
-            _ => None,
-        })
-    }
-
-    /// The grants over connected tools: other daemons' standalone tools,
-    /// held here.
-    pub fn connected_standalone_tools(&self) -> impl Iterator<Item = &grant::connected_standalone_tools::Permission> {
-        self.grants.iter().filter_map(|grant| match grant {
-            Grant::ConnectedStandaloneTools(permission) => Some(permission),
             _ => None,
         })
     }

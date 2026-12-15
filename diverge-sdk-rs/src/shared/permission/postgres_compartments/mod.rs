@@ -1,6 +1,6 @@
 //! Grants over the database's compartments.
 //!
-//! What a dependency tool template may ask over the
+//! What a container's program may ask over the
 //! [compartments](crate::daemon::endpoints::postgres::compartments),
 //! in the shapes [`permission`](crate::shared::permission) states:
 //! [`Over`], the actions over compartments, reaching all, those

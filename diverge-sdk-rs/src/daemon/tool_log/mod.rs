@@ -2,7 +2,7 @@
 //!
 //! The daemon routes every MCP call and resource read a tool is asked —
 //! by an agent's container, or by a client over a
-//! [`connect`](crate::daemon::endpoints::standalone_tools::connect) —
+//! [`connect`](crate::daemon::endpoints::tools::connect) —
 //! and keeps each as it routes it: the ask, with who asked, then its
 //! answer, which names the ask by its index. It keeps the run's life
 //! as [`lifecycle`](crate::daemon::lifecycle) states it, in the same
@@ -19,8 +19,8 @@
 //!
 //! [`ItemWrapper`] is one entry, [`Item`] what it holds, and
 //! [`ItemType`] the kinds by name. It is read by
-//! [`logs`](crate::daemon::endpoints::logs), the subject a standalone
-//! tool or a dependency tool.
+//! [`logs`](crate::daemon::endpoints::logs), the subject a tool: one
+//! of this daemon's, or another daemon's that an agent lists.
 //!
 //! Its own files are flattened into it, so everything is named through
 //! this module and not through the file it lives in.

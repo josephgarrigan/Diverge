@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::container_proxy::inside::Client;
 use crate::container_proxy::inside::register::request::Request;
 use crate::daemon::endpoints::postgres::Container;
-use crate::daemon::endpoints::postgres::compartments::{Compartment, Kind};
+use crate::daemon::endpoints::postgres::compartments::Compartment;
 use crate::daemon::key::Owner;
 use crate::daemon::reference;
 use crate::shared::containers::request::Which;
@@ -123,18 +123,17 @@ pub fn role_name(registered: &Request, scope: Scope, role: &str) -> Result<Strin
     let template = registered.template.clone();
     let compartment = match scope {
         Scope::Instance => Compartment::Instance(match &registered.which {
-            Which::Index(index) if registered.kind == Kind::Agent => {
-                Container::Agent(reference::Agent::TemplateIndex { template, index: *index })
-            }
-            Which::Index(index) => Container::Tool(reference::Tool::TemplateIndex { template, index: *index }),
-            Which::Owner(Owner::Agent(agent)) => Container::Dependency(reference::Dependency {
+            Which::Index(index) => Container::Agent(reference::Agent::TemplateIndex { template, index: *index }),
+            Which::Owner(Owner::Agent(agent)) => Container::Tool(reference::Tool {
                 template,
                 owner: reference::Owner::Agent(reference::Agent::TemplateIndex {
                     template: agent.template.clone(),
                     index: agent.index,
                 }),
             }),
-            Which::Owner(Owner::Template) => return Err(RoleNameError::NoInstance),
+            // Nobody's in particular has no compartment of its own, and
+            // another daemon's tool registers with that daemon.
+            Which::Owner(Owner::Template | Owner::Daemon(_)) => return Err(RoleNameError::NoInstance),
         }),
         Scope::Template => Compartment::Template { kind: registered.kind, template },
         Scope::Image => Compartment::Image { digest: registered.image.digest.clone() },
@@ -148,8 +147,9 @@ pub fn role_name(registered: &Request, scope: Scope, role: &str) -> Result<Strin
 pub enum RoleNameError {
     /// The role is no role: see [`role_error`].
     Role(RoleError),
-    /// The `instance` scope of a dependency tool whose owner is
-    /// `template`: it runs for no one agent, and has no `instance`.
+    /// The `instance` scope of a tool that is nobody's in particular,
+    /// its owner `template`: it runs for no one agent, and has no
+    /// `instance`.
     NoInstance,
 }
 
@@ -158,7 +158,7 @@ impl std::fmt::Display for RoleNameError {
         match self {
             RoleNameError::Role(error) => error.fmt(f),
             RoleNameError::NoInstance => f.write_str(
-                "a dependency tool whose owner is `template` has no `instance` scope",
+                "a tool whose owner is `template` has no `instance` scope",
             ),
         }
     }
@@ -178,14 +178,14 @@ impl std::error::Error for RoleNameError {
 /// in JSON: `"instance"`, `"template"`, `"image"`. The rules, which
 /// are the caller's to keep:
 ///
-/// 1. **`instance` is the container's own.** An agent's, a standalone
-///    tool's, or a dependency tool's for the one agent it runs for.
+/// 1. **`instance` is the container's own.** An agent's, or a
+///    tool's that one agent owns.
 ///    Nothing else reaches it.
 /// 2. **`template` is every container's made from the same
-///    template.** An agent template's, a tool template's, or a
-///    dependency template's across every agent that declares it.
+///    template.** An agent template's, or a tool template's across
+///    every tool made from it.
 /// 3. **`image` is every container's of the same image**, by digest.
-/// 4. **A dependency tool whose image's `scope` is `template` has no
+/// 4. **A tool whose image's `scope` is `template` has no
 ///    `instance`.** It runs for no one agent, and a connection to the
 ///    `instance` port is refused, as a database that does not exist
 ///    is.

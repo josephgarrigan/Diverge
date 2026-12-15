@@ -7,10 +7,8 @@ import type { Kind } from "../world/model";
 export const KIND_ORDER: [Kind, string, string][] = [
   ["account", "◎", "accounts"],
   ["agent", "⬡", "agents"],
-  ["standalone_tool", "◇", "standalone tools"],
-  ["connected_standalone_tool", "◈", "connected tools"],
+  ["tool", "◇", "tools"],
   ["daemon", "⊕", "daemons"],
-  ["dependency_tool", "□", "dependency tools"],
   ["volume", "⛁", "volumes"],
   ["provider", "▤", "providers"],
 ];

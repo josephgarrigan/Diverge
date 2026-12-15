@@ -1,5 +1,5 @@
-//! Every agent, the agents attached to the tool that asks, those never
-//! active, the agents listed, or only these.
+//! Every agent, the agents that have the tool that asks, the agent
+//! itself, those never active, the agents listed, or only these.
 
 use std::borrow::Cow;
 
@@ -12,7 +12,7 @@ use super::{Key, Listed};
 use crate::shared::permission::Tags;
 
 /// How far a grant over agents reaches: every agent there is, the
-/// agents attached to the tool holding the grant, the agents that have
+/// agents that have the tool holding the grant, the agents that have
 /// never been active, the agents listed, or only those the [`Tags`]
 /// let through; or the one agent that holds the grant. Flat on the
 /// wire: the string `"any"`, the string `"attached"`, the string
@@ -27,46 +27,42 @@ use crate::shared::permission::Tags;
 /// whose container declared the grant. The rules:
 ///
 /// 1. **Held by an agent's container**, it reaches that agent and no
-///    other, whatever its tags, its attachments or its activity,
+///    other, whatever its tags, its tools or its activity,
 ///    judged at every request.
 /// 2. **Held by a tool's container**, it reaches nothing: a tool is no
-///    agent. The tool kinds have the same word for a tool's own
-///    record: see
-///    [`standalone_tools::Within`](crate::shared::permission::standalone_tools::Within).
-/// 3. **Not `attached`.** A container is not attached to itself, and
-///    `attached` never reaches it. A program that is to reach its
-///    attachments and itself declares one grant for each.
+///    agent. Tools have the same word for a tool's own record: see
+///    [`tools::Within`](crate::shared::permission::tools::Within).
+/// 3. **Not `attached`.** `attached` reaches the other side, and
+///    never the container that holds the grant.
 /// 4. **Every action, and tagging.** It is a reach as any is: of an
 ///    [`Over`](super::Over) grant and of a tagging grant alike.
 ///
-/// # `attached` is the agents attached to the tool
+/// # `attached` is the agents that have the tool
 ///
 /// A word no grant of the daemon's own has: it names nothing and
-/// reaches the records on the other side of an attachment from the
-/// container that holds the grant. Over agents, that is the
-/// agents attached to the tool that holds the grant, judged at every
-/// request, whether or not any of them is active. For a standalone
-/// tool, those it is attached to directly, and every agent of every
-/// template it is attached to. For a dependency tool, those attached
-/// to it by a registration that declared its template, and still so:
-/// for a tool of the `instance` scope the one agent it was deployed
-/// for. A tool that
+/// reaches the records on the other side from the container that
+/// holds the grant. Over agents, that is the agents that have the
+/// tool that holds the grant, judged at every request, whether or not
+/// any of them is active. An agent has a tool where its latest
+/// registration declared the tool's template, or its record lists
+/// it: for a tool of the `instance` scope that is the one agent it is
+/// for, and for a tool of the `template` scope every agent that has
+/// it. A tool that
 /// may `message` within `attached` may message its own agents and no
 /// other, whatever their tags, which is what a tool that answers to
 /// its agents asks for. Held by an agent's container it reaches
-/// nothing: an agent is attached to tools, and no agent is attached to
-/// an agent. The three tool kinds have the same word the other way:
-/// see
-/// [`standalone_tools::Within`](crate::shared::permission::standalone_tools::Within).
+/// nothing: agents have tools, and no agent has an agent. Tools have
+/// the same word the other way: see
+/// [`tools::Within`](crate::shared::permission::tools::Within).
 ///
 /// # `never_active` is the agents that have never run
 ///
 /// Every agent no container has ever been started for — no
 /// `last_active` — judged per agent at every request, so an agent
 /// leaves this reach the moment it first runs, and is reached after
-/// only if another grant reaches it (`attached`, once it is
-/// attached). What a tool asks for that must reach agents before
-/// they could ever have declared it: to look one up, list them, or
+/// only if another grant reaches it (`attached`, once it has the
+/// tool). What a tool asks for that must reach agents before
+/// any of them has it: to look one up, list them, or
 /// send one its first message. The daemon judges it as its own grant
 /// over agents whose filter is `{"active": "never"}`.
 ///
@@ -75,7 +71,7 @@ use crate::shared::permission::Tags;
 /// The one form that names anything, and it names agents only: each a
 /// [`Key`], the template and index that are one agent's on the daemon
 /// holding it. It reaches those agents and no other, whatever their
-/// tags, their attachments or their activity, judged at every request;
+/// tags, their tools or their activity, judged at every request;
 /// one that does not exist, or no longer does, is reached by nothing.
 /// What a tool asks for whose arguments are themselves a list of
 /// agents — the program declares, at its registration, the agents its
@@ -88,7 +84,7 @@ use crate::shared::permission::Tags;
 pub enum Within {
     /// Every agent: the string `"any"`.
     Any,
-    /// The agents attached to the tool: the string `"attached"`.
+    /// The agents that have the tool: the string `"attached"`.
     Attached,
     /// The agent that holds the grant: the string `"self"`.
     Itself,

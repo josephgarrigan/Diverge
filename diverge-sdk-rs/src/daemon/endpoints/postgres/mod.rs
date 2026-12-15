@@ -52,7 +52,7 @@
 //! reaches further.
 //! The container holds no credential: its driver is asked no password,
 //! and the daemon authenticates toward the database for it, from the
-//! run scope the connection arrived on. `instance` from a dependency
+//! run scope the connection arrived on. `instance` from a
 //! tool whose image's `scope` is `template` is refused in Postgres's
 //! own words for a database that does not exist.
 //!

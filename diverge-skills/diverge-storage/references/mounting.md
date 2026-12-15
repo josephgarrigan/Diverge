@@ -4,11 +4,16 @@ A container reaches a volume through a mount. Mounts are stated in two places:
 
 - on the **template**, which may name the one provider every container made from it runs on, that
   provider's volumes, and FUSE mounts. These are every such container's, and never change.
-- on the **create** of the agent or the standalone tool (or a later edit of it; see `diverge-agents` /
-  `diverge-tools` for those commands), which adds its own beside the template's and replaces none of it.
+- on the **create** of the agent (or a later edit of it; see `diverge-agents` for those commands), which
+  adds its own beside the template's and replaces none of it.
 
-The mounts a container has are the template's, in order, then its own. Naming a volume in any mount takes
-the `mount` grant over that volume, beside the grant over the template or the container.
+**A tool has no create and no edit.** Every mount into a tool comes from its tool template (`diverge-tools`),
+and is part of that template's id: a different mount is a different template, so a different tool.
+
+The mounts an agent's container has are the template's, in order, then its own; a tool's are its
+template's. Naming a volume in a mount takes the `mount` grant over that volume, beside the grant over the
+template or the agent, wherever a request names it. A tool template that an agent's image declares is asked
+no grant.
 
 There are two kinds of mount. Choose by where the volume lives and what you need.
 
@@ -132,8 +137,8 @@ The record cannot be deleted while a mount names it. Details and a troubleshooti
   names one mode for it.
 - What the container's writes become follows the volume's mode: kept (`persistent`), discarded with
   the container or the serve (`ephemeral`), refused as a read-only filesystem (`read_only`).
-- A volume is not deleted while any agent or tool names it in a mount, running or not
-  (`volumes delete` answers `in_use`).
+- A volume is not deleted while any agent or tool names it in a mount, running or not, or while an agent
+  template or a tool template names it (`volumes delete` answers `in_use`).
 - While a container runs with a volume, or while a `volumes fuse_serve` of it is open (another daemon's
   container mounting from it), `volumes stat`, `edit`, `filetree`, `download`, `upload` and `transfer` on
   that volume answer `held`, and `volumes delete` answers `in_use`.
@@ -181,7 +186,7 @@ start is not answered `delivered`.
 
 | cause | fix |
 |---|---|
-| The volume is in another mode than the mount states | Edit the mount's `volume_mode` on the agent or tool, or `volumes edit` the volume's mode |
+| The volume is in another mode than the mount states | Edit the mount's `volume_mode` on the agent, or `volumes edit` the volume's mode. A tool's mount is its template's and cannot be edited: change the volume's mode, or use a tool template that states the right one |
 | The volume is held exclusively (a stat, download, upload, transfer, filetree, edit or delete is on it) | Wait for the operation to end and message again |
 | Another running container has the volume and the provider's `mount_many` is false | Stop the other container (it stops by itself after `idle_seconds`), or use another volume |
 | A FUSE serve has the volume and the mode or provider does not allow a mount beside it | Wait for the serving container's run to end |

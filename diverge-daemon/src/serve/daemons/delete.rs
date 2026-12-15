@@ -21,8 +21,9 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, daemon:
 }
 
 /// `Forbidden` with no `delete` grant at all; `NotFound`; `Forbidden` for
-/// a record the grants do not reach; `InUse` while a connected tool names
-/// it, those deleted first; else the record gone, its connection — if
+/// a record the grants do not reach; `InUse` while an agent's record
+/// lists a tool of that daemon's, or a FUSE mount of an agent's or of a
+/// live template's names a volume there; else the record gone, its connection — if
 /// one is held — dropped, and the lists told.
 async fn serve(frame: request::Frame, who: Who, daemon: &Daemon) -> Result<Frame, store::Error> {
     let mut tx = daemon.store.begin().await?;

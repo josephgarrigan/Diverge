@@ -44,7 +44,7 @@ reaches two compartments; the role is a member of nothing, so no
 `SET ROLE` reaches further. The container holds no credential: its
 driver is asked no password, and the daemon authenticates toward the
 database for it, from the run scope the connection arrived on. A name
-that is none of the three, and `instance` from a dependency tool whose
+that is none of the three, and `instance` from a tool whose
 image's `scope` is `template`, are refused in Postgres's own words for
 a database that does not exist.
 

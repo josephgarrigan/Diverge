@@ -1,7 +1,7 @@
 //! A tool's frontend, served to the page's frame from a
 //! web server of the app's own on the loopback: every request the frame
-//! makes is one daemon frontend request (`standalone_tools frontend`,
-//! `dependency_tools frontend`), over the page's connection, and its
+//! makes is one daemon frontend request (`tools frontend`), over the
+//! page's connection, and its
 //! answer comes back as it streams — a WebSocket's bytes both ways
 //! included. Nothing passes through the page. An agent has no
 //! frontend, and none is served for one.
@@ -53,7 +53,7 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
-use diverge_sdk::daemon::endpoints::{dependency_tools, standalone_tools};
+use diverge_sdk::daemon::endpoints::tools;
 use diverge_sdk::daemon::reference;
 use diverge_sdk::shared::containers::frontend::output::Head as Answered;
 use diverge_sdk::shared::containers::frontend::request::Head;
@@ -72,13 +72,11 @@ const KEY: &str = "__diverge";
 /// The headers that belong to one hop and are never sent on.
 const HOP: [&str; 8] = ["connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade", "proxy-connection", "proxy-authenticate"];
 
-/// Whose frontend: a standalone tool's or a dependency tool's, as the
-/// page's `Frontend` names it.
+/// Whose frontend: a tool's, as the page's `Frontend` names it.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Target {
     Tool(reference::Tool),
-    Dependency(reference::Dependency),
 }
 
 /// A frontend served: its id, and the address the frame loads.
@@ -177,27 +175,22 @@ enum Said {
     Error(String),
 }
 
-/// The way into one request, whichever family's it is.
+/// The way into one request.
 #[derive(Clone)]
 enum Writer {
-    Tool(standalone_tools::frontend::client::execute::Frontend),
-    Dependency(dependency_tools::frontend::client::execute::Frontend),
+    Tool(tools::frontend::client::execute::Frontend),
 }
 
 impl Writer {
     async fn body(&self, bytes: &[u8]) -> bool {
         match self {
             Writer::Tool(w) => w.body(bytes).await.is_ok(),
-            Writer::Dependency(w) => w.body(bytes).await.is_ok(),
         }
     }
 
     async fn end(&self) {
         match self {
             Writer::Tool(w) => {
-                let _ = w.end().await;
-            }
-            Writer::Dependency(w) => {
                 let _ = w.end().await;
             }
         }
@@ -207,9 +200,6 @@ impl Writer {
     async fn cancel(&self) {
         match self {
             Writer::Tool(w) => {
-                let _ = w.cancel().await;
-            }
-            Writer::Dependency(w) => {
                 let _ = w.cancel().await;
             }
         }
@@ -224,7 +214,7 @@ async fn send(app: &AppHandle, target: &Target, relay: &Option<Relay>, head: Hea
     let handle = app.state::<TauriProxy>().link().handle().await.map_err(|refusal| format!("{refusal:?}"))?;
     match target {
         Target::Tool(tool) => {
-            use standalone_tools::frontend::{client::execute, client::request, server::response::Frame};
+            use tools::frontend::{client::execute, client::request, server::response::Frame};
             let request = request::Frame { tool: tool.clone(), head, relay: relay.clone() };
             let (stream, writer) = execute::execute(&handle, &request).await.map_err(|error| error.to_string())?;
             let said = stream.map(|item| match item {
@@ -237,21 +227,6 @@ async fn send(app: &AppHandle, target: &Target, relay: &Option<Relay>, head: Hea
                 Err(error) => Said::Error(error.to_string()),
             });
             Ok((Box::pin(said), Writer::Tool(writer)))
-        }
-        Target::Dependency(dependency) => {
-            use dependency_tools::frontend::{client::execute, client::request, server::response::Frame};
-            let request = request::Frame { dependency: dependency.clone(), head, relay: relay.clone() };
-            let (stream, writer) = execute::execute(&handle, &request).await.map_err(|error| error.to_string())?;
-            let said = stream.map(|item| match item {
-                Ok(Frame::Head(head)) => Said::Head(head),
-                Ok(Frame::Body(bytes)) => Said::Body(bytes),
-                Ok(Frame::NotFound) => Said::NotFound,
-                Ok(Frame::Forbidden) => Said::Forbidden,
-                Ok(Frame::NoFrontend) => Said::NoFrontend,
-                Ok(Frame::Error(error)) => Said::Error(error.0.to_string()),
-                Err(error) => Said::Error(error.to_string()),
-            });
-            Ok((Box::pin(said), Writer::Dependency(writer)))
         }
     }
 }

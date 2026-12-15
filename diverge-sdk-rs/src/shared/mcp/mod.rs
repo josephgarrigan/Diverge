@@ -35,7 +35,8 @@
 //! # Who is on the other side, under `_meta`
 //!
 //! A container never addresses one server over another: it sees its
-//! proxy, and the caller merges its servers into one list. So the
+//! proxy, and the caller merges its servers into one list, each tool's
+//! names under the name its own server gives itself — see [`prefix`]. So the
 //! caller says who is which, under one `_meta` key — [`KEY`],
 //! `diverge.network` — whose value is one object tagged `kind`, the
 //! [`Caller`](attestation::Caller) on a request and the
@@ -53,8 +54,8 @@
 //! four, each tool and each resource of a list, and each notification
 //! — the daemon sets the tool as it relays the answer back, so a
 //! program that reads a merged list knows which tool serves each:
-//! `kind` `created`, `connected` or `dependency`, each with the
-//! tool's image and template — a connected tool's as the daemon that
+//! `kind` `tool`, with the tool's image, its template and whose it
+//! is — those of a tool another daemon runs as the daemon that
 //! runs it told on the connect, this daemon's stamp replacing that
 //! daemon's, which is not trusted. And on every chunk an agent says,
 //! which is not MCP but has the same `_meta` at its top level, the
@@ -92,5 +93,6 @@ pub mod close_session;
 pub mod list_resources;
 pub mod list_tools;
 pub mod notifications;
+pub mod prefix;
 pub mod read_resource;
 pub mod session;

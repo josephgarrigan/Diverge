@@ -1,5 +1,5 @@
 ---
-summary: 'The mode of a tool image, lazy or eager, states how a caller keeps a container of the image running, and its scope, instance or template, states how far one container is shared among the agents whose programs declare the image; the image states both, and no template and no declaration states another.'
+summary: 'The mode of a tool image, lazy or eager, states how a caller keeps a container of the image running, and its scope, instance or template, states whose a tool of the image is, one agent’s or no one agent’s, and so how far one container is shared among the agents that have it; the image states both, they are read of every tool alike, and no template and no declaration states another.'
 files:
   mode: diverge-sdk-rs/src/shared/containers/info/mode.rs
   scope: diverge-sdk-rs/src/shared/containers/info/scope.rs
@@ -17,10 +17,14 @@ an agent.
 
 - **The image.** The `mode` and the `scope` of a tool are those its
   [document](../../02_Document/#the-members-of-a-tools) states. No
-  tool template, no
-  [dependency template](../../04_Program/02_Dependencies/) and no
-  request states another.
+  [tool template](../../04_Program/02_Dependencies/#the-tool-template),
+  no declaration and no request states another.
 - **Both are required.** Every tool's document states both.
+- **Read of every tool.** There is exactly one family of tools. The
+  `mode` and the `scope` are read alike of a tool an agent declares
+  and of a tool the record of an agent lists, as
+  [Dependencies](../../04_Program/02_Dependencies/#what-a-registration-does)
+  states the two. No tool is exempt from either.
 - **A caller reads them.** A caller keeps and shares containers of
   the image by them. This part imposes no requirement on a caller: a
   sentence of this section that states what a caller does states what
@@ -28,28 +32,35 @@ an agent.
 
 ## The mode
 
-The `mode` states how a container of the image is kept running. It is
-read alike of a tool a caller made by its own choice and of a
-dependency.
+The `mode` states how a container of the image is kept running.
 
 ### What holds a container
 
 A container of either mode runs while something **holds** it. Each of
 the following holds a tool container.
 
-1. An agent it is served to is being started, has a message on its
-   way, or is active.
+1. An agent that has it is being started, has a message on its way,
+   or is active.
 2. An exchange is in flight into it.
-3. A caller has a connection open to its MCP server through the
+3. A party has a connection open to its MCP server through the
    daemon.
 4. A file operation, a command, a terminal, a frontend request or an
    API request is in progress on it.
 5. Its own program has a scope open on its connection to the
    [daemon](../../05_Proxy/02_Daemon/).
 
-- **Deployed with its agent.** Every tool an agent is served is
-  deployed when that agent's container starts, and is then held and
-  stopped as this section states.
+- **Deployed with its agent.** Every tool an agent has is deployed
+  when that agent's container starts, and is then held and stopped as
+  this section states. A tool that cannot be deployed fails the start
+  of the agent's container.
+- **Given to a running agent.** A tool that the record of an agent
+  comes to list while that agent's container runs is deployed before
+  the agent is served it.
+- **No tool without an agent.** A tool exists only while something
+  has it, as
+  [Dependencies](../../04_Program/02_Dependencies/#what-a-registration-does)
+  states. No container of a tool image runs for a tool that does not
+  exist.
 
 ### `lazy`
 
@@ -62,15 +73,16 @@ the following holds a tool container.
 
 ### `eager`
 
-- **Held by its attachments as well.** A container of an `eager`
-  image is held, besides, for as long as any agent is attached to the
+- **Held by the agents that have it as well.** A container of an
+  `eager` image is held, besides, for as long as any agent has the
   tool, whether or not that agent runs.
-- **Started without a use.** It is started at the attachment that
-  first holds it, started again whenever its container ends while an
-  agent is attached, and started when the caller itself starts while
-  an agent is attached.
-- **With no agent attached.** Once no agent is attached, it is held
-  and stopped exactly as a container of a `lazy` image is.
+- **Started without a use.** It is started when an agent first comes
+  to have the tool, started again whenever its container ends while
+  an agent has the tool, and started when the caller itself starts
+  while an agent has the tool.
+- **With no agent that has it.** While no agent has the tool and a
+  connection to its MCP server keeps it in existence, its container
+  is held and stopped exactly as a container of a `lazy` image is.
 - **No loop's end is its end.** It serves no one agent's loop, and
   the end of a loop does not stop it.
 
@@ -92,38 +104,50 @@ the following holds a tool container.
 
 ## The scope
 
-The `scope` states how far one container of the image is shared among
-the agents whose programs declare the image as a dependency.
+The `scope` states whose a tool of the image is, and so how far one
+container of the image is shared among the agents that have a tool
+of one template.
 
 | `scope` | One tool for | Its `owner`, at its registration |
 |---------|--------------|----------------------------------|
-| `instance` | each agent that declares the template | `{"agent":{"template":…,"index":…}}`, the one agent |
-| `template` | every agent that declares the template, whatever agent template each is made from | the string `template` |
+| `instance` | each agent that has a tool of the template | `{"agent":{"template":…,"index":…}}`, the one agent |
+| `template` | every agent that has a tool of the template, whatever agent template each is made from | the string `template` |
 
-- **`instance`.** The tool deployed for one agent is that agent's
-  own. The tools of two agents that declare the same template are two
-  tools, and two containers.
-- **`template`.** Every agent that declares the template is attached
-  to the one tool.
-- **Not read of a tool a caller made by its own choice.** Such a tool
-  is one container of its own, whatever `scope` its document states.
-  It is registered with an `index`, and with no `owner`.
-- **The scope names the tool.** The same dependency template under
-  the same owner is the same tool, joined and not deployed again.
+- **`instance`.** The tool is the one agent's own. The tools of two
+  agents that have the same template are two tools, and two
+  containers.
+- **`template`.** The tool is no one agent's. Every agent that has
+  the template has the one tool, and a template has at most one such
+  tool.
+- **The owner is always stated.** Every tool container is registered
+  with an `owner`, and none with an `index`, as
+  [Which record](../../04_Program/01_Registration/#which-record)
+  states.
+- **The template and the owner name the tool.** The same tool
+  template under the same owner is the same tool, joined and not
+  deployed again.
+- **Either way of having it.** The `scope` gives the owner alike
+  where an agent declares the template and where the record of an
+  agent lists it.
 
 ### What the scope determines
 
-- **The agent's files.** A dependency template states an
+- **The agent's files.** A tool template states an
   [agent mount](../../04_Program/02_Dependencies/#an-agent-mount)
   only of an image whose `mode` is `lazy` and whose `scope` is
   `instance`.
 - **The compartments.** A program has the compartments of the three
   [scopes](../../05_Proxy/03_Postgres/#the-three-scopes) of Postgres
-  whatever its `scope`, with one exception: the program of a
-  dependency whose image states the `scope` `template` has no
-  compartment of the scope `instance`.
+  whatever its `scope`, with one exception: the program of a tool
+  whose image states the `scope` `template` has no compartment of the
+  scope `instance`.
+- **The life of what it keeps.** A tool whose owner is an agent is
+  deleted when nothing has it, and when that agent is deleted, and
+  its compartment of the scope `instance` is deleted with it. The
+  compartment of the scope `template` is deleted with the tool
+  template, and by nothing else.
 - **Its callers.** A program of an image whose `scope` is `template`
-  is called by every agent that declares it, and tells them apart by
+  is called by every agent that has the tool, and tells them apart by
   the [caller](../01_MCP%20Server/#the-caller) each request states.
 
 `mode` is defined by `diverge-sdk-rs/src/shared/containers/info/mode.rs`:

@@ -8,7 +8,7 @@
 // the provider supplies — before anything else it asks of the program:
 // an agent's first loop, a tool server's first exchange. A `2xx` is the
 // arguments held for the container's life, and its body is the
-// `response.Response` JSON: the dependency tool templates the program
+// `response.Response` JSON: the tool templates the program
 // depends on, and the permissions it holds over the daemon. The proxy
 // carries both to the provider, and the provider has the caller deploy
 // the dependencies and hold the program to the permissions before the

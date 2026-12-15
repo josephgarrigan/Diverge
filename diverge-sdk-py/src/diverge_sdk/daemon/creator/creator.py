@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, TypeAdapter
+from pydantic import Field, ModelWrapValidatorHandler, TypeAdapter, model_validator
 
-from diverge_sdk._model import Model, Strict, is_none
+from diverge_sdk._model import Model, is_none
+from diverge_sdk.daemon.key.owner import Owner
 from diverge_sdk.shared.identity import Identity
 
-from .tool import Dependency, Record
+from .tool import read
 
-__all__ = ["Creator", "CREATOR", "ClientVariant", "AgentVariant", "ToolRecordVariant", "ToolDependencyVariant"]
+__all__ = ["Creator", "CREATOR", "ClientVariant", "AgentVariant", "ToolVariant"]
 
 
 class ClientVariant(Model):
@@ -36,30 +37,26 @@ class AgentVariant(Model):
     """See `Agent.name`."""
 
 
-class ToolRecordVariant(Strict):
-    """A tool the client made from a template: `type` `tool` beside the
-    `Tool`'s own tag, `record`."""
+class ToolVariant(Model):
+    """A tool of the client's, one it made: `type` `tool` beside the
+    members of `Tool`, read from every shape `Tool` is read from and
+    written as the one."""
 
     type: Literal["tool"] = "tool"
-    record: Record
+    template: str
+    """See `Tool.template`."""
+    owner: Owner
+    """See `Tool.owner`."""
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _read(cls, data: Any, handler: ModelWrapValidatorHandler[Self]) -> Self:
+        return read(data, handler)
 
 
-class ToolDependencyVariant(Strict):
-    """A dependency tool: `type` `tool` beside the `Tool`'s own tag,
-    `dependency`."""
-
-    type: Literal["tool"] = "tool"
-    dependency: Dependency
-
-
-Creator = Annotated[
-    ClientVariant | AgentVariant | ToolRecordVariant | ToolDependencyVariant,
-    Field(union_mode="left_to_right"),
-]
+Creator = Annotated[ClientVariant | AgentVariant | ToolVariant, Field(discriminator="type")]
 """Who made a thing, as `creator` describes: the client, or an agent or
 a tool of the client's. JSON-tagged by `type`, `client`, `agent` or
-`tool`, beside the variant's own members: a tool's own external tag,
-`record` or `dependency`, beside the `type`, as serde writes a newtype
-variant of an externally tagged enum inside an internally tagged one."""
+`tool`, beside the variant's own members."""
 
-CREATOR: TypeAdapter[ClientVariant | AgentVariant | ToolRecordVariant | ToolDependencyVariant] = TypeAdapter(Creator)
+CREATOR: TypeAdapter[ClientVariant | AgentVariant | ToolVariant] = TypeAdapter(Creator)

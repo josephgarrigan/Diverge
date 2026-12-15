@@ -11,7 +11,7 @@ from the container and the program is never asked for.
 | the proxy calls | with | the program answers |
 |-----------------|------|---------------------|
 | `POST /register` | the `register.request.Request` JSON | `2xx` with the `register.response.Response` JSON, the permissions the program holds (its dependencies ignored), the arguments, the template id and the image held for the container's life; or a non-`2xx` |
-| `/mcp` | MCP over Streamable HTTP | the server itself: every exchange the caller opens on the provider, made by the proxy's one client |
+| `/mcp` | MCP over Streamable HTTP | the server itself: every exchange the caller opens on the provider, made by the proxy |
 
 # Registration comes first, and once
 
@@ -24,8 +24,19 @@ is its own.
 
 # The MCP server is the program's
 
-The proxy is one MCP client to it, dialled on the first exchange and
-kept while its transport lives, and every notification the server sends
-is heard by that client and fanned out to whoever asked. Nothing of the
-server's is otherwise kept, and the provider's caller speaks to it in
-MCP's own vocabulary."""
+The proxy holds one MCP session to it per caller, each dialled on that
+caller's first exchange (see `shared.mcp.session`), and every
+notification the server sends on a session reaches that caller. Nothing
+of the server's is otherwise kept, and the provider's caller speaks to
+it in MCP's own vocabulary.
+
+# The server names itself
+
+Once the registration is answered the proxy asks the server who it is:
+one `initialize`, carrying no caller, whose answer's `serverInfo.name`
+is told on the begin's answer, and that session is closed. It is the
+name the tool's MCP tools, resources and prompts are merged under in an
+agent's list: see `shared.mcp.prefix`. A program serves MCP by the time
+it answers its registration, and its server names itself: an answer
+with no name, or with a name the fold leaves nothing of, is the begin's
+error, and the container has not begun."""

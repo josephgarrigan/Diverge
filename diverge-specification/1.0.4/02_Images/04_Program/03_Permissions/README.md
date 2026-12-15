@@ -1,5 +1,5 @@
 ---
-summary: 'A program declares, in the answer to its registration, zero or more grants: each exactly one JSON object of exactly one member, named for one of seventeen kinds, whose value states the actions held and how far they reach; the grants are the whole of what the program may ask of the daemon for the life of its container.'
+summary: 'A program declares, in the answer to its registration, zero or more grants: each exactly one JSON object of exactly one member, named for one of fifteen kinds, whose value states the actions held and how far they reach; the grants are the whole of what the program may ask of the daemon for the life of its container.'
 files:
   permission: diverge-sdk-rs/src/shared/permission/mod.rs
   grant: diverge-sdk-rs/src/shared/permission/grant.rs
@@ -10,18 +10,20 @@ files:
   agents_permission: diverge-sdk-rs/src/shared/permission/agents/permission.rs
   agents_within: diverge-sdk-rs/src/shared/permission/agents/within.rs
   agents_templates_within: diverge-sdk-rs/src/shared/permission/agents_templates/within.rs
-  standalone_tools_within: diverge-sdk-rs/src/shared/permission/standalone_tools/within.rs
-  standalone_tools_templates_within: diverge-sdk-rs/src/shared/permission/standalone_tools_templates/within.rs
-  connected_standalone_tools_within: diverge-sdk-rs/src/shared/permission/connected_standalone_tools/within.rs
-  dependency_tools_within: diverge-sdk-rs/src/shared/permission/dependency_tools/within.rs
+  tools_within: diverge-sdk-rs/src/shared/permission/tools/within.rs
+  tools_key: diverge-sdk-rs/src/shared/permission/tools/key.rs
+  tools_templates_within: diverge-sdk-rs/src/shared/permission/tools_templates/within.rs
+  tools_templates_permission: diverge-sdk-rs/src/shared/permission/tools_templates/permission.rs
+  tools_templates_attach: diverge-sdk-rs/src/shared/permission/tools_templates/attach.rs
 ---
 
 A **permission** is what a program may ask of the daemon. A program
 declares its permissions as an array of **grants**, in the member
 `permissions` of the answer to its
 [registration](../01_Registration/#the-answer). This section states
-what a declaration is, the form of a grant, the seventeen kinds, how
-far a grant reaches, and the words a reach may be.
+what a declaration is, the form of a grant, the fifteen kinds, how
+far a grant reaches, the words a reach may be, and the grant that
+gives an agent a tool.
 
 ## The declaration
 
@@ -55,13 +57,17 @@ permission, in exactly one of the following shapes.
 | To make | an array of making actions: `["create"]` | the making actions held; nothing is judged but that the action is held |
 | Over what exists | an object of exactly two members, `actions` and `within` | the actions held over records that exist, and how far they reach |
 | Tagging | an object of exactly three members, `actions`, `within` and `tags` | the tagging actions held, how far they reach, and which tags they may touch |
+| Attaching | an object of exactly three members, `actions`, `within` and `agents` | the attaching actions held, the tool templates they reach, and the agents they reach |
 | The one thing | an array of actions: `["get","list"]` | the actions held over a kind of which there is exactly one |
 
 - **`actions`.** An array of strings, each an action of the kind and
   of the shape. In a tagging shape, each is exactly `tag` or exactly
-  `untag`.
+  `untag`. In an attaching shape, each is exactly `attach` or exactly
+  `detach`.
 - **`within`.** How far the actions reach, as
   [The reach](#the-reach) states.
+- **`agents`.** The agents an attaching grant reaches, as
+  [The attaching grant](#the-attaching-grant) states.
 - **`tags`.** Which tags a tagging grant may put on or take off: the
   string `any`, or an array of strings, the tags themselves.
 - **An object that is none of the shapes does not decode.** An action
@@ -77,30 +83,38 @@ permission, in exactly one of the following shapes.
 
 | Kind | To make | Over what exists | Tagging | A list names by |
 |------|---------|------------------|---------|-----------------|
-| `agents` | `create` | `get`, `delete`, `edit`, `message`, `logs`, `list`, `download`, `upload`, `transfer`, `filetree`, `exec`, `connect`, `request` | yes | `agents` |
-| `agents_templates` | `create` | `get`, `arguments`, `attach`, `delete`, `list` | yes | `ids` |
-| `standalone_tools` | `create` | `get`, `edit`, `attach`, `detach`, `delete`, `list`, `download`, `upload`, `transfer`, `filetree`, `exec`, `frontend`, `api`, `connect`, `logs`, `request` | yes | `tools` |
-| `standalone_tools_templates` | `create` | `get`, `arguments`, `delete`, `list` | yes | `ids` |
-| `connected_standalone_tools` | `create` | `get`, `list`, `edit`, `delete`, `attach`, `detach`, `logs` | yes | `tools` |
-| `dependency_tools` | none | `get`, `list`, `arguments`, `download`, `upload`, `transfer`, `filetree`, `exec`, `frontend`, `api`, `logs`, `request` | yes | `tools` |
+| `agents` | `create` | `get`, `delete`, `edit`, `message`, `logs`, `list`, `download`, `upload`, `transfer`, `filetree`, `exec`, `connect`, `request`, `usage` | yes | `agents` |
+| `agents_templates` | `create` | `get`, `arguments`, `delete`, `list` | yes | `ids` |
+| `tools` | none | `get`, `list`, `arguments`, `download`, `upload`, `transfer`, `filetree`, `exec`, `frontend`, `api`, `connect`, `logs`, `request`, `usage` | yes | `tools` |
+| `tools_templates` | `create` | `get`, `arguments`, `delete`, `list` | yes | `ids` |
 | `providers` | `add` | `get`, `list`, `read`, `edit`, `delete`, `enable`, `disable` | yes | `identities` |
 | `providers_daemons` | none | `list`, `listen`, `message` | no | `identities` |
 | `daemons` | `add` | `get`, `list`, `edit`, `delete`, `relay` | yes | `ids` |
 | `accounts` | `create` | `get`, `list`, `delete`, `edit`, `logs`, `disconnect`, `request` | yes | `identities` |
 | `roles` | `create` | `get`, `list`, `delete`, `edit`, `grant` | yes | `names` |
 | `volumes` | `create` | `get`, `list`, `delete`, `edit`, `stat`, `download`, `upload`, `transfer`, `mount`, `filetree`, `fuse_serve` | yes | `volumes` |
-| `postgres_compartments` | none | `get`, `list`, `delete` | yes | `compartments` |
+| `postgres_compartments` | none | `get`, `list`, `delete`, `create`, `connect` | yes | `compartments` |
 | `images` | none | `build`, `push`, `get`, `list`, `delete`, `publish`, `merge` | no | `identities` |
 | `identities` | `login` | `get`, `list`, `login` | yes | `identities` |
 | `postgres` | the one thing: `get`, `list` | | no | |
 | `events` | the one thing: `list` | | no | |
 
-- **Seventeen kinds.** No other name is a kind.
+- **Fifteen kinds.** No other name is a kind, and an object whose
+  one member bears another name is no grant.
 - **The shapes of a kind.** A kind has the making shape where the
   table states a making action, the tagging shape where the table
   states `yes`, and the shape over what exists where the table states
   actions over what exists. `postgres` and `events` have the shape of
-  the one thing and no other.
+  the one thing and no other. `tools_templates` has the attaching
+  shape besides, and no other kind has it.
+- **Nothing makes a tool.** `tools` has no making shape. A tool is
+  made by an agent declaring its template or by the record of an
+  agent listing it, as
+  [Dependencies](../02_Dependencies/#what-a-registration-does)
+  states, and no grant over `tools` allows or refuses that.
+- **No `attach` over `agents_templates`.** The string `attach` is not
+  an action over `agents_templates`. No tool is attached to an agent
+  template.
 - **Exactly as written.** Every name of a kind and of an action is
   compared byte for byte, in lowercase, with `_` between its words.
 
@@ -136,16 +150,19 @@ two.
 | The list names by | Each element is |
 |-------------------|-----------------|
 | `agents` | an object of exactly two members: `template`, a string, and `index`, an unsigned whole number |
-| `tools`, of `standalone_tools` | an object of exactly two members: `template`, a string, and `index`, an unsigned whole number |
-| `tools`, of `connected_standalone_tools` | an object of exactly three members: `daemon`, the id of the caller's record of another daemon; `tool`, the tool as that daemon names it; and `index`, an unsigned whole number |
-| `tools`, of `dependency_tools` | an object of exactly two members: `template`, a string, and `owner`, as [Which record](../01_Registration/#which-record) states an owner |
-| `ids`, of `agents_templates` and of `standalone_tools_templates` | a string: the id of a template |
+| `tools` | an object of exactly two members: `template`, a string, the id of a tool template, and `owner`, which is exactly the string `template` or an object of exactly one member, `agent`, an agent as a list of `agents` names one |
+| `ids`, of `agents_templates` and of `tools_templates` | a string: the id of a template |
 | `ids`, of `daemons` | the id of the caller's record of another daemon |
 | `names`, of `roles` | a string: the name of a role |
 | `volumes` | an object of exactly two members: `provider`, an identity, and `name`, a string |
 | `compartments` | a compartment of the caller's Postgres server, as the reference crate defines one |
 | `identities` | an identity: an object of exactly two members, `issuer`, a string, and `subject`, a string |
 
+- **A listed owner names no agent by name.** The `agent` of a listed
+  `owner` has exactly the members `template` and `index`. An object
+  that has the member `name` besides does not decode. A tool that
+  another daemon runs is not listed: no form of a listed `owner`
+  names another daemon.
 - **A list is the arguments', never the image's.** A record is one
   daemon's: an id, an index or a name that means nothing on another.
   An image that is run by more than one caller therefore declares no
@@ -159,29 +176,32 @@ two.
 
 ## The words
 
-Six kinds have one or more words besides `any`. A word names no
+Four kinds have one or more words besides `any`. A word names no
 record. What it reaches is decided by which container holds the
 grant.
 
 | Word | Kinds that have it | Reaches |
 |------|--------------------|---------|
-| `attached` | `agents` | held by a tool's program: every agent attached to the tool. Held by an agent's program: nothing. |
-| `attached` | `standalone_tools`, `connected_standalone_tools`, `dependency_tools` | held by an agent's program: every tool of that kind that the agent is served. Held by a tool's program: nothing. |
-| `attached` | `agents_templates` | held by a tool's program: the template of every agent attached to the tool, and every agent template the tool is attached to. Held by an agent's program: nothing. |
-| `attached` | `standalone_tools_templates` | held by an agent's program: the template of every standalone tool attached to the agent or to the agent's template. Held by a tool's program: nothing. |
+| `attached` | `agents` | held by a tool's program: every agent that has the tool. Held by an agent's program: nothing. |
+| `attached` | `tools` | held by an agent's program: every tool that the agent has. Held by a tool's program: nothing. |
+| `attached` | `agents_templates` | held by a tool's program: the template of every agent that has the tool. Held by an agent's program: nothing. |
+| `attached` | `tools_templates` | held by an agent's program: the template of every tool that the agent has and that the caller itself runs. Held by a tool's program: nothing. |
 | `self` | `agents` | held by an agent's program: that agent. Held by a tool's program: nothing. |
-| `self` | `standalone_tools`, `dependency_tools` | held by the program of a tool of that kind: that tool. Held by any other program: nothing. |
+| `self` | `tools` | held by a tool's program: that tool. Held by an agent's program: nothing. |
 | `never_active` | `agents` | every agent for which no container has ever been started. |
 
-- **The agents attached to a tool.** For a tool a caller made by its
-  own choice: every agent it is attached to directly, and every agent
-  of every agent template it is attached to. For a dependency: every
-  agent whose latest registration declares its template, which for a
-  dependency whose image states the `scope` `instance` is the one
-  agent it was deployed for.
-- **The tools an agent is served.** The dependencies its latest
-  registration declares, and the tools attached to it directly or to
-  the agent template it was made from.
+- **The agents that have a tool.** Every agent whose latest
+  registration declares the tool's template under the tool's owner,
+  and every agent whose record lists it, as
+  [Dependencies](../02_Dependencies/#what-a-registration-does) states
+  the two. For a tool whose image states the `scope` `instance`, that
+  is the one agent that owns the tool.
+- **The tools an agent has.** Every tool the agent declares and every
+  tool its record lists. A tool that another daemon runs and that the
+  agent's record lists is among them.
+- **Another daemon's tool has no template with the caller.** Over
+  `tools_templates`, `attached` reaches the template of no tool that
+  another daemon runs.
 - **`attached` never includes the holder.** A container is not
   attached to itself. A program that is to reach what is attached to
   it and itself declares one grant for each.
@@ -191,8 +211,43 @@ grant.
 - **A word is of both shapes.** A word is a reach of a grant over
   what exists and of a tagging grant alike.
 - **No word over a template names the holder's own.** There is no
-  `self` over `agents_templates` and none over
-  `standalone_tools_templates`.
+  `self` over `agents_templates` and none over `tools_templates`.
+
+## The attaching grant
+
+An **attaching grant** is a grant of the kind `tools_templates` in
+the attaching shape: exactly
+`{"tools_templates":{"actions":[…],"within":…,"agents":…}}`. It
+states who may change which tools the record of an agent lists.
+
+- **The actions.** `attach` allows the record of an agent to come to
+  list a tool template. `detach` allows the record of an agent to
+  list a tool template no more. Neither names a request of its own.
+- **Two reaches.** `within` states the tool templates the grant
+  reaches. It is a reach of the kind `tools_templates`: the string
+  `any`, the word `attached`, an object of the one member `ids`, or a
+  reach by tags. `agents` states the agents the grant reaches. It is
+  a reach of the kind `agents`: the string `any`, the word
+  `attached`, the word `self`, the word `never_active`, an object of
+  the one member `agents`, or a reach by tags.
+- **One grant carries both reaches.** An attaching grant allows a
+  change only where that one grant holds the action, reaches the
+  template and reaches the agent. A grant that reaches the template
+  and another grant that reaches the agent allow nothing together.
+- **The whole of the permission.** An attaching grant that allows a
+  change is the whole of what the change takes. No `edit` over the
+  agent is consulted for it, and no other grant over the template.
+- **The words, in an attaching grant.** `attached` as the `within`
+  reaches what `attached` over `tools_templates` reaches. `attached`
+  as the `agents` reaches what `attached` over `agents` reaches.
+  `self` as the `agents` reaches what `self` over `agents` reaches.
+- **Another daemon's tool.** A tool that another daemon runs has no
+  template with the caller. An attaching grant reaches it where its
+  `within` is the string `any`, or is an object of the one member
+  `ids` whose array holds the id of the tool's template. A reach by
+  tags and the word `attached` reach no such tool. Listing such a
+  tool takes, besides, the action `relay` of the kind `daemons` over
+  the caller's record of that daemon.
 
 ## An example
 
@@ -262,26 +317,32 @@ The reach over `agents_templates` is defined by `diverge-sdk-rs/src/shared/permi
 {{ agents_templates_within }}
 ```
 
-The reach over `standalone_tools` is defined by `diverge-sdk-rs/src/shared/permission/standalone_tools/within.rs`:
+The reach over `tools` is defined by `diverge-sdk-rs/src/shared/permission/tools/within.rs`:
 
 ```rust
-{{ standalone_tools_within }}
+{{ tools_within }}
 ```
 
-The reach over `standalone_tools_templates` is defined by `diverge-sdk-rs/src/shared/permission/standalone_tools_templates/within.rs`:
+A listed tool is defined by `diverge-sdk-rs/src/shared/permission/tools/key.rs`:
 
 ```rust
-{{ standalone_tools_templates_within }}
+{{ tools_key }}
 ```
 
-The reach over `connected_standalone_tools` is defined by `diverge-sdk-rs/src/shared/permission/connected_standalone_tools/within.rs`:
+The reach over `tools_templates` is defined by `diverge-sdk-rs/src/shared/permission/tools_templates/within.rs`:
 
 ```rust
-{{ connected_standalone_tools_within }}
+{{ tools_templates_within }}
 ```
 
-The reach over `dependency_tools` is defined by `diverge-sdk-rs/src/shared/permission/dependency_tools/within.rs`:
+The shapes of `tools_templates`, the attaching shape among them, are defined by `diverge-sdk-rs/src/shared/permission/tools_templates/permission.rs`:
 
 ```rust
-{{ dependency_tools_within }}
+{{ tools_templates_permission }}
+```
+
+The attaching actions are defined by `diverge-sdk-rs/src/shared/permission/tools_templates/attach.rs`:
+
+```rust
+{{ tools_templates_attach }}
 ```

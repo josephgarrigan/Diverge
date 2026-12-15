@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import AfterValidator, Field
 
 from diverge_sdk.daemon._time import UtcDateTime
-from diverge_sdk._model import Model, is_empty, is_none
-from diverge_sdk.daemon import key as daemon_key
+from diverge_sdk._model import Model, by_key, is_empty, is_none
 from diverge_sdk.daemon.agent_log import Provider
 from diverge_sdk.daemon.creator import Creator
+from diverge_sdk.daemon.endpoints.agents.edit.client.request.listing import Listing
 from diverge_sdk.shared.permission.grant import Grant
 
 __all__ = ["Agent", "key"]
@@ -67,20 +67,19 @@ class Agent(Model):
     """The `logs_index` of its latest log item: how long its log is, and
     where a read that wants only what comes next starts. `0` for an
     empty log."""
-    tools: list[daemon_key.Tool] = Field(default_factory=list[daemon_key.Tool], exclude_if=is_empty)
-    """The standalone tools and the connected standalone tools it has:
-    those attached to it directly, in the order they were attached, then
-    those attached to its template, in theirs, one it has both ways once,
-    each by its `daemon.key` (a `record` by its template and its index,
-    a `connected_standalone` by its daemon, its tool there and its
-    index), with its name beside when it has one; absent for an agent
-    with none. The two tools lists report the same attachments from the
-    other side."""
+    tools: Annotated[dict[str, Listing], AfterValidator(by_key)] = Field(default_factory=dict[str, Listing], exclude_if=is_empty)
+    """The tools its record lists, each keyed by the id of its tool
+    template, its value where it runs (`{}` for a tool of this daemon, or
+    another daemon): what an `edit` gave it, as it stands. See `Listing`.
+    Absent when empty. The `tools` list reports the same from the other
+    side."""
     dependencies: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
-    """The dependency templates its LAST registration declared, by id, in
-    the order it first declared them, each once: what it depends on now,
-    as `dependency_tools` lists the same attachments from the other side.
-    A registration replaces them whole. Absent when empty."""
+    """The tool templates its LAST registration declared, by id, in the
+    order it first declared them, each once: the tools it has as
+    dependencies now, as `tools` lists them from the other side. A
+    registration replaces them whole. A template here may be among
+    `tools` as well: the agent has that tool once. Absent when empty: an
+    agent that never registered, or declared nothing."""
     permissions: list[Grant] = Field(default_factory=list[Grant], exclude_if=is_empty)
     """What its container declared it may ask of the daemon, at its
     registration when it last started: see `Grant`. Declared anew at

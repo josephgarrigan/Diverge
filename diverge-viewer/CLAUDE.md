@@ -34,27 +34,27 @@ Diverge Viewer: the one Tauri desktop app, empty up-front. It was `diverge-world
   every call and read the daemon routed into it, a card each with its answer, joined per caller, and each
   notification under the caller whose MCP session it came on (the proxy opens one session per caller). Clicking another
   agent or tool swaps the sheet to it; clicking it again, or ✕, closes it. The sheet has tabs, `logs` and
-  `filesystem` (`sheet/files.ts`, `sheet/filetree.ts`): an agent's, tool's or dependency tool's container tree watched
+  `filesystem` (`sheet/files.ts`, `sheet/filetree.ts`): an agent's or tool's container tree watched
   live (`<family> filetree`), a volume's asked once (`volumes filetree`, ↻ asks again) — columns of name, size, created
   and modified, directories first, sortable headers, changed rows glowing. Right-clicking a row opens a menu that downloads it — a file, or a folder whole — where the
   system's dialog says; files dragged onto the tree upload into the directory they are aimed at (its rows glow, a line
   says where), a volume re-read after. The app's Rust moves the bytes (`src-tauri/src/transfer.rs`), disk to wire in
   2 MiB pieces one frame ahead, never through the page; the strip at the window's corner (`sheet/strip.ts`) shows
-  each transfer and stops it. A third tab, `console` (`sheet/console.ts`), is one interactive shell in an agent's,
-  tool's or dependency tool's container (`<family> terminal`), drawn by xterm (`@xterm/xterm`, `@xterm/addon-fit`):
+  each transfer and stops it. A third tab, `console` (`sheet/console.ts`), is one interactive shell in an agent's
+  or tool's container (`<family> terminal`), drawn by xterm (`@xterm/xterm`, `@xterm/addon-fit`):
   keys go to its stdin one write in flight, the rest held and sent as one; the pane's size, settled, is its size;
   closing or swapping the sheet closes it, which kills the shell. A fourth tab, `frontend` (`sheet/frontend.ts`), shows
-  a tool's own web frontend (a standalone or a dependency tool's, never an agent's; its image's DIVERGE.md says `frontend: true`; `Entity.frontend`, from `world/names.ts`'s
+  a tool's own web frontend (never an agent's; its image's DIVERGE.md says `frontend: true`; `Entity.frontend`, from `world/names.ts`'s
   `imageInfo`) in an `<iframe>`: the app's Rust (`src-tauri/src/frontend.rs`, commands `frontend_open`/`frontend_close`)
-  serves it from `127.0.0.1:<fresh port>` (axum), each request one daemon `<family> frontend` scope over the page's
+  serves it from `127.0.0.1:<fresh port>` (axum), each request one daemon `tools frontend` scope over the page's
   connection, bodies streamed, a `101` piped both ways; gated by Host, `Sec-Fetch-Site` and a key on the first load;
   closed with the sheet, on a swap, and on every page load. Two paths on that origin are the app's own, never sent on
   (`src-tauri/src/theme.rs`): `/diverge/theme.css` and `/diverge/theme.js` (`diverge-theme/`), which a page may take to
   wear the person's theme, the pane answering its `theme?` with the root's `data-theme`; and its `clipboard?` with the
   clipboard's text, read by the app's Rust (`src-tauri/src/clipboard.rs`, command `clipboard_text`) and told again on the
   window's focus and the pointer entering the frame. An account
-  and a connected standalone tool (another daemon's, its own kind: `connected_standalone_tools list`, the
-  `connected_standalone_tool` log subject) have only logs, a volume only its files, a provider (`providers list`, the
+  and another daemon's tool (a tool whose owner is a daemon: one more item of `tools list`, its log the `tool`
+  subject of its template and that owner) have only logs, a volume only its files, a provider (`providers list`, the
   record the daemon keeps of one; no log subject) one tab of its own, `capacity` (`sheet/capacity.ts`: the four
   amounts of its list's `capacity`, `Entity.capacity`, which the board hands the open sheet on every later world —
   `Sheet.capacity`), and a daemon (`daemons list`, the record of one account
@@ -80,12 +80,14 @@ Diverge Viewer: the one Tauri desktop app, empty up-front. It was `diverge-world
   `{ relay: route }` — in `world/live.ts`, `world/names.ts` and every sheet tab (`Opened.route`); our daemon takes the
   first ID off and relays the rest. The hex world (`world/snapshot.ts`, `world/watch.ts`) stays Home's.
 - **The board is what opens** (`scenes/backdrop.ts`, `scenes/board.ts`, `src/grid/`): the theme's grid on its ground, every agent,
-  standalone tool, connected standalone tool, dependency tool, account, volume, provider and daemon a flat node in its family's colour
-  (`grid/palette.ts`: who acts in the accent, what they use in ink, where it runs in the quietest words; gold only for where you are), first standing in a column
+  tool, account, volume, provider and daemon a flat node in its family's colour
+  (`grid/palette.ts`: who acts in the accent, what they use in ink, where it runs in the quietest words; gold only for where you are) — a tool one kind in three shapes, by whose it is
+  (`Form` and `formOf` in `world/model.ts`: `template_tool`, nobody's in particular, the diamond with the bar; `agent_tool`, one agent's own, the small square; `daemon_tool`, another daemon's, the diamond held by two
+  rings): a texture, a reach, a hit area, a line's end, the trace, the gold corners and an outliner row go by the form, a chip, a section, a column, a colour and a count by the kind — first standing in a column
   per kind (`grid/place.ts`) and then wherever it is dragged — the links have no say, and positions live only for the
   page. Each way an event ran is a line in the sender's family colour with a chevron at the receiver, an attachment
   dashed in the strong edge, every line bowed a little so none runs under a node (`grid/links.ts`); a made-by line
-  shows only for the node pointed at or open, unless its chip is on; a provider is attached to every agent and tool deployed on it (`grid/edges.ts`, rule 2d), a daemon to every connected tool whose `daemon` (first hop) it is (rule 2f); a working agent or tool is traced, a line in ink drawn round its outline and let go (`grid/live.ts`, still and half drawn under reduced motion); the open node has gold corners (`grid/here.ts`); a node is bright only while deployed (an account: connected; a connected tool: its connect held; a provider: `connected`; a daemon: `connected`; a volume: mounted into a deployed container), and the sheet's dot is that brightness; a container
+  shows only for the node pointed at or open, unless its chip is on; a tool is attached to every agent that has it, declared, listed or both (`grid/edges.ts`, rule 2a), a provider to every agent and tool deployed on it (rule 2c), a daemon to every tool of another daemon whose `daemon` (first hop) it is (rule 2e); a working agent or tool is traced, a line in ink drawn round its outline and let go (`grid/live.ts`, still and half drawn under reduced motion); the open node has gold corners (`grid/here.ts`); a node is bright only while deployed (an account: connected; another daemon's tool: its connect held; a provider: `connected`; a daemon: `connected`; a volume: mounted into a deployed container), and the sheet's dot is that brightness; a container
   that is down makes its node faint, a still shape in the strong edge (`grid/live.ts`); every rise in an event's count runs a short ink stroke along its link
   (`grid/pulses.ts`, the events list kept open). The backdrop tiles the grid under the board's camera, as the sea does
   for the hex map. The game draws in the screen's own pixels (`lib/density.ts`: the canvas is the window times the
@@ -94,16 +96,16 @@ Diverge Viewer: the one Tauri desktop app, empty up-front. It was `diverge-world
 - **Live lights** (`render/lights.ts`, `world/watch.ts`): the accounts, agents, tools, providers and daemons lists stay open after the
   snapshot, and each entity's state lights it: a pulsing green halo and a plate dot while an agent or tool is `active`
   (working), a steady halo for a `connected` account. The map itself is not rebuilt.
-- **The board follows the daemon** (`world/live.ts`, `follow`): the eleven lists (agent templates, connected standalone tools, providers and daemons among them) kept open for the page's life, a list
+- **The board follows the daemon** (`world/live.ts`, `follow`): the eight lists (agent templates, providers and daemons among them) kept open for the page's life, a list
   that reopens reconciled against what it held, the world handed to `scenes/board.ts` at most once a frame once every
-  list was whole once. The board draws the first world, then diffs every later one by key (`apply`): new entities are
+  list was whole once. The board draws the first world, then diffs every later one by key (`apply`; a tool's key is its template and its owner, `toolAt`): new entities are
   nodes at `placeOne`, gone ones are removed (their sheet closed), kept ones relabelled; the edges are replaced
   (`links.setEdges`), the lights reapplied (`light`), the outliner's counts reset; pulses take the same events stream
   (`pulses.told`) after the world holding their line is drawn.
-- **The hex world is the daemon drawn once** (`scenes/world.ts`, unlisted): eleven lists read to their `listed` (`world/snapshot.ts`),
+- **The hex world is the daemon drawn once** (`scenes/world.ts`, unlisted): eight lists read to their `listed` (`world/snapshot.ts`),
   retried every 5 seconds until a read succeeds, never read again; then each tool's image is asked its
-  `images read` once (`world/names.ts`), and a tool is named by its image's DIVERGE.md `name` where it said one. Every account, agent, standalone tool,
-  connected standalone tool, dependency tool, volume, provider and daemon is an entity; every event a directed link, and every volume an agent mounts a dashed
+  `images read` once (`world/names.ts`), and a tool is named by its image's DIVERGE.md `name` where it said one. Every account, agent, tool,
+  volume, provider and daemon is an entity; every event a directed link, and every volume an agent mounts a dashed
   mount between them (`world/model.ts`). Each connected group is an island
   (`islands.ts`). The grid is pointy-top hexes (`hex.ts`). `place.ts` puts an island's entities on slots 3 hexes apart
   whose rings join into one island, and anneals them so lines avoid entities, plates, each other and tight fans.

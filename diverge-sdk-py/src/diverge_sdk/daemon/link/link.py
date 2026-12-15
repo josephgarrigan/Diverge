@@ -5,12 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from diverge_sdk.daemon.endpoints.daemons.id import DaemonIdError, parse as parse_daemon_id
+from diverge_sdk.daemon.reference.agent import Agent as ReferenceAgent, AgentName, AgentTemplateIndex
+from diverge_sdk.daemon.reference.remote import Remote
 from diverge_sdk.shared.identity import Identity
 
 from .error import LinkError
 from .part import index, read, write
 from .tab import Tab, named
-from .target import Account, Agent, AgentVariant, ConnectedStandaloneTool, DependencyTool, StandaloneTool, Target
+from .target import Account, Agent, AgentVariant, RemoteTool, Target, Tool
 
 __all__ = ["Link", "PREFIX"]
 
@@ -40,14 +42,17 @@ class Link:
             named_parts = [write(target.identity.issuer), write(target.identity.subject)]
         elif isinstance(target, AgentVariant):
             named_parts = [write(target.agent.template), str(target.agent.index)]
-        elif isinstance(target, StandaloneTool):
-            named_parts = [write(target.template), str(target.index)]
-        elif isinstance(target, ConnectedStandaloneTool):
-            named_parts = [target.daemon, write(target.template), str(target.tool_index), str(target.index)]
-        else:
+        elif isinstance(target, Tool):
             named_parts = [write(target.template)]
             if target.agent is not None:
                 named_parts += [write(target.agent.template), str(target.agent.index)]
+        else:
+            remote = target.remote
+            named_parts = [write(target.template), ".".join([remote.daemon, *remote.route])]
+            if isinstance(remote.agent, AgentName):
+                named_parts += [write(remote.agent.name)]
+            elif isinstance(remote.agent, AgentTemplateIndex):
+                named_parts += [write(remote.agent.template), str(remote.agent.index)]
         return PREFIX + "/".join([target.family(), *named_parts, self.tab])
 
     @staticmethod
@@ -70,32 +75,35 @@ class Link:
             if len(parts_named) != 2:
                 raise LinkError("parts", family)
             target = AgentVariant(Agent(template=read(parts_named[0]), index=index(parts_named[1])))
-        elif family == "standalone-tools":
-            if len(parts_named) != 2:
-                raise LinkError("parts", family)
-            target = StandaloneTool(template=read(parts_named[0]), index=index(parts_named[1]))
-        elif family == "connected-standalone-tools":
-            if len(parts_named) != 4:
-                raise LinkError("parts", family)
-            daemon = parts_named[0]
-            try:
-                parse_daemon_id(daemon)
-            except DaemonIdError:
-                raise LinkError("daemon", daemon) from None
-            target = ConnectedStandaloneTool(
-                daemon=daemon,
-                template=read(parts_named[1]),
-                tool_index=index(parts_named[2]),
-                index=index(parts_named[3]),
-            )
-        elif family == "dependency-tools":
+        elif family == "tools":
             if len(parts_named) == 1:
                 agent = None
             elif len(parts_named) == 3:
                 agent = Agent(template=read(parts_named[1]), index=index(parts_named[2]))
             else:
                 raise LinkError("parts", family)
-            target = DependencyTool(template=read(parts_named[0]), agent=agent)
+            target = Tool(template=read(parts_named[0]), agent=agent)
+        elif family == "remote-tools":
+            owner: ReferenceAgent | None
+            if len(parts_named) == 2:
+                owner = None
+            elif len(parts_named) == 3:
+                owner = AgentName(name=read(parts_named[2]))
+            elif len(parts_named) == 4:
+                owner = AgentTemplateIndex(template=read(parts_named[2]), index=index(parts_named[3]))
+            else:
+                raise LinkError("parts", family)
+            way = parts_named[1]
+            hops = way.split(".")
+            try:
+                for hop in hops:
+                    parse_daemon_id(hop)
+            except DaemonIdError:
+                raise LinkError("daemon", way) from None
+            target = RemoteTool(
+                template=read(parts_named[0]),
+                remote=Remote(daemon=hops[0], route=hops[1:], agent=owner),
+            )
         else:
             raise LinkError("family", family)
         tab = named(tab_word)

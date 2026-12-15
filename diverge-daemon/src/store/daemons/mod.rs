@@ -8,7 +8,7 @@
 //! hash to — kept as a `BIGINT`, see [`to_column`]; it carries a
 //! description, tags, when it was added and by whom, and only the
 //! description and the tags ever change. Several records may name the
-//! same remote. A record a connected tool names is not deleted — see
+//! same remote. A record a remote tool names is not deleted — see
 //! [`in_use::daemon`](crate::store::in_use::daemon).
 //!
 //! Its own files are flattened into it, so everything is named

@@ -6,12 +6,11 @@ use serde::{Deserialize, Serialize};
 use crate::shared::listing::Keyed;
 use crate::daemon::creator::Creator;
 use crate::daemon::endpoints::agents::templates::Shown;
-use crate::daemon::key;
 
 /// One template of the caller's: its id, when it was made, who made it,
-/// its tags, the tools attached to it, and the template, with its
+/// its tags, and the template, with its
 /// arguments where the request asked for them. The
-/// tags and the attachments are the caller's and not the template's:
+/// tags are the caller's and not the template's:
 /// not in it, and not in its hash.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
@@ -38,19 +37,6 @@ pub struct Listed {
     /// has not taken off. Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
-    /// The [`standalone_tools`](crate::daemon::endpoints::standalone_tools)
-    /// attached to it by
-    /// [`attach_agent_template`](crate::daemon::endpoints::standalone_tools::attach_agent_template),
-    /// and the
-    /// [`connected_standalone_tools`](crate::daemon::endpoints::connected_standalone_tools)
-    /// by
-    /// [`attach_agent_template`](crate::daemon::endpoints::connected_standalone_tools::attach_agent_template),
-    /// which every agent made from it has, each by its
-    /// [`key`](crate::daemon::key) — a `record` or a
-    /// `connected_standalone` — in the order they were attached; empty
-    /// for none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub tools: Vec<key::Tool>,
     /// The template: every member of it, as it was handed in, and
     /// its `arguments` only where the request said
     /// `"arguments": true`. See

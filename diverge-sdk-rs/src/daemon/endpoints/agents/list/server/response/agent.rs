@@ -1,11 +1,13 @@
 //! One agent, as the daemon holds it.
 
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::shared::listing::Keyed;
 use crate::daemon::creator::Creator;
-use crate::daemon::key;
+use crate::daemon::endpoints::agents::edit::client::request::Listing;
 use crate::daemon::agent_log::Provider;
 use crate::shared::permission::Grant;
 
@@ -68,24 +70,23 @@ pub struct Agent {
     /// and where a read that wants only what comes next starts.
     /// `0` for an empty log.
     pub logs_index: u64,
-    /// The [`standalone_tools`](crate::daemon::endpoints::standalone_tools)
-    /// and the
-    /// [`connected_standalone_tools`](crate::daemon::endpoints::connected_standalone_tools)
-    /// it has: those attached to it directly, in the order they were
-    /// attached, then those attached to its template, in theirs, one it
-    /// has both ways once — each by its [`key`](crate::daemon::key), a
-    /// `record` by its template and its index, a `connected_standalone`
-    /// by its daemon, its tool there and its index, with its name
-    /// beside when it has one; empty for an agent with none. The two
-    /// tools lists report the same attachments from the other side.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub tools: Vec<key::Tool>,
-    /// The dependency templates its LAST registration declared, by
-    /// id, in the order it first declared them, each once: what it
-    /// depends on now, as
-    /// [`dependency_tools`](crate::daemon::endpoints::dependency_tools)
-    /// lists the same attachments from the other side. A registration
-    /// replaces them whole. Absent when empty — an agent that never
+    /// The tools its record lists, each keyed by the id of its tool
+    /// template, its value where it runs — `{}` for a tool of this
+    /// daemon, or another daemon: what an
+    /// [`edit`](crate::daemon::endpoints::agents::edit) gave it, as it
+    /// stands. See [`Listing`]. Absent when empty. The
+    /// [`tools`](crate::daemon::endpoints::tools) list reports the same
+    /// from the other side.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tools: BTreeMap<String, Listing>,
+    /// The tool templates its LAST registration declared, by
+    /// id, in the order it first declared them, each once: the tools
+    /// it has as dependencies now, as
+    /// [`tools`](crate::daemon::endpoints::tools)
+    /// lists them from the other side. A registration
+    /// replaces them whole. A template here may be among `tools` as
+    /// well: the agent has that tool once. Absent when empty — an
+    /// agent that never
     /// registered, or declared nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dependencies: Vec<String>,

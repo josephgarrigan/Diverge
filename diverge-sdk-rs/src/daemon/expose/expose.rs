@@ -1,4 +1,4 @@
-//! One exposure, as a template or a tool names it.
+//! One exposure, as a tool template names it.
 
 use serde::{Deserialize, Serialize};
 

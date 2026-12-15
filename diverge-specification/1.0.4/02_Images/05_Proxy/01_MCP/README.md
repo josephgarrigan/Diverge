@@ -1,11 +1,13 @@
 ---
-summary: 'At http://127.0.0.1:80/mcp the proxy is an MCP server over Streamable HTTP, offered to an agent’s program only: it lists and calls the tools, and lists and reads the resources, of every tool the agent is served, each exchange relayed to the caller and answered by it; a tool call that fails is answered as a result whose isError is true.'
+summary: 'At http://127.0.0.1:80/mcp the proxy is an MCP server over Streamable HTTP, offered to an agent’s program only: it lists and calls the tools, and lists and reads the resources, of every tool the agent is served, each exchange relayed to the caller and answered by it; each tool of the merged list is named by the folded name of the server that holds it, the character _ and the name that server gave it; a tool call that fails is answered as a result whose isError is true.'
 files:
   mcp: diverge-sdk-rs/src/container_proxy/inside/mcp.rs
   shared: diverge-sdk-rs/src/shared/mcp/mod.rs
   meta: diverge-sdk-rs/src/shared/mcp/meta.rs
   tool: diverge-sdk-rs/src/shared/mcp/attestation/tool.rs
   response: diverge-sdk-rs/src/shared/mcp/attestation/response.rs
+  owner: diverge-sdk-rs/src/daemon/key/owner.rs
+  prefix: diverge-sdk-rs/src/shared/mcp/prefix.rs
 ---
 
 At the URL `http://127.0.0.1:80/mcp` the proxy is a server of the
@@ -14,7 +16,8 @@ over the Streamable HTTP transport. An agent's program is its client.
 The server holds no tool and no resource of its own: every exchange
 is relayed to the caller, and the caller's answer is the server's
 answer. This section states to whom the server is offered, the
-exchanges it serves, what a failure is, and what the answers carry.
+exchanges it serves, how the tools of the merged list are named, what
+a failure is, and what the answers carry.
 
 ## To whom
 
@@ -42,6 +45,13 @@ notifications that [The notifications](#the-notifications) states.
 - **One list.** The program addresses no tool container. It sees one
   server, and the caller merges the tools and the resources of every
   tool the agent is served into the one list of each.
+- **The tools an agent is served.** An agent is served every tool it
+  has: every tool its program declared at its latest registration,
+  and every tool its record lists, as
+  [Dependencies](../../04_Program/02_Dependencies/#what-a-registration-does)
+  states the two. A tool that another daemon runs and that the
+  agent's record lists is among them. A tool the agent has both ways
+  is served once.
 - **Relayed as sent.** The proxy relays the parameters of each
   exchange as the program sent them, the program's own `_meta`
   included, and sets nothing in them.
@@ -54,6 +64,50 @@ notifications that [The notifications](#the-notifications) states.
 - **Nothing else of the protocol.** The server serves no prompt, no
   completion, no sampling, no elicitation and no subscription to a
   resource.
+
+## The names
+
+A **tool server** is the MCP server of one tool the agent is served.
+The caller names each tool of the merged `tools/list` by a prefix,
+the character `_`, and the name the tool server gave that tool:
+`<prefix>_<name>`.
+
+- **The prefix is the tool server's own name.** The prefix is the
+  `name` of the `serverInfo` with which the tool server answered
+  `initialize`, folded as
+  [MCP Server](../../07_Tool/01_MCP%20Server/#the-name) states the
+  fold. No other value is a prefix: not the id of the tool's
+  template, not the name of its image, and not a name the caller
+  chooses.
+- **What a prefix holds.** A prefix holds only the characters `a` to
+  `z`, `0` to `9` and `-`. It never holds the character `_`.
+- **Split at the first `_`.** The caller routes a `tools/call` by the
+  part of the name before its first `_`, the prefix, and calls the
+  tool server by the part after it. A name that holds no `_` names no
+  tool.
+- **Two tool servers of one name.** Where the names of two or more
+  tool servers that one agent is served fold to the same prefix, the
+  first keeps the prefix, the second is given the prefix followed by
+  `-2`, the third the prefix followed by `-3`, and each further one
+  the next number. The order is the order in which the agent came to
+  have the tools.
+- **Assigned when the tool first runs.** A tool server is given its
+  prefix when its container is first found running for the agent's
+  container, and not before. A tool that has no prefix yet is in no
+  list, and no call reaches it. The giving of a prefix is a change of
+  the list of tools, of which the program is notified.
+- **Kept while the agent has the tool.** For the life of the agent's
+  container, a tool server keeps its prefix until the agent has the
+  tool no more. A tool whose container ends and is started again in
+  that time keeps its prefix, whatever name the server of the later
+  container gives itself.
+- **Assigned again for each container of the agent.** The prefixes
+  are assigned anew for each container of the agent, in the same
+  order, so that two tool servers of one name are given the same
+  numbers in each.
+- **Resources are not renamed.** The caller merges the resources of
+  every tool server into the one list as each server gave them. No
+  URI and no name of a resource is given a prefix.
 
 ## The notifications
 
@@ -91,31 +145,43 @@ notifications that [The notifications](#the-notifications) states.
 ## What an answer carries
 
 - **The key.** A caller states which tool answered under the `_meta`
-  member `diverge.network`. The value is one JSON object whose member
-  `kind` is exactly `created`, exactly `connected` or exactly
-  `dependency`.
+  member `diverge.network`. The value is exactly one JSON object of
+  exactly four members: `kind`, `image`, `template` and `owner`.
 - **Where it is set.** The key is set on the result of a
   `tools/call` and of a `resources/read`, on each tool of a
   `tools/list`, on each resource of a `resources/list`, and on each
   notification.
 - **Who sets it.** The caller sets it. The proxy sets nothing under
   `_meta` on an answer and removes nothing.
-- **`created`.** A tool the caller made by its own choice: `image`,
-  `template`, `index`, and `name` where the tool has one.
-- **`connected`.** A tool that another daemon runs: `image`,
-  `template`, `index`, `name` where the tool has one, and `daemon`,
-  the id of the caller's record of that daemon.
-- **`dependency`.** A dependency: `image`, `template`, the id of its
-  [dependency template](../../04_Program/02_Dependencies/#the-id),
-  and `owner`.
+- **`kind`.** Exactly the string `tool`. No other string is the
+  `kind` of a tool that answered.
+- **`image`.** The image the tool's container was made from, as
+  [The image](../../04_Program/01_Registration/#the-image) states
+  one.
+- **`template`.** The id of the
+  [tool template](../../04_Program/02_Dependencies/#the-id) the tool
+  is made from.
+- **`owner`.** Whose the tool is, in exactly one of three forms: the
+  string `template`, for a tool that is no one agent's; the object
+  `{"agent":{"template":<id>,"index":<number>}}`, with the member
+  `name` besides where the agent has a name, for a tool that is the
+  one agent's; or the object `{"daemon":{…}}`, for a tool that
+  another daemon runs.
+- **A tool that another daemon runs.** The object under `daemon` has
+  the member `daemon`, the id of the caller's record of the daemon
+  that runs the tool; the member `route`, an array of the ids of the
+  records the connection is relayed along beyond that daemon, absent
+  when it is empty; and the member `agent`, the agent the tool is for
+  on the daemon that runs it, absent for a tool that is no one
+  agent's there. The `image` and the `template` of such a tool are
+  those the daemon that runs it stated when the caller connected to
+  the tool. The value is the caller's own, and replaces whatever the
+  other daemon set under the key.
+- **No name and no index.** The value has no member `name` of the
+  tool and no member `index`. A tool has neither.
 - **The program need not read it.** A program that reads the key
   learns which tool serves each entry of a merged list. No
   requirement of this part depends on it.
-
-**Remark.** A caller that is the reference daemon names each tool of
-the merged list by a prefix, the character `_`, and the name the
-tool's own server gave it. The prefix is the first eight characters
-of the id of the template of the tool that serves it.
 
 The exchanges are stated by `diverge-sdk-rs/src/container_proxy/inside/mcp.rs`:
 
@@ -145,4 +211,16 @@ How a program reads it is defined by `diverge-sdk-rs/src/shared/mcp/attestation/
 
 ```rust
 {{ response }}
+```
+
+The `owner` is defined by `diverge-sdk-rs/src/daemon/key/owner.rs`:
+
+```rust
+{{ owner }}
+```
+
+A prefix, and a name under it, are defined by `diverge-sdk-rs/src/shared/mcp/prefix.rs`:
+
+```rust
+{{ prefix }}
 ```

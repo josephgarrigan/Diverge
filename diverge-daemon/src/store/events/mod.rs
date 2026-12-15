@@ -8,7 +8,7 @@
 //! [`record`] is the one write, an occurrence that adds the edge or
 //! raises its count, in whatever connection the caller holds, each end
 //! resolved to the row it names. Nothing here removes one: an
-//! end that is an agent, a standalone tool or a dependency tool
+//! end that is an agent or a tool
 //! references its row, whose delete cascades to the edge, and an
 //! account's delete takes the edges of its identity itself.
 //!

@@ -2,7 +2,7 @@
 // account is away.
 
 import type * as Phaser from "phaser";
-import type { Live } from "../world/model";
+import { formOf, type Live } from "../world/model";
 import { type Node, type Nodes, setBright } from "./nodes";
 import { ink } from "./palette";
 import { type Offset, OUTLINE } from "./textures";
@@ -81,7 +81,7 @@ export function makeLit(scene: Phaser.Scene, nodes: Nodes): Lit {
       // Rule 4.
       if (!node || !node.image.visible) continue;
       g.lineStyle(WIDTH, ink(), node.image.tintTopLeft === 0xffffff ? 1 : DIMMED);
-      along(g, OUTLINE[node.entity.kind], node.image.x, node.image.y, from, to);
+      along(g, OUTLINE[formOf(node.entity)], node.image.x, node.image.y, from, to);
     }
   };
   scene.events.on("update", draw);

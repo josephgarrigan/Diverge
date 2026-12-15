@@ -14,7 +14,8 @@
 //!
 //! [`templates`] holds what agents are made from; [`create`] spawns an
 //! agent under a name from one; [`delete`] removes one by name;
-//! [`edit`] changes what one mounts; [`message`] sends one a message
+//! [`edit`] changes one's name, its mounts and the tools its record
+//! lists; [`message`] sends one a message
 //! — what one said and what was said to it is
 //! read by [`logs`](super::logs); [`get`] answers one as a list would; [`list`] lists them,
 //! narrowed, with their tags; [`tag`] and [`untag`] change one's tags;
@@ -22,8 +23,9 @@
 //! client a file or a directory out of one's container, [`upload`] puts
 //! files into it, and [`transfer`] copies out of it into another agent,
 //! a tool or a volume, the bytes never reaching the client; [`connect`] runs MCP
-//! exchanges as one, as its own container would. The MCP servers an agent calls are [`standalone_tools`](super::standalone_tools),
-//! attached to it by name, or to its template by the template's id.
+//! exchanges as one, as its own container would. The MCP servers an
+//! agent calls are [`tools`](super::tools): those its program declares
+//! at its registration, and those its record lists.
 //!
 //! [`memory_usage`] and [`disk_usage`] ask how much memory, and how
 //! much of its own disk, one's container is using now: see

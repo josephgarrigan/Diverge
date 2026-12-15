@@ -2,58 +2,111 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from collections.abc import Callable, Mapping
+from typing import Any, Self, TypeVar, cast
 
-from pydantic import Field, TypeAdapter
+from pydantic import ModelWrapValidatorHandler, ValidationError, model_validator
 
-from diverge_sdk._model import Model, Strict, is_none
+from diverge_sdk._model import Model
 from diverge_sdk.daemon.key.owner import Owner
 
-__all__ = ["Tool", "TOOL", "Record", "Dependency", "RecordVariant", "DependencyVariant"]
+__all__ = ["Tool"]
+
+_T = TypeVar("_T")
 
 
-class Record(Model):
-    """A tool the client made from a template."""
-
-    template: str
-    """The template the tool was made from, by id."""
-    index: Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)]
-    """The tool's number among all tools of the client's ever made from
-    that template: the index its list item carries. The template and the
-    index name the tool once and for all."""
-    name: str | None = Field(default=None, exclude_if=is_none)
-    """The tool's name, as its create gave it, if it gave one. Absent
-    when it had none."""
-
-
-class Dependency(Model):
-    """A dependency tool, running from a template an agent's program
-    declared."""
+class _DependencyTool(Model):
+    """A 1.0.3 dependency tool, as a creator named one."""
 
     template: str
-    """The dependency template it runs from, by id."""
+    """The template."""
     owner: Owner
-    """Whose it is: see `key.Owner`."""
+    """The owner."""
 
 
-class RecordVariant(Strict):
-    """`{"record":{...}}`."""
+class _Dependency(Model):
+    """Rule 1."""
 
-    record: Record
-
-
-class DependencyVariant(Strict):
-    """`{"dependency":{...}}`."""
-
-    dependency: Dependency
+    dependency: _DependencyTool
+    """The 1.0.3 dependency tool."""
 
 
-Tool = RecordVariant | DependencyVariant
-"""A tool of the client's that made something: one the client made from
-a template, named once and for all by its template and its index, and
-by its name as it was called; or a dependency tool, named once and for
-all by the template it runs from and whose it is. A connected tool makes
-nothing. Externally tagged on the wire, snake case: `{"record":{...}}`
-or `{"dependency":{...}}`, beside the creator's own `type`."""
+class _RecordTool(Model):
+    """A 1.0.3 tool on record, as a creator named one: its `index` and
+    its `name` are members this reads past."""
 
-TOOL: TypeAdapter[RecordVariant | DependencyVariant] = TypeAdapter(Tool)
+    template: str
+    """The template."""
+
+
+class _Record(Model):
+    """Rule 2."""
+
+    record: _RecordTool
+    """The 1.0.3 tool on record."""
+
+
+def read(data: object, now: Callable[[object], _T]) -> _T:
+    """Every shape a tool creator is read from: this daemon's, and the
+    two of 1.0.3, tried in that order, as serde tries the variants of an
+    untagged enum. `now` reads the shape this daemon writes; a 1.0.3
+    shape is handed to it as that one, whatever sits beside it (a
+    creator's `type`) kept."""
+    try:
+        return now(data)
+    except ValidationError:
+        if not isinstance(data, Mapping):
+            raise
+        members = cast(Mapping[str, Any], data)
+        beside = {name: value for name, value in members.items() if name not in ("dependency", "record")}
+        try:
+            _Dependency.model_validate(members)
+        except ValidationError:
+            pass
+        else:
+            dependency = cast(Mapping[str, Any], members["dependency"])
+            return now({**beside, "template": dependency["template"], "owner": dependency["owner"]})
+        try:
+            _Record.model_validate(members)
+        except ValidationError:
+            pass
+        else:
+            record = cast(Mapping[str, Any], members["record"])
+            return now({**beside, "template": record["template"], "owner": "template"})
+        raise
+
+
+class Tool(Model):
+    """A tool of the client's that made something, named once and for
+    all by the template it was made from and whose it is: see
+    `key.Tool`. Another daemon's tool makes nothing here, so the owner is
+    never one. Its members sit beside the creator's own `type`:
+    `{"type":"tool","template":...,"owner":...}`.
+
+    # What a 1.0.3 daemon wrote
+
+    A creator is kept wherever a thing's maker or a message's sender is:
+    on records, and in every agent's log, which is read strictly and for
+    good. A 1.0.3 daemon wrote a tool there in two shapes this one writes
+    neither of, and both are read. The rules:
+
+    1. **`{"dependency":{"template":...,"owner":...}}`** is the tool of
+       that template and that owner: the same two members, one level
+       down.
+    2. **`{"record":{"template":...,"index":...,"name":...}}`** was a
+       tool made by a request of its own, which had no owner. It is read
+       as the tool of that template that is nobody's in particular, its
+       index and its name let go: a tool that is no longer there, which a
+       creator may always name.
+    3. **Read, never written.** Either is written again as this type
+       writes it, by whatever writes the record or sends the item on."""
+
+    template: str
+    """The tool template the tool was made from, by id."""
+    owner: Owner
+    """Whose the tool is: see `key.Owner`."""
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _read(cls, data: Any, handler: ModelWrapValidatorHandler[Self]) -> Self:
+        return read(data, handler)

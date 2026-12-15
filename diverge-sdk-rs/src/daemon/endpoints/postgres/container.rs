@@ -1,19 +1,18 @@
-//! The container holding a connection: an agent, a tool, or a
-//! dependency tool.
+//! The container holding a connection: an agent or a tool.
 
 use serde::{Deserialize, Serialize};
 
 use crate::daemon::reference;
 
-/// One container, as the database knows it: an agent or a standalone
-/// tool on record, named once and for all — by template and index —
+/// One container, as the database knows it: an agent on record,
+/// named once and for all — by template and index —
 /// since a name may be absent and the daemon answers the form that
-/// always names; or a dependency tool, by the template it runs from
+/// always names; or a tool, by the template it was made from
 /// and whose it is, the owner in its once-and-for-all form, see
-/// [`reference::Dependency`]. On the wire one object with one member,
-/// named for the family: `{"agent":{"template":…,"index":…}}`,
-/// `{"tool":{"template":…,"index":…}}` or
-/// `{"dependency":{"template":…,"owner":…}}`.
+/// [`reference::Tool`]. Another daemon's tool holds no connection
+/// here, so the owner is never one. On the wire one object with one
+/// member, named for the family: `{"agent":{"template":…,"index":…}}`
+/// or `{"tool":{"template":…,"owner":…}}`.
 ///
 /// A container reaches three
 /// [compartments](crate::daemon::endpoints::postgres::compartments),
@@ -27,6 +26,4 @@ pub enum Container {
     Agent(reference::Agent),
     /// A tool, as [`reference::Tool`] names one.
     Tool(reference::Tool),
-    /// A dependency tool, as [`reference::Dependency`] names one.
-    Dependency(reference::Dependency),
 }

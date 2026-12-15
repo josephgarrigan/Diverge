@@ -72,7 +72,7 @@ impl Holding {
     /// Rule 2: the setup is past its registration from now — counted
     /// in, once, however many times this is asked — and the agent
     /// holds every tool it is served, with every one of `declared`: the
-    /// dependency tools this registration put on record, which are
+    /// tools this registration put on record, which are
     /// served only once they are deployed.
     pub async fn begin(&self, daemon: &Daemon, served: &Mutex<Served>, declared: &[ToolKey]) {
         {

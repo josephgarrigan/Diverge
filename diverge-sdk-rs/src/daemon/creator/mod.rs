@@ -14,12 +14,10 @@
 //! says so after the creator is deleted and after its name is given
 //! to another: an [`Agent`] by its template and its index among the
 //! agents ever made from that template, a [`Tool`] by its template
-//! and its index among the tools ever made from that template — or,
-//! a dependency tool, by the template it runs from and whose it is
-//! — the [`Client`] by its identity. The name is
-//! carried beside, when the create gave one. A connected tool is
-//! somebody else's container and calls nothing of the client's, so it
-//! makes nothing and is never a creator.
+//! and whose it is, the [`Client`] by its identity. An agent's name is
+//! carried beside, when its create gave one. A tool another daemon
+//! runs is that daemon's container and calls nothing of this
+//! daemon's, so it makes nothing and is never a creator.
 //!
 //! Every list narrows by creator: a request naming creators matches
 //! what was made by any one of them, directly.

@@ -39,16 +39,16 @@ three icons.
   `type` is `agent` is an agent's document. A document whose `type` is
   `tool` is a tool's document. The two are different documents: the
   members a frontmatter has, besides `type`, are the members of its
-  type, stated below. The string `standalone_tool` is not a `type`,
-  and the string `dependency_tool` is not a `type`.
+  type, stated below. No other string is a `type`.
 - **One type.** An image has exactly one document, and a document has
   exactly one `type`. No image is of two types.
-- **A tool's image is run two ways.** The document does not state by
-  which request a tool container of the image is run. A caller runs
-  one because the caller chose to, or because an agent container's
-  program declared the image at its
+- **How a tool's image comes to be run.** The document does not
+  state how a tool container of the image comes to be run. A caller
+  runs one for a tool that an agent has: because an agent container's
+  program declared a tool template of the image at its
   [registration](../../09_Endpoints/01_containers.agents.run/04_Server%20Channels/04_Registration/),
-  and one image is run both ways.
+  or because the caller's own record of an agent lists one. One image
+  is run both ways, by the same request and in the same form.
 - **The members of every type.** A frontmatter of any type has the
   member `name`, a string, the member `description`, a string, the
   member `schema`, a JSON object, the member `memory`, the member
@@ -110,9 +110,9 @@ three icons.
   member has the value `false`.
 - **`scope`.** The value of `scope` is exactly the string `instance`
   or exactly the string `template`. It states how far a caller shares
-  one tool container of the image among the agent containers that
-  declare it. Every tool's frontmatter has it. It states nothing of a
-  tool container that no agent container declared.
+  one tool container of the image among the agents that have a tool
+  of one template of the image. Every tool's frontmatter has it, and
+  it is read of every tool container of the image.
 - **A member of another type.** A member of one type is not a member
   of another. `chat` and `structured_decisions` are members of an
   agent's frontmatter only. `scope`, `frontend` and `api` are members

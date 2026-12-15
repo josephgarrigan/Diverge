@@ -8,13 +8,8 @@ from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Model, Strict
 from diverge_sdk.daemon.endpoints.accounts.reference import Reference
+from diverge_sdk.daemon.reference import tool as reference_tool
 from diverge_sdk.daemon.reference.agent import AgentName, AgentTemplateIndex
-from diverge_sdk.daemon.reference.connected_standalone_tool import (
-    ConnectedStandaloneToolDaemonToolIndex,
-    ConnectedStandaloneToolName,
-)
-from diverge_sdk.daemon.reference.dependency import Dependency
-from diverge_sdk.daemon.reference.tool import ToolName, ToolTemplateIndex
 from diverge_sdk.shared.identity import Identity
 
 __all__ = [
@@ -22,11 +17,7 @@ __all__ = [
     "SUBJECT",
     "AgentByName",
     "AgentByTemplateIndex",
-    "StandaloneToolByName",
-    "StandaloneToolByTemplateIndex",
-    "ConnectedStandaloneToolByName",
-    "ConnectedStandaloneToolByDaemonToolIndex",
-    "DependencyTool",
+    "Tool",
     "Account",
     "Admin",
 ]
@@ -36,16 +27,8 @@ class _AgentTag(Strict):
     type: Literal["agent"] = "agent"
 
 
-class _StandaloneToolTag(Strict):
-    type: Literal["standalone_tool"] = "standalone_tool"
-
-
-class _ConnectedStandaloneToolTag(Strict):
-    type: Literal["connected_standalone_tool"] = "connected_standalone_tool"
-
-
-class _DependencyToolTag(Model):
-    type: Literal["dependency_tool"] = "dependency_tool"
+class _ToolTag(Strict):
+    type: Literal["tool"] = "tool"
 
 
 class _AccountTag(Model):
@@ -66,29 +49,10 @@ class AgentByTemplateIndex(AgentTemplateIndex, _AgentTag):
     """An agent's log, the agent by its template and its index."""
 
 
-class StandaloneToolByName(ToolName, _StandaloneToolTag):
-    """A standalone tool's log, the tool by its name: see
-    `daemon.tool_log`."""
-
-
-class StandaloneToolByTemplateIndex(ToolTemplateIndex, _StandaloneToolTag):
-    """A standalone tool's log, the tool by its template and its index."""
-
-
-class ConnectedStandaloneToolByName(ConnectedStandaloneToolName, _ConnectedStandaloneToolTag):
-    """A connected tool's log (every call and read this daemon routed into
-    another daemon's tool held here), the tool by its name: see
-    `daemon.tool_log`. Read under the connected standalone tools family's
-    `logs` grant."""
-
-
-class ConnectedStandaloneToolByDaemonToolIndex(ConnectedStandaloneToolDaemonToolIndex, _ConnectedStandaloneToolTag):
-    """A connected tool's log, the tool by its daemon, its tool there and
-    its index."""
-
-
-class DependencyTool(Dependency, _DependencyToolTag):
-    """A dependency tool's log: see `daemon.tool_log`."""
+class Tool(reference_tool.Tool, _ToolTag):
+    """A tool's log: see `daemon.tool_log`. Another daemon's tool, which
+    an agent here lists, has one too: every call and read this daemon
+    routed into it. `{"type":"tool","template":...,"owner":...}`."""
 
 
 class Account(Reference, _AccountTag):
@@ -103,31 +67,14 @@ class Admin(Identity, _AdminTag):
 
 
 Subject = Annotated[
-    AgentByName
-    | AgentByTemplateIndex
-    | StandaloneToolByName
-    | StandaloneToolByTemplateIndex
-    | ConnectedStandaloneToolByName
-    | ConnectedStandaloneToolByDaemonToolIndex
-    | DependencyTool
-    | Account
-    | Admin,
+    AgentByName | AgentByTemplateIndex | Tool | Account | Admin,
     Field(union_mode="left_to_right"),
 ]
 """Whose log: `type` naming the kind, and beside it the members of the
 reference its family names it by: `{"type":"agent","name":"alice"}`,
+`{"type":"tool","template":...,"owner":...}`,
 `{"type":"account","issuer":...,"subject":...}`. Internally tagged over
-references that are themselves one of two shapes, so each kind is one
+references, an agent's itself one of two shapes, so that kind is one
 class per shape, the tag first, as serde writes it."""
 
-SUBJECT: TypeAdapter[
-    AgentByName
-    | AgentByTemplateIndex
-    | StandaloneToolByName
-    | StandaloneToolByTemplateIndex
-    | ConnectedStandaloneToolByName
-    | ConnectedStandaloneToolByDaemonToolIndex
-    | DependencyTool
-    | Account
-    | Admin
-] = TypeAdapter(Subject)
+SUBJECT: TypeAdapter[AgentByName | AgentByTemplateIndex | Tool | Account | Admin] = TypeAdapter(Subject)

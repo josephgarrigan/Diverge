@@ -15,10 +15,16 @@ the distinction there; a tag byte is the whole of it here. They are
 shared because more than one scope carries them, in more than one
 direction.
 
-Who is on the other side rides `_meta`, under one key, `KEY`
+Who is on the other side rides `_meta`: a container never addresses
+one server over another, and the caller merges its servers into one
+list, each tool's names under the name its own server gives itself (see
+`prefix`). So the caller says who is which, under one key, `KEY`
 (`diverge.network`), whose value is one object tagged `kind`: the
 `attestation.Caller` on a request and the `attestation.Tool` on an
-answer, set by `attest`, and the one that says so is the daemon. The
+answer (`kind` `tool`, with the tool's image, its template and whose it
+is; those of a tool another daemon runs as the daemon that runs it told
+on the connect), set by `attest`, and the one that says so is the
+daemon. The
 daemon replaces a value set under the key and leaves every other key as
 it was sent. The side that receives it reads it back through
 `attestation`.
@@ -44,9 +50,10 @@ if TYPE_CHECKING:
         list_resources as list_resources,
         list_tools as list_tools,
         notifications as notifications,
+        prefix as prefix,
         read_resource as read_resource,
         session as session,
     )
 
 if not TYPE_CHECKING:
-    __getattr__, __dir__ = submodules(__name__, ('attestation', 'call_tool', 'close_session', 'list_resources', 'list_tools', 'notifications', 'read_resource', 'session', ))
+    __getattr__, __dir__ = submodules(__name__, ('attestation', 'call_tool', 'close_session', 'list_resources', 'list_tools', 'notifications', 'prefix', 'read_resource', 'session', ))

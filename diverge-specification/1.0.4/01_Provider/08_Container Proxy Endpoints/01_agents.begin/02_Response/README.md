@@ -37,7 +37,7 @@ files:
 - **The registration.** The bytes after the byte `0` are a JSON
   object of exactly two members, each absent when empty.
   `dependencies` is an
-  array of the dependency tool templates the container's program
+  array of the tool templates the container's program
   answered its registration with, each as the
   [registration](../../../09_Endpoints/01_containers.agents.run/04_Server%20Channels/04_Registration/)
   channel of the run defines one, in the order the program declared

@@ -1,9 +1,8 @@
 //! Exposures: a tool's frontend or API at a public URL, kept open on
 //! a provider and answered here.
 //!
-//! What is to be exposed is named on records — a tool template's
-//! [`expose`](diverge_sdk::daemon::expose), a standalone tool's own,
-//! a dependency template's — and what the daemon does about it is
+//! What is to be exposed is named on a tool template — its
+//! [`expose`](diverge_sdk::daemon::expose) — and what the daemon does about it is
 //! here. [`sync`] makes what is open what the records want: one
 //! `expose run` scope on a provider for each entry, held by a task of
 //! its own for as long as it is wanted. Each request the provider

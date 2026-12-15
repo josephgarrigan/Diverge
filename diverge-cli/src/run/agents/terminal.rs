@@ -40,6 +40,11 @@ pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitte
         None => {}
     }
     let request: request::Frame = body(arguments.body.as_deref())?;
+    // A terminal is this command's own standard input and output, and
+    // its exit: a run whose output is kept has none of them to wire.
+    if emitter.is_kept() {
+        return Err(Error::Unsupported("a terminal is wired to the command's own standard input and output, and a run whose output is kept has neither"));
+    }
     let handle = target.dial().await?;
     let (answers, terminal) = execute::execute(&handle, &request).await.map_err(shape::exchange::open)?;
     let stdin = move |bytes: Vec<u8>| {

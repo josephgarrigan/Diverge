@@ -21,8 +21,8 @@ U64 = Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)]
 
 
 class ContainerIndex(Model):
-    """A `Container` whose `Which` is an index: an agent's or a
-    standalone tool's. See `Container`."""
+    """A `Container` whose `Which` is an index: an agent's. See
+    `Container`."""
 
     image: Image
     """The image: a digest and its references. Handed to the container
@@ -59,7 +59,7 @@ class ContainerIndex(Model):
 
 
 class ContainerOwner(Model):
-    """A `Container` whose `Which` is an owner: a dependency tool's. See
+    """A `Container` whose `Which` is an owner: a tool's. See
     `Container`."""
 
     image: Image
@@ -67,7 +67,7 @@ class ContainerOwner(Model):
     template: str
     """The template the container is made from, by id."""
     owner: Owner
-    """Whose dependency tool it is."""
+    """Whose tool it is."""
     memory: U64
     """How much memory the container may have, in BYTES."""
     disk: U64
@@ -92,7 +92,7 @@ Container = ContainerIndex | ContainerOwner
 caller may CHOOSE, the same for every kind of container; what it may
 not (the container's name, its ports, its entrypoint, its environment)
 is not here at all. `Which` is flat beside `template`: `index` for an
-agent's or a standalone tool's, `owner` for a dependency tool's, so the
+agent's, `owner` for a tool's, so the
 union is the members extended per variant, in the Rust's member order."""
 
 CONTAINER: TypeAdapter[ContainerIndex | ContainerOwner] = TypeAdapter(Container)

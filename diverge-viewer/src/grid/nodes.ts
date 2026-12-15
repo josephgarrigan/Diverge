@@ -4,7 +4,7 @@
 import * as Phaser from "phaser";
 import { density, onDensity } from "../lib/density";
 import type { Point } from "../world/geometry";
-import type { Entity } from "../world/model";
+import { type Entity, formOf } from "../world/model";
 import { css, faintWords, tone } from "./palette";
 import { DETAIL, nodeKey, REACH } from "./textures";
 
@@ -48,7 +48,7 @@ export const where = (node: Node): Point => ({ x: node.image.x, y: node.image.y 
 export function setAt(node: Node, x: number, y: number): void {
   const zoom = node.image.scene.cameras.main.zoom / density();
   node.image.setPosition(x, y);
-  node.label.setScale(1 / zoom).setPosition(x, y + REACH[node.entity.kind] + UNDER / zoom);
+  node.label.setScale(1 / zoom).setPosition(x, y + REACH[formOf(node.entity)] + UNDER / zoom);
 }
 
 /** Show or hide a node: its shape and its name, and whether it can be pressed. */
@@ -61,7 +61,7 @@ export function setShown(node: Node, shown: boolean): void {
 /** Bright or faint: the shape in its family's colour or the strong edge, its name in its family's or the quietest words. */
 export function setBright(node: Node, bright: boolean): void {
   node.bright = bright;
-  node.image.setTexture(nodeKey(node.entity.kind, bright));
+  node.image.setTexture(nodeKey(formOf(node.entity), bright));
   node.label.setColor(css(bright ? tone(node.entity.kind) : faintWords()));
 }
 
@@ -83,8 +83,8 @@ const shortened = (label: string) => (label.length > LABEL ? `${label.slice(0, L
  *
  * The rules:
  *
- * 1. Every entity is one node at the place it is added at: its kind's
- *    shape, bright until `live` says otherwise, its name beneath in its
+ * 1. Every entity is one node at the place it is added at: its form's
+ *    shape (`formOf`), bright until `live` says otherwise, its name beneath in its
  *    family's colour, in the theme's words font.
  * 2. A node is dragged by pressing on it and moving more than `CLICK`
  *    pixels; its name goes with it, and every step tells `moved`. While
@@ -112,7 +112,7 @@ export function makeNodes(scene: Phaser.Scene, entities: Entity[], at: Map<strin
   const family = font();
   const add = (entity: Entity, p: Point): Node => {
     // Rule 1.
-    const image = scene.add.image(p.x, p.y, nodeKey(entity.kind)).setScale(1 / DETAIL).setDepth(5);
+    const image = scene.add.image(p.x, p.y, nodeKey(formOf(entity))).setScale(1 / DETAIL).setDepth(5);
     const label = scene.add
       .text(p.x, p.y, shortened(entity.label), { fontFamily: family, fontSize: `${NAME}px`, color: css(tone(entity.kind)), resolution: Math.max(2, density()) })
       .setOrigin(0.5, 0)
@@ -121,7 +121,7 @@ export function makeNodes(scene: Phaser.Scene, entities: Entity[], at: Map<strin
     setAt(node, p.x, p.y);
     byKey.set(entity.key, node);
     // Rule 2.
-    image.setInteractive({ hitArea: new Phaser.Geom.Circle(image.width / 2, image.height / 2, (REACH[entity.kind] + 6) * DETAIL), hitAreaCallback: Phaser.Geom.Circle.Contains, draggable: true, useHandCursor: true });
+    image.setInteractive({ hitArea: new Phaser.Geom.Circle(image.width / 2, image.height / 2, (REACH[formOf(entity)] + 6) * DETAIL), hitAreaCallback: Phaser.Geom.Circle.Contains, draggable: true, useHandCursor: true });
     image.on("dragstart", () => {
       dragging = node.entity.key;
       image.setDepth(7);

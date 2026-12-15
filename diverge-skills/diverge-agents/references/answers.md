@@ -26,7 +26,7 @@ carry `relay`. `<ref>` is an agent reference: `{"name":…}` or `{"template":…
 | `agents templates tag` | `{"id","tags":[…]}` | `"tagged"`, `"not_found"` |
 | `agents templates untag` | `{"id","tags":[…]}` | `"untagged"`, `"not_found"` |
 
-A listed template: `id`, `created`, `creator`, `tags`, `tools` (tools attached to the template), `template`
+A listed template: `id`, `created`, `creator`, `tags`, `template`
 (the body as handed in; its `arguments` only when the request said `"arguments": true`, which needs the
 `arguments` grant: a `get` is `"forbidden"` without it, a `list` unless it reaches every template shown).
 `arguments` is required on both requests. A template made again after a delete keeps its first `created` and `creator`.
@@ -41,7 +41,7 @@ Template list filter: `ids`, `creators`, `in_use` (bool: some agent was made fro
 | `agents create` | `template`, optional `name`, and the agent's own beside the template's: `provider` (an identity; only when the template names none), `volume_mounts`, `fuse_file_mounts`, `fuse_directory_mounts` | `"created"`, `"in_use"`; `{"error":{"kind":"image",…}}` when the template's image has no valid `DIVERGE.md` the daemon can find, or its `DIVERGE.md` says a `type` other than `"agent"` |
 | `agents get` | `{"agent":<ref>}` | `{"found":<agent>}`, `"not_found"` |
 | `agents list` (`--watch`) | filter + `count` | `{"added":<agent>}`…, `"listed"`, then with `--watch` `{"added"}`, `{"changed"}`, `{"removed"}` |
-| `agents edit` | `{"agent":<ref>,"patch":[…]}` | `"edited"`, `"not_found"`, `"active"`, `"in_use"` |
+| `agents edit` | `{"agent":<ref>,"patch":[…]}`; a tool is given with `{"op":"add","path":"/tools/<tool template id>","value":{}}` and taken with `{"op":"remove","path":"/tools/<tool template id>"}` | `"edited"`, `{"partly_edited":{"failed":[{"template":"<id>","reason":"active"\|"forbidden"\|"not_found"\|{"error":…}}]}}` (the changes to `tools` named were not made; everything else was), `"not_found"`, `"active"`, `"in_use"` |
 | `agents delete` | `{"agent":<ref>}` | `"deleted"`, `"not_found"`, `"active"` |
 | `agents tag` | `{"agent":<ref>,"tags":[…]}` | `"tagged"`, `"not_found"` |
 | `agents untag` | `{"agent":<ref>,"tags":[…]}` | `"untagged"`, `"not_found"` |
@@ -59,13 +59,13 @@ A listed agent:
 | `deployed`, `last_deployed` | container up now; when that last changed |
 | `provider` | where it is or was last deployed: `{"identity":{"issuer","subject"}}` |
 | `logs_index` | index of its latest log item as of its last change of state; `0` for an empty log |
-| `tools` | attached standalone tools (`{"record":{template,index,name}}`) and connected tools (`{"connected_standalone":{…}}`), direct attachments first, then its template's |
-| `dependencies` | dependency template ids its last registration declared; absent when none or never run |
+| `tools` | the tools its record lists: an object keyed by tool template id, each value `{}` (a tool of this daemon) or `{"daemon":"<daemon record id>","route":[…]?,"agent":{…}?}` (another daemon's); absent when empty. Changed only by `agents edit` |
+| `dependencies` | the tool template ids its last registration declared; absent when none or never run. A registration replaces them whole |
 | `permissions` | the grants its program declared at its last start; absent when none or never started |
 | `tags` | sorted; absent when empty |
 
 Agent list filter: `names`, `templates`, `creators`, `active` (`true` | `false` | `"ever"` | `"never"`),
-`deployed`, `dependency_tool_templates`, `all_tags`, `any_tags`, `created_from`, `created_to`; plus `count`.
+`deployed`, `tool_templates` (has a tool of any of these tool template ids, declared or listed), `all_tags`, `any_tags`, `created_from`, `created_to`; plus `count`.
 Members that list candidates match any one of them; `all_tags` needs every tag; an empty list is absent.
 The list is oldest created first. `logs_index` on a list item does not move with every log line: watch the
 log itself (`diverge-logs`) to follow a conversation.
@@ -110,7 +110,7 @@ On a failure part-way, files that already landed stay; each file is whole or as 
 
 | operation | container not running |
 |---|---|
-| `message`, `connect` exchanges | started, with its dependency tools; stopped by the idle clock after `idle_seconds` unused |
+| `message`, `connect` exchanges | started, with every tool it has (declared or listed); stopped by the idle clock after `idle_seconds` unused |
 | `exec`, `terminal` | started for it, held up while it runs |
 | `memory-usage`, `disk-usage` | **not started**: answered `"not_deployed"`; a running one is neither held nor counted as used |
 | `filetree`, `download`, `upload`, `transfer` | started for the operation and held up until it ends, when its idle time begins |

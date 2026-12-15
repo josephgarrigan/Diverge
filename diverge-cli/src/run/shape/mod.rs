@@ -25,20 +25,25 @@ mod one_shot;
 mod pending;
 mod stream;
 pub mod exec;
+#[cfg(feature = "host")]
 mod upload;
 
 pub mod api;
+#[cfg(feature = "host")]
 pub mod download;
 pub mod exchange;
 pub mod frontend;
 pub mod mcp;
 pub mod sql;
+#[cfg(feature = "host")]
 pub mod terminal;
 
 pub use answer::*;
+#[cfg(feature = "host")]
 pub use download::{Download, Downloaded, download};
 pub use mcp::mcp;
 pub use one_shot::*;
 pub use pending::*;
 pub use stream::*;
+#[cfg(feature = "host")]
 pub use upload::*;

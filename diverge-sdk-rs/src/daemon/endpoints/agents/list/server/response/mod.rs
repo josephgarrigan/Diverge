@@ -6,8 +6,8 @@
 //! failure. [`Agent`] is what one is: one agent as the daemon
 //! holds it — its name, its template and its number among the agents
 //! made from it, who made it — its [`creator`](crate::daemon::creator)
-//! — its activity, its provider, its log's length, the tools attached
-//! to it, and its tags.
+//! — its activity, its provider, its log's length, the tools its
+//! record lists and its program declares, and its tags.
 
 mod agent;
 mod frame;

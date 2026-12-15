@@ -18,8 +18,8 @@ class Frame(Model):
     """Ask the daemon to record a remote daemon, the account of ours it is
     reached as, and the routes it may be reached by. The record's ID is
     the hash of those — see `DaemonId.of` — and the answer carries it.
-    Nothing is connected now: the first relay or connected tool that names
-    it connects."""
+    Nothing is connected now: the first relay that names it connects, or
+    the first start of a tool of its that an agent lists."""
 
     description: str | None = Field(default=None, exclude_if=is_none)
     """What it is, in the caller's words. Absent, none."""

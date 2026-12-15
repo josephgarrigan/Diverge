@@ -308,7 +308,7 @@ diverge provider expose port set 15080
   to the public. Port 80 may need elevated rights on some systems.
 - `enable` on an already enabled provider changes nothing.
 - Enabling it exposes nothing by itself: it only lets the provider serve what is exposed through it. A tool
-  is exposed by an `expose` list on its template, on the tool, or on a dependency template: see
+  is exposed by an `expose` list on its tool template: see
   `diverge-tools`.
 - The provider removes any `diverge.network` header the outside caller sent and hands each request to the
   daemon that exposed the tool. That daemon marks the caller `public` and sends the request to the tool,
@@ -733,8 +733,8 @@ diverge update --skip-updating-skills --os linux --arch aarch64   # for another 
   if it does not exist.
 - The skills installed are the ones released with the version being installed, so the programs and the
   skills always match. **After an update that installed skills, load the skills again**: what you read
-  before may describe the old version.
-- A version released before skills were shipped has none: naming a directory for it is refused with
+  before is not what is installed.
+- A version that ships no skills has none to install: naming a directory for it is refused with
   nothing changed, saying to pass `--skip-updating-skills`.
 
 - With no `--version` it installs the version next after the one installed, never further in one run.
@@ -750,9 +750,6 @@ diverge update --skip-updating-skills --os linux --arch aarch64   # for another 
 - `--os` is `linux`, `macos` or `windows`; `--arch` is `x86_64` or `aarch64`. A version that does not
   exist, or was not built for the platform, is an error and changes nothing.
 - Start the programs again afterwards (`diverge provider start`, `diverge daemon start`).
-- **Postgres compartments from 1.0.2 are not carried over.** From 1.0.3 a compartment is a database of
-  its own; after the update each compartment starts as a new, empty database. What a 1.0.2 compartment
-  held is left where it was and nothing reads it.
 
 ## What needs a restart
 

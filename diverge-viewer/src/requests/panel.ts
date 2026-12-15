@@ -17,7 +17,7 @@ type Stood = { open: boolean; left: number; top: number };
 /** How long the panel flashes for a request that came in, in milliseconds. */
 const FLASH = 1600;
 
-/** No images are known here: a tool that asked is named by its record alone. */
+/** No images are known here: a tool that asked is named by its template alone. */
 const NO_IMAGES = new Map<string, string>();
 
 /**

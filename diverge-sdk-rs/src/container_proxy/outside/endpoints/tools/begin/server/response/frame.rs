@@ -24,7 +24,7 @@ use crate::shared::error::Error;
 /// | a begun, then quiet, and stays open | the connection has begun, what its program declared is known, and no exchange has been in flight |
 /// | a begun, an active, and stays open | one or more MCP exchanges are in flight: the container is serving |
 /// | …an active, an inactive, and stays open | the last in flight has been answered; the container is idle until the next |
-/// | an error, then a finish | it has not begun — this connection had already begun, or the arguments were refused |
+/// | an error, then a finish | it has not begun — this connection had already begun, the arguments were refused, or its server gave itself no name |
 /// | a finish, with no error | the proxy is ending |
 ///
 /// # The proxy marks the activity, and only the proxy can
@@ -49,8 +49,10 @@ pub enum Frame {
     /// for its life, and this is what its program declared. Tag `0`.
     ///
     /// Arrives once, when the container's server has taken the
-    /// arguments and answered its registration — as JSON, a
-    /// [`Registered`]: the permissions it holds, a list, empty for a
+    /// arguments, answered its registration and named itself — as
+    /// JSON, a
+    /// [`Registered`]: the name its MCP server gives itself, and the
+    /// permissions it holds, a list, empty for a
     /// program that asks the daemon nothing; a tool container declares
     /// no dependencies, and a list its program answers with is ignored.
     /// See [`registration`](crate::shared::containers::registration)
@@ -59,9 +61,11 @@ pub enum Frame {
     Begun(Registered),
     /// A failure. Tag `1`.
     ///
-    /// A second begin on a connection that had one, or arguments the
+    /// A second begin on a connection that had one, arguments the
     /// container refused — the container's server's own words: a
-    /// value the image will not take. It is the one variant that ends
+    /// value the image will not take — or a server that gives itself
+    /// no name, or one with nothing left of it once folded: see
+    /// [`Registered`]. It is the one variant that ends
     /// the scope rather than adding to it. See
     /// [`shared::error::Error`](crate::shared::error::Error) for why
     /// it says so little.

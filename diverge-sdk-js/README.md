@@ -206,8 +206,8 @@ Every endpoint of the daemon's table has its folder, and every
 schema is checked against the JSON Schema the daemon's own CLI
 prints. Accounts, roles, providers, volumes, the
 database, the events and the file exchanges over a volume have run
-live against a daemon from this package. Agents, standalone tools,
-dependency tools and the connect have not yet: they are mirrored and
+live against a daemon from this package. Agents, tools and the
+connect have not yet: they are mirrored and
 schema-checked, and their live run waits on a provider with an image
 to run. The proxy handle has listed agents and templates live through the
 viewer's Tauri side; the end-of-channel contract and the Rust SDK's

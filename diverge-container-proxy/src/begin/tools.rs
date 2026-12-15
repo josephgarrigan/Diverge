@@ -9,7 +9,6 @@ use diverge_sdk::wire::decode::Decode as _;
 use diverge_sdk::wire::frame::client::ClientFrame;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::daemon::endpoints::postgres::compartments::Kind;
-use diverge_sdk::shared::containers::request::Which;
 use diverge_sdk::shared::error::Error;
 use tokio::task::JoinSet;
 
@@ -23,8 +22,10 @@ use crate::{inside, program, tool};
 /// A second begin on the connection is `Error`, then the finish, and
 /// the first goes on. Otherwise the arguments, the template and the
 /// image are registered with the program's server — its refusal is the `Error`,
-/// in its own words, and the connection has not begun — and then
-/// `Begun` goes out carrying the permissions it holds, the dependencies it
+/// in its own words, and the connection has not begun — the server is
+/// asked its name, once — see [`tool::name`], whose refusal is the
+/// `Error` likewise — and then
+/// `Begun` goes out carrying that name and the permissions it holds, the dependencies it
 /// answered with dropped, since a tool container declares none.
 /// The scope is published to every surface inside the container, and
 /// every channel the server opens on the scope is served on a task
@@ -48,13 +49,16 @@ pub async fn tools(proxy: Arc<Proxy>, scope: ScopeHandle, frame: request::Frame)
         refuse(&scope, super::agents::begun()).await;
         return;
     }
-    // An index is a standalone tool's record; an owner, a dependency's.
-    let kind = match frame.which {
-        Which::Index(_) => Kind::StandaloneTool,
-        Which::Owner(_) => Kind::DependencyTool,
-    };
-    let registered = match program::register(&proxy.upstream, frame.arguments, frame.template, frame.which, frame.image, kind).await {
+    let registered = match program::register(&proxy.upstream, frame.arguments, frame.template, frame.which, frame.image, Kind::Tool).await {
         Ok(registered) => registered,
+        Err(error) => {
+            proxy.release_begin().await;
+            refuse(&scope, error).await;
+            return;
+        }
+    };
+    let name = match tool::name().await {
+        Ok(name) => name,
         Err(error) => {
             proxy.release_begin().await;
             refuse(&scope, error).await;
@@ -63,6 +67,7 @@ pub async fn tools(proxy: Arc<Proxy>, scope: ScopeHandle, frame: request::Frame)
     };
     let scope = Arc::new(scope);
     let begun = response::Registered {
+        name,
         permissions: registered.permissions,
     };
     if let Some(payload) = encoded(&response::Frame::Begun(begun)) {

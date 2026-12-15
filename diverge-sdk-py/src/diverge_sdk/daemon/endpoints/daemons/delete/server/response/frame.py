@@ -23,8 +23,8 @@ class ErrorVariant(Strict):
 
 
 Frame = Literal["deleted"] | Literal["not_found"] | Literal["in_use"] | Literal["forbidden"] | ErrorVariant
-"""A daemons delete's answer: deleted, no such record, in use by a
-connected tool, forbidden, or a failure.
+"""A daemons delete's answer: deleted, no such record, in use,
+forbidden, or a failure.
 
 One question and one reply, so there is exactly one of these per
 scope, before the finish that ends it. A payload leads with one byte

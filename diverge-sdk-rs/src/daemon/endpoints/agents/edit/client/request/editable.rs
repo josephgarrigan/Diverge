@@ -1,8 +1,11 @@
 //! The agent as a patch sees it.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::daemon::agent_log::Identity;
+use super::Listing;
 use crate::daemon::endpoints::agents::create::client::request::{FuseMount, VolumeMount};
 
 /// The members of an agent an edit may change, as one JSON document:
@@ -18,10 +21,24 @@ use crate::daemon::endpoints::agents::create::client::request::{FuseMount, Volum
 /// document, and no patch reaches them: an edit adds to what the
 /// template says, and takes away only what the agent added.
 ///
+/// # The tools
+///
+/// [`tools`](Self::tools) is the one member a create does not name: an
+/// agent is made with none, and given them by an edit. It is an
+/// object, keyed by tool template, so that one tool is added by one
+/// `add` and taken by one `remove`, each naming its own key and
+/// reading nothing of the rest: `{"op":"add","path":"/tools/<id>",
+/// "value":{}}`, `{"op":"remove","path":"/tools/<id>"}`. It is the one
+/// member that changes while the agent's container runs, whatever the
+/// agent is doing: see
+/// [`edit`](crate::daemon::endpoints::agents::edit) for how each
+/// change is made.
+///
 /// # What is not here
 ///
 /// The template, the index, who made the agent and when: none of them
-/// changes after the create.
+/// changes after the create. Nor is what the agent's program declares:
+/// the tools it has as dependencies are its registration's to say.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -56,4 +73,11 @@ pub struct Editable {
     /// see [`FuseMount`].
     #[serde(default)]
     pub fuse_directory_mounts: Vec<FuseMount>,
+    /// The tools the agent's record lists, each keyed by the id of the
+    /// tool template it is made from, its value where it runs: `{}`
+    /// for a tool of this daemon, or another daemon. See [`Listing`].
+    /// One tool to a template: the same template is not listed here
+    /// and on another daemon at once, or on two.
+    #[serde(default)]
+    pub tools: BTreeMap<String, Listing>,
 }

@@ -39,9 +39,9 @@ is named, so the two can be checked against each other.
 |---|---|---|
 | Account | ◎ an open ring around a dot | the accent — who acts |
 | Agent | ⬡ a hexagon inside a hexagon | the accent — who acts |
-| Standalone tool | ◇ a diamond with a bar across | ink — what they use |
-| Connected standalone tool | ◈ a diamond held by two linked rings | ink — what they use |
-| Dependency tool | □ a small square | ink — what they use |
+| Tool, nobody's in particular | ◇ a diamond with a bar across | ink — what they use |
+| Tool, one agent's own | □ a small square | ink — what they use |
+| Tool, another daemon's | ◈ a diamond held by two linked rings | ink — what they use |
 | Volume | ⛁ a cylinder | the quietest words — where it runs |
 | Provider | ▤ a server rack of three units | the quietest words — where it runs |
 | daemon | ⊕ a globe: its ring, meridian, equator and two parallels | the quietest words — where it runs |
@@ -50,10 +50,19 @@ is named, so the two can be checked against each other.
   the shape tells kinds apart inside a family. Gold is never a kind's:
   it marks only where you are.
 - **Flat.** Every shape is a flat 2px line; nothing glows at rest.
+- **One kind of tool, three shapes.** A tool's shape says whose it
+  is, and is the same for the tool's whole life: the small square is
+  one agent's own tool (its image's `scope` is `instance`); the
+  diamond with the bar is nobody's in particular (`scope` is
+  `template`), the one every agent that has it shares; the diamond
+  held by two rings is another daemon's. All three are tools: one
+  chip, one section of the outliner, one column, one colour, one key.
+  A tool known only from an event is shaped the same way, by the
+  owner the event names.
 
-- **Who is shown.** Every account, agent, standalone tool, connected
-  standalone tool (another daemon's standalone tool, held here, listed
-  by `connected_standalone_tools list`), dependency tool, volume,
+- **Who is shown.** Every account, agent, tool (listed by `tools
+  list`; another daemon's tool that an agent here has, held over that
+  daemon's connect, is one of them), volume,
   provider (the record the daemon keeps of a provider it works with,
   listed by `providers list`) and daemon (the record the daemon
   keeps of one account of ours on another daemon, listed by `daemons
@@ -64,9 +73,9 @@ is named, so the two can be checked against each other.
   stays open.
   - **Appears:** something made — an agent, a tool, an account, a
     volume, a provider, a daemon — appears as a node without a reload, and so do its lines.
-  - **Changes:** something renamed is relabelled; something attached,
-    detached, mounted or messaged for the first time gains or loses its
-    line.
+  - **Changes:** something renamed is relabelled; a tool an agent
+    comes to have or has no longer, a volume mounted or unmounted, and
+    a first message each gain or lose their line.
   - **Goes:** something deleted disappears with its lines; if its sheet
     was open, the sheet closes.
 - **Where new nodes land** (`grid/place.ts`, `placeOne`): below the
@@ -75,7 +84,10 @@ is named, so the two can be checked against each other.
   stay where they are.
 - **Names.** Each node has its name beneath it, in the theme's words
   font, 12px on screen at every zoom. A tool is named by its image's
-  `DIVERGE.md` `name` when the image gives one.
+  `DIVERGE.md` `name` when the image gives one, else by the first
+  eight characters of its template's id — as another daemon's tool
+  always is, its image being that daemon's. A tool's name does not
+  change as it starts and stops.
 - **Starting places.** Nodes first stand in one column per kind
   (`grid/place.ts`).
 
@@ -88,14 +100,14 @@ is named, so the two can be checked against each other.
 
   | Kind | Bright when |
   |---|---|
-  | Agent, standalone tool, dependency tool | its container is deployed |
-  | Connected standalone tool | the daemon holds the other daemon's connect on it |
+  | Agent, tool | its container is deployed |
+  | Another daemon's tool | the daemon holds that daemon's connect on it |
   | Account | it is connected |
   | Volume | an agent or tool it is mounted into is deployed |
   | Provider | the daemon holds a connection to it that it uses (`connected`; not one at a different version) |
   | daemon | the daemon holds a connection to it now (`connected`) |
 
-- **Working:** an agent or tool — connected tools included — that is
+- **Working:** an agent or tool — another daemon's tool included — that is
   active (its loop running, or a call or read in flight) is traced: a
   line in ink draws itself round the node's own outline, then lets go
   from where it began, every 2.4 s. When the system asks for less
@@ -107,8 +119,8 @@ is named, so the two can be checked against each other.
 | Type | Looks like | Means |
 |---|---|---|
 | Call | solid line in the sender's family colour, chevron at the receiver | something sent to something else (an event ran that way) |
-| Attachment | dashed line in the theme's strong edge, no mark | a tool or a connected tool attached to an agent (or to its template), a dependency tool to the agents that depend on it, a volume to what mounts it, a provider and what it runs (every agent and standalone tool deployed on it, every dependency tool running on it), a provider and every volume it holds, and a daemon and the connected tools on it (every connected tool whose `daemon`, its first hop, is that record; the further daemons of a tool's `route` are records on other daemons and draw nothing) |
-| Creator | dotted line in the maker's family colour, open dot at the maker | who made it: the account, agent or tool that created an agent, tool, connected tool, account, provider or daemon |
+| Attachment | dashed line in the theme's strong edge, no mark | a tool and every agent that has it (the agent's program declares it, the agent's record lists it, or both: one line), a volume to what mounts it, a provider and what it runs (every agent and tool deployed on it), a provider and every volume it holds, and a daemon and its tools held here (every tool of another daemon whose `daemon`, its first hop, is that record; the further daemons of a tool's `route` are records on other daemons and draw nothing) |
+| Creator | dotted line in the maker's family colour, open dot at the maker | who made it: the account, agent or tool that made an agent, tool, account, provider or daemon |
 
 - **Bowed.** Every line bows a little, more the longer it is, at most
   35 px: calls and creators one way, attachments the other. Lines
@@ -233,19 +245,20 @@ on it, or the wheel over it, does not move the view.
   is shown; press it to hide or show that type, which takes its lines
   and lanes off the board. Creators start hidden: pointing at a node
   shows its own.
-- **The kinds** as chips, each its shape in its family's colour. Press
+- **The kinds** as chips, each its shape in its family's colour — the
+  tools' chip the diamond with the bar. Press
   one to hide or show that kind: its nodes go, and their lines and
   pulses with them; an open sheet for one of them closes, and its rows
   leave the list.
 
 ### The list
 
-- **By kind:** accounts, agents, standalone tools, connected tools,
-  daemons, dependency tools, volumes, providers — every kind, even one
-  with none. Each kind's head shows how many it lists and folds its
+- **By kind:** accounts, agents, tools, daemons, volumes, providers —
+  every kind, even one with none. Each kind's head shows how many it lists and folds its
   rows away; the groups stand a little apart.
 - **Rows:** every node shown, by name, hung under its kind's head, with
-  its shape in its family's colour. A node that is not bright has its shape in the strong edge
+  its shape in its family's colour — a tool's row the shape its node
+  has. A node that is not bright has its shape in the strong edge
   and its name in the quietest words.
 - **The open sheet's row** is bold, on a raised band, with the gold bar
   down its left.
@@ -293,15 +306,13 @@ The keys are not printed.
 |---|---|
 | `1` | accounts |
 | `2` | agents |
-| `3` | standalone tools |
-| `4` | connected tools |
-| `5` | daemons |
-| `6` | dependency tools |
-| `7` | volumes |
-| `8` | providers |
-| `9` | calls |
-| `0` | attachments |
-| `-` | creators |
+| `3` | tools |
+| `4` | daemons |
+| `5` | volumes |
+| `6` | providers |
+| `7` | calls |
+| `8` | attachments |
+| `9` | creators |
 
 ---
 
@@ -334,14 +345,21 @@ The keys are not printed.
 - **A link** is a `diverge://` address written into text: a message in
   a log, or what a request says. It names one tab of one thing, for
   example `diverge://agents/<template>/<index>/logs` or
-  `diverge://dependency-tools/<template>/frontend`. It is drawn in the
+  `diverge://tools/<template>/frontend`. It is drawn in the
   accent, underlined.
 - **Click a link** (or press Enter on it) to go there: the board shows
   that node, opens its sheet and turns to that tab.
 - **A link names no daemon.** One in a log goes to the daemon that log
   is on; one in a request goes to the daemon the request came from,
   switching to its tab first.
-- Things are named by template and index, never by name. The tabs are
+- Things are named by what never changes, not by name: an agent by its
+  template and index; a tool by its template alone where it is
+  nobody's in particular (`diverge://tools/<template>/<tab>`), or by
+  its template and the agent it is for
+  (`diverge://tools/<template>/<agent template>/<agent index>/<tab>`);
+  another daemon's tool by its template, the daemon and, where it is
+  an agent's there, that agent
+  (`diverge://remote-tools/<template>/<daemon>/…/logs`). The tabs are
   `logs`, `filesystem`, `console` and `frontend`.
 - It works written bare or as a Markdown link, `[words](diverge://…)`.
 - If the thing is not on that daemon, is hidden by the outliner, or has
@@ -392,9 +410,10 @@ The keys are not printed.
 - **Fill the window:** press **⤢** beside ✕ and the sheet, whatever tab
   is shown, covers the whole window; press **⤡** to put it back at the
   height it was. Closing the sheet puts it back too.
-- **The header:** the node's name, a second line of detail (its
-  template and index, the daemon a connected tool is from, who owns a
-  dependency tool, an account's issuer, a provider's direction —
+- **The header:** the node's name, a second line of detail (an agent's
+  template and index, a tool's template and whose it is — the agent it
+  is for, `template` for nobody in particular, or the daemon another
+  daemon's tool is from — an account's issuer, a provider's direction —
   outgoing to its address, or incoming — and where the daemon stands
   with it, a daemon's account of ours there and whether the
   daemon is connected to it: `as <subject> · connected`),
@@ -407,17 +426,16 @@ The keys are not printed.
 | Kind | Logs | Filesystem | Console | Frontend | Daemon |
 |---|---|---|---|---|---|
 | Agent | yes | yes | yes | — | — |
-| Standalone tool | yes | yes | yes | when its image declares one | — |
-| Connected standalone tool | yes | — | — | — | — |
-| Dependency tool | yes | yes | yes | when its image declares one | — |
+| Tool | yes | yes | yes | when its image declares one | — |
+| Another daemon's tool | yes | — | — | — | — |
 | Account (and admin) | yes | — | — | — | — |
 | Volume | — | yes | — | — | — |
 | Provider | — | — | — | — | — |
 | daemon | — | — | — | — | yes |
 
 - The tab bar always shows, even for a node with one tab (an account's
-  or a connected tool's logs, a volume's filesystem).
-- A connected tool's files, container and image are the other
+  or another daemon's tool's logs, a volume's filesystem).
+- Another daemon's tool's files, container and image are that
   daemon's, so its sheet holds its log alone: every call and read this
   daemon routed into it.
 - **A provider's tab** is **capacity**: it has no log, files or
@@ -558,7 +576,7 @@ refused. An administrator's log is the daemon's own admin log.
   hover light (a selected row does not change on hover). Clicking empty
   space clears the selection.
 
-### Containers (agents, standalone tools, dependency tools)
+### Containers (agents, tools)
 
 - **Live:** the whole container's filesystem is watched, and updates
   live.
@@ -569,8 +587,7 @@ refused. An administrator's log is the daemon's own admin log.
   download is in progress.
 - **When it stops:** the tab says "the container stopped" and keeps the
   last tree.
-- **Dependency tools** are started for this as any tool is. One that
-  is on record no more says "not running".
+- **Gone:** a tool that is on record no more says "not found".
 
 ### Volumes
 
@@ -627,10 +644,11 @@ refused. An administrator's log is the daemon's own admin log.
   `/frontend`, shown in a frame filling the sheet: every page, form,
   stream and live connection (WebSocket) it uses works as on any
   website.
-- **Which ones.** A standalone tool or a dependency tool
+- **Which ones.** A tool of this daemon
   whose image's `DIVERGE.md` says `"frontend": true`. Others have no
-  frontend tab, and an agent never has one. The example agent
-  `diverge-examples/agents/human` declares a dependency tool,
+  frontend tab, and neither an agent nor another daemon's tool ever
+  has one. The example agent
+  `diverge-examples/agents/human` declares a tool,
   `human-desk`, whose frontend is where you play the agent yourself.
 - **How it reaches the program.** The app's Rust serves the frame from
   an address of its own on this machine (`127.0.0.1`, a new port for
@@ -668,8 +686,7 @@ refused. An administrator's log is the daemon's own admin log.
   `https`, and open nothing otherwise. The app never makes a second
   window.
 - **Starting it.** Opening a tool's frontend starts its container if
-  it is stopped, a standalone tool's and a dependency tool's alike.
-  One that cannot be started says so in the frame.
+  it is stopped. One that cannot be started says so in the frame.
 - **Keeping it up.** While a request or a live connection of the
   frontend is open, it keeps the container running.
 - **Closing it.** Closing the sheet, opening another node, the node
@@ -687,7 +704,7 @@ refused. An administrator's log is the daemon's own admin log.
   programs carry on from one command to the next, because it is one
   shell.
 - **Starting it:** the shell opens the first time the tab is shown,
-  starting the container if it is stopped, a dependency tool's too;
+  starting the container if it is stopped;
   it keeps the container running while it is open.
 - **Typing:** keys and pastes go straight to the shell, in order, even
   while it is printing.
@@ -704,12 +721,12 @@ refused. An administrator's log is the daemon's own admin log.
 
 ## Behind the scenes
 
-- **The daemon is followed.** The world keeps the daemon's eleven lists
+- **The daemon is followed.** The world keeps the daemon's eight lists
   open for as long as it runs (`world/live.ts`), and redraws from them
   whenever one changes, at most once a frame. It waits until every list
   has been read whole once. A list that drops is opened again 5 seconds
   later, and anything deleted while it was closed is taken off the
-  board when it comes back. Every daemon tab keeps its own eleven, and
+  board when it comes back. Every daemon tab keeps its own eight, and
   a tab not shown keeps them open too.
 - **Home's requests are unchanged.** A request at Home carries no
   `relay`; one in a daemon's tab carries the route to it.

@@ -46,9 +46,10 @@ pub struct Volume {
     /// [`key::Agent`]. Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<key::Agent>,
-    /// The tools that name it in their mounts, the same way: see
-    /// [`key::Tool`]. A connected tool mounts nothing of this daemon's,
-    /// and is never among them. Absent when empty.
+    /// The tools that name it in their mounts, the same way — a tool
+    /// names what its template names: see
+    /// [`key::Tool`]. A tool another daemon runs mounts nothing of
+    /// this daemon's, and is never among them. Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<key::Tool>,
     /// The tags on it, as [`tag`](crate::daemon::endpoints::volumes::tag)

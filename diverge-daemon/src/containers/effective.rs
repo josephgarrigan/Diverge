@@ -8,10 +8,9 @@ use diverge_sdk::daemon::template::Template;
 use diverge_sdk::shared::containers::dependencies;
 
 use crate::store::agents::Agent;
-use crate::store::tools::Tool;
 
-/// The provider and the mounts in effect for an agent or a standalone
-/// tool: what its container is started with, and what the record is
+/// The provider and the mounts in effect for an agent or a tool:
+/// what its container is started with, and what the record is
 /// said to mount. The one place the template's and the record's own
 /// are put together; every reader of either goes through it. The
 /// rules:
@@ -57,7 +56,7 @@ impl Effective {
         }
     }
 
-    /// What is in effect for a dependency tool: its template's own
+    /// What is in effect for a tool: its template's own
     /// provider and volume mounts, whole, since no record of one adds
     /// anything beside its template. The agent's paths it mounts are
     /// no volume's and are not here.
@@ -74,11 +73,6 @@ impl Effective {
     /// What is in effect for an agent, given its template.
     pub fn of_agent<Type>(template: &Template<Type>, agent: &Agent) -> Effective {
         Effective::of(template, agent.provider.as_ref(), &agent.volume_mounts, &agent.fuse_file_mounts, &agent.fuse_directory_mounts)
-    }
-
-    /// What is in effect for a standalone tool, given its template.
-    pub fn of_tool<Type>(template: &Template<Type>, tool: &Tool) -> Effective {
-        Effective::of(template, tool.provider.as_ref(), &tool.volume_mounts, &tool.fuse_file_mounts, &tool.fuse_directory_mounts)
     }
 
     /// Every volume of this daemon's these mounts name: the provider

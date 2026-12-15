@@ -8,7 +8,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use bytes::Bytes;
-use diverge_sdk::daemon::endpoints::standalone_tools::frontend::client::channel_request;
+use diverge_sdk::daemon::endpoints::tools::frontend::client::channel_request;
 use diverge_sdk::shared::containers::frontend;
 use diverge_sdk::shared::containers::request::Image;
 use diverge_sdk::shared::error::Error;
@@ -67,10 +67,8 @@ macro_rules! answer {
     };
 }
 
-answer!(diverge_sdk::daemon::endpoints::standalone_tools::frontend::server::response::Frame, NoFrontend);
-answer!(diverge_sdk::daemon::endpoints::standalone_tools::api::server::response::Frame, NoApi);
-answer!(diverge_sdk::daemon::endpoints::dependency_tools::frontend::server::response::Frame, NoFrontend);
-answer!(diverge_sdk::daemon::endpoints::dependency_tools::api::server::response::Frame, NoApi);
+answer!(diverge_sdk::daemon::endpoints::tools::frontend::server::response::Frame, NoFrontend);
+answer!(diverge_sdk::daemon::endpoints::tools::api::server::response::Frame, NoApi);
 
 /// Who is calling, as the request through a door is stamped with it
 /// and a connect's exchanges are: the daemon's own word for whoever
@@ -102,7 +100,7 @@ pub async fn caller(daemon: &Daemon, who: &Who, standing: &Standing) -> Result<C
                 None => Err("the calling agent's container is not running".to_string()),
             },
             // Rule 3.
-            Container::Tool(tool) => match daemon.live.tool_run(tool.key()).await {
+            Container::Tool(tool) => match daemon.live.tool_run(tool).await {
                 Some(run) => Ok(Caller::Tool { tool: run.attestation.clone(), scope: uuid::Uuid::new_v4().to_string() }),
                 // Rule 4.
                 None => Err("the calling tool's container is not running".to_string()),
@@ -148,8 +146,8 @@ pub async fn declares(daemon: &Arc<Daemon>, image: &Image, door: Door) -> Result
 ///    [`mcp::header`] of the caller — as `_meta` is stamped on an MCP
 ///    request, nothing under the key the client sent is kept.
 ///
-/// Every family's channels, and both doors', are the same bytes, read
-/// here as the standalone tools' frontend's.
+/// Both doors' channels are the same bytes, read here as the
+/// frontend's.
 pub async fn door<R>(scope: &ScopeHandle, opened: &Opened, mut head: frontend::request::Head, caller: &Caller, door: Door) -> Result<(), String>
 where
     R: From<frontend::output::Owned> + Encode,

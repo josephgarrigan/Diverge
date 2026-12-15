@@ -1,7 +1,7 @@
 //! Exposing a tool's frontend or API to the public.
 //!
-//! A tool's template, a standalone tool's own record and a dependency
-//! template each name what of the tool is to be reached at a public
+//! A tool template names what of a tool made from it is to be
+//! reached at a public
 //! URL, as a list of [`Expose`]: one door of the tool's program, and
 //! optionally the provider that serves the URL and the last part of
 //! the URL. The daemon keeps each one open on a provider that offers
@@ -12,12 +12,13 @@
 //! tool answer. The rules:
 //!
 //! 1. **An exposure lasts as long as its tool is there to expose**,
-//!    its container running or not: a standalone tool's while its
-//!    record exists; a dependency tool's while some agent's latest
-//!    registration declares it. The daemon holds it open for all of
+//!    its container running or not: while an agent has the tool,
+//!    declared or listed, or a connect is open on it. The daemon holds
+//!    it open for all of
 //!    that time, and asks for it again whenever it is not and may be:
 //!    at its own start, when a provider connects or goes, and when
-//!    the exposure ends by itself.
+//!    the exposure ends by itself. Another daemon's tool exposes
+//!    nothing here.
 //! 2. **The provider** is the one the entry names, and no other. Of
 //!    an entry that names none it is picked once: the tool's own,
 //!    where it has one that is connected and offers `expose`; else
@@ -29,8 +30,8 @@
 //! 3. **The path** is the one the entry names; else thirty-two
 //!    lowercase hexadecimal characters, the beginning of a hash of
 //!    the door and of what names the tool once and for all — its
-//!    template and its index, or, of a dependency tool, its template
-//!    and its owner. The same tool has the same path at every start.
+//!    template and its owner, an owning agent by its template and its
+//!    index. The same tool has the same path at every start.
 //! 4. **A request wakes the tool.** A request to an exposure is a
 //!    frontend request or an API request: a tool that is down is
 //!    started for it, and held up for as long as the request lasts.
@@ -49,22 +50,20 @@
 //!    same: both name the same one, or either names none. A list with
 //!    two alike is the error of whatever names it.
 //! 8. **No two at one place, in all the daemon.** Rule 7's test holds
-//!    across every exposure there is by rule 1: every standalone
-//!    tool's, and every dependency tool's that an agent is attached
-//!    to. A standalone tool is not made, nor edited, into a place
-//!    another has, and an agent's registration that would put a
-//!    dependency tool there is refused, whole. A dependency tool no
-//!    agent declares holds no place: one registration that leaves a
+//!    across every exposure there is by rule 1: every tool's that is
+//!    there. An agent's registration that would put a tool at a place
+//!    another has is refused, whole, and so is an edit's listing of
+//!    such a tool, for that tool. A tool nothing has
+//!    holds no place: one registration that leaves a
 //!    tool and declares another at its place is taken, the first
 //!    ended before the second is opened.
 //! 9. **A tool that is not exposed has failed.** A tool is open in
 //!    all of it where every exposure of its is open.
-//!    - A standalone tool is made, or edited, only so: its exposures
-//!      are opened before the change is written, and one that does
-//!      not open refuses the change.
-//!    - An agent's registration that declares a dependency tool with
+//!    - An agent's registration that declares a tool with
 //!      an exposure that does not open is refused, as one whose tool
 //!      does not start is.
+//!    - An edit that lists a tool with an exposure that does not open
+//!      does not list it: that change is the edit's error.
 //!    - A tool's container is started only so. One that is not is not
 //!      started, by a request, by an agent, or by its being eager.
 //!    - An agent is deployed only where every tool it is served is

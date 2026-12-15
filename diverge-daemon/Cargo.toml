@@ -1,13 +1,17 @@
 [package]
 name = "diverge-daemon"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2024"
 authors = ["Diverge <admin@diverge.network>"]
 description = "The Diverge daemon — the server of the daemon protocol: its records in the Postgres it serves, its accounts and roles, and the judgment of every request"
 license = "MIT"
 repository = "https://github.com/divergenetwork/Diverge"
 homepage = "https://diverge.network"
-publish = false
+# Published to crates.io with every release, after the SDK: the CLI
+# depends on it there, and a program that imports the CLI has it from
+# there. What is the repository's own is left out of the package.
+publish = true
+exclude = ["install.sh", "reports/"]
 
 [lib]
 path = "src/lib.rs"
@@ -17,10 +21,10 @@ name = "diverge-daemon"
 path = "src/main.rs"
 
 [dependencies]
-# Path-only: this crate rides the workspace and is never published, so
-# the SDK is named by where it lives rather than by a version pin
-# version.sh would have to chase.
-diverge-sdk = { path = "../diverge-sdk-rs", features = ["identities"] }
+# By its path in the workspace, and by its version on crates.io, where
+# this crate is published: the version is this crate's own, always,
+# and version.sh keeps it so.
+diverge-sdk = { path = "../diverge-sdk-rs", version = "=1.0.4", features = ["identities"] }
 # The MCP types a container's tool calls carry: what the served
 # tools answer, merged.
 rmcp = { version = "3.11.0", default-features = false }

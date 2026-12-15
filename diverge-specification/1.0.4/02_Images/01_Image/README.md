@@ -23,10 +23,12 @@ not the image's, and the life of one container of the image.
   and, where the document declares them, a frontend and an API.
   [Tool](../07_Tool/) defines it.
 - **How a tool image is run is not the image's to state.** A caller
-  runs a tool container because the caller chose to, or because the
-  program of an agent container declared the image as a
-  [dependency](../04_Program/02_Dependencies/). One tool image is run
-  both ways. No member of the document states which.
+  runs a tool container for a tool that an agent has: because the
+  program of an agent container declared a tool template of the image
+  as a [dependency](../04_Program/02_Dependencies/), or because the
+  caller's record of an agent lists one. One tool image is run both
+  ways, and its container is registered in the same form either way.
+  No member of the document states which.
 
 ## The directory `/.diverge`
 

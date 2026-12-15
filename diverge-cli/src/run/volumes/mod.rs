@@ -9,6 +9,7 @@ use crate::run::{Emitter, Error, Target};
 
 pub mod create;
 pub mod delete;
+#[cfg(feature = "host")]
 pub mod download;
 pub mod edit;
 pub mod filetree;
@@ -19,6 +20,7 @@ pub mod stat;
 pub mod tag;
 pub mod transfer;
 pub mod untag;
+#[cfg(feature = "host")]
 pub mod upload;
 
 /// The requests over volumes.
@@ -32,6 +34,7 @@ pub enum Volumes {
     /// Deleting a volume.
     Delete(delete::Arguments),
     /// Downloading a file or a directory out of a volume.
+    #[cfg(feature = "host")]
     Download(download::Arguments),
     /// Changing a volume: how many bytes it reserves, its mode, or
     /// both.
@@ -48,12 +51,13 @@ pub enum Volumes {
     /// Putting tags on a volume.
     Tag(tag::Arguments),
     /// Copying a file or a directory out of a volume into an agent, a
-    /// tool, a dependency tool or another volume, without the client in
+    /// tool or another volume, without the client in
     /// between.
     Transfer(transfer::Arguments),
     /// Taking tags off a volume.
     Untag(untag::Arguments),
     /// Uploading files into a volume.
+    #[cfg(feature = "host")]
     Upload(upload::Arguments),
 }
 
@@ -67,6 +71,7 @@ pub async fn run(
         Volumes::FuseServe(arguments) => fuse_serve::run(arguments, target, emitter).await,
         Volumes::Create(arguments) => create::run(arguments, target, emitter).await,
         Volumes::Delete(arguments) => delete::run(arguments, target, emitter).await,
+        #[cfg(feature = "host")]
         Volumes::Download(arguments) => download::run(arguments, target, emitter).await,
         Volumes::Edit(arguments) => edit::run(arguments, target, emitter).await,
         Volumes::Filetree(arguments) => filetree::run(arguments, target, emitter).await,
@@ -76,6 +81,7 @@ pub async fn run(
         Volumes::Tag(arguments) => tag::run(arguments, target, emitter).await,
         Volumes::Transfer(arguments) => transfer::run(arguments, target, emitter).await,
         Volumes::Untag(arguments) => untag::run(arguments, target, emitter).await,
+        #[cfg(feature = "host")]
         Volumes::Upload(arguments) => upload::run(arguments, target, emitter).await,
     }
 }

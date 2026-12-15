@@ -98,7 +98,7 @@ async fn listening(scope: &ScopeHandle, daemon: &Arc<Daemon>, party: &Party, tol
             }
             // Rule 3.
             word = words.recv() => match word {
-                Ok(Kind::Accounts | Kind::Roles | Kind::Agents | Kind::StandaloneTools | Kind::DependencyTools) | Err(RecvError::Lagged(_)) => catch_up(daemon, party).await?,
+                Ok(Kind::Accounts | Kind::Roles | Kind::Agents | Kind::Tools) | Err(RecvError::Lagged(_)) => catch_up(daemon, party).await?,
                 Ok(_) => {}
                 Err(RecvError::Closed) => return Ok(()),
             },

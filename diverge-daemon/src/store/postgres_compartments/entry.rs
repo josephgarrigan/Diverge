@@ -40,18 +40,16 @@ impl Entry {
 pub fn kind_name(kind: Kind) -> &'static str {
     match kind {
         Kind::Agent => "agent",
-        Kind::StandaloneTool => "standalone_tool",
-        Kind::DependencyTool => "dependency_tool",
+        Kind::Tool => "tool",
     }
 }
 
 /// The kind a column's word names, or `None` for a word that is none
-/// of the three.
+/// of the two.
 pub fn kind_of(name: &str) -> Option<Kind> {
     match name {
         "agent" => Some(Kind::Agent),
-        "standalone_tool" => Some(Kind::StandaloneTool),
-        "dependency_tool" => Some(Kind::DependencyTool),
+        "tool" => Some(Kind::Tool),
         _ => None,
     }
 }

@@ -1,4 +1,4 @@
-// The members an agent's create and a tool's create share.
+// The members an agent's create names beside its name.
 
 import { z } from "zod";
 import { Identity } from "../agent_log/identity.js";
@@ -10,8 +10,8 @@ import { skipEmpty } from "../../wire/encode.js";
  * Everything a create names beside the name: the template, and what
  * the container has beyond its template — a provider where the
  * template names none, volume mounts on the provider in effect, and
- * FUSE mounts. Flattened into an agent's and a tool's create, so its
- * members are the request's own. What is named here is added beside
+ * FUSE mounts. Flattened into an agent's create, so its members are
+ * the request's own. What is named here is added beside
  * the template's and replaces none of it: the provider in effect is
  * the template's where it names one, else this one; the mounts in
  * effect are the template's, in order, and these after them.

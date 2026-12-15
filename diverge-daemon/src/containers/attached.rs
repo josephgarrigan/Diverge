@@ -1,90 +1,69 @@
-//! A tool attached or detached while agents run: their served sets
-//! kept in step, and each told its tool list changed.
+//! A tool an agent's record comes to list, or lists no more, while
+//! the agent runs: its served set kept in step, and the agent told
+//! its tool list changed.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::{Guard, ToolKey, serve_name, serve_name_connected};
+use super::mcp::{How, Kind};
+use super::{AgentRun, ToolKey, ToolRun};
 use crate::daemon::Daemon;
-use crate::store::connected_standalone_tools::ConnectedTool;
-use crate::store::tools::Tool;
-use crate::store::AgentId;
 
-/// The tool is attached to every one of `agents` now — directly, or
-/// through their template: each one running has it served from this
-/// instant, under its name, and hears its tool list changed; one
-/// served it already keeps it as it was. One that holds its tools now
-/// — in setup, a message on its way, or active — holds the
-/// tool from this instant, as it holds every tool it is served: see
-/// [`Holding`](super::Holding). The tool's container is
-/// deployed at the agent's next use of it, or before the next message
-/// is delivered to it, not here.
-pub async fn attached(daemon: &Arc<Daemon>, tool: &Tool, agents: &[AgentId]) {
-    let key = ToolKey::Record(tool.id);
-    for agent in agents {
-        if let Some(run) = daemon.live.agent_run(*agent).await {
-            let name = serve_name(tool);
-            let mut holding = run.holding.held.lock().await;
-            run.served.lock().await.insert(tool.clone(), &name);
-            held(daemon, &mut holding, key).await;
-        }
-    }
-}
-
-/// The agent whose `holding` this is was just served the tool: held
-/// from now, where the agent holds its tools and does not hold it
-/// already.
-async fn held(daemon: &Daemon, holding: &mut Option<HashMap<ToolKey, Guard>>, key: ToolKey) {
+/// The running agent holds the tool from now, where it holds its
+/// tools — in setup, a message on its way, or active — and does not
+/// hold this one already: taken before the tool is deployed for the
+/// agent, so that the run that comes up is held from its first
+/// instant. See [`Holding`](super::Holding).
+pub async fn hold(daemon: &Daemon, agent: &AgentRun, tool: ToolKey) {
+    let mut holding = agent.holding.held.lock().await;
     if let Some(held) = holding.as_mut()
-        && !held.contains_key(&key)
+        && !held.contains_key(&tool)
     {
-        held.insert(key, daemon.live.hold_agent(key).await);
+        held.insert(tool, daemon.live.hold_agent(tool).await);
     }
 }
 
-/// The tool is detached from every one of `agents` one way — directly,
-/// or through their template — and `keeps` are the agents that have it
-/// still the other way, by the records as of the detach: each of the
-/// rest that is running serves it no more from this instant and hears
-/// its tool list changed. A standalone tool and a connected one alike,
-/// by its run's key. An exchange in flight to the tool is
-/// answered still, holding the tool's run up until it is; an agent
-/// that held its tools lets its hold on the tool go; nothing of
-/// the run is stopped here.
-pub async fn detached(daemon: &Arc<Daemon>, tool: ToolKey, agents: &[AgentId], keeps: &[AgentId]) {
-    for agent in agents {
-        if keeps.contains(agent) {
-            continue;
-        }
-        if let Some(run) = daemon.live.agent_run(*agent).await {
-            let let_go = {
-                let mut holding = run.holding.held.lock().await;
-                run.served.lock().await.remove(tool);
-                holding.as_mut().and_then(|held| held.remove(&tool))
-            };
-            if let_go.is_some() {
-                drop(let_go);
-                if let Some(run) = daemon.live.tool_run(tool).await {
-                    run.touch();
-                }
-                daemon.live.release_holds(tool).await;
-            }
-        }
+/// The hold [`hold`] took is let go: the tool the agent was to be
+/// served did not come up, and is served to it by nothing.
+pub async fn unhold(daemon: &Daemon, agent: &AgentRun, tool: ToolKey) {
+    let let_go = agent.holding.held.lock().await.as_mut().and_then(|held| held.remove(&tool));
+    if let_go.is_some() {
+        drop(let_go);
+        daemon.live.release_holds(tool).await;
     }
 }
 
-/// The connected tool is attached to every one of `agents` now, as
-/// [`attached`] states for a standalone tool: served from this instant
-/// under its name, held by an agent that holds its tools, its connect
-/// opened at the agent's next use of it, or before the next message
-/// is delivered to it.
-pub async fn attached_connected(daemon: &Arc<Daemon>, tool: &ConnectedTool, agents: &[AgentId]) {
-    for agent in agents {
-        if let Some(run) = daemon.live.agent_run(*agent).await {
-            let name = serve_name_connected(tool);
-            let mut holding = run.holding.held.lock().await;
-            run.served.lock().await.insert_connected(tool.clone(), &name);
-            held(daemon, &mut holding, ToolKey::Connected(tool.id)).await;
+/// The running agent's record lists the tool, whose run is `run`, up:
+/// it is served from this instant, of `kind`, and named by its run's
+/// name, which is what tells the agent its tool list changed. One the
+/// agent's program declares already is served as it was, and listed
+/// as well.
+pub async fn listed(agent: &AgentRun, tool: ToolKey, template: &str, kind: Kind, run: &ToolRun) {
+    let mut served = agent.served.lock().await;
+    served.insert(tool, template, kind, How::Listed);
+    served.started();
+    served.name(tool, &run.name);
+}
+
+/// The running agent's record lists the tool no more, by a taking
+/// [`leave`](super::mcp::Served::leave) allowed: it is served the tool
+/// no more from this instant and hears its tool list changed, unless
+/// its program declares the tool, when it has it still. Where it left,
+/// the agent's hold on it is let go, and the tool's run, if one is up,
+/// is used as of now, so that its idle clock counts from here; nothing
+/// of the run is stopped here. Whether it left.
+pub async fn unlisted(daemon: &Arc<Daemon>, agent: &AgentRun, tool: ToolKey) -> bool {
+    let (left, let_go) = {
+        let mut holding = agent.holding.held.lock().await;
+        let left = agent.served.lock().await.left(tool);
+        let let_go = if left { holding.as_mut().and_then(|held| held.remove(&tool)) } else { None };
+        (left, let_go)
+    };
+    if let_go.is_some() {
+        drop(let_go);
+        if let Some(run) = daemon.live.tool_run(tool).await {
+            run.touch();
         }
+        daemon.live.release_holds(tool).await;
     }
+    left
 }

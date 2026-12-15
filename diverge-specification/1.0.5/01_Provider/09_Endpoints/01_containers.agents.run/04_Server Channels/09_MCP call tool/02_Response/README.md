@@ -1,0 +1,24 @@
+---
+summary: 'The sequence of channel responses the client answers with, what ends it, what a finish with nothing before it means, and what the server does with the answer.'
+files:
+  frame: diverge-sdk-rs/src/shared/mcp/call_tool/response/frame.rs
+---
+
+```text
+[0][result JSON …]    the result
+[1][error JSON …]     the MCP error
+```
+
+- **The sequence.** Exactly one channel response followed by the
+  channel response finish. The server relays either variant to the
+  container as the answer.
+- **A finish with nothing.** A channel response finish that no
+  channel response precedes states that the client did not serve the
+  ask. The server relays that to the proxy as a channel response
+  finish that no channel response precedes, and does not ask again.
+
+The channel response is defined by `diverge-sdk-rs/src/shared/mcp/call_tool/response/frame.rs`:
+
+```rust
+{{ frame }}
+```

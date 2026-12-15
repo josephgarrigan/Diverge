@@ -10,8 +10,13 @@ from inside the harness, the `Agent` whose container sent the call,
 with its image and its key (`agent`); from outside, a client reaching
 the tool over a connect, by nothing but the identity the daemon
 established at its handshake (`client`). The tool is this daemon's
-own word on everything the tool answers. A stamp from outside is never
-trusted, either way.
+own word on everything the tool answers: its `kind` `tool`, with the
+image its container was made from, the template it was made from and
+whose it is; a tool this daemon runs and a tool another daemon runs one
+shape, told apart by the owner; what this daemon cannot see of another
+daemon's tool (its image, its template) the daemon that runs it told
+once, in the answer that opened the connect, and this daemon attests it
+as its own stamp. A stamp from outside is never trusted, either way.
 
 The two sides read differently. A tool container receives the four
 requests, each carrying the caller: `request` reads a request's

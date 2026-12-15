@@ -14,30 +14,24 @@
 //!
 //! # How each goes
 //!
-//! 1. **An agent's or a tool's `instance`** goes with the agent's or
-//!    the tool's delete.
-//! 2. **An agent's or a tool's `template`** goes with the template's
-//!    delete.
-//! 3. **A dependency tool's `instance`** goes with its agent's delete.
-//! 4. **A dependency tool's `template`** goes by [`delete`] alone, and
-//!    only while no agent's last registration declared the dependency
-//!    template. The delete removes the template's every tool with it,
-//!    each with its own `instance`, and the template's body, so that a
-//!    registration declaring it anew makes it anew. Where the
-//!    compartment was never made there is nothing to delete, and a
-//!    tool of the template whose scope is `template` is removed as
-//!    soon as no agent's last registration declares the template.
-//! 5. **An `image`** goes by [`delete`] alone: an agent's image's
+//! 1. **An agent's `instance`** goes with the agent's delete.
+//! 2. **A tool's `instance`** goes with the tool: when nothing has the
+//!    tool any more — no agent declares it or lists it and no connect
+//!    is open on it — or with the delete of the agent that owns it. A
+//!    tool that is nobody's in particular has none.
+//! 3. **A `template`** goes with its template's delete, an agent
+//!    template's or a tool template's, and by nothing else: a tool
+//!    template's stays as the tools made from the template come and
+//!    go.
+//! 4. **An `image`** goes by [`delete`] alone: an agent's image's
 //!    only while no agent template there is contains the image; a
 //!    tool's image's only while no tool template there is contains
-//!    the image and no agent's last registration declared a dependency
-//!    template of the image, since one tool's image is used both
-//!    ways.
+//!    the image.
 //!
 //! Whether a [`delete`] would be allowed now is each item's
 //! `deletable`: `false` for the compartments of rules 1 to 3, always.
-//! A delete of a compartment a container holds a connection through,
-//! or whose dependency tool runs, is `InUse`.
+//! A delete of a compartment a container holds a connection through
+//! is `InUse`.
 //!
 //! [`list`] lists them, narrowed; [`get`] answers one; [`tag`] and
 //! [`untag`] change one's tags; [`delete`] removes one.

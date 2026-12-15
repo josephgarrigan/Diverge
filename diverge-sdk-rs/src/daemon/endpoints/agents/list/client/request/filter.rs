@@ -49,12 +49,13 @@ pub struct Filter {
     /// absent, either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deployed: Option<bool>,
-    /// Depending on any one of these dependency tool templates, by id:
-    /// an agent whose LAST registration declared one of them, as its
-    /// `dependencies` say. Absent when empty, and then whatever it
-    /// depends on, or nothing.
+    /// Having a tool of any one of these tool templates, by id: an
+    /// agent whose LAST registration declared one of them, as its
+    /// `dependencies` say, or whose record lists one, as its `tools`
+    /// say — another daemon's tool among them. Absent when empty, and
+    /// then whatever tools it has, or none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dependency_tool_templates: Vec<String>,
+    pub tool_templates: Vec<String>,
     /// Every one of these among the agent's tags, as
     /// [`tag`](crate::daemon::endpoints::agents::tag) put them. Absent
     /// when empty, and then any tags.

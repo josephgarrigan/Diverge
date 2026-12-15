@@ -9,8 +9,7 @@
 //! carries every one; `any_tags` any one; an empty list is absent.
 //! [`accounts`], [`roles`], [`providers`],
 //! [`daemons`], [`agents_templates`],
-//! [`standalone_tools_templates`], [`dependency_tools`], [`agents`],
-//! [`standalone_tools`], [`connected_standalone_tools`],
+//! [`tools_templates`], [`agents`], [`tools`],
 //! [`events`], [`images`] and
 //! [`volumes`] are the tests. The images filter is its list's alone:
 //! a grant over images reaches providers, not images.
@@ -24,8 +23,6 @@
 pub mod accounts;
 pub mod agents;
 pub mod agents_templates;
-pub mod connected_standalone_tools;
-pub mod dependency_tools;
 pub mod events;
 pub mod identities;
 pub mod images;
@@ -33,6 +30,6 @@ pub mod daemons;
 pub mod providers;
 pub mod postgres_compartments;
 pub mod roles;
-pub mod standalone_tools;
-pub mod standalone_tools_templates;
+pub mod tools;
+pub mod tools_templates;
 pub mod volumes;

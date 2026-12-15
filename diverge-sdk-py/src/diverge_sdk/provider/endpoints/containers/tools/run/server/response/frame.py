@@ -8,7 +8,6 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.shared.containers.response.id import Id
 from diverge_sdk.shared.containers.response.volume_fuse_served import VolumeFuseServed
 from diverge_sdk.shared.containers.response.volume_held import VolumeHeld
 from diverge_sdk.shared.containers.response.volume_mode import VolumeMode
@@ -16,6 +15,8 @@ from diverge_sdk.shared.containers.response.volume_mount_unsupported import Volu
 from diverge_sdk.shared.containers.response.volume_mounted import VolumeMounted
 from diverge_sdk.wire.decode import DecodeError, parse, split_tag
 from diverge_sdk.wire.encode import json, tagged
+
+from .id import Id
 
 __all__ = [
     "Frame",
@@ -35,8 +36,9 @@ __all__ = [
 
 
 class IdVariant(Strict):
-    """The container's id. Tag `0`. Arrives once, whenever the provider
-    has it. See `Id`."""
+    """The container's id, and its MCP server's name. Tag `0`. Arrives
+    once, whenever the provider has it: after the container's program
+    registered, since the name is read then. See `Id`."""
 
     id: Id
 
@@ -164,8 +166,11 @@ one of the four MCP calls a caller opens into the container
 notifications are no exchange. The proxy counts them in flight and the
 provider relays `"active"` when the count goes from none to one and
 `"inactive"` when it goes from one to none. Everything else a caller
-reads from the container is a channel it opens, which is why this
-carries no readiness signal either: the channels find out, one exchange
+reads from the container is a channel it opens. The id says that the
+container's program answered its registration and that its MCP server
+answered one `initialize`, since the name is read from that answer, and
+it says no more: a provider knows when a CONTAINER has started, and not
+what the thing inside it does after. The channels find out, one exchange
 at a time."""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)

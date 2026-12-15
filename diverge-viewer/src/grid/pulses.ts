@@ -5,6 +5,7 @@ import type { daemon, shared } from "@diverge/sdk";
 import type * as Phaser from "phaser";
 import { asPoints, laneLength, type Links, span } from "./links";
 import type { Nodes } from "./nodes";
+import { toolAt } from "../world/model";
 import { ink } from "./palette";
 
 /** The running stroke's length and width, in pixels. */
@@ -28,9 +29,9 @@ function partyKey(party: Party): string {
     case "account":
       return `account:${party.issuer}:${party.subject}`;
     case "agent":
-    case "standalone_tool":
-    case "dependency_tool":
-      return `${party.kind}:${party.template}:${party.index}`;
+      return `agent:${party.template}:${party.index}`;
+    case "tool":
+      return toolAt(party);
   }
 }
 

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{accounts, agents, agents_templates, connected_standalone_tools, dependency_tools, daemons, events, identities, images, postgres, postgres_compartments, providers, providers_daemons, roles, standalone_tools, standalone_tools_templates, volumes};
+use super::{accounts, agents, agents_templates, daemons, events, identities, images, postgres, postgres_compartments, providers, providers_daemons, roles, tools, tools_templates, volumes};
 
 /// One grant: a permission over one kind of thing the daemon holds,
 /// reaching all, the records it lists, or by tags — or, over agents,
@@ -11,9 +11,8 @@ use super::{accounts, agents, agents_templates, connected_standalone_tools, depe
 /// `{"volumes":…}` — whose value is that kind's
 /// [`Permission`](agents::Permission), in one of the shapes
 /// [`permission`](crate::shared::permission) states. Snake case on the
-/// wire: `"agents"`, `"agents_templates"`, `"standalone_tools"`,
-/// `"standalone_tools_templates"`, `"connected_standalone_tools"`,
-/// `"dependency_tools"`,
+/// wire: `"agents"`, `"agents_templates"`, `"tools"`,
+/// `"tools_templates"`,
 /// `"providers"`, `"providers_daemons"`, `"daemons"`, `"accounts"`,
 /// `"roles"`, `"volumes"`, `"postgres"`, `"postgres_compartments"`,
 /// `"events"`, `"images"`,
@@ -28,16 +27,11 @@ pub enum Grant {
     Agents(agents::Permission),
     /// Over agent templates: see [`agents_templates::Permission`].
     AgentsTemplates(agents_templates::Permission),
-    /// Over standalone tools: see [`standalone_tools::Permission`].
-    StandaloneTools(standalone_tools::Permission),
-    /// Over standalone tool templates: see
-    /// [`standalone_tools_templates::Permission`].
-    StandaloneToolsTemplates(standalone_tools_templates::Permission),
-    /// Over connected tools, other daemons' standalone tools held here:
-    /// see [`connected_standalone_tools::Permission`].
-    ConnectedStandaloneTools(connected_standalone_tools::Permission),
-    /// Over dependency tools: see [`dependency_tools::Permission`].
-    DependencyTools(dependency_tools::Permission),
+    /// Over tools: see [`tools::Permission`].
+    Tools(tools::Permission),
+    /// Over tool templates, and over giving agents the tools made
+    /// from them: see [`tools_templates::Permission`].
+    ToolsTemplates(tools_templates::Permission),
     /// Over the daemon's providers: see [`providers::Permission`].
     Providers(providers::Permission),
     /// Through the daemon's providers, over the daemons connected to

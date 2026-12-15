@@ -14,7 +14,7 @@ as `logs` subjects of their own; a tool's commands go into its
 2. `request` is the request's body as sent, `relay` and all, with every
    value a credential could be in replaced: the `arguments` of the
    template an `agents/templates/create` or a
-   `standalone_tools/templates/create` makes.
+   `tools/templates/create` makes.
 3. `allowed` is `false` exactly when the daemon answered the request
    with its `forbidden`; a request let through that then failed was
    allowed.

@@ -1,30 +1,27 @@
-//! One standalone tool of the caller's, named either way.
+//! One tool, named by its template and whose it is.
 
 use serde::{Deserialize, Serialize};
 
-/// One standalone tool of the caller's: by its name, or by its
-/// template and its index. See [`reference`](super) for which names
-/// what. Untagged JSON, one object either way; an object with members
-/// of both variants does not decode. A dependency tool is neither: see
-/// [`Dependency`](super::Dependency). A connected tool is neither: see
-/// [`ConnectedStandaloneTool`](super::ConnectedStandaloneTool), whose
-/// `tool` is one of these as the other daemon reads it.
+use super::Owner;
+
+/// One tool: its template, by id, and whose it is — the one agent,
+/// nobody in particular, or another daemon — see [`Owner`]. The pair
+/// names the tool, which the
+/// [`tools`](crate::daemon::endpoints::tools) list reports one item
+/// for: a template that is none, and an owner the template has no tool
+/// under, are each the request's `NotFound`. One JSON object:
+/// `{"template":…,"owner":…}`.
+///
+/// A tool has no name of its own and no index: nothing makes one but
+/// an agent's declaring or listing its template, and its template and
+/// its owner are all there is to tell it by.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
-#[serde(untagged, deny_unknown_fields)]
-pub enum Tool {
-    /// By name: `{"name":…}`.
-    Name {
-        /// The tool's name, as its create gave it. A tool given none is
-        /// not reached this way.
-        name: String,
-    },
-    /// By template and index: `{"template":…,"index":…}`.
-    TemplateIndex {
-        /// The template the tool was made from, by id.
-        template: String,
-        /// The tool's number among all tools of the caller's ever made
-        /// from that template, as its list item carries it.
-        index: u64,
-    },
+#[serde(deny_unknown_fields)]
+pub struct Tool {
+    /// The tool template, by id: the hash of its canonical bytes, as
+    /// the [`tools`](crate::daemon::endpoints::tools) list reports it.
+    pub template: String,
+    /// Whose the tool is: see [`Owner`].
+    pub owner: Owner,
 }

@@ -1,0 +1,29 @@
+---
+summary: 'The payload of the channel request: the tag byte 4 and the request of the channel.'
+files:
+  frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/fuse/mount/server/channel_request/frame.rs
+  rename: diverge-sdk-rs/src/container_proxy/outside/endpoints/fuse/mount/server/channel_request/rename.rs
+---
+
+```text
+[4][from_len: u16, big-endian][from …][to …]
+```
+
+- **The path.** UTF-8, `/`-separated, with no leading `/`; empty is
+  the mount itself. Where the path is the last thing in the payload
+  it runs to the end of the payload; where bytes or a second path
+  follow it, a two-byte length precedes it.
+- **`from` and `to`.** Neither is empty: the root of the mount is never moved.
+- **A directory mount only.** The server sends this ask only for a mount of kind `directory`.
+
+The channel request is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/fuse/mount/server/channel_request/frame.rs`:
+
+```rust
+{{ frame }}
+```
+
+and by `diverge-sdk-rs/src/container_proxy/outside/endpoints/fuse/mount/server/channel_request/rename.rs`:
+
+```rust
+{{ rename }}
+```

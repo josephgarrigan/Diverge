@@ -15,7 +15,7 @@ __all__ = ["Exposure"]
 class Exposure(Model):
     """What one `Expose` of a tool came to: the door, the provider and
     the path it has, and either its URL or why it has none. A tool's
-    exposures are its template's, in order, and then its own."""
+    exposures are its template's, in order."""
 
     door: Door
     """Which door."""

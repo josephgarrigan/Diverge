@@ -24,18 +24,12 @@ pub enum Kind {
     /// Agent templates: the records, and which are in use.
     AgentsTemplates,
     /// Tool templates: the records, and which are in use.
-    StandaloneToolsTemplates,
-    /// Dependency tools: the rows, and what each agent depends on.
-    /// Which of them run is the word for standalone tools.
-    DependencyTools,
-    /// Agents: the records, what is attached, which run.
+    ToolsTemplates,
+    /// Agents: the records, the tools each has, which run.
     Agents,
-    /// Tools: the records, what is attached, which run, and which
-    /// dependency tools run.
-    StandaloneTools,
-    /// Connected tools: the records, what is attached, and which
-    /// connects are held and busy.
-    ConnectedStandaloneTools,
+    /// Tools: the rows, which agents have each, which run and which
+    /// are busy — this daemon's and other daemons' alike.
+    Tools,
     /// Volumes: a provider's listing, and the records that mount one.
     Volumes,
     /// Images: a provider's listing of the daemon's Store on it.

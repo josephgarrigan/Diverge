@@ -1,0 +1,17 @@
+---
+summary: 'Tag 10: the client sends the params of the MCP method; the server opens the channel of that exchange on the container’s begin scope and relays exactly one channel response, the result or the MCP error, and the channel response finish.'
+---
+
+The client opens this channel for one tool of the MCP server of the container, called. The server opens the
+channel of that exchange on the begin scope of the container's proxy
+with the params and relays its one answer.
+
+- **The request.** The tag byte `10` followed by the params as
+  JSON. [Request](01_Request/) states its form.
+- **The response.** Exactly one channel response, the result or an
+  MCP error, and the channel response finish.
+  [Response](02_Response/) states the sequence.
+- **Every exchange is answered.** An MCP error the container's server
+  returned, and the error the proxy sends for params that do not
+  parse or a server it cannot reach, are relayed as the one channel
+  response.

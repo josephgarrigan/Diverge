@@ -69,7 +69,7 @@ impl Asker {
 /// 3. A container's reaches the one of its three databases its
 ///    channel request named, or the connection is refused as Postgres
 ///    refuses a database that does not exist, SQLSTATE `3D000`:
-///    `instance` from a dependency tool whose image's scope is
+///    `instance` from a tool whose image's scope is
 ///    `template`. A client's reaches the compartment its request
 ///    named. Neither reads the database the startup packet names.
 /// 4. The compartment is made if it was not; then the role, if it is

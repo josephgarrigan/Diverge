@@ -47,7 +47,7 @@ pub enum Frame {
     /// `1`.
     Exists,
     /// What the compartment would be of is not there: no such agent,
-    /// tool, dependency tool or template, or an image no template
+    /// tool or template, or an image no template
     /// contains. Nothing was made. Tag `2`.
     NotFound,
     /// The account the request is served for holds no grant allowing

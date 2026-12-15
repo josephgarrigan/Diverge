@@ -80,7 +80,7 @@ class Registration:
     id: str
     """The run's id, told before the id response."""
     dependencies: list[Template] = field(default_factory=list[Template])
-    """The dependency tool templates, in the order declared; empty for a
+    """The tool templates declared, in the order declared; empty for a
     tool container."""
     permissions: list[Grant] = field(default_factory=list[Grant])
     """The grants the program holds over the caller, in the order

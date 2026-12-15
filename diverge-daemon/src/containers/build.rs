@@ -37,14 +37,14 @@ pub async fn container<T>(template_id: &str, index: u64, template: &Template<T>,
     }
 }
 
-/// The container a dependency tool is: its template's image and
+/// The container a tool is: its template's image and
 /// arguments, the `limits`, with the template's id and the tool's
 /// `owner`, which the container is told at its registration; the
 /// volumes of the provider its template names, where it names one;
 /// and every FUSE mount — of providers' volumes, and of its agent's
 /// paths — under the id the daemon serves it by. A tool whose
 /// template names none of them has none: `mounts` is then empty.
-pub async fn dependency(template_id: &str, owner: key::Owner, template: &dependencies::Template, (memory, disk): (u64, u64), mounts: &Mounts) -> request::Container {
+pub async fn tool_container(template_id: &str, owner: key::Owner, template: &dependencies::Template, (memory, disk): (u64, u64), mounts: &Mounts) -> request::Container {
     let (fuse_file_mounts, fuse_directory_mounts) = mounts.lists().await;
     let volumes = template.provider.as_ref().map(|provider| provider.volume_mounts.as_slice()).unwrap_or(&[]);
     request::Container {

@@ -5,7 +5,6 @@ from __future__ import annotations
 from pydantic import Field
 
 from diverge_sdk._model import Model, is_empty
-from diverge_sdk.daemon import key as daemon_key
 from diverge_sdk.daemon._time import UtcDateTime
 from diverge_sdk.daemon.creator import Creator
 from diverge_sdk.daemon.endpoints.agents.templates.agent_type import Shown
@@ -15,9 +14,9 @@ __all__ = ["Listed", "key"]
 
 class Listed(Model):
     """One template of the caller's: its id, when it was made, who made it,
-    its tags, the tools attached to it, and the template, with its arguments where
-    the request asked for them. The tags and the attachments are the caller's and not
-    the template's: not in it, and not in its hash."""
+    its tags, and the template, with its arguments where the request
+    asked for them. The tags are the caller's and not the template's: not
+    in it, and not in its hash."""
 
     id: str
     """The id: the template's hash, as `templates` states it."""
@@ -32,13 +31,6 @@ class Listed(Model):
     tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Its tags, sorted bytewise: what `tag` put on it and `untag` has not
     taken off. Absent when empty."""
-    tools: list[daemon_key.Tool] = Field(default_factory=list[daemon_key.Tool], exclude_if=is_empty)
-    """The standalone tools attached to it by
-    `standalone_tools.attach_agent_template`, and the connected standalone
-    tools by `connected_standalone_tools.attach_agent_template`, which
-    every agent made from it has, each by its `daemon.key` (a `record` or
-    a `connected_standalone`), in the order they were attached; absent
-    for none."""
     template: Shown
     """The template: every member of it, as it was handed in, and its
     `arguments` only where the request said `"arguments": true`. See

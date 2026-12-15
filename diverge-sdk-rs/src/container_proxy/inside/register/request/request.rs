@@ -27,16 +27,16 @@ pub struct Request {
     /// The arguments, as the image defines them.
     pub arguments: Value,
     /// The template the container was made from, by id: an agent's
-    /// agent template, a tool's tool template, or a dependency's
-    /// dependency tool template — each the lowercase hexadecimal
+    /// agent template, or a tool's tool template — each the lowercase
+    /// hexadecimal
     /// SHA-256 of the template's canonical bytes, as the caller that
     /// made the container names it.
     pub template: String,
     /// Which record of that template the container is, flat beside
-    /// `template`: an agent's or a standalone tool's `index`, or a
-    /// dependency tool's `owner`. With the template it is the record's
-    /// own name: an agent names its own `instance` dependency tool by
-    /// the dependency's template and the owner
+    /// `template`: an agent's `index`, or a
+    /// tool's `owner`. With the template it is the record's
+    /// own name: an agent names its own `instance` tool by
+    /// the tool's template and the owner
     /// `{"agent":{"template":…,"index":…}}` that these two members
     /// make. See [`Which`].
     #[serde(flatten)]
@@ -48,9 +48,9 @@ pub struct Request {
     /// of the request that made the container, verbatim, as the
     /// provider carried it.
     pub image: Image,
-    /// What kind of container it is: `agent`, `standalone_tool` or
-    /// `dependency_tool`, which the proxy knows from the begin it was
-    /// given and which record of the template the container is. With
+    /// What kind of container it is: `agent` or `tool`, which the
+    /// proxy knows from the begin it was
+    /// given. With
     /// the members before it, it is everything the container's
     /// compartments are named from, see
     /// [`role_name`](crate::container_proxy::inside::role_name).

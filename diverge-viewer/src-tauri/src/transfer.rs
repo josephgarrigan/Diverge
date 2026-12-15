@@ -16,7 +16,7 @@ use std::pin::Pin;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use diverge_sdk::daemon::endpoints::{agents, dependency_tools, standalone_tools, volumes};
+use diverge_sdk::daemon::endpoints::{agents, tools, volumes};
 use diverge_sdk::daemon::reference;
 use diverge_sdk::shared::error::Error as Refusal;
 use diverge_sdk::shared::relay::Relay;
@@ -33,13 +33,12 @@ use tokio::sync::{Mutex, oneshot, watch};
 const TELL: Duration = Duration::from_millis(100);
 
 /// Whose files: the family's own reference, as the page's model names
-/// it — `{"agent":…}`, `{"tool":…}`, `{"dependency":…}`, `{"volume":…}`.
+/// it — `{"agent":…}`, `{"tool":…}`, `{"volume":…}`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Target {
     Agent(reference::Agent),
     Tool(reference::Tool),
-    Dependency(reference::Dependency),
     Volume(reference::Volume),
 }
 
@@ -52,7 +51,7 @@ pub enum Outcome {
     /// The person closed the dialog, or pressed ✕.
     Cancelled,
     /// Nothing is at the path, or the entity is on record no more. A
-    /// tool that is down is started for this, a dependency tool too.
+    /// tool that is down is started for this.
     NotFound,
     /// The account may not.
     Forbidden,
@@ -197,19 +196,8 @@ async fn chunks(handle: &Handle, files: &Target, relay: &Option<Relay>, path: Ve
             }))
         }
         Target::Tool(tool) => {
-            use standalone_tools::download::client::{execute, request};
+            use tools::download::client::{execute, request};
             let opened = execute::execute(handle, &request::Frame { tool: tool.clone(), path, relay: relay.clone() }).await.map_err(|error| error.to_string())?;
-            Box::pin(opened.map(move |item| match item {
-                Ok(execute::Item::Chunk { path, body }) => Got::Chunk(path, body),
-                Ok(execute::Item::NotFound) => Got::End(Outcome::NotFound),
-                Ok(execute::Item::Forbidden) => Got::End(Outcome::Forbidden),
-                Ok(execute::Item::Error(error)) => failed(&error_words(&error)),
-                Err(error) => failed(&error),
-            }))
-        }
-        Target::Dependency(dependency) => {
-            use dependency_tools::download::client::{execute, request};
-            let opened = execute::execute(handle, &request::Frame { dependency: dependency.clone(), path, relay: relay.clone() }).await.map_err(|error| error.to_string())?;
             Box::pin(opened.map(move |item| match item {
                 Ok(execute::Item::Chunk { path, body }) => Got::Chunk(path, body),
                 Ok(execute::Item::NotFound) => Got::End(Outcome::NotFound),
@@ -424,24 +412,10 @@ async fn upload(handle: &Handle, files: &Target, relay: &Option<Relay>, path: Ve
             }
         }
         Target::Tool(tool) => {
-            use standalone_tools::upload::{client::execute, client::request, server::response};
+            use tools::upload::{client::execute, client::request, server::response};
             let request = match named {
                 None => request::Frame::File { tool: tool.clone(), path, relay: relay.clone() },
                 Some(files) => request::Frame::Directory { tool: tool.clone(), path, files, relay: relay.clone() },
-            };
-            match execute::execute(handle, &request, source).await {
-                Ok(response::Frame::Uploaded) => Outcome::Done { bytes: 0 },
-                Ok(response::Frame::NotFound) => Outcome::NotFound,
-                Ok(response::Frame::Forbidden) => Outcome::Forbidden,
-                Ok(response::Frame::Error(error)) => failed(&error_words(&error)),
-                Err(error) => failed(&error),
-            }
-        }
-        Target::Dependency(dependency) => {
-            use dependency_tools::upload::{client::execute, client::request, server::response};
-            let request = match named {
-                None => request::Frame::File { dependency: dependency.clone(), path, relay: relay.clone() },
-                Some(files) => request::Frame::Directory { dependency: dependency.clone(), path, files, relay: relay.clone() },
             };
             match execute::execute(handle, &request, source).await {
                 Ok(response::Frame::Uploaded) => Outcome::Done { bytes: 0 },

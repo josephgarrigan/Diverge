@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
@@ -13,12 +13,29 @@ from pydantic_core import to_jsonable_python
 from diverge_sdk.shared import permission
 from diverge_sdk.shared.permission.tagging import Tagging
 from diverge_sdk.shared.permission.tags import Tags
+from diverge_sdk.shared.permission.tools_templates.attach import Attach
+from diverge_sdk.shared.permission.tools_templates.permission import AttachVariant as DeclaredAttach
 from diverge_sdk.shared.permission.within import Within
 
 from . import grant as daemon_grant
 from .providers.reach import Reach
 
-__all__ = ["Converted", "Own", "Attached", "Tagged", "convert"]
+if TYPE_CHECKING:
+    from diverge_sdk.daemon.endpoints.agents.list.client.request.filter import Filter as AgentsFilter
+    from diverge_sdk.daemon.endpoints.tools.templates.list.client.request.filter import Filter as ToolsTemplatesFilter
+
+__all__ = [
+    "Converted",
+    "Own",
+    "Attached",
+    "Attaching",
+    "AttachingTemplates",
+    "AttachingTemplatesWithin",
+    "AttachingAgents",
+    "AttachingAgentsWithin",
+    "Tagged",
+    "convert",
+]
 
 
 @dataclass
@@ -45,24 +62,23 @@ class Own:
     list for each kind a container can be. The rules:
 
     1. **The container's own record.** The word reaches the one record
-       the container is of.
-    2. **Nothing of another kind.** The lists are kept as declared, and
-       which record the container is of is the daemon's to know.
+       the container is of: an agent's container its agent, a tool's its
+       tool.
+    2. **Nothing of another kind.** An agent that declares `self` over
+       tools, and a tool that declares it over agents, holds actions that
+       reach nothing: the lists are kept as declared, and which record
+       the container is of is the daemon's to know.
     3. **Tagging the same way**, kept with the tags it may touch: see
        `Tagged`."""
 
     agents: list[str] = field(default_factory=list[str])
     """Over agents."""
-    standalone_tools: list[str] = field(default_factory=list[str])
-    """Over standalone tools."""
-    dependency_tools: list[str] = field(default_factory=list[str])
-    """Over dependency tools."""
+    tools: list[str] = field(default_factory=list[str])
+    """Over tools."""
     agents_tagging: list[Tagged] = field(default_factory=list[Tagged])
     """Tagging agents."""
-    standalone_tools_tagging: list[Tagged] = field(default_factory=list[Tagged])
-    """Tagging standalone tools."""
-    dependency_tools_tagging: list[Tagged] = field(default_factory=list[Tagged])
-    """Tagging dependency tools."""
+    tools_tagging: list[Tagged] = field(default_factory=list[Tagged])
+    """Tagging tools."""
 
 
 @dataclass
@@ -70,43 +86,87 @@ class Attached:
     """The actions a container's declaration holds within `attached`,
     one list for each kind the word is of. The rules:
 
-    1. **The other side of an attachment.** The word reaches the records
-       attached to the container that holds the grant: a tool's attached
-       agents; an agent's attached standalone tools, connected tools and
-       dependency tools.
-    2. **Nothing on its own side.** The lists are kept as declared, and
-       what is attached is the daemon's to read.
-    3. **Tagging the same way**, kept with the tags it may touch: see
-       `Tagged`.
-    4. **The templates of what is attached.** Over agent templates, the
-       template of every agent attached to the tool, and every template
-       the tool is attached to; over standalone tool templates, the
-       template of every standalone tool attached to the agent."""
+    1. **The other side.** The word reaches the records on the other
+       side from the container that holds the grant: for a tool, the
+       agents that have it, declared or listed; for an agent, the tools
+       it has, either way, another daemon's among them.
+    2. **Nothing on its own side.** A tool that declares `attached` over
+       tools, and an agent that declares it over agents, holds actions
+       that reach nothing: the lists are kept as declared, and who has
+       what is the daemon's to read.
+    3. **Tagging the same way.** A tagging grant within `attached`
+       reaches what an ordinary one does, and is kept with the tags it
+       may touch: see `Tagged`.
+    4. **The templates of the other side.** Over agent templates, the
+       word reaches the template of every agent that has the tool; over
+       tool templates, the template of every tool of this daemon the
+       agent has. On its own side it reaches nothing, as rule 2
+       states."""
 
     agents: list[str] = field(default_factory=list[str])
     """Over agents."""
     agents_templates: list[str] = field(default_factory=list[str])
     """Over agent templates."""
-    standalone_tools: list[str] = field(default_factory=list[str])
-    """Over standalone tools."""
-    standalone_tools_templates: list[str] = field(default_factory=list[str])
-    """Over standalone tool templates."""
-    connected_standalone_tools: list[str] = field(default_factory=list[str])
-    """Over connected tools."""
-    dependency_tools: list[str] = field(default_factory=list[str])
-    """Over dependency tools."""
+    tools_templates: list[str] = field(default_factory=list[str])
+    """Over tool templates."""
+    tools: list[str] = field(default_factory=list[str])
+    """Over tools."""
     agents_tagging: list[Tagged] = field(default_factory=list[Tagged])
     """Tagging agents."""
     agents_templates_tagging: list[Tagged] = field(default_factory=list[Tagged])
     """Tagging agent templates."""
-    standalone_tools_tagging: list[Tagged] = field(default_factory=list[Tagged])
-    """Tagging standalone tools."""
-    standalone_tools_templates_tagging: list[Tagged] = field(default_factory=list[Tagged])
-    """Tagging standalone tool templates."""
-    connected_standalone_tools_tagging: list[Tagged] = field(default_factory=list[Tagged])
-    """Tagging connected tools."""
-    dependency_tools_tagging: list[Tagged] = field(default_factory=list[Tagged])
-    """Tagging dependency tools."""
+    tools_templates_tagging: list[Tagged] = field(default_factory=list[Tagged])
+    """Tagging tool templates."""
+    tools_tagging: list[Tagged] = field(default_factory=list[Tagged])
+    """Tagging tools."""
+
+
+@dataclass
+class AttachingTemplatesWithin:
+    """What a daemon grant says: every one, or the filter's. The Rust's
+    `AttachingTemplates::Within`."""
+
+    within: Within[ToolsTemplatesFilter]
+
+
+AttachingTemplates = Literal["attached"] | AttachingTemplatesWithin
+"""The tool templates an `Attaching` reaches: `"attached"`, the template
+of every tool the container has, where it is an agent's, and none where
+it is a tool's; or what a daemon grant says, every one, or the
+filter's."""
+
+
+@dataclass
+class AttachingAgentsWithin:
+    """What a daemon grant says: every one, or the filter's. The Rust's
+    `AttachingAgents::Within`."""
+
+    within: Within[AgentsFilter]
+
+
+AttachingAgents = Literal["attached", "self"] | AttachingAgentsWithin
+"""The agents an `Attaching` reaches: `"attached"`, the agents that have
+the tool, where the container is a tool's, and none where it is an
+agent's; `"self"`, the agent the container is of, and none where it is a
+tool's; or what a daemon grant says, every one, or the filter's."""
+
+
+@dataclass
+class Attaching:
+    """One attach grant a container's declaration holds, one of whose
+    two reaches is a word no grant of the daemon's own can say: the
+    actions, the tool templates they reach, and the agents they reach. An
+    attach grant both of whose reaches a daemon grant can say is one of
+    the `Converted.grants`, and is not kept here. The rule is a daemon
+    attach grant's: it allows giving an agent a tool, or taking one, only
+    where it reaches both the template and the agent."""
+
+    actions: list[Attach]
+    """`attach`, `detach`, or both."""
+    templates: AttachingTemplates
+    """The tool templates it reaches."""
+    agents: AttachingAgents
+    """The agents it reaches."""
 
 
 @dataclass
@@ -117,9 +177,16 @@ class Converted:
     says (every one, the kind's own filter naming exactly the records
     listed, or the filter carrying the tags alone) and, apart from them,
     since no grant of the daemon's own can say it, the actions held
-    within `attached` (see `Attached`) and within `self` (see `Own`).
-    `never_active` is a daemon grant of its own, its filter
-    `{"active":"never"}`. Nothing is widened."""
+    within `attached`, kind by kind, ordinary and tagging, which the
+    daemon judges by what has the container, or what it has (see
+    `Attached`), and the actions held within `self`, which it judges by
+    which record the container is of (see `Own`). `never_active` is a
+    daemon grant of its own, its filter `{"active":"never"}`. Nothing is
+    widened: a filter naming records reaches those records and nothing
+    else, a filter of tags alone what the tags test reaches and nothing
+    else, `attached` the agents that have the tool, or the tools the
+    agent has, and nothing else, and `never_active` the agents that have
+    never run and nothing else."""
 
     grants: list[daemon_grant.Grant] = field(default_factory=list[daemon_grant.Grant])
     """The grants a role could hold, judged as a role's are."""
@@ -127,6 +194,9 @@ class Converted:
     """The actions held within `attached`, kind by kind."""
     own: Own = field(default_factory=Own)
     """The actions held within `self`, kind by kind."""
+    attaching: list[Attaching] = field(default_factory=list[Attaching])
+    """The attach grants one of whose reaches is a word no grant of the
+    daemon's own can say: see `Attaching`."""
 
 
 _Judged = Literal["attached", "self"] | tuple[Any]
@@ -136,10 +206,8 @@ or, in a one-tuple, the daemon's own `within`."""
 _FILTERS = {
     "agents": ("diverge_sdk.daemon.endpoints.agents.list.client.request.filter", "agents"),
     "agents_templates": ("diverge_sdk.daemon.endpoints.agents.templates.list.client.request.filter", "ids"),
-    "standalone_tools": ("diverge_sdk.daemon.endpoints.standalone_tools.list.client.request.filter", "tools"),
-    "standalone_tools_templates": ("diverge_sdk.daemon.endpoints.standalone_tools.templates.list.client.request.filter", "ids"),
-    "connected_standalone_tools": ("diverge_sdk.daemon.endpoints.connected_standalone_tools.list.client.request.filter", "tools"),
-    "dependency_tools": ("diverge_sdk.daemon.endpoints.dependency_tools.list.client.request.filter", "tools"),
+    "tools_templates": ("diverge_sdk.daemon.endpoints.tools.templates.list.client.request.filter", "ids"),
+    "tools": ("diverge_sdk.daemon.endpoints.tools.list.client.request.filter", "tools"),
     "accounts": ("diverge_sdk.daemon.endpoints.accounts.list.client.request.filter", "identities"),
     "roles": ("diverge_sdk.daemon.endpoints.roles.list.client.request.filter", "names"),
     "daemons": ("diverge_sdk.daemon.endpoints.daemons.list.client.request.filter", "ids"),
@@ -214,28 +282,47 @@ def _shaped(kind: str, declared: Any, attached: tuple[list[Any], list[Tagged]] |
     return daemon_kind.OverVariant(actions=list(declared.actions), within=judged[0])
 
 
-def _daemon_grant(declared: permission.Grant, attached: Attached, own: Own) -> daemon_grant.Grant | None:
+def _attach(declared: DeclaredAttach, attaching: list[Attaching]) -> Any:
+    """The daemon's attach grant a declared one is, where both its
+    reaches are ones a daemon grant can say; or `None`, the grant kept
+    whole in `attaching`, where either is a word none can."""
+    templates: AttachingTemplates = (
+        "attached" if declared.within == "attached" else AttachingTemplatesWithin(within=_within("tools_templates", declared.within))
+    )
+    agents: AttachingAgents
+    if declared.agents == "attached":
+        agents = "attached"
+    elif declared.agents == "self":
+        agents = "self"
+    else:
+        agents = AttachingAgentsWithin(within=_within("agents", declared.agents))
+    if isinstance(templates, AttachingTemplatesWithin) and isinstance(agents, AttachingAgentsWithin):
+        daemon_kind = importlib.import_module("diverge_sdk.daemon.grant.tools_templates")
+        return daemon_kind.AttachVariant(actions=list(declared.actions), within=templates.within, agents=agents.within)
+    attaching.append(Attaching(actions=list(declared.actions), templates=templates, agents=agents))
+    return None
+
+
+def _daemon_grant(declared: permission.Grant, attached: Attached, own: Own, attaching: list[Attaching]) -> daemon_grant.Grant | None:
     """The daemon's grant a shared grant is, or `None` for a grant
-    within `attached` or within `self`, its actions added to `attached`
-    or to `own` to be judged apart."""
+    within `attached` or within `self`, which no daemon grant can say,
+    the actions it holds added to `attached` or to `own` to be judged
+    apart, an attach grant one of whose reaches is such a word kept whole
+    in `attaching`."""
     kind = next(iter(type(declared).model_fields))
     value: Any = getattr(declared, kind)
     if kind in ("postgres", "events"):
         made: Any = value
+    elif isinstance(value, DeclaredAttach):
+        made = _attach(value, attaching)
+        if made is None:
+            return None
     else:
         sinks: dict[str, tuple[tuple[list[Any], list[Tagged]] | None, tuple[list[Any], list[Tagged]] | None]] = {
             "agents": ((attached.agents, attached.agents_tagging), (own.agents, own.agents_tagging)),
             "agents_templates": ((attached.agents_templates, attached.agents_templates_tagging), None),
-            "standalone_tools": (
-                (attached.standalone_tools, attached.standalone_tools_tagging),
-                (own.standalone_tools, own.standalone_tools_tagging),
-            ),
-            "standalone_tools_templates": ((attached.standalone_tools_templates, attached.standalone_tools_templates_tagging), None),
-            "connected_standalone_tools": ((attached.connected_standalone_tools, attached.connected_standalone_tools_tagging), None),
-            "dependency_tools": (
-                (attached.dependency_tools, attached.dependency_tools_tagging),
-                (own.dependency_tools, own.dependency_tools_tagging),
-            ),
+            "tools_templates": ((attached.tools_templates, attached.tools_templates_tagging), None),
+            "tools": ((attached.tools, attached.tools_tagging), (own.tools, own.tools_tagging)),
         }
         into_attached, into_own = sinks.get(kind, (None, None))
         made = _shaped(kind, value, into_attached, into_own)
@@ -250,7 +337,7 @@ def convert(grants: Sequence[permission.Grant]) -> Converted:
     Rust's `From<Vec<shared::permission::Grant>> for Converted`."""
     converted = Converted()
     for declared in grants:
-        made = _daemon_grant(declared, converted.attached, converted.own)
+        made = _daemon_grant(declared, converted.attached, converted.own, converted.attaching)
         if made is not None:
             converted.grants.append(made)
     return converted

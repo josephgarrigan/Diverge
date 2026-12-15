@@ -8,7 +8,7 @@ use std::sync::Arc;
 use diverge_sdk::shared::mcp::attestation;
 use diverge_sdk::daemon::creator::{self, Creator};
 use diverge_sdk::daemon::lifecycle::Cause;
-use diverge_sdk::shared::containers::dependencies::Template;
+use diverge_sdk::daemon::endpoints::tools::templates::Template;
 use diverge_sdk::shared::containers::info::{self, Mode, Scope};
 use diverge_sdk::shared::error::Error;
 use futures_util::future;
@@ -18,12 +18,13 @@ use crate::containers::answerers::Answerer;
 use crate::containers::images;
 use crate::containers::lifecycle::End;
 use crate::containers::eager;
-use crate::containers::{Key, ToolKey, stop};
+use crate::containers::mcp::{How, Kind as ServedKind};
+use crate::containers::{Key, ToolKey, reap, stop};
 use crate::daemon::{Daemon, Kind};
 use crate::serve::inner::{self, Checked, Mounted as Checks};
 use crate::store::agents;
-use crate::store::dependency_tools::{self, DependencyTool};
-use crate::store::{self, AgentId, DependencyToolId, hash};
+use crate::store::tools::{self, Tool};
+use crate::store::{AgentId, hash, tools_templates};
 
 /// Deploy every template for the agent `answerer` answers for, whose
 /// container runs under `id` on the answerer's provider.
@@ -62,7 +63,7 @@ use crate::store::{self, AgentId, DependencyToolId, hash};
 ///    its failure failing the start as any other's does.
 /// 6. Every tool the agent left is told its attachments changed; one
 ///    the leaving left nothing to keep — see
-///    [`delete_unkept`](dependency_tools::delete_unkept) — is removed
+///    [`delete_unkept`](tools::delete_unkept) — is removed
 ///    in the transaction of rule 2, and retired.
 ///
 /// What is deployed here is held and undeployed afterwards as every
@@ -126,9 +127,9 @@ pub async fn deploy(answerer: &Answerer, id: String, templates: Vec<Template>) -
     let (tools, left, removed) = record(daemon, agent, &creator, &declared)
         .await
         .map_err(|reason| error("", &reason))?;
-    // Rule 6: what the registration left nothing to keep is gone.
-    let left: Vec<DependencyToolId> = left.into_iter().filter(|id| !removed.iter().any(|gone| gone.id == *id)).collect();
-    eager::unkept(daemon, removed).await;
+    // Rule 6: what the registration left nothing has is gone.
+    let left: Vec<ToolKey> = left.into_iter().filter(|id| !removed.contains(id)).collect();
+    reap::gone(daemon, removed).await;
     // The attachments are written: what the declared tools expose is
     // wanted from now, and what a tool left undeclared exposed is
     // not. Made so before anything is started: what was left is ended
@@ -137,12 +138,12 @@ pub async fn deploy(answerer: &Answerer, id: String, templates: Vec<Template>) -
     // one that does not start has, and refuses the registration.
     crate::exposures::sync(daemon).await;
     for tool in &tools {
-        if let Err(why) = daemon.exposures.green(ToolKey::Dependency(tool.id)).await {
+        if let Err(why) = daemon.exposures.green(tool.id).await {
             return Err(error(&tool.template, &why));
         }
     }
     // Rule 2: past the registration, the agent holds its tools.
-    let keys: Vec<ToolKey> = tools.iter().map(|tool| ToolKey::Dependency(tool.id)).collect();
+    let keys: Vec<ToolKey> = tools.iter().map(|tool| tool.id).collect();
     answerer.holding.begin(daemon, &answerer.served, &keys).await;
     let mounted = Mounted {
         provider: answerer.provider.clone(),
@@ -150,8 +151,8 @@ pub async fn deploy(answerer: &Answerer, id: String, templates: Vec<Template>) -
         files: Arc::clone(&answerer.files),
         touched: answerer.touched.clone(),
     };
-    let own: Vec<DependencyTool> = tools.iter().filter(|tool| tool.own()).cloned().collect();
-    let owned: Vec<DependencyToolId> = own.iter().map(|tool| tool.id).collect();
+    let own: Vec<Tool> = tools.iter().filter(|tool| tool.own()).cloned().collect();
+    let owned: Vec<ToolKey> = own.iter().map(|tool| tool.id).collect();
     match tokio::spawn(start_all(Arc::clone(daemon), mounted, own)).await {
         Ok(Ok(())) => {}
         Ok(Err((template_id, reason))) => return Err(error(&template_id, &reason)),
@@ -160,46 +161,52 @@ pub async fn deploy(answerer: &Answerer, id: String, templates: Vec<Template>) -
     // Rule 4: each told to read its attachments, then every one
     // waited for at once; the first that is not up, in the order
     // declared, is the error.
-    let eager: Vec<&DependencyTool> = tools.iter().filter(|tool| tool.is_eager()).collect();
+    let eager: Vec<&Tool> = tools.iter().filter(|tool| tool.is_eager()).collect();
     for tool in &eager {
-        eager::held(daemon, ToolKey::Dependency(tool.id), Cause::Registration).await;
+        eager::held(daemon, tool.id, Cause::Registration).await;
     }
-    let up = future::join_all(eager.iter().map(|tool| eager::up(daemon, ToolKey::Dependency(tool.id)))).await;
+    let up = future::join_all(eager.iter().map(|tool| eager::up(daemon, tool.id))).await;
     if let Some((tool, reason)) = eager.iter().zip(up).find_map(|(tool, up)| up.err().map(|reason| (tool, reason))) {
         stop::stop_mounted(daemon, &owned, End::Expected).await;
         return Err(error(&tool.template, &reason));
     }
-    let kept: Vec<DependencyToolId> = eager.iter().map(|tool| tool.id).collect();
+    let kept: Vec<ToolKey> = eager.iter().map(|tool| tool.id).collect();
     for id in left {
-        eager::held(daemon, ToolKey::Dependency(id), Cause::Attachment).await;
+        eager::held(daemon, id, Cause::Attachment).await;
     }
     *answerer.kept.lock().await = Some(kept);
+    // Served as declared: the agent's own lazy tools were deployed
+    // above, its eager ones are up, and a lazy tool it shares is
+    // deployed by the agent's start as soon as this is answered. What
+    // an earlier registration of this run declared and this one does
+    // not is declared no more; what the agent's record lists stays.
+    // In the order the agent came to have them, whichever way: a
+    // tool its record lists and one its program declares take their
+    // numbers, where they share a name, in the same order at every
+    // run.
+    let order: Vec<ToolKey> = {
+        let mut conn = daemon.store.acquire().await.map_err(|failure| error("", &failure.to_string()))?;
+        let holds = tools::holds::of_agent(&mut conn, agent).await.map_err(|failure| error("", &failure.to_string()))?;
+        holds.into_iter().map(|hold| hold.tool).collect()
+    };
     let mut served = answerer.served.lock().await;
+    served.undeclare_except(&keys);
     for tool in &tools {
-        if tool.is_eager() {
-            served.insert_eager(tool.id, &tool.template, &short(&tool.template));
-        } else if tool.own() {
-            // A lazy tool of the agent's own: deployed above.
-            served.insert_own(tool.id, &tool.template, &short(&tool.template));
-        } else {
-            // A lazy tool shared with other agents: served here, and
-            // deployed by the agent's start as soon as this is
-            // answered.
-            served.insert_shared(tool.id, &tool.template, &short(&tool.template));
-        }
+        served.insert(tool.id, &tool.template, ServedKind::of(tool), How::Declared);
     }
-    daemon.live.changed(Kind::DependencyTools);
-    daemon.live.changed(Kind::StandaloneTools);
+    served.arrange(&order);
+    daemon.live.changed(Kind::Tools);
     Ok(())
 }
 
 /// Whether a declaration is one the daemon deploys, by its image's
-/// document: the image's own, a dependency tool's, where it is. The
+/// document: the image's own, a tool's, where it is. The
 /// rules, in order:
 ///
 /// 1. **The image is a tool's.** An agent's image is no dependency.
-///    Any tool's image is one, a tool template of it or not: one
-///    image is made into standalone tools and declared here alike.
+///    Any tool's image is one, whether a tool template of it was
+///    made by hand already or not: the declaration and the template
+///    made by hand are the one template.
 /// 2. **A mount is a lazy tool's of one agent.** A declaration that
 ///    names a mount of the agent's files or directories is of an image
 ///    whose `mode` is `lazy` and whose `scope` is `instance`: of any
@@ -212,11 +219,11 @@ pub async fn deploy(answerer: &Answerer, id: String, templates: Vec<Template>) -
 ///    volume mount are an image's of any mode and scope.
 ///
 /// The reason it is not, in a sentence.
-fn holds(template: &Template, document: info::Document) -> Result<info::Tool, String> {
+pub fn holds(template: &Template, document: info::Document) -> Result<info::Tool, String> {
     // Rule 1.
     let document = match document {
         info::Document::Tool(document) => document,
-        info::Document::Agent(_) => return Err("the image's document is an agent's, and a dependency is a tool's image".to_string()),
+        info::Document::Agent(_) => return Err("the image's document is an agent's, and a tool is made from a tool's image".to_string()),
     };
     // Rule 2.
     if template.agent_mounts() && !(document.mode == Mode::Lazy && document.scope == Scope::Instance) {
@@ -245,11 +252,11 @@ fn holds(template: &Template, document: info::Document) -> Result<info::Tool, St
 ///    template's id and the reason — and every one deployed here
 ///    that mounts the agent's files is stopped, since the agent's
 ///    start fails with it.
-async fn start_all(daemon: Arc<Daemon>, mounted: Mounted, own: Vec<DependencyTool>) -> Result<(), (String, String)> {
+async fn start_all(daemon: Arc<Daemon>, mounted: Mounted, own: Vec<Tool>) -> Result<(), (String, String)> {
     let started = future::join_all(own.iter().map(|one| async {
         let outcome = if one.declared.agent_mounts() {
             // Rule 1.
-            if let Some(stale) = daemon.live.tool_run(ToolKey::Dependency(one.id)).await {
+            if let Some(stale) = daemon.live.tool_run(one.id).await {
                 stop::stop_dependencies(&daemon, vec![stale], End::Expected).await;
             }
             tool(&daemon, one, Some(mounted.clone()), Cause::Registration).await
@@ -263,7 +270,7 @@ async fn start_all(daemon: Arc<Daemon>, mounted: Mounted, own: Vec<DependencyToo
     // Rule 3.
     let failed = started.into_iter().find_map(|(template_id, outcome)| outcome.err().map(|reason| (template_id, reason)));
     if let Some(failed) = failed {
-        let ids: Vec<DependencyToolId> = own.iter().map(|one| one.id).collect();
+        let ids: Vec<ToolKey> = own.iter().map(|one| one.id).collect();
         stop::stop_mounted(&daemon, &ids, End::Expected).await;
         return Err(failed);
     }
@@ -300,9 +307,19 @@ async fn record(
     agent: AgentId,
     creator: &Creator,
     declared: &[(String, Template, info::Tool)],
-) -> Result<(Vec<DependencyTool>, Vec<DependencyToolId>, Vec<DependencyTool>), String> {
+) -> Result<(Vec<Tool>, Vec<ToolKey>, Vec<ToolKey>), String> {
     let mut tx = daemon.store.begin().await.map_err(|error| error.to_string())?;
-    let mut tools = Vec::with_capacity(declared.len());
+    // Every template's lock first, in the one order whoever takes
+    // them: what makes a tool of a template and what removes one are
+    // serialized on it, and two registrations declaring the same
+    // templates in different orders never wait on each other. The
+    // templates the agent declared before are locked with them, since
+    // a tool of one it declares no more may be removed below.
+    let before = tools::of_agent(&mut tx, agent).await.map_err(|error| error.to_string())?;
+    let mut locked: Vec<String> = declared.iter().map(|(template_id, _, _)| template_id.clone()).collect();
+    locked.extend(before.iter().map(|tool| tool.template.clone()));
+    tools::lock_all(&mut tx, &locked).await.map_err(|error| error.to_string())?;
+    let mut held = Vec::with_capacity(declared.len());
     for (template_id, template, _) in declared {
         let refused = |why: &str| format!("the dependency {}: {why}", short(template_id));
         match inner::providers(&mut tx, template.provider.as_ref(), &template.fuse_file_mounts, &template.fuse_directory_mounts)
@@ -325,22 +342,27 @@ async fn record(
             return Err(refused(&why));
         }
     }
-    // Every body first, in one order whoever registers: each is locked
-    // as it is written, and two registrations declaring the same
-    // templates in different orders never wait on each other.
-    let mut bodies: Vec<&(String, Template, info::Tool)> = declared.iter().collect();
-    bodies.sort_by(|a, b| a.0.cmp(&b.0));
-    for (template_id, template, _) in bodies {
-        store::dependencies::create(&mut tx, template_id, template)
-            .await
-            .map_err(|error| error.to_string())?;
+    // A template the daemon has none of is made by the declaration,
+    // the agent its maker; one it has is left as it is, and one that
+    // was deleted is there again.
+    for (template_id, template, _) in declared {
+        tools_templates::create(
+            &mut tx,
+            &tools_templates::New {
+                id: template_id.clone(),
+                template: template.clone(),
+                creator: creator.clone(),
+            },
+        )
+        .await
+        .map_err(|error| error.to_string())?;
     }
     for (template_id, _, document) in declared {
         // How far the tool is shared is its image's to say.
         let scope = document.scope;
-        let tool = dependency_tools::find_or_create(
+        let tool = tools::find_or_create(
             &mut tx,
-            &dependency_tools::Declared {
+            &tools::Had {
                 template: template_id,
                 scope,
                 agent,
@@ -349,22 +371,22 @@ async fn record(
         )
         .await
         .map_err(|error| error.to_string())?;
-        dependency_tools::attachments::attach(&mut tx, tool.id, agent)
+        tools::holds::declare(&mut tx, tool.id, agent)
             .await
             .map_err(|error| error.to_string())?;
-        tools.push(tool);
+        held.push(tool);
     }
-    let ids: Vec<DependencyToolId> = tools.iter().map(|tool| tool.id).collect();
-    let before = dependency_tools::of_agent(&mut tx, agent).await.map_err(|error| error.to_string())?;
-    let left = dependency_tools::attachments::detach_except(&mut tx, agent, &ids)
+    let tools = held;
+    let ids: Vec<ToolKey> = tools.iter().map(|tool| tool.id).collect();
+    let left = tools::holds::undeclare_except(&mut tx, agent, &ids)
         .await
         .map_err(|error| error.to_string())?;
-    // A tool left with no agent and no compartment is kept by nothing.
+    // A tool the agent has no more, that nothing else has, is removed.
     let templates: Vec<String> = before.into_iter().filter(|tool| left.contains(&tool.id)).map(|tool| tool.template).collect();
-    let removed = dependency_tools::delete_unkept(&mut tx, &templates).await.map_err(|error| error.to_string())?;
-    // Rule 5: judged with the attachments as this registration leaves
+    let removed = reap::reap(daemon, &mut tx, &templates).await.map_err(|error| error.to_string())?;
+    // Rule 5: judged with the holds as this registration leaves
     // them, so a tool it left holds no place against one it declared.
-    let keys: Vec<ToolKey> = ids.iter().map(|id| ToolKey::Dependency(*id)).collect();
+    let keys: Vec<ToolKey> = ids.clone();
     if let Some(why) = crate::exposures::conflicts(&mut tx, &keys).await.map_err(|error| error.to_string())? {
         return Err(why);
     }
@@ -372,8 +394,8 @@ async fn record(
     Ok((tools, left, removed))
 }
 
-/// The first eight characters of a template id: what a dependency is
-/// served to its agent as.
+/// The first eight characters of a template id: what an error names
+/// a tool by that has no name yet, its server never having said one.
 pub fn short(template_id: &str) -> String {
     template_id.chars().take(8).collect()
 }

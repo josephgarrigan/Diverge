@@ -24,7 +24,7 @@ class ErrorVariant(Strict):
 
 Frame = Literal["transferred"] | Literal["not_found"] | Literal["no_destination"] | Literal["held"] | Literal["forbidden"] | ErrorVariant
 """A transfer's answer: it landed, no volume is the one named, no agent,
-tool, dependency tool or volume is the destination's, a volume held,
+tool or volume is the destination's, a volume held,
 forbidden, or a failure.
 
 A transfer is one question and one reply, sent once everything has
@@ -39,8 +39,7 @@ last.
 
 `NotFound`, `NoDestination` and `Held` are ANSWERS: the daemon looked,
 and no volume is the one named or nothing is at the path, or the
-destination names an agent, a tool, a dependency tool or a volume that
-is none, or a volume at either end is held — a running container has
+destination names an agent, a tool or a volume that is none, or a volume at either end is held — a running container has
 it, or another download, upload or transfer is on it — and in each
 case nothing landed and nothing is retried. An `Error` is the absence
 of an answer: the daemon could not copy, or could not finish copying,

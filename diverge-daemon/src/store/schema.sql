@@ -7,6 +7,151 @@ CREATE SCHEMA IF NOT EXISTS diverge;
 -- daemon's has any business in this schema.
 REVOKE ALL ON SCHEMA diverge FROM PUBLIC;
 
+-- A database a 1.0.3 daemon made, brought forward: once, and for good.
+-- A 1.0.3 daemon kept tools in three families of records — standalone
+-- tools, attached to agents and to agent templates by request;
+-- dependency tools, declared by agents' programs; and connected tools,
+-- other daemons' held here. This daemon keeps one, a tool being a tool
+-- template and an owner, and reads no record of the three. The rules:
+--
+-- 1. **Asked once, by one name.** `dependency_attachments` is a table
+--    1.0.3 made and this schema never does: where it is not there, the
+--    database is this schema's own and nothing below is run. That is
+--    the whole of what a start pays for this block from then on.
+-- 2. **What survives is made readable.** An agent, an account, a role,
+--    a provider's record and a remote daemon's are kept. What of them
+--    names a 1.0.3 tool is rewritten, since this daemon reads every
+--    record strictly:
+--    - a role's grants lose every grant of the four tool kinds 1.0.3
+--      had, and the `attach` action over agent templates, which
+--      attached a tool to every agent of one; a grant over agents that
+--      reached by the dependency templates they declared reaches by the
+--      tool templates they have;
+--    - a grant over compartments that reached by the two tool kinds
+--      1.0.3 had reaches by the one kind, `tool`; and one that named
+--      compartments one by one names those of them that are no 1.0.3
+--      tool's and no 1.0.3 tool template's — a grant left naming none
+--      is taken out whole, since a grant that names none reaches all;
+--    - an agent's declared permissions are emptied: its next start
+--      declares them anew;
+--    - a creator that is a 1.0.3 tool is the tool as this daemon names
+--      one, by its template and its owner — a standalone tool's owner
+--      nobody in particular, its index and its name let go — which
+--      names a tool that is no longer there, as a creator may;
+--    - a compartment of a tool's own, or of a tool template, is taken
+--      off record, its database left where it is and read by nothing;
+--      a tool image's compartment is kept, as a tool's.
+-- 3. **Every tool record is dropped**, and the graph of events, whose
+--    rows held tools by their rows. Nothing of them can be read by this
+--    daemon, and two of the tables would refuse the delete of a remote
+--    daemon's record and of an agent template for good. An agent's
+--    program declares its tools again at its next start; a tool an
+--    account attached is listed on the agent again by an edit.
+-- 4. **In one statement.** The block is one transaction of its own: a
+--    start cut short leaves the database as 1.0.3 left it, and the
+--    next start does all of it.
+DO $forward$
+DECLARE
+    held RECORD;
+BEGIN
+    IF to_regclass('diverge.dependency_attachments') IS NULL THEN
+        RETURN;
+    END IF;
+    DROP TABLE IF EXISTS
+        diverge.events,
+        diverge.connected_template_attachments,
+        diverge.connected_attachments,
+        diverge.connected_standalone_tools,
+        diverge.template_attachments,
+        diverge.attachments,
+        diverge.tools,
+        diverge.tools_templates,
+        diverge.dependencies,
+        diverge.dependency_tools,
+        diverge.dependency_attachments
+        CASCADE;
+    DELETE FROM diverge.counters WHERE key LIKE 'tools:%' OR key LIKE 'dependency_tools:%';
+    UPDATE diverge.roles AS role SET grants = COALESCE((
+        SELECT jsonb_agg(reached.granted ORDER BY given.place)
+          FROM jsonb_array_elements(role.grants) WITH ORDINALITY AS given(granted, place)
+         CROSS JOIN LATERAL (
+            SELECT CASE
+                WHEN jsonb_typeof(given.granted #> '{agents_templates,actions}') = 'array'
+                THEN jsonb_set(given.granted, '{agents_templates,actions}', (given.granted #> '{agents_templates,actions}') - 'attach')
+                ELSE given.granted
+            END AS granted
+         ) AS unattached
+         CROSS JOIN LATERAL (
+            SELECT CASE
+                WHEN jsonb_typeof(unattached.granted #> '{agents,within}') = 'object'
+                     AND (unattached.granted #> '{agents,within}') ? 'dependency_tool_templates'
+                THEN jsonb_set(
+                    unattached.granted #- '{agents,within,dependency_tool_templates}',
+                    '{agents,within,tool_templates}',
+                    unattached.granted #> '{agents,within,dependency_tool_templates}')
+                ELSE unattached.granted
+            END AS granted
+         ) AS reached
+         WHERE NOT (given.granted ?| ARRAY['standalone_tools', 'standalone_tools_templates', 'connected_standalone_tools', 'dependency_tools'])
+    ), '[]'::jsonb);
+    -- A grant over compartments, narrowed to what this daemon names.
+    UPDATE diverge.roles AS role SET grants = COALESCE((
+        SELECT jsonb_agg(
+                   CASE
+                       WHEN fixed.kinds IS NOT NULL AND fixed.kept IS NOT NULL
+                       THEN jsonb_set(jsonb_set(given.granted, '{postgres_compartments,within,kinds}', fixed.kinds),
+                                      '{postgres_compartments,within,compartments}', fixed.kept)
+                       WHEN fixed.kinds IS NOT NULL
+                       THEN jsonb_set(given.granted, '{postgres_compartments,within,kinds}', fixed.kinds)
+                       WHEN fixed.kept IS NOT NULL
+                       THEN jsonb_set(given.granted, '{postgres_compartments,within,compartments}', fixed.kept)
+                       ELSE given.granted
+                   END ORDER BY given.place)
+          FROM jsonb_array_elements(role.grants) WITH ORDINALITY AS given(granted, place)
+         CROSS JOIN LATERAL (
+            SELECT CASE
+                WHEN jsonb_typeof(given.granted #> '{postgres_compartments,within}') = 'object'
+                THEN given.granted #> '{postgres_compartments,within}'
+            END AS within
+         ) AS had
+         CROSS JOIN LATERAL (
+            SELECT
+                (SELECT jsonb_agg(DISTINCT CASE
+                            WHEN kind.named IN ('"standalone_tool"'::jsonb, '"dependency_tool"'::jsonb) THEN '"tool"'::jsonb
+                            ELSE kind.named
+                        END)
+                   FROM jsonb_array_elements(had.within -> 'kinds') AS kind(named)) AS kinds,
+                (SELECT jsonb_agg(listed.named ORDER BY listed.place)
+                   FROM jsonb_array_elements(had.within -> 'compartments') WITH ORDINALITY AS listed(named, place)
+                  WHERE NOT COALESCE((listed.named -> 'instance') ?| ARRAY['tool', 'dependency'], false)
+                    AND COALESCE(listed.named #>> '{template,kind}', 'agent') NOT IN ('standalone_tool', 'dependency_tool')) AS kept,
+                COALESCE(jsonb_array_length(had.within -> 'compartments'), 0) AS listed
+         ) AS fixed
+         WHERE fixed.listed = 0 OR fixed.kept IS NOT NULL
+    ), '[]'::jsonb);
+    UPDATE diverge.agents SET permissions = '[]';
+    FOR held IN
+        SELECT table_name FROM information_schema.columns
+         WHERE table_schema = 'diverge' AND column_name = 'creator'
+    LOOP
+        EXECUTE format($sql$
+            UPDATE diverge.%I
+               SET creator = jsonb_build_object('type', 'tool', 'template', creator #> '{dependency,template}', 'owner', creator #> '{dependency,owner}')
+             WHERE creator ->> 'type' = 'tool' AND creator ? 'dependency'
+        $sql$, held.table_name);
+        EXECUTE format($sql$
+            UPDATE diverge.%I
+               SET creator = jsonb_build_object('type', 'tool', 'template', creator #> '{record,template}', 'owner', '"template"'::jsonb)
+             WHERE creator ->> 'type' = 'tool' AND creator ? 'record'
+        $sql$, held.table_name);
+    END LOOP;
+    DELETE FROM diverge.postgres_compartments
+     WHERE kind IN ('standalone_tool', 'dependency_tool') AND NOT (compartment ? 'image');
+    UPDATE diverge.postgres_compartments SET kind = 'tool'
+     WHERE kind IN ('standalone_tool', 'dependency_tool');
+END
+$forward$;
+
 CREATE TABLE IF NOT EXISTS diverge.accounts (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     -- The identity the account is: the issuer and the subject of the
@@ -60,6 +205,10 @@ CREATE TABLE IF NOT EXISTS diverge.agents_templates (
     deleted  BOOLEAN NOT NULL DEFAULT false
 );
 
+-- A tool template: made by a create, or by an agent's registration
+-- that declares one the daemon has none of, and the same template
+-- either way. Nothing removes one but its own delete, which is refused
+-- while a tool is made from it.
 CREATE TABLE IF NOT EXISTS diverge.tools_templates (
     id       TEXT PRIMARY KEY,
     template JSONB NOT NULL,
@@ -79,12 +228,11 @@ CREATE TABLE IF NOT EXISTS diverge.counters (
 
 -- A compartment of the database a container reaches: one login role
 -- and one database of the same name, which `role` is. On record from
--- the moment what it is of is made — an agent, a tool, a dependency
--- tool — whether or not its role has been made yet, which the first
+-- the moment what it is of is made — an agent or a tool — whether or
+-- not its role has been made yet, which the first
 -- connection that names it does. `compartment` is it whole, as the
 -- wire names it, an agent in it by its template and index; `kind` is
--- what kind of container it is of: `agent`, `standalone_tool` or
--- `dependency_tool`.
+-- what kind of container it is of: `agent` or `tool`.
 CREATE TABLE IF NOT EXISTS diverge.postgres_compartments (
     role        TEXT PRIMARY KEY,
     compartment JSONB NOT NULL,
@@ -143,116 +291,6 @@ CREATE TABLE IF NOT EXISTS diverge.agents (
     UNIQUE (template, index)
 );
 
--- A standalone tool: made from a template, with what its create
--- added. The container is work made from the row, never the row. Its
--- name shares one namespace with the connected standalone tools',
--- which no constraint can say across two tables: every create and
--- rename of either takes the names lock and looks in both — see
--- `store::tool_names`.
-CREATE TABLE IF NOT EXISTS diverge.tools (
-    id                    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    template              TEXT NOT NULL,
-    -- What the tool has beside its template, as an agent's row has
-    -- it: its own provider, an identity, where the template names
-    -- none; volume mounts on the provider in effect; FUSE mounts.
-    provider              JSONB,
-    index                 BIGINT NOT NULL,
-    name                  TEXT UNIQUE,
-    volume_mounts         JSONB NOT NULL DEFAULT '[]',
-    fuse_file_mounts      JSONB NOT NULL DEFAULT '[]',
-    fuse_directory_mounts JSONB NOT NULL DEFAULT '[]',
-    -- What of it is reached at a public URL beside what its template
-    -- exposes: the tool's own.
-    expose                JSONB NOT NULL DEFAULT '[]',
-    -- What its container declared it may ask of the daemon at its
-    -- registration when it last started; empty for none.
-    permissions           JSONB NOT NULL DEFAULT '[]',
-    last_provider         JSONB,
-    -- When its container last came up or went down.
-    last_deployed         TIMESTAMPTZ,
-    -- When it last began or ceased working: an agent's loop, a tool's
-    -- calls and reads in flight.
-    last_active           TIMESTAMPTZ,
-    tags                  TEXT[] NOT NULL DEFAULT '{}',
-    created               TIMESTAMPTZ NOT NULL DEFAULT now(),
-    creator               JSONB NOT NULL,
-    UNIQUE (template, index)
-);
-
--- A tool attached to an agent; `seq` is the order of attaching.
-CREATE TABLE IF NOT EXISTS diverge.attachments (
-    tool        BIGINT NOT NULL REFERENCES diverge.tools(id) ON DELETE CASCADE,
-    agent       BIGINT NOT NULL REFERENCES diverge.agents(id) ON DELETE CASCADE,
-    seq         BIGINT GENERATED ALWAYS AS IDENTITY,
-    PRIMARY KEY (tool, agent)
-);
-CREATE INDEX IF NOT EXISTS attachments_agent ON diverge.attachments (agent);
-
--- A tool attached to every agent of an agent template; `seq` is the
--- order of attaching. A template's row stays through its delete, so
--- the reference holds; the delete clears these rows itself.
-CREATE TABLE IF NOT EXISTS diverge.template_attachments (
-    tool        BIGINT NOT NULL REFERENCES diverge.tools(id) ON DELETE CASCADE,
-    template    TEXT NOT NULL REFERENCES diverge.agents_templates(id),
-    seq         BIGINT GENERATED ALWAYS AS IDENTITY,
-    PRIMARY KEY (tool, template)
-);
-CREATE INDEX IF NOT EXISTS template_attachments_template ON diverge.template_attachments (template);
-
--- A dependency tool: a dependency template under one owner, as the
--- template's image's scope decides — an `instance` tool one per
--- agent, a `template` tool one for all, lazy or eager alike — made by
--- the first registration that declares the template under that owner.
--- An instance tool goes with its agent; every tool of a template,
--- the template-scoped one among them, with the delete of the dependency
--- template's compartment; and a template-scoped tool that no agent is
--- attached to goes at once where the template has no compartment,
--- none of its containers ever having named it in a connection. The
--- container is work made from the row, never the row.
-CREATE TABLE IF NOT EXISTS diverge.dependency_tools (
-    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    template       TEXT NOT NULL,
-    -- Its number among the dependency tools ever made from the
-    -- template, whatever their owners.
-    index          BIGINT NOT NULL,
-    -- `instance` or `template`.
-    scope          TEXT NOT NULL,
-    owner_agent    BIGINT REFERENCES diverge.agents(id) ON DELETE CASCADE,
-    tags           TEXT[] NOT NULL DEFAULT '{}',
-    -- What its container declared it may ask of the daemon at its
-    -- registration when it last started; empty for none.
-    permissions    JSONB NOT NULL DEFAULT '[]',
-    -- When its container last came up or went down.
-    last_deployed  TIMESTAMPTZ,
-    -- When its calls and reads in flight last began or ceased.
-    last_active    TIMESTAMPTZ,
-    created        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    creator        JSONB NOT NULL,
-    CONSTRAINT dependency_tools_scope_owner CHECK (
-        (scope = 'instance' AND owner_agent IS NOT NULL)
-        OR (scope = 'template' AND owner_agent IS NULL)
-    )
-);
-CREATE UNIQUE INDEX IF NOT EXISTS dependency_tools_per_agent
-    ON diverge.dependency_tools (template, owner_agent) WHERE scope = 'instance';
-CREATE UNIQUE INDEX IF NOT EXISTS dependency_tools_per_template
-    ON diverge.dependency_tools (template) WHERE scope = 'template';
-CREATE INDEX IF NOT EXISTS dependency_tools_template ON diverge.dependency_tools (template);
-CREATE UNIQUE INDEX IF NOT EXISTS dependency_tools_index ON diverge.dependency_tools (template, index);
-
--- An agent attached to a dependency tool: its last registration
--- declared the tool's template, at `declared`. `seq` is the order of
--- first attaching; a registration that declares it again moves
--- `declared` forward and nothing else.
-CREATE TABLE IF NOT EXISTS diverge.dependency_attachments (
-    tool        BIGINT NOT NULL REFERENCES diverge.dependency_tools(id) ON DELETE CASCADE,
-    agent       BIGINT NOT NULL REFERENCES diverge.agents(id) ON DELETE CASCADE,
-    seq         BIGINT GENERATED ALWAYS AS IDENTITY,
-    declared    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (tool, agent)
-);
-CREATE INDEX IF NOT EXISTS dependency_attachments_agent ON diverge.dependency_attachments (agent);
-
 -- The tags on a volume: the one thing the daemon keeps of one, which
 -- is its provider's and listed by it. One row per tagged volume; a
 -- volume whose tags are all taken off has none.
@@ -306,94 +344,78 @@ CREATE TABLE IF NOT EXISTS diverge.daemons (
     creator          JSONB NOT NULL
 );
 
--- A connected standalone tool: another daemon's standalone tool, held
--- here by this daemon's record of that daemon, by ID, the records its
--- connect is relayed through beyond it, and the tool as that daemon
--- names it. Nothing of what it is made from is here: that is the other
--- daemon's. The record it names is not deleted while it does. Its index
--- counts among the connected tools ever held from one daemon's one
--- tool. Its name shares one namespace with the standalone tools', as
--- theirs does with its. The tool is named once and for all, by its
--- template and its index on that daemon, never by its name there.
-CREATE TABLE IF NOT EXISTS diverge.connected_standalone_tools (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    -- The record's ID, the u64 bit-cast to a BIGINT.
-    daemon        BIGINT NOT NULL REFERENCES diverge.daemons (id) ON DELETE RESTRICT,
-    -- The records the connect is relayed through beyond `daemon`, each
-    -- by its ID on the daemon before it, bit-cast as `daemon` is; empty
-    -- for a tool on that daemon itself.
-    route         BIGINT[] NOT NULL DEFAULT '{}',
-    -- The tool on that daemon: the template it was made from there,
-    -- by id, and its index among that template's tools there.
-    tool_template TEXT NOT NULL,
-    tool_index    BIGINT NOT NULL,
-    index         BIGINT NOT NULL,
-    name          TEXT UNIQUE,
-    -- When its connect was last taken or let go.
-    last_deployed TIMESTAMPTZ,
-    -- When its calls in flight last began or ceased.
-    last_active   TIMESTAMPTZ,
-    tags          TEXT[] NOT NULL DEFAULT '{}',
-    created       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    creator       JSONB NOT NULL
-);
-
--- A table made before the tool was two columns holds it as one JSON
--- column, `tool`, which a create once filled either way: by the
--- tool's template and index, or by its name. It is brought forward
--- here, in statements that do nothing on a table that is as above:
+-- A tool: a tool template under one owner. The container is work
+-- made from the row, never the row. `scope` says whose it is:
 --
--- 1. The two columns are added where they are not there.
--- 2. Where `tool` is there still, each row's two columns are filled
---    from it. A row held by its tool's name has neither to give, and
---    is deleted, its attachments with it: a tool held by name is not
---    carried forward. Then `tool` is dropped, which takes with it
---    every constraint that named it.
--- 3. The two columns are made to hold a value always.
--- 4. One connected tool per daemon, tool and index, on a table made
---    either way.
-ALTER TABLE diverge.connected_standalone_tools ADD COLUMN IF NOT EXISTS tool_template TEXT;
-ALTER TABLE diverge.connected_standalone_tools ADD COLUMN IF NOT EXISTS tool_index BIGINT;
-DO $$
-BEGIN
-    IF EXISTS (
-        SELECT 1 FROM information_schema.columns
-         WHERE table_schema = 'diverge' AND table_name = 'connected_standalone_tools' AND column_name = 'tool'
-    ) THEN
-        UPDATE diverge.connected_standalone_tools
-           SET tool_template = tool ->> 'template',
-               tool_index = (tool ->> 'index')::BIGINT
-         WHERE tool_template IS NULL;
-        DELETE FROM diverge.connected_standalone_tools
-         WHERE tool_template IS NULL OR tool_index IS NULL;
-        ALTER TABLE diverge.connected_standalone_tools DROP COLUMN tool;
-    END IF;
-END $$;
-ALTER TABLE diverge.connected_standalone_tools ALTER COLUMN tool_template SET NOT NULL;
-ALTER TABLE diverge.connected_standalone_tools ALTER COLUMN tool_index SET NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS connected_standalone_tools_once
-    ON diverge.connected_standalone_tools (daemon, tool_template, tool_index, index);
+-- - `instance`: one agent's, `owner_agent`, as its template's image's
+--   scope says; one per template and agent, gone with the agent.
+-- - `template`: nobody's in particular, as the image's scope says; one
+--   per template, lazy or eager alike.
+-- - `remote`: another daemon's, which runs it: `daemon` the record of
+--   it, `route` the records the connect is relayed along beyond it,
+--   and `remote_agent` the agent the tool is for there, as the listing
+--   named it, or null for one that is nobody's in particular there.
+--   One per template and place. Its template is no row of
+--   `tools_templates`: this daemon knows only its id.
+--
+-- No request makes a row or removes one. A row is made by the first
+-- agent that has the tool — see `tools_holds` — and removed once
+-- nothing has it: no hold, and no connect open on it, which the daemon
+-- counts while it runs and so finds none of after a start.
+CREATE TABLE IF NOT EXISTS diverge.tools (
+    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    template       TEXT NOT NULL,
+    -- `instance`, `template` or `remote`.
+    scope          TEXT NOT NULL,
+    owner_agent    BIGINT REFERENCES diverge.agents(id) ON DELETE CASCADE,
+    daemon         BIGINT REFERENCES diverge.daemons (id) ON DELETE RESTRICT,
+    route          BIGINT[] NOT NULL DEFAULT '{}',
+    -- The wire's agent reference, as JSON.
+    remote_agent   JSONB,
+    tags           TEXT[] NOT NULL DEFAULT '{}',
+    -- What its container declared it may ask of the daemon at its
+    -- registration when it last started; empty for none.
+    permissions    JSONB NOT NULL DEFAULT '[]',
+    -- When its container last came up or went down; a remote tool's,
+    -- when this daemon's connect to it last opened or closed.
+    last_deployed  TIMESTAMPTZ,
+    -- When its calls and reads in flight last began or ceased.
+    last_active    TIMESTAMPTZ,
+    created        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    creator        JSONB NOT NULL,
+    CONSTRAINT tools_scope CHECK (
+        (scope = 'instance' AND owner_agent IS NOT NULL AND daemon IS NULL AND remote_agent IS NULL)
+        OR (scope = 'template' AND owner_agent IS NULL AND daemon IS NULL AND remote_agent IS NULL)
+        OR (scope = 'remote' AND owner_agent IS NULL AND daemon IS NOT NULL)
+    )
+);
+CREATE UNIQUE INDEX IF NOT EXISTS tools_per_agent
+    ON diverge.tools (template, owner_agent) WHERE scope = 'instance';
+CREATE UNIQUE INDEX IF NOT EXISTS tools_per_template
+    ON diverge.tools (template) WHERE scope = 'template';
+CREATE UNIQUE INDEX IF NOT EXISTS tools_per_place
+    ON diverge.tools (template, daemon, route, remote_agent) NULLS NOT DISTINCT WHERE scope = 'remote';
+CREATE INDEX IF NOT EXISTS tools_template ON diverge.tools (template);
+CREATE INDEX IF NOT EXISTS tools_owner_agent ON diverge.tools (owner_agent);
+CREATE INDEX IF NOT EXISTS tools_daemon ON diverge.tools (daemon);
 
--- A connected tool attached to an agent; `seq` is the order of
--- attaching, among connected tools.
-CREATE TABLE IF NOT EXISTS diverge.connected_attachments (
-    tool        BIGINT NOT NULL REFERENCES diverge.connected_standalone_tools(id) ON DELETE CASCADE,
+-- An agent that has a tool, and how. `declared`: its last registration
+-- declared the tool's template, at that time — a registration that
+-- declares it again moves it forward, and one that does not sets it
+-- null. `listed`: its record lists the template, which an edit of the
+-- agent's `tools` sets and clears. A row is there while either holds,
+-- and removed when neither does. `seq` is the order the agent first
+-- came to have the tool, which is the order it is served its tools in.
+CREATE TABLE IF NOT EXISTS diverge.tools_holds (
+    tool        BIGINT NOT NULL REFERENCES diverge.tools(id) ON DELETE CASCADE,
     agent       BIGINT NOT NULL REFERENCES diverge.agents(id) ON DELETE CASCADE,
     seq         BIGINT GENERATED ALWAYS AS IDENTITY,
-    PRIMARY KEY (tool, agent)
+    declared    TIMESTAMPTZ,
+    listed      BOOLEAN NOT NULL DEFAULT false,
+    PRIMARY KEY (tool, agent),
+    CONSTRAINT tools_holds_held CHECK (declared IS NOT NULL OR listed)
 );
-CREATE INDEX IF NOT EXISTS connected_attachments_agent ON diverge.connected_attachments (agent);
-
--- A connected tool attached to every agent of an agent template, as
--- `template_attachments` is for a standalone tool; the template's
--- delete clears these rows itself.
-CREATE TABLE IF NOT EXISTS diverge.connected_template_attachments (
-    tool        BIGINT NOT NULL REFERENCES diverge.connected_standalone_tools(id) ON DELETE CASCADE,
-    template    TEXT NOT NULL REFERENCES diverge.agents_templates(id),
-    seq         BIGINT GENERATED ALWAYS AS IDENTITY,
-    PRIMARY KEY (tool, template)
-);
-CREATE INDEX IF NOT EXISTS connected_template_attachments_template ON diverge.connected_template_attachments (template);
+CREATE INDEX IF NOT EXISTS tools_holds_agent ON diverge.tools_holds (agent);
 
 -- The tags on the host's identities: an identity is a file under the
 -- root's identities/, never a record, so its tags are kept here by its
@@ -426,68 +448,52 @@ CREATE TABLE IF NOT EXISTS diverge.image_icons (
     PRIMARY KEY (digest, icon)
 );
 
--- A dependency template, by the hash of its own JSON: the body every
--- dependency tool of it shares. Made by the first registration that
--- declares it, gone with the delete of the template's compartment.
-CREATE TABLE IF NOT EXISTS diverge.dependencies (
-    id       TEXT PRIMARY KEY,
-    template JSONB NOT NULL
-);
-
 -- The graph of who sent to whom through the daemon: one row per
 -- sender and receiver, with a count raised at every occurrence since
 -- the first, and never timed: the id orders the edges by when each
 -- was added. Each end is its kind and the columns that kind uses: an
 -- account by its identity, compared by value since an administrator
 -- has no account row, its edges deleted by the account's delete; an
--- agent, a standalone tool or a dependency tool by its row, so its
+-- agent or a tool by its row, so its
 -- delete — or the delete of what it went with — takes its edges.
 CREATE TABLE IF NOT EXISTS diverge.events (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    -- `account`, `agent`, `standalone_tool` or `dependency_tool`.
+    -- `account`, `agent` or `tool`.
     sender_kind         TEXT NOT NULL,
     sender_issuer       TEXT,
     sender_subject      TEXT,
     sender_agent        BIGINT REFERENCES diverge.agents(id) ON DELETE CASCADE,
     sender_tool         BIGINT REFERENCES diverge.tools(id) ON DELETE CASCADE,
-    sender_dependency   BIGINT REFERENCES diverge.dependency_tools(id) ON DELETE CASCADE,
-    -- `account`, `agent`, `standalone_tool` or `dependency_tool`.
+    -- `account`, `agent` or `tool`.
     receiver_kind       TEXT NOT NULL,
     receiver_issuer     TEXT,
     receiver_subject    TEXT,
     receiver_agent      BIGINT REFERENCES diverge.agents(id) ON DELETE CASCADE,
     receiver_tool       BIGINT REFERENCES diverge.tools(id) ON DELETE CASCADE,
-    receiver_dependency BIGINT REFERENCES diverge.dependency_tools(id) ON DELETE CASCADE,
     count               BIGINT NOT NULL DEFAULT 1,
     CONSTRAINT events_sender CHECK (
         (sender_kind = 'account' AND sender_issuer IS NOT NULL AND sender_subject IS NOT NULL
-            AND sender_agent IS NULL AND sender_tool IS NULL AND sender_dependency IS NULL)
+            AND sender_agent IS NULL AND sender_tool IS NULL)
         OR (sender_kind = 'agent' AND sender_agent IS NOT NULL AND sender_issuer IS NULL
-            AND sender_subject IS NULL AND sender_tool IS NULL AND sender_dependency IS NULL)
-        OR (sender_kind = 'standalone_tool' AND sender_tool IS NOT NULL AND sender_issuer IS NULL
-            AND sender_subject IS NULL AND sender_agent IS NULL AND sender_dependency IS NULL)
-        OR (sender_kind = 'dependency_tool' AND sender_dependency IS NOT NULL AND sender_issuer IS NULL
-            AND sender_subject IS NULL AND sender_agent IS NULL AND sender_tool IS NULL)
+            AND sender_subject IS NULL AND sender_tool IS NULL)
+        OR (sender_kind = 'tool' AND sender_tool IS NOT NULL AND sender_issuer IS NULL
+            AND sender_subject IS NULL AND sender_agent IS NULL)
     ),
     CONSTRAINT events_receiver CHECK (
         (receiver_kind = 'account' AND receiver_issuer IS NOT NULL AND receiver_subject IS NOT NULL
-            AND receiver_agent IS NULL AND receiver_tool IS NULL AND receiver_dependency IS NULL)
+            AND receiver_agent IS NULL AND receiver_tool IS NULL)
         OR (receiver_kind = 'agent' AND receiver_agent IS NOT NULL AND receiver_issuer IS NULL
-            AND receiver_subject IS NULL AND receiver_tool IS NULL AND receiver_dependency IS NULL)
-        OR (receiver_kind = 'standalone_tool' AND receiver_tool IS NOT NULL AND receiver_issuer IS NULL
-            AND receiver_subject IS NULL AND receiver_agent IS NULL AND receiver_dependency IS NULL)
-        OR (receiver_kind = 'dependency_tool' AND receiver_dependency IS NOT NULL AND receiver_issuer IS NULL
-            AND receiver_subject IS NULL AND receiver_agent IS NULL AND receiver_tool IS NULL)
+            AND receiver_subject IS NULL AND receiver_tool IS NULL)
+        OR (receiver_kind = 'tool' AND receiver_tool IS NOT NULL AND receiver_issuer IS NULL
+            AND receiver_subject IS NULL AND receiver_agent IS NULL)
     ),
-    CONSTRAINT events_edge UNIQUE NULLS NOT DISTINCT (sender_kind, sender_issuer, sender_subject, sender_agent, sender_tool, sender_dependency,
-        receiver_kind, receiver_issuer, receiver_subject, receiver_agent, receiver_tool, receiver_dependency)
+    CONSTRAINT events_edge UNIQUE NULLS NOT DISTINCT (sender_kind, sender_issuer, sender_subject, sender_agent, sender_tool,
+        receiver_kind, receiver_issuer, receiver_subject, receiver_agent, receiver_tool)
 );
 CREATE INDEX IF NOT EXISTS events_sender_agent ON diverge.events (sender_agent);
 CREATE INDEX IF NOT EXISTS events_receiver_agent ON diverge.events (receiver_agent);
 CREATE INDEX IF NOT EXISTS events_sender_tool ON diverge.events (sender_tool);
 CREATE INDEX IF NOT EXISTS events_receiver_tool ON diverge.events (receiver_tool);
-CREATE INDEX IF NOT EXISTS events_sender_dependency ON diverge.events (sender_dependency);
-CREATE INDEX IF NOT EXISTS events_receiver_dependency ON diverge.events (receiver_dependency);
 
 -- The tags of an administrator: an identity the daemon's configuration
 -- names that is no account's. An administrator is an account that is

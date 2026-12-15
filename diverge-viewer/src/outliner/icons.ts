@@ -1,27 +1,30 @@
 // The outliner's marks, as inline SVG drawn in `currentColor`, so each
-// takes its colour from the page's styles: every kind's shape small,
+// takes its colour from the page's styles: every form's shape small,
 // each type of line's sample, and the few glyphs its buttons carry.
 
 import type { EdgeType } from "../grid/edges";
-import type { Kind } from "../world/model";
+import { type Form, type Kind, kindForm } from "../world/model";
 
 /** A path, stroked in the text's colour, rounded at its ends and joins. */
 const stroke = (d: string, width: number) => `<path d="${d}" stroke="currentColor" stroke-width="${width}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-/** Each kind's shape on a 64 grid, as the board draws it, its lines thick enough to read at 16px. */
-const KIND: Record<Kind, string[]> = {
+/** Each form's shape on a 64 grid, as the board draws it, its lines thick enough to read at 16px. */
+const FORM: Record<Form, string[]> = {
   account: ["M39.72 16.85 A17 17 0 1 1 24.28 16.85", "M25 32 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0"],
   agent: ["M32 12 L49.32 22 L49.32 42 L32 52 L14.68 42 L14.68 22 Z", "M32 24 L38.93 28 L38.93 36 L32 40 L25.07 36 L25.07 28 Z"],
-  standalone_tool: ["M32 13 L51 32 L32 51 L13 32 Z", "M25 32 H39"],
-  connected_standalone_tool: ["M32 13 L51 32 L32 51 L13 32 Z", "M24 32 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0", "M31 32 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0"],
-  dependency_tool: ["M22.8 22.8 H41.2 V41.2 H22.8 Z"],
+  template_tool: ["M32 13 L51 32 L32 51 L13 32 Z", "M25 32 H39"],
+  daemon_tool: ["M32 13 L51 32 L32 51 L13 32 Z", "M24 32 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0", "M31 32 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0"],
+  agent_tool: ["M22.8 22.8 H41.2 V41.2 H22.8 Z"],
   volume: ["M19 23 a13 4.55 0 1 0 26 0 a13 4.55 0 1 0 -26 0", "M19 41 A13 4.55 0 0 0 45 41", "M19 23 V41 M45 23 V41"],
   provider: ["M21 16 H43 V48 H21 Z", "M21 26.5 H43 M21 37.5 H43"],
   daemon: ["M16 32 a16 16 0 1 0 32 0 a16 16 0 1 0 -32 0", "M25.28 32 a6.72 16 0 1 0 13.44 0 a6.72 16 0 1 0 -13.44 0", "M16 32 H48"],
 };
 
-/** A kind's shape, 16px. */
-export const kindIcon = (kind: Kind) => `<svg class="ico" width="16" height="16" viewBox="0 0 64 64" aria-hidden="true">${KIND[kind].map((d) => stroke(d, 6)).join("")}</svg>`;
+/** A form's shape, 16px: a row's, as its node is drawn. */
+export const formIcon = (form: Form) => `<svg class="ico" width="16" height="16" viewBox="0 0 64 64" aria-hidden="true">${FORM[form].map((d) => stroke(d, 6)).join("")}</svg>`;
+
+/** A kind's shape, 16px: a chip's, the one mark for the whole kind (`kindForm`). */
+export const kindIcon = (kind: Kind) => formIcon(kindForm(kind));
 
 /** Each type of line's sample, 24 by 16: a call whole with its chevron, an attachment dashed, a creator dotted from its open dot. */
 const LINE: Record<EdgeType, string> = {

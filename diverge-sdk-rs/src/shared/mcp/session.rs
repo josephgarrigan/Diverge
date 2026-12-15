@@ -17,8 +17,8 @@
 //!    notifications request and the close.
 //! 2. Two callers are one session when their [`key`]s are one: an
 //!    agent by its template and its index, a client by its issuer, its
-//!    subject and its scope, a tool by its kind, its template, its
-//!    index or its owner, and its scope — one connect scope, one
+//!    subject and its scope, a tool by its template, its
+//!    owner and its scope — one connect scope, one
 //!    session. The image
 //!    and the name are not the session's, so an agent renamed keeps its
 //!    session.
@@ -55,11 +55,16 @@ pub fn key(caller: &Caller) -> String {
         Caller::Agent(agent) => format!("agent:{}:{}", agent.key.template, agent.key.index),
         Caller::Client { identity, scope } => format!("client:{}:{}:{}", identity.issuer, identity.subject, scope),
         Caller::Public { scope } => format!("public:{scope}"),
-        Caller::Tool { tool, scope } => match tool {
-            Tool::Created { template, index, .. } => format!("tool:created:{template}:{index}:{scope}"),
-            Tool::Connected { template, index, daemon, .. } => format!("tool:connected:{}:{template}:{index}:{scope}", daemon.0),
-            Tool::Dependency { template, owner: Owner::Agent(agent), .. } => format!("tool:dependency:{template}:agent:{}:{}:{scope}", agent.template, agent.index),
-            Tool::Dependency { template, owner: Owner::Template, .. } => format!("tool:dependency:{template}:template:{scope}"),
+        Caller::Tool { tool: Tool { template, owner, .. }, scope } => match owner {
+            Owner::Agent(agent) => format!("tool:{template}:agent:{}:{}:{scope}", agent.template, agent.index),
+            Owner::Template => format!("tool:{template}:template:{scope}"),
+            // Another daemon's tool calls no tool here, and is never a
+            // caller; its key is its own all the same.
+            Owner::Daemon(remote) => format!(
+                "tool:{template}:daemon:{}:{}:{scope}",
+                remote.daemon.0,
+                remote.route.iter().map(|hop| hop.0.to_string()).collect::<Vec<_>>().join("."),
+            ),
         },
     }
 }

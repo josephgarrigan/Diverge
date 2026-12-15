@@ -19,7 +19,7 @@ import { Registered } from "./registered.js";
  * | a begun, then quiet, and stays open | the connection has begun, what its program declared is known, and no exchange has been in flight |
  * | a begun, an active, and stays open | one or more MCP exchanges are in flight: the container is serving |
  * | …an active, an inactive, and stays open | the last in flight has been answered; the container is idle until the next |
- * | an error, then a finish | it has not begun — this connection had already begun, or the arguments were refused |
+ * | an error, then a finish | it has not begun — this connection had already begun, the arguments were refused, or its server gave itself no name |
  * | a finish, with no error | the proxy is ending |
  *
  * The proxy marks the activity, and only the proxy can. An exchange is
@@ -32,13 +32,16 @@ import { Registered } from "./registered.js";
  *
  * - `begun`: the connection has begun, the container holds its
  *   arguments for its life, and this is what its program declared —
- *   the permissions it holds; a tool container declares no
- *   dependencies. Arrives once; a channel on this scope is opened only
- *   after it.
- * - `error`: a second begin on a connection that had one, or
- *   arguments the container refused, in the container's server's own
- *   words. The one variant that ends the scope rather than adding to
- *   it.
+ *   a `Registered`: the name its MCP server gives itself, and the
+ *   permissions it holds; a tool container declares no dependencies.
+ *   Arrives once, when the container's server has taken the
+ *   arguments, answered its registration and named itself; a channel
+ *   on this scope is opened only after it.
+ * - `error`: a second begin on a connection that had one, arguments
+ *   the container refused, in the container's server's own words —
+ *   or a server that gives itself no name, or one with nothing left
+ *   of it once folded: see `Registered`. The one variant that ends
+ *   the scope rather than adding to it.
  * - `active`: an exchange is in flight where none was. Never twice
  *   without an `inactive` between.
  * - `inactive`: the last exchange in flight has been answered. Never

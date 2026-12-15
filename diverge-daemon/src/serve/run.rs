@@ -70,7 +70,7 @@ pub async fn run(config: Config, root: PathBuf) -> Result<(), Error> {
         }
     };
     let logs = dir.clone();
-    for book in ["agents", "tools", "dependency_tools", "connected_standalone_tools", "accounts", "admins"] {
+    for book in ["agents", "tool_logs", "accounts", "admins"] {
         if let Err(error) = tokio::fs::create_dir_all(logs.join(book)).await {
             postgres.stop().await;
             return Err(Error::Directory(error));
@@ -115,6 +115,13 @@ pub async fn run(config: Config, root: PathBuf) -> Result<(), Error> {
     ));
     tokio::spawn(crate::listings::idle(Arc::clone(&daemon)));
     providers::dial_all(&daemon).await;
+    // A tool no agent has is kept by nothing at a start, a connect
+    // being counted only while the daemon runs: removed before
+    // anything is asked for it.
+    if let Err(error) = containers::sweep(&daemon).await {
+        postgres.stop().await;
+        return Err(Error::Store(error));
+    }
     // What every tool exposes, asked for before any tool is started:
     // a tool is started only with every exposure of its open.
     crate::exposures::sync(&daemon).await;

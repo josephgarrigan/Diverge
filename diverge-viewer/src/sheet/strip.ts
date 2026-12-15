@@ -27,7 +27,7 @@ function words(outcome: Outcome, direction: "down" | "up"): string | null {
     case "cancelled":
       return null;
     case "not_found":
-      return "not found — a dependency tool must be running";
+      return "not found";
     case "forbidden":
       return "this account may not";
     case "held":

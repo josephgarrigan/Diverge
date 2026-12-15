@@ -2,5 +2,7 @@
 //! failure. See [`Frame`].
 
 mod frame;
+mod id;
 
 pub use frame::*;
+pub use id::*;

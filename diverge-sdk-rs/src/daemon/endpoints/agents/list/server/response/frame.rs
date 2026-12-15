@@ -18,8 +18,8 @@ use super::Agent;
 /// each as [`Added`](Self::Added); then exactly one
 /// [`Listed`](Self::Listed); then, for the scope's life, an agent come
 /// to match as `Added`, one that matches still and differs from what
-/// was last sent as [`Changed`](Self::Changed) — its record, what is attached to
-/// it, whether it is active, when it last was, and its log's length
+/// was last sent as [`Changed`](Self::Changed) — its record, the tools
+/// it has, whether it is active, when it last was, and its log's length
 /// as of its last change of state — one that matches no
 /// more as [`Removed`](Self::Removed) — the listing kept as the first
 /// `count` that match, so one leaving that window is removed and one

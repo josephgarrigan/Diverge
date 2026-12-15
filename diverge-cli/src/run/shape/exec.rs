@@ -4,7 +4,6 @@ use bytes::Bytes;
 use diverge_sdk::daemon::client::stream::StreamError;
 use futures_util::{Stream, StreamExt as _};
 use serde::Serialize;
-use tokio::io::AsyncWriteExt as _;
 
 use super::exchange;
 use crate::run::{Emitter, Error};
@@ -41,8 +40,6 @@ where
     S: Stream<Item = Result<F, StreamError<E>>> + Unpin,
 {
     let mut code = 1;
-    let mut stdout = tokio::io::stdout();
-    let mut stderr = tokio::io::stderr();
     while let Some(item) = answers.next().await {
         let answer = item.map_err(exchange::stream)?;
         // Rule 1.
@@ -52,20 +49,20 @@ where
         }
         // Rule 2.
         match said(&answer) {
-            Said::Stdout(bytes) => stdout.write_all(&bytes).await.map_err(|error| Error::Exchange(error.to_string()))?,
-            Said::Stderr(bytes) => stderr.write_all(&bytes).await.map_err(|error| Error::Exchange(error.to_string()))?,
+            Said::Stdout(bytes) => emitter.raw_out(&bytes).await.map_err(|error| Error::Exchange(error.to_string()))?,
+            Said::Stderr(bytes) => emitter.raw_err(&bytes).await.map_err(|error| Error::Exchange(error.to_string()))?,
             Said::Exited(exited) => code = exited,
             Said::Signaled(signal) => code = 128 + signal,
             Said::Refused => {
                 let line = serde_json::to_string(&answer).unwrap_or_default();
-                stderr.write_all(format!("{line}\n").as_bytes()).await.map_err(|error| Error::Exchange(error.to_string()))?;
+                emitter.raw_err(format!("{line}\n").as_bytes()).await.map_err(|error| Error::Exchange(error.to_string()))?;
             }
         }
     }
+    // The streams flushed, and the exit: the process's own, here and
+    // now, or the code kept. See [`Emitter::exit`].
     if raw {
-        let _ = stdout.flush().await;
-        let _ = stderr.flush().await;
-        std::process::exit(code);
+        emitter.exit(code).await;
     }
     Ok(())
 }

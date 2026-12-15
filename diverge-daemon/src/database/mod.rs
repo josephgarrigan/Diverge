@@ -20,7 +20,7 @@
 //! request carries: `instance`, the container's own;
 //! `template`, every container's made from its template; `image`,
 //! every container's of its image. Which those are for each kind of
-//! container is [`Reached`]'s to state; a dependency tool whose
+//! container is [`Reached`]'s to state; a tool whose
 //! image's scope is `template` has no `instance`. A compartment is
 //! made by the first connection that names it — a container's, or a
 //! client's own, opened from outside the container by a request of

@@ -1,4 +1,4 @@
-//! The members an agent's create and a tool's create share.
+//! The members an agent's create names beside its name.
 
 use serde::{Deserialize, Serialize};
 
@@ -10,8 +10,7 @@ use crate::daemon::endpoints::agents::create::client::request::{FuseMount, Volum
 /// template names none, volume mounts on the provider in effect, and
 /// FUSE mounts. No account is among them: no container holds one.
 /// Flattened into an
-/// [agent's](crate::daemon::endpoints::agents::create) and a
-/// [tool's](crate::daemon::endpoints::standalone_tools::create) create, so its
+/// [agent's](crate::daemon::endpoints::agents::create) create, so its
 /// members are the request's own.
 ///
 /// # Beside the template's, never in its place
@@ -34,8 +33,8 @@ use crate::daemon::endpoints::agents::create::client::request::{FuseMount, Volum
 #[derive(schemars::JsonSchema)]
 pub struct Inner {
     /// The template the container is made from, by its id — the hash
-    /// its family's `templates::create` answered. An id no template of
-    /// the caller's has, or one of the other family, is the create's
+    /// an agents `templates::create` answered. An id no agent template
+    /// of the caller's has is the create's
     /// error. Everything the template says is the container's for its
     /// life.
     pub template: String,

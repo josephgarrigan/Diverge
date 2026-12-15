@@ -14,7 +14,8 @@ use crate::shared::relay::Relay;
 /// the hash of those — see
 /// [`DaemonId::of`](crate::daemon::endpoints::daemons::DaemonId::of) —
 /// and the answer carries it. Nothing is connected now: the first relay
-/// or connected tool that names it connects.
+/// that names it connects, or the first start of a tool of its that an
+/// agent lists.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {

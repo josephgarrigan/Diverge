@@ -1,0 +1,31 @@
+---
+summary: 'The sequence of channel responses that answers the channel, what ends it, and what a finish with nothing before it means.'
+files:
+  mcp_notifications_frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/agents/begin/client/channel_response/mcp_notifications/frame.rs
+  response_frame: diverge-sdk-rs/src/shared/mcp/notifications/response/frame.rs
+---
+
+```text
+[0][notification JSON …]    zero or more
+[1][error JSON …]           last
+```
+
+- **The sequence.** Zero or more channel responses whose first byte
+  is `0`, each one notification, in order. An error, when the client
+  sends one, is the last channel response. The channel response
+  finish follows the last channel response.
+- **A finish with nothing.** A channel response finish that no
+  channel response precedes states that the client did not serve the
+  ask. The server does not ask again.
+
+The channel response is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/agents/begin/client/channel_response/mcp_notifications/frame.rs`:
+
+```rust
+{{ mcp_notifications_frame }}
+```
+
+and by `diverge-sdk-rs/src/shared/mcp/notifications/response/frame.rs`:
+
+```rust
+{{ response_frame }}
+```

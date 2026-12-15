@@ -1,16 +1,18 @@
-"""A template: what an agent, or a tool, is made from, held by its hash.
+"""An agent template: what an agent is made from, held by its hash.
 
-A template is everything about an agent or a tool that is the same for
-every one made from it and that its image does not say of itself: the
-image, what a container of it is given beyond what the image needs, the
-arguments, and, where the template names them, the provider it runs on
-with the volumes it mounts there and its FUSE mounts. The shape is one,
-`Template`, written once here; which of the two it is for is its `type`,
-the first member, `"agent"` for an agent template and `"tool"` for a
-tool template, so the two kinds never hash the same and a template's
-text says what it is for. Each family makes, lists and deletes its own.
-What an agent's or a tool's create names is added beside the template's,
-and replaces none of it.
+A template is everything about an agent that is the same for every one
+made from it and that its image does not say of itself: the image, what
+a container of it is given beyond what the image needs, the arguments,
+and, where the template names them, the provider it runs on with the
+volumes it mounts there and its FUSE mounts. What the image says of
+itself, in its document, no template says again: the memory and the disk
+it needs. The shape is `Template`, written once here and typed by what
+it is for: its `type`, the first member, is `"agent"` for an agent
+template. A tool template is another shape, the
+`shared.containers.dependencies.Template` an agent's program declares,
+which carries no `type`: the two kinds never hash the same, and each
+family makes, lists and deletes its own. What an agent's create names
+is added beside the template's, and replaces none of it.
 
 # The id is the template's hash
 

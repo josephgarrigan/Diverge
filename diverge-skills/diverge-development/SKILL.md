@@ -1,6 +1,6 @@
 ---
 name: diverge-development
-description: Making an agent or a tool of your own for Diverge and releasing it, from the program to a published image — the working examples to read first (the repositories the Diverge README links under Examples), what the program inside the image must answer (`POST /register`, a tool's `/mcp`, an agent's `/run` and `/enqueue`, on `$PORT` or 8080), the image's `.diverge/DIVERGE.md` and Containerfile, testing the program on your own machine, building the image with `diverge run images build` and testing it with the CLI (a tool by `standalone-tools connect`, an agent by `agents message` with `watch`), and publishing at `registry.diverge.network`: getting the token for the registry's API from the CLI (`diverge identity.diverge.network accounts token`), creating the registry repository, adding a GitHub repository as its trusted publisher, the GitHub Actions release workflow (ready to copy, in this skill's `assets/`), recommendations for releases, and stating the version of Diverge an image is built for (`diverge_version`). Load it when asked to write, scaffold, build, test, publish or release a Diverge agent image or tool image, to set up its registry repository, its trusted publisher or its release workflow, or to say or change which version of Diverge an image supports.
+description: Making an agent or a tool of your own for Diverge and releasing it, from the program to a published image — the working examples to read first (the repositories the Diverge README links under Examples), what the program inside the image must answer (`POST /register`, a tool's `/mcp`, an agent's `/run` and `/enqueue`, on `$PORT` or 8080), the image's `.diverge/DIVERGE.md` and Containerfile, testing the program on your own machine, building the image with `diverge run images build` and testing it with the CLI (a tool by listing it on a test agent with `agents edit` and calling it with `agents connect` or `tools connect`, an agent by `agents message` with `watch`), and publishing at `registry.diverge.network`: getting the token for the registry's API from the CLI (`diverge identity.diverge.network accounts token`), creating the registry repository, adding a GitHub repository as its trusted publisher, the GitHub Actions release workflow (ready to copy, in this skill's `assets/`), recommendations for releases, and stating the version of Diverge an image is built for (`diverge_version`). Load it when asked to write, scaffold, build, test, publish or release a Diverge agent image or tool image, to set up its registry repository, its trusted publisher or its release workflow, or to say or change which version of Diverge an image supports.
 ---
 
 # Developing an agent or a tool for Diverge
@@ -54,15 +54,22 @@ proxy, which the provider puts beside it at run time. **The proxy is never part 
 | container | the proxy calls | the program answers |
 |---|---|---|
 | both | `POST /register`, once, before anything else | `2xx` with `{"dependencies":[…],"permissions":[…]}`; a non-`2xx` refuses the arguments, in the program's words |
-| tool | `/mcp` | an MCP server over Streamable HTTP |
+| tool | `/mcp` | an MCP server over Streamable HTTP, already serving when `/register` is answered, whose `initialize` answer carries `serverInfo.name` |
 | agent | `POST /run` | `2xx` as `text/event-stream`, each `data:` one chunk of the run; the stream's end is the run's end |
 | agent | `POST /enqueue` | `204`: the messages are accepted into the run in progress; `409 {"kind":"closed"}` once the run has taken its last look |
 
 Rules:
 
 - **`/register` carries who the program is**: `arguments` (the template's, verbatim), `template` (the id),
-  `index` (an agent or a standalone tool) or `owner` (a dependency tool), `image`, and `kind` (`agent`,
-  `standalone_tool` or `dependency_tool`).
+  `index` (an agent) or `owner` (a tool: `"template"`, or `{"agent":{"template":…,"index":…}}`), `image`,
+  and `kind` (`agent` or `tool`). A tool has no index.
+- **A tool's MCP server must name itself, and be up by the time `/register` is answered.** As soon as the
+  registration is answered, the proxy sends the server one `initialize` and reads `serverInfo.name`. That
+  name, folded (lowercased, every character outside `[a-z0-9]` made `-`, runs of `-` made one, none leading
+  or trailing), is the prefix agents see the tool's MCP tools under: `<prefix>_<tool>`. A server that does
+  not answer, gives no `serverInfo`, or gives a name with no letter or digit in it fails the tool's start;
+  nothing is retried and there is no fallback name. Choose the name deliberately: agents' prompts rely on
+  it.
 - **Validate the arguments at `/register`.** Nothing else checks them against the schema. A refusal there
   is what a person reads in the log as the start error.
 - **A second `/register` is refused**: `409 {"kind":"registered"}`. An agent's `/run` before the first is
@@ -83,7 +90,7 @@ What the program may ask in return is on the proxy, at `http://127.0.0.1:80`: th
 the tools an agent is served, Postgres, and an agent's own run. The SDKs speak both sides, so use one
 rather than writing the wire by hand: [`diverge-sdk`](https://crates.io/crates/diverge-sdk) for Rust
 (`diverge_sdk::container_proxy::inside`) and [`@diverge/sdk`](https://www.npmjs.com/package/@diverge/sdk)
-for TypeScript. **Depend on one exact version of the SDK** (`diverge-sdk = "1.0.3"`): it is the version of
+for TypeScript. **Depend on one exact version of the SDK** (`diverge-sdk = "1.0.4"`): it is the version of
 Diverge the image is built for (step 9).
 
 ## 3. The `.diverge` folder and the Containerfile
@@ -153,18 +160,18 @@ PORT=18080 ./target/debug/my-tool &
 
 Z=0000000000000000000000000000000000000000000000000000000000000000
 curl -sS -i -X POST http://127.0.0.1:18080/register -H 'Content-Type: application/json' \
-  -d "{\"arguments\":{},\"template\":\"$Z\",\"index\":0,\"image\":{\"digest\":\"sha256:$Z\"},\"kind\":\"standalone_tool\"}"
+  -d "{\"arguments\":{},\"template\":\"$Z\",\"owner\":\"template\",\"image\":{\"digest\":\"sha256:$Z\"},\"kind\":\"tool\"}"
 # 200, and the dependencies and permissions; the same request again is 409
 
 curl -sS -X POST http://127.0.0.1:18080/mcp -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
-# the server's capabilities and name
+# the server's capabilities and name: check that "serverInfo" is there and its "name" is the one you mean
 ```
 
 - Send arguments the schema refuses and see that `/register` refuses them, with a message a person can act
   on.
-- For an agent, use `"kind":"agent"`, then `POST /run` and read the stream.
+- For an agent, use `"kind":"agent"` and `"index":0` in place of `"owner"`, then `POST /run` and read the stream.
 - What the program asks of the proxy (the daemon, Postgres, an agent's tools) is not there on your machine.
   A program that touches the proxy only when a tool is called can be tested this far; the rest is step 6.
 
@@ -240,34 +247,42 @@ An image in the daemon's Store is named by its digest alone. It needs no `refere
 
 ### A tool
 
-```bash
-# a template of the image, a tool of the template; nothing runs yet
-TPL="$(diverge run standalone-tools templates create --jq '.created // .exists' \
-  "{\"type\":\"tool\",\"image\":{\"digest\":\"$DIGEST\"},\"extra_memory\":0,\"extra_disk\":0,\"arguments\":{}}" | tr -d '"')"
-diverge run standalone-tools create "{\"template\":\"$TPL\",\"name\":\"my-tool-test\"}"            # "created"
+A tool exists only while an agent has it, so testing a tool takes an agent. Any agent does for `tester`:
+Python-Agent, in the README's Examples, needs no model and no credential.
 
-# the first exchange starts the container: the registration runs here
-diverge run standalone-tools connect list-tools '{"tool":{"name":"my-tool-test"}}'
-diverge run standalone-tools connect call-tool --name hello --arguments '{}' '{"tool":{"name":"my-tool-test"}}'
+```bash
+# a template of the image; nothing runs yet, and no tool exists yet
+TPL="$(diverge run tools templates create --jq '.created // .exists'   "{\"image\":{\"digest\":\"$DIGEST\"},\"extra_memory\":0,\"extra_disk\":0,\"arguments\":{}}" | tr -d '"')"
+
+# give the agent the tool: this makes the tool. On a running agent it is deployed at once, so the
+# registration runs here; on a stopped agent the agent's next start deploys it.
+diverge run agents edit "{\"agent\":{\"name\":\"tester\"},\"patch\":[{\"op\":\"add\",\"path\":\"/tools/$TPL\",\"value\":{}}]}"
+# "edited", or {"partly_edited":{"failed":[{"template":"…","reason":{"error":…}}]}} with the start error
+
+# call it as the agent, by its prefixed name: <your server's name, folded>_<tool>
+diverge run agents connect list-tools '{"agent":{"name":"tester"}}'
+diverge run agents connect call-tool --name my-tool_hello --arguments '{}' '{"agent":{"name":"tester"}}'
+
+# name the tool itself: its template and its owner. The owner is {"agent":{"name":"tester"}} where your
+# DIVERGE.md says "scope":"instance", and "template" where it says "scope":"template".
+T="\"tool\":{\"template\":\"$TPL\",\"owner\":{\"agent\":{\"name\":\"tester\"}}}"
 
 # what happened, the start error among it
-diverge run logs '{"of":{"type":"standalone_tool","name":"my-tool-test"}}'
+diverge run logs "{\"of\":{\"type\":\"tool\",\"template\":\"$TPL\",\"owner\":{\"agent\":{\"name\":\"tester\"}}}}"
 ```
 
-- **`connect` calls the tool as you, a client.** A tool that serves agents only, or that answers by who
-  the calling agent is, must be called as an agent. Attach it to an agent and call it by its prefixed name:
-  ```bash
-  diverge run standalone-tools attach-agent-instance '{"tool":{"name":"my-tool-test"},"agent":{"name":"tester"}}'
-  diverge run agents connect list-tools '{"agent":{"name":"tester"}}'
-  diverge run agents connect call-tool --name my-tool-test_hello --arguments '{}' '{"agent":{"name":"tester"}}'
-  ```
-  Any agent does for `tester`. Python-Agent, in the README's Examples, needs no model and no credential.
+- **`tools connect` calls the tool as you, a client**, by the tool's own unprefixed names:
+  `diverge run tools connect call-tool --name hello --arguments '{}' "{$T}"`. A tool that serves agents
+  only, or that answers by who the calling agent is, must be called as an agent, as above.
+- **The prefix is your server's name.** If `list-tools` shows another prefix than you expect, it is what
+  your server answers as `serverInfo.name`, folded.
 - **Look inside the container** when an answer is not enough:
-  `diverge run standalone-tools exec --raw '{"tool":{"name":"my-tool-test"},"argv":["ls","-la","/"]}'`.
-- **A frontend or an API** is tested with `standalone-tools frontend` and `standalone-tools api`
-  (`diverge-tools`).
-- **A dependency tool** is tested through an agent whose arguments declare it (`diverge-tools`). Test the
-  same image as a standalone tool first: it is the same program.
+  `diverge run tools exec --raw "{$T,\"argv\":[\"ls\",\"-la\",\"/\"]}"`.
+- **A frontend or an API** is tested with `tools frontend` and `tools api` (`diverge-tools`).
+- **A tool an agent's image declares** is the same tool template and the same program: test it listed on an
+  agent first, then through an agent whose arguments declare it (`diverge-tools`).
+- **Clean up:** take the tool from the agent (`{"op":"remove","path":"/tools/<id>"}`), which deletes the
+  tool, then `diverge run tools templates delete '{"id":"<id>"}'`.
 
 ### An agent
 
@@ -471,7 +486,7 @@ from wherever that language states them. Everything after those two steps is the
 ## 9. The version of Diverge an image is built for
 
 At the registry, each image may state which release of Diverge it is built for: `diverge_version`, a
-version such as `1.0.3`. It is how anyone choosing an image for their installation finds the newest one
+version such as `1.0.4`. It is how anyone choosing an image for their installation finds the newest one
 that is not newer than what they run. The image does not carry it, and a push does not set it: it is stated
 of a manifest, by its digest, by whoever may push to the repository.
 

@@ -12,7 +12,7 @@ export const Frame = z.union([
   z.literal("not_found"),
   /** The provider is enabled: disable it first; nothing changed. Tag `2`. */
   z.literal("enabled"),
-  /** An agent or a tool is pinned to the provider or mounts one of its volumes; nothing changed. Tag `3`. */
+  /** An agent, a tool or a template is pinned to the provider or mounts one of its volumes; nothing changed. Tag `3`. */
   z.literal("in_use"),
   /** The account the request is served for holds no grant allowing it; nothing changed. Tag `4`. */
   z.literal("forbidden"),

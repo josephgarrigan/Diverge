@@ -11,6 +11,7 @@ use crate::run::{Emitter, Error, Target};
 pub mod connect;
 pub mod create;
 pub mod delete;
+#[cfg(feature = "host")]
 pub mod download;
 pub mod edit;
 pub mod exec;
@@ -22,9 +23,11 @@ pub mod list;
 pub mod message;
 pub mod tag;
 pub mod templates;
+#[cfg(feature = "host")]
 pub mod terminal;
 pub mod transfer;
 pub mod untag;
+#[cfg(feature = "host")]
 pub mod upload;
 
 /// The requests over agents, and their templates.
@@ -35,6 +38,7 @@ pub enum Agents {
     /// Deleting an agent by name.
     Delete(delete::Arguments),
     /// Downloading a file or a directory out of an agent.
+    #[cfg(feature = "host")]
     Download(download::Arguments),
     /// Editing an agent: its name, its mounts.
     Edit(edit::Arguments),
@@ -43,6 +47,7 @@ pub enum Agents {
     /// Running one command in an agent's container, its output streamed.
     Exec(exec::Arguments),
     /// An interactive shell in an agent's container, on a terminal.
+    #[cfg(feature = "host")]
     Terminal(terminal::Arguments),
     /// MCP as an agent: its tools and resources, held for one MCP
     /// exchange.
@@ -65,12 +70,13 @@ pub enum Agents {
     #[command(subcommand)]
     Templates(templates::Templates),
     /// Copying a file or a directory out of an agent's container into
-    /// an agent, a tool, a dependency tool or a volume, without the
+    /// an agent, a tool or a volume, without the
     /// client in between.
     Transfer(transfer::Arguments),
     /// Taking tags off an agent.
     Untag(untag::Arguments),
     /// Uploading files into an agent's container.
+    #[cfg(feature = "host")]
     Upload(upload::Arguments),
 }
 
@@ -79,9 +85,11 @@ pub async fn run(command: Agents, target: &Target<'_>, emitter: &mut Emitter) ->
     match command {
         Agents::Create(arguments) => create::run(arguments, target, emitter).await,
         Agents::Delete(arguments) => delete::run(arguments, target, emitter).await,
+        #[cfg(feature = "host")]
         Agents::Download(arguments) => download::run(arguments, target, emitter).await,
         Agents::Edit(arguments) => edit::run(arguments, target, emitter).await,
         Agents::Exec(arguments) => exec::run(arguments, target, emitter).await,
+        #[cfg(feature = "host")]
         Agents::Terminal(arguments) => terminal::run(arguments, target, emitter).await,
         Agents::Connect(command) => connect::run(command, target, emitter).await,
         Agents::Filetree(arguments) => filetree::run(arguments, target, emitter).await,
@@ -94,6 +102,7 @@ pub async fn run(command: Agents, target: &Target<'_>, emitter: &mut Emitter) ->
         Agents::Templates(command) => templates::run(command, target, emitter).await,
         Agents::Transfer(arguments) => transfer::run(arguments, target, emitter).await,
         Agents::Untag(arguments) => untag::run(arguments, target, emitter).await,
+        #[cfg(feature = "host")]
         Agents::Upload(arguments) => upload::run(arguments, target, emitter).await,
     }
 }

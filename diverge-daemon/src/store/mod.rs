@@ -8,12 +8,10 @@
 //! at every start and harmless when it has been. Nothing is seeded: a
 //! database with no account admits no client. [`accounts`] — each an
 //! `(issuer, subject)` — [`roles`], [`agents_templates`],
-//! [`tools_templates`], [`dependencies`] — the bodies of the templates
-//! agents' programs declare — [`dependency_tools`] — one per
-//! template and owner, with the agents attached to it — [`agents`],
-//! [`tools`] and [`connected_standalone_tools`] — other daemons'
-//! standalone tools, held here — are the records of each kind, whose
-//! two tool families share one namespace of names, [`tool_names`];
+//! [`tools_templates`] — made by hand, or by an agent's program
+//! declaring one — [`agents`] and [`tools`] — one per template and
+//! owner, another daemon's among them, each with the agents that have
+//! it, declared or listed — are the records of each kind;
 //! [`events`] the graph of who sent what to
 //! whom through the daemon, and [`volumes`] what
 //! the daemon keeps of a volume, which is its tags alone;
@@ -25,8 +23,7 @@
 //! say; [`of_account`]
 //! is what an account may do, read fresh for every request; [`tags`]
 //! is the one way a set of tags is kept; the ids are [`AccountId`],
-//! [`RoleId`], [`AgentId`], [`ToolId`], [`ConnectedToolId`] and
-//! [`DependencyToolId`], so
+//! [`RoleId`], [`AgentId`] and [`ToolId`], so
 //! that an
 //! id of one kind is never handed to a query of another.
 //!
@@ -61,11 +58,8 @@ pub mod accounts;
 pub mod admins;
 pub mod agents;
 pub mod agents_templates;
-pub mod connected_standalone_tools;
 pub mod counters;
 pub mod daemons;
-pub mod dependencies;
-pub mod dependency_tools;
 pub mod events;
 pub mod hash;
 pub mod identities;
@@ -76,7 +70,6 @@ pub mod postgres_compartments;
 pub mod providers;
 pub mod roles;
 pub mod tags;
-pub mod tool_names;
 pub mod tools;
 pub mod tools_templates;
 pub mod volumes;

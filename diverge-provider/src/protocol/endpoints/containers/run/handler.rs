@@ -150,7 +150,7 @@ pub(crate) async fn run<R, D, V>(
     };
 
     let id = prepared.id.clone();
-    send(&scope, R::id(&Id { id: id.clone(), source: prepared.source.clone() })).await;
+    send(&scope, R::id(&Id { id: id.clone(), source: prepared.source.clone() }, prepared.begun.name.as_deref())).await;
 
     // The container was registered with the caller in the setup; what
     // it declared is not needed again.
@@ -161,6 +161,7 @@ pub(crate) async fn run<R, D, V>(
         activity,
         dependencies: _,
         permissions: _,
+        name: _,
     } = prepared.begun;
     let run = Arc::new(Run::new(
         Arc::clone(&scope),

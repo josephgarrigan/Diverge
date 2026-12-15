@@ -6,10 +6,8 @@
 //! [`in_use`], false until agents exist; the tools attached to one,
 //! which every agent made from it has, are [`tools_of`].
 
-mod attached;
 mod in_use;
 
-pub use attached::*;
 pub use in_use::*;
 
 pub mod create;

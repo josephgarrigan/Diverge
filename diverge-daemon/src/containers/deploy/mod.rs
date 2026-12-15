@@ -1,7 +1,7 @@
 //! An agent's declared dependencies, deployed then and there.
 //!
 //! An agent's program answers its registration with the tools it
-//! depends on, each a dependency tool template, and the provider asks
+//! depends on, each a tool template, and the provider asks
 //! the daemon to deploy them before the container's id is out, the id
 //! told with the ask. [`deploy`] records every one, and deploys those
 //! that are the agent's own or eager, each a tool
@@ -13,14 +13,14 @@
 //! daemon judged by the grants its own program declared at its
 //! registration; served to the agent under
 //! its template's id, short. A template declared twice, one of an
-//! image that is no dependency tool's, one naming a mount of an image
+//! image that is no tool's, one naming a mount of an image
 //! that is not lazy and of the `instance` scope, is
 //! refused. The first that
 //! cannot be deployed — an eager tool whose start fails included — is the
 //! run's error. A dependency's run, once up, is held and undeployed as
 //! every tool's is — see [`idle_tool`](crate::containers::idle_tool) —
 //! and one that mounts its agent's files goes down with its agent's
-//! container. [`tool`] is one run of any dependency tool, which every
+//! container. [`tool`] is one run of any tool, which every
 //! deploy of one comes to. [`served`] deploys every tool an agent is
 //! served that is down, of every kind, all at once: what the agent's
 //! start does once its registration is over, and what a message does

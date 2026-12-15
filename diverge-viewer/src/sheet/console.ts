@@ -9,13 +9,13 @@ import { css } from "../lib/theme";
 import { handle, type Route, relayed } from "../lib/wire";
 import type { Files } from "../world/model";
 
-/** A container's files, which are whose shell it is: an agent's, a tool's, a dependency tool's. */
+/** A container's files, which are whose shell it is: an agent's or a tool's. */
 export type Container = Exclude<Files, { volume: unknown }>;
 
-/** One answer of a terminal, as the three families answer it alike. */
+/** One answer of a terminal, as the two families answer it alike. */
 type Item = daemon.endpoints.agents.terminal.server.response.Item;
 
-/** The way into an open terminal, as the three families hand it back alike: each its own class, one shape. */
+/** The way into an open terminal, as the two families hand it back alike: each its own class, one shape. */
 type Way = Pick<daemon.endpoints.agents.terminal.client.Terminal, "stdin" | "resize" | "close">;
 
 /** How long the pane's size holds still before the terminal is told it, in milliseconds. */
@@ -27,8 +27,7 @@ const LEAST = { cols: 20, rows: 4 };
 /** Open a terminal, by the family the entity is of, on the daemon `route` reaches. */
 function open(container: Container, route: Route, size: { cols: number; rows: number }): Promise<[AsyncIterable<Item>, Way]> {
   if ("agent" in container) return daemon.endpoints.agents.terminal.client.execute(handle, { agent: container.agent, ...size, ...relayed(route) });
-  if ("tool" in container) return daemon.endpoints.standalone_tools.terminal.client.execute(handle, { tool: container.tool, ...size, ...relayed(route) });
-  return daemon.endpoints.dependency_tools.terminal.client.execute(handle, { dependency: container.dependency, ...size, ...relayed(route) });
+  return daemon.endpoints.tools.terminal.client.execute(handle, { tool: container.tool, ...size, ...relayed(route) });
 }
 
 /** The theme's mono stack (`--font-mono`), as the terminal's font; the same stack if the page has none. */
@@ -165,7 +164,7 @@ export class Console {
     try {
       for await (const item of output) {
         if (this.disposed) return;
-        if (typeof item === "string") why = item === "not_found" ? ("dependency" in this.container ? "not running" : "not found") : "forbidden";
+        if (typeof item === "string") why = item === "not_found" ? "not found" : "forbidden";
         else if ("stdout" in item) this.term.write(item.stdout);
         else if ("exited" in item) why = `exited ${item.exited}`;
         else if ("signaled" in item) why = `killed by signal ${item.signaled}`;

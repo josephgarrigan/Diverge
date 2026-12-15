@@ -4,10 +4,11 @@ account of ours on one of them.
 A record names the remote by the identity it answers as, the identity
 of the host's this daemon presents to it, and the routes it may be
 reached by, and is known by the `DaemonId` those hash to: a relay's
-hops, and a connected tool's daemon and route, are records' IDs. There
-are no names. `add` makes one; `get` and `list` read them, a list kept
-open; `edit` changes one's description; `delete` removes one no
-connected tool names; `tag` and `untag` change their tags. The rules:
+hops, and the daemon and route of another daemon's tool an agent
+lists, are records' IDs. There are no names. `add` makes one; `get` and
+`list` read them, a list kept open; `edit` changes one's description;
+`delete` removes one nothing names; `tag` and `untag` change their
+tags. The rules:
 
 0. **An ID is the target.** A record's ID is the hash of what it
    reaches and as whom — see `DaemonId.of` — so it is fixed but for
@@ -29,7 +30,7 @@ connected tool names; `tag` and `untag` change their tags. The rules:
     one chosen at random where several are; none is the remote not
     reached, with no fallback to a route the filters refuse.
 3. **One connection per record**, kept while it is used and reused by
-   every relay and every connected tool naming the record."""
+   every relay and every tool of that daemon's an agent lists."""
 
 from typing import TYPE_CHECKING
 

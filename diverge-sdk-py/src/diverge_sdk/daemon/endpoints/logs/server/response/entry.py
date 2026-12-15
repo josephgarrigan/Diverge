@@ -13,9 +13,7 @@ __all__ = [
     "Entry",
     "ENTRY",
     "Agent",
-    "StandaloneTool",
-    "ConnectedStandaloneTool",
-    "DependencyTool",
+    "Tool",
     "Account",
     "Admin",
 ]
@@ -27,22 +25,10 @@ class Agent(Strict):
     agent: agent_log.ItemWrapper
 
 
-class StandaloneTool(Strict):
-    """A standalone tool's."""
+class Tool(Strict):
+    """A tool's."""
 
-    standalone_tool: tool_log.ItemWrapper
-
-
-class ConnectedStandaloneTool(Strict):
-    """A connected tool's."""
-
-    connected_standalone_tool: tool_log.ItemWrapper
-
-
-class DependencyTool(Strict):
-    """A dependency tool's."""
-
-    dependency_tool: tool_log.ItemWrapper
+    tool: tool_log.ItemWrapper
 
 
 class Account(Strict):
@@ -57,9 +43,9 @@ class Admin(Strict):
     admin: command_log.ItemWrapper
 
 
-Entry = Agent | StandaloneTool | ConnectedStandaloneTool | DependencyTool | Account | Admin
+Entry = Agent | Tool | Account | Admin
 """One entry of the log read: one member, naming the subject's kind,
 over the entry as that kind's book keeps it. Every entry of one read is
 of the kind its `Subject` named."""
 
-ENTRY: TypeAdapter[Agent | StandaloneTool | ConnectedStandaloneTool | DependencyTool | Account | Admin] = TypeAdapter(Entry)
+ENTRY: TypeAdapter[Agent | Tool | Account | Admin] = TypeAdapter(Entry)

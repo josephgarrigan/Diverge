@@ -78,7 +78,8 @@ says another: read them with `diverge run images read --info`.
 `"mode":"lazy"` in the tool image's document — runs while anything holds it, and is undeployed the daemon's
 idle time after the last hold lets go (the holds are listed in `diverge-tools`). With `"scope":"instance"` it is
 deployed when the agent's container starts, or by the first thing that uses it. With `"scope":"template"`
-it is one container for every agent that declares it, deployed by the first thing that uses it.
+it is one container for every agent that has it, deployed when an agent that has it starts or by the
+first thing that uses it.
 
 Where the tool image's document says `"mode":"lazy"` and `"scope":"instance"`, and only there, an entry
 may mount the agent's own files, live over FUSE; an entry that names an agent mount of an image of any
@@ -89,23 +90,32 @@ other mode or scope is refused:
 "agent_fuse_directory_mounts": [{ "agent_path": ["workspace"],        "tool_path": ["workspace"] }]
 ```
 
-`"mode":"eager"` in the tool image's document — made once when the first agent that declares it registers, and held
-as well while any agent is attached, running or not; once none is, it is held and undeployed as a lazy tool is. It mounts
-nothing of any agent's. The document's `scope` says how far the tool's container is shared:
+`"mode":"eager"` in the tool image's document — started when the first agent comes to have it, and held
+as well while any agent has it, running or not. It mounts
+nothing of any agent's. The document's `scope` says whose the tool is, and so how far its container is shared:
 
 | `scope` | one tool per |
 |---|---|
-| `"instance"` | parent agent |
-| `"template"` | dependency template, full stop (every agent that declares it, from any template) |
+| `"instance"` | agent: the tool is that agent's own |
+| `"template"` | tool template, full stop (every agent that has it, from any agent template); the tool is nobody's in particular |
 
 Rules:
 
-- A dependency has no name. It is identified by the hash of its entry (image digest without
-  references, `extra_memory`, `extra_disk`, arguments, mounts). Declaring the same entry twice
-  in one list is refused. The same eager tool entry under the same scope key is the same eager tool.
-- What a dependency tool may ask of the daemon (its permissions) is **not** in the entry: the tool's
+- An entry is a **tool template**: the same template `diverge run tools templates create` makes, with the
+  same id. It has no name. Its id is the hash of the entry (image digest without references,
+  `extra_memory`, `extra_disk`, arguments, mounts, exposures). Declaring the same entry twice in one list
+  is refused. The same template under the same owner is the same tool.
+- A declaration makes the template on the daemon if it has none, and the template stays there until it is
+  deleted by hand (`tools templates delete`).
+- **Changing an entry (an argument, a limit, the digest) makes it a different template, so a different
+  tool.** The tool of the old entry is deleted when the agent no longer declares it, with its own
+  `instance` data, unless the agent's record lists it or a connect is open on it.
+- An agent can be given further tools without changing its image or its template: `agents edit` on
+  `/tools/<tool template id>` (`diverge-tools`). Those are not in `dependencies`.
+- What a tool may ask of the daemon (its permissions) is **not** in the entry: the tool's
   own program declares it at its registration. Some committed `DIVERGE.md` schemas still show a
-  `permissions` member on dependency templates; the current SDK type has none.
+  `permissions` member on dependency entries; the current SDK type has none.
+- An agent sees each tool's MCP tools as `<the tool server's own name>_<tool>`, not under the entry's id.
 - Only agents have dependencies. A tool container's own list is ignored.
 
 ## python ([Python-Agent](https://github.com/divergenetwork/Python-Agent))
@@ -199,8 +209,8 @@ sum, 8589934592 bytes (8 GiB). It is a starting point; the 1.7B LUT8 stack measu
 
 ## openrouter (`diverge-agents/openrouter`)
 
-An OpenRouter chat-completions loop. Its tools are the caller's MCP servers (attached tools and
-dependencies).
+An OpenRouter chat-completions loop. Its tools are the caller's MCP servers (the tools the agent has,
+declared as dependencies or listed on its record).
 
 `arguments`:
 
@@ -315,7 +325,7 @@ container is the sandbox.
 `task_create`, `task_get`, `task_update`, `task_list`, `report_findings`, `repl`, `web_fetch`,
 `web_search`, `enter_worktree`, `exit_worktree`, `sleep`.
 
-Always on, with no switch: the caller's MCP tools (attached tools and dependencies), the MCP resource
+Always on, with no switch: the caller's MCP tools (the tools the agent has, declared or listed), the MCP resource
 built-ins, `Skill` (skills are directories mounted under `~/.claude/skills`) and `ToolSearch`. Always
 off: anything that waits on a user or outlives the run (plan mode, questions, cron, artifacts).
 

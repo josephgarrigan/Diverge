@@ -1,4 +1,4 @@
-//! One run of a dependency tool.
+//! One run of a tool.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -9,6 +9,7 @@ use diverge_sdk::daemon::creator::{self, Creator};
 use diverge_sdk::daemon::lifecycle::Cause;
 use diverge_sdk::provider::endpoints::containers::tools::run::client::{execute as tools_run, request as tools_request};
 use diverge_sdk::shared::mcp::attestation;
+use diverge_sdk::shared::mcp::prefix::fold;
 use tokio::sync::{Mutex, watch};
 
 use crate::containers::answerers::{Answerer, Registration};
@@ -18,13 +19,13 @@ use crate::containers::fuse::Mounts;
 use crate::containers::images::Pulls;
 use crate::containers::mcp::Served;
 use crate::containers::start::Starting;
-use crate::containers::{AgentRun, Holding, Inflight, Key, StartError, ToolHandle, ToolKey, ToolRun, build, idle, lost, permissions, provider, pump_tool, undo_tool};
+use crate::containers::{AgentRun, Holding, Inflight, Key, StartError, ToolHandle, ToolRun, build, idle, lost, permissions, provider, pump_tool, undo_tool};
 use crate::daemon::{Daemon, Kind};
-use crate::judge::{Container, ToolRef};
+use crate::judge::Container;
 use crate::store::agents;
-use crate::store::dependency_tools::DependencyTool;
+use crate::store::tools::Tool;
 
-/// The agent's container a dependency tool mounts from: what a tool
+/// The agent's container a tool mounts from: what a tool
 /// that mounts its agent's files is deployed against. An agent's run
 /// once it is live — [`Mounted::of`] — or, at the agent's
 /// registration, when no run is made yet, what its answerer holds.
@@ -56,8 +57,8 @@ impl Mounted {
     }
 }
 
-/// The dependency tool's run, deployed now if it was not up, `cause`
-/// being what deployed it: any dependency tool's — lazy or eager, of
+/// The tool's run, deployed now if it was not up, `cause`
+/// being what deployed it: any tool's — lazy or eager, of
 /// either scope.
 ///
 /// The rules:
@@ -72,8 +73,8 @@ impl Mounted {
 ///    from there; a mount that cannot be served is the start's
 ///    failure. Every other tool has no agent mount, and `mounted` is
 ///    not read. A tool of any mode and scope has the volume mounts
-///    its template names, served as a standalone tool's are; a serve
-///    of one lost ends the run.
+///    its template names, each served by its volume's provider; a
+///    serve of one lost ends the run.
 /// 3. It runs on the provider its template names, where it names one,
 ///    and on no other; else on the first candidate provider that will. It runs under the
 ///    grants its program declared at its registration, kept on its
@@ -90,18 +91,18 @@ impl Mounted {
 ///
 /// The start runs in a task of its own, waited for: a caller
 /// cancelled midway neither tears it nor orphans what it opened.
-pub async fn tool(daemon: &Arc<Daemon>, tool: &DependencyTool, mounted: Option<Mounted>, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
+pub async fn tool(daemon: &Arc<Daemon>, tool: &Tool, mounted: Option<Mounted>, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
     let (daemon, tool) = (Arc::clone(daemon), tool.clone());
     let started = tokio::spawn(async move {
         // Rule 1.
-        let _starting = Starting::hold(&daemon, Key::Tool(ToolKey::Dependency(tool.id))).await;
+        let _starting = Starting::hold(&daemon, Key::Tool(tool.id)).await;
         start(&daemon, &tool, mounted, cause).await
     });
     started.await.unwrap_or_else(|error| Err(StartError::Unfinished(error.to_string())))
 }
 
-async fn start(daemon: &Arc<Daemon>, tool: &DependencyTool, mounted: Option<Mounted>, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
-    let key = ToolKey::Dependency(tool.id);
+async fn start(daemon: &Arc<Daemon>, tool: &Tool, mounted: Option<Mounted>, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
+    let key = tool.id;
     if let Some(run) = daemon.live.tool_run(key).await {
         return Ok(run);
     }
@@ -117,7 +118,7 @@ async fn start(daemon: &Arc<Daemon>, tool: &DependencyTool, mounted: Option<Moun
     let Some(owner) = tool.owner(owner_agent.as_ref()) else {
         return Err(StartError::Gone);
     };
-    let sender = Creator::Tool(creator::Tool::Dependency {
+    let sender = Creator::Tool(creator::Tool {
         template: tool.template.clone(),
         owner: owner.clone(),
     });
@@ -155,8 +156,8 @@ async fn start(daemon: &Arc<Daemon>, tool: &DependencyTool, mounted: Option<Moun
             .await
             .map_err(StartError::mounts)?;
     }
-    let container = build::dependency(&tool.template, owner.clone(), &tool.declared, limits, &mounts).await;
-    let attestation = attestation::Tool::Dependency {
+    let container = build::tool_container(&tool.template, owner.clone(), &tool.declared, limits, &mounts).await;
+    let attestation = attestation::Tool {
         image: container.image.clone(),
         template: tool.template.clone(),
         owner,
@@ -169,7 +170,7 @@ async fn start(daemon: &Arc<Daemon>, tool: &DependencyTool, mounted: Option<Moun
             key: Key::Tool(key),
             caller: None,
             sender: sender.clone(),
-            container: Container::Tool(ToolRef::Dependency(tool.id)),
+            container: Container::Tool(tool.id),
             permissions: Mutex::new(Vec::new()),
             provider: identity.clone(),
             mounts: Arc::clone(&mounts),
@@ -200,6 +201,7 @@ async fn start(daemon: &Arc<Daemon>, tool: &DependencyTool, mounted: Option<Moun
             id: key,
             attestation: attestation.clone(),
             sender: sender.clone(),
+            name: fold(&id.name).unwrap_or_default(),
             provider: identity,
             container: Some(id.id),
             handle: ToolHandle::Run(handle),
@@ -218,23 +220,28 @@ async fn start(daemon: &Arc<Daemon>, tool: &DependencyTool, mounted: Option<Moun
             ended: watch::channel(false).0,
             tasks: Mutex::new(Vec::new()),
             edits: Mutex::new(()),
-            dependency: Some(tool.clone()),
             sessions: Mutex::new(HashMap::new()),
             epoch: daemon.live.epoch().await,
             log: daemon.live.tool_log(&daemon.store, key).await,
             ending: Mutex::new(None),
         });
-        // From here a failure is the run's undoing.
-        if let Err(error) = permissions::record(daemon, Container::Tool(ToolRef::Dependency(tool.id)), &permissions).await {
+        // From here a failure is the run's undoing. A server whose
+        // name folds to nothing names no tool: there is nothing to
+        // serve it under.
+        if run.name.is_empty() {
+            undo_tool(daemon, run, false).await;
+            return Err(StartError::Run(crate::containers::start::unnamed(&id.name)));
+        }
+        if let Err(error) = permissions::record(daemon, Container::Tool(tool.id), &permissions).await {
             undo_tool(daemon, run, false).await;
             return Err(error.into());
         }
         crate::containers::lifecycle::deployed(daemon.logs.clone(), run.id, Arc::clone(&run.log), run.epoch, run.provider.clone(), cause).await;
         if let Ok(mut conn) = daemon.store.acquire().await {
-            let _ = crate::store::dependency_tools::set_deployed(&mut conn, tool.id, chrono::Utc::now()).await;
+            let _ = crate::store::tools::set_deployed(&mut conn, tool.id, chrono::Utc::now()).await;
         }
         daemon.live.insert_tool(Arc::clone(&run)).await;
-        daemon.live.changed(Kind::DependencyTools);
+        daemon.live.changed(Kind::Tools);
         daemon.live.nudge_capacity(&run.provider);
         // Spawned and kept under the tasks' lock, while the run is still
         // the live one: an end meanwhile drains it after.

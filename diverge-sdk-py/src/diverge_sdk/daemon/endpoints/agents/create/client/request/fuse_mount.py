@@ -53,7 +53,7 @@ class FuseMount(Model):
     the daemons grant's `relay` over the record and nothing else here;
     the rest is the other daemon's to judge. The record and the route are
     fixed at the create, and the record is not deleted while the agent or
-    the tool that names it exists.
+    the template that names it exists.
 
     A serve that ends before the run does ends the run as failed, its
     reason `mount_lost`."""

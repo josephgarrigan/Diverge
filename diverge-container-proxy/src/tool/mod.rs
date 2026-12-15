@@ -29,6 +29,9 @@
 //! 4. A session is closed by its caller's side, on a channel of its
 //!    own ([`close_session()`]): removed under its caller's key and
 //!    answered `Closed`, a key with no session `Closed` as well.
+//! 5. One session is no caller's: the one the begin asks the server's
+//!    name on ([`name()`]), dialled once, when the program has
+//!    registered, and closed as soon as it has answered.
 //!
 //! The four exchanges that reach the server — list-tools,
 //! list-resources, call-tool, read-resource — are the container's
@@ -43,6 +46,7 @@ mod client;
 mod close_session;
 mod list_resources;
 mod list_tools;
+mod name;
 mod notifications;
 mod read_resource;
 mod session;
@@ -54,6 +58,7 @@ pub use client::*;
 pub use close_session::*;
 pub use list_resources::*;
 pub use list_tools::*;
+pub use name::*;
 pub use notifications::*;
 pub use read_resource::*;
 pub use session::*;

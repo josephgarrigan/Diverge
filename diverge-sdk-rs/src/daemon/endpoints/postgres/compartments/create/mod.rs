@@ -12,9 +12,9 @@
 //! 2. A compartment on record already is `Exists`, or `Forbidden`
 //!    where the grants do not reach it; nothing changes.
 //! 3. `NotFound` where what the compartment would be of is not there:
-//!    an `instance`'s agent, tool or dependency tool; a `template`'s
-//!    template — an agent's or a tool's that is not deleted, a
-//!    dependency template's body; an `image` no template there is
+//!    an `instance`'s agent or tool; a `template`'s
+//!    template — an agent's or a tool's that is not deleted; an
+//!    `image` no template there is
 //!    contains. What it is of is also what states its kind.
 //! 4. `Forbidden` where the grants do not reach it, judged as the
 //!    compartment it would be: with no tag, since it has none yet. A

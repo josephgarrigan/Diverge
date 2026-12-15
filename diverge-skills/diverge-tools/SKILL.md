@@ -1,6 +1,6 @@
 ---
 name: diverge-tools
-description: Diverge tools (MCP-server containers served to agents) through `diverge run standalone-tools` and `diverge run dependency-tools` — standalone tool templates (`standalone-tools templates create|get|list|delete|tag|untag`, `extra_memory`, `extra_disk`, the required `arguments` choice on `get` and `list`), standalone tools (`standalone-tools create|get|list|edit|delete|tag|untag`), attaching and detaching a tool to one agent or to an agent template (`attach-agent-instance`, `attach-agent-template`, `detach-agent-instance`, `detach-agent-template`), dependency tools an agent's image declares (the tool image's `mode` lazy or eager and `scope` instance or template, owner; `dependency-tools get|list|tag|untag`), how an agent sees a tool's MCP tools (name prefixes), `standalone-tools connect list-tools|call-tool|list-resources|read-resource`, tool logs, a tool's permissions, and tool files/exec/terminal/frontend/api (`filetree|download|upload|transfer|exec|terminal|frontend|api` in both families; `frontend` is a website for people, `api` is plain HTTP for a caller that knows the protocol; both are a tool's alone). Load it when asked to give an agent a tool, make, attach, detach, inspect, debug or delete a tool, or work with the example tools courier, taskboard, memory, alarm, chat.
+description: Diverge tools (MCP-server containers served to agents) through `diverge run tools` — tool templates (`tools templates create|get|list|delete|tag|untag`, `extra_memory`, `extra_disk`, mounts, `expose`, the required `arguments` choice on `get` and `list`), how an agent comes to have a tool (its image declares the template, or its record lists it — `diverge run agents edit` with a JSON Patch on `/tools/<tool template id>`), adding and taking a tool while the agent runs, per-tool failures (`partly_edited`, `active`), a tool's owner and the image's `mode` (lazy or eager) and `scope` (instance or template), why a tool exists only while something has it, another daemon's tool as a `tools` entry, `tools get|list|tag|untag`, how an agent sees a tool's MCP tools (the prefix is the tool server's own name), `tools connect list-tools|call-tool|list-resources|read-resource`, tool logs, a tool's permissions, and tool files/exec/terminal/frontend/api/usage (`filetree|download|upload|transfer|exec|terminal|frontend|api|memory-usage|disk-usage`; `frontend` is a website for people, `api` is plain HTTP for a caller that knows the protocol; both are a tool's alone). Load it when asked to give an agent a tool, take one away, make a tool template, inspect or debug a tool, or work with the example tools courier, taskboard, memory, alarm, chat.
 ---
 
 # Diverge tools
@@ -10,187 +10,204 @@ to agents: an agent's program sees one merged tool list, and the daemon routes e
 that serves it. A tool never calls an agent's tools; it may ask the daemon for things (for example to message
 an agent) within the permissions its own program declares.
 
-There are three kinds of tool on a daemon. They are separate families: a request of one family never finds a tool of another.
+There is **one family of tools**, `diverge run tools …`. Three things to keep straight:
 
-| kind | made by | lives | commands |
-|---|---|---|---|
-| **standalone tool** | you: a tool template of a tool image, then `standalone-tools create`, then an attach | a record until deleted; one container however many agents it is attached to | `diverge run standalone-tools …` |
-| **dependency tool** | the agent's image: its program declares a dependency template of a tool image when its container registers, and the daemon deploys it | deployed when its agent's container starts or by the first thing that uses it; undeployed `idle_seconds` after nothing holds it. eager: held as well while any agent is attached. Either one per agent, or one for all. Which of these is the tool image's own `mode` and `scope` | `diverge run dependency-tools …` (inspect only; nothing here makes one) |
-| **connected standalone tool** | you: a record here pointing at a standalone tool on another daemon | a record here; the container is the other daemon's | `diverge run connected-standalone-tools …` — see `diverge-daemons` |
+| thing | what it is | made by |
+|---|---|---|
+| **tool template** | what a tool is made from: an image, its arguments, extra limits, mounts, exposures. Named by its id, a hash | you (`tools templates create`), or an agent's image declaring it. Same template, same id, either way |
+| **tool** | one tool template under one **owner**. No name, no index | nothing you run. It exists because an agent **has** it |
+| **having a tool** | an agent has a tool when its image **declares** the template (a dependency) or its record **lists** the template | the agent's image, or you with `agents edit` |
+
+**No command creates, edits or deletes a tool.** A tool comes to exist when the first agent has it and is
+deleted at once when nothing has it any more. To give an agent a tool you change the agent, not the tool.
 
 Every command is `diverge run <family> <leaf> '<JSON body>'`, one compact JSON line per answer. Run
 `<leaf> request-schema` / `<leaf> response-schema` for exact shapes. Every body may carry `relay`
 (`diverge-daemons`). Agents and agent templates are in `diverge-agents`; images and each image's
 `DIVERGE.md` are in `diverge-images`.
 
-There is one kind of tool **image**: its `DIVERGE.md` says `"type":"tool"`. Any tool image can become a
-standalone tool (a tool template of it) or a dependency tool (an agent declares it), and the same image can
-be both at once. The image states a `mode` and a `scope`: `mode` applies either way; `scope` applies only
-when the image is a dependency, and a standalone tool ignores it.
+There is one kind of tool **image**: its `DIVERGE.md` says `"type":"tool"`. The image states a `mode` and a
+`scope`, and both apply to every tool made from it, however an agent came to have it.
 
 ## Naming a tool
 
-- Standalone tool, `"tool": <reference>`: `{"name":"chat"}` (optional name; unique across standalone **and**
-  connected tools together; a tool and an agent may share a name) or `{"template":"<tool template id>","index":2}`
-  (its number among all tools ever made from that template; always works, never reused).
-- Dependency tool, `"dependency": {"template":"<dependency template id>","owner":<owner>}` where owner is
-  `{"agent":{"name":"alice"}}`, `{"agent":{"template":"<agent template id>","index":1}}`,
-  or the string `"template"`.
+`"tool": {"template":"<tool template id>","owner":<owner>}`. The owner is one of:
+
+| owner | when |
+|---|---|
+| `{"agent":{"name":"alice"}}` or `{"agent":{"template":"<agent template id>","index":1}}` | the image's `scope` is `instance`: one tool per agent, that agent's own |
+| `"template"` | the image's `scope` is `template`: one tool for every agent that has the template; nobody's in particular |
+| `{"daemon":{"daemon":"<daemon record id>"}}`, optionally with `"route":[…]` and `"agent":{…}` | another daemon's tool that an agent here lists (see below) |
+
+- You do not choose the owner. The image's `scope` decides it; you only have to name it correctly.
+- A wrong template id, or an owner the template has no tool under, answers `"not_found"`.
+- Answers always name an agent owner by template and index (with `name` beside when it has one).
 - Agents are named as in `diverge-agents`: `{"name":…}` or `{"template":…,"index":…}`.
 
-## Standalone tools: the whole path
+## Giving an agent a tool: the whole path
 
 ```bash
-# 1. a tool template (type "tool"); answers {"created":"<id>"} or {"exists":"<id>"}
-TPL="$(diverge run standalone-tools templates create --jq '.created // .exists' '{
-  "type": "tool",
+# 1. a tool template; answers {"created":"<id>"} or {"exists":"<id>"}
+TPL="$(diverge run tools templates create --jq '.created // .exists' '{
   "image": {"digest": "sha256:…", "references": [{"registry": "docker.io", "name": "diverge-local/chat"}]},
   "extra_memory": 0,
   "extra_disk": 0,
   "arguments": {}
 }' | tr -d '"')"
 
-# 2. a tool from it; nothing runs yet
-diverge run standalone-tools create "{\"template\":\"$TPL\",\"name\":\"chat\"}"          # "created"
+# 2. list it on the agent: one JSON Patch operation, keyed by the template id
+diverge run agents edit "{\"agent\":{\"name\":\"echo\"},\"patch\":[{\"op\":\"add\",\"path\":\"/tools/$TPL\",\"value\":{}}]}"
+#    "edited"
 
-# 3. attach it: to one agent, or to every agent of an agent template
-diverge run standalone-tools attach-agent-instance '{"tool":{"name":"chat"},"agent":{"name":"echo"}}'   # "attached"
-diverge run standalone-tools attach-agent-template '{"tool":{"name":"chat"},"template":"<agent template id>"}'
+# 3. see it
+diverge run agents get '{"agent":{"name":"echo"}}' --jq '.found.tools'          # {"<id>":{}}
+diverge run tools list '{"arguments":false,"agents":["echo"]}'                   # {"added":…}… "listed"
+diverge run agents connect list-tools '{"agent":{"name":"echo"}}'               # as the agent sees it
 
-# 4. see it as the agent sees it
-diverge run agents connect list-tools '{"agent":{"name":"echo"}}'
+# 4. take it away again
+diverge run agents edit "{\"agent\":{\"name\":\"echo\"},\"patch\":[{\"op\":\"remove\",\"path\":\"/tools/$TPL\"}]}"
 ```
 
-### Tool templates
+### The agent's `tools`
 
-The same shape as an agent template (`image`, `extra_memory` and `extra_disk` in bytes, `arguments`, and
-optionally `provider` with its `volume_mounts` (never a provider alone), `fuse_file_mounts` and
-`fuse_directory_mounts`, which every tool made from the template gets and whose volumes the template holds
-until it is deleted; id = SHA-256 of the canonical JSON; image references not in the hash;
-cannot be edited) with two differences:
+An agent's record has `tools`: an object keyed by **tool template id**. The value says where the tool runs:
 
-- `"type":"tool"`. Agent templates and tool templates are two namespaces; an id of
-  one is not found by the other family.
-- Optionally `expose`, a list of public URLs for the tool's frontend or API (see `expose` under
-  "Files, exec, terminal, frontend, api"). Agent templates have none.
+- `{}`: a tool of this daemon.
+- `{"daemon":"<daemon record id>"}`, optionally with `"route":[…]` and `"agent":{…}`: another daemon's tool.
 
-A tool template has these members and no others. It has no `mode`, no `memory`, no `disk` and no
-`description`: the image's `DIVERGE.md` states those.
+One tool per template id per agent. `tools` is changed only by `agents edit`; `agents create` cannot set it,
+and an agent template carries no tools. What the agent's image declares is separate: `agents get` shows it
+as `dependencies` (a list of template ids), and no edit changes it.
 
-- `extra_memory`, `extra_disk`: what the container gets beyond what its image's document says it needs.
-  The container's limit is the sum: the image's `memory` plus `extra_memory`, the image's `disk` plus
-  `extra_disk`. `0` is what the image needs and no more.
-- The image must be a tool image (`"type":"tool"`). `templates create` does not read the image; a template of
-  an agent image is refused when a tool is created from it.
+| patch operation | does |
+|---|---|
+| `{"op":"add","path":"/tools/<id>","value":{}}` | lists the template: the agent has the tool |
+| `{"op":"remove","path":"/tools/<id>"}` | lists it no more |
+| `{"op":"replace","path":"/tools/<id>","value":{"daemon":"…"}}` | takes the entry as it was and adds it as it now is |
 
-A tool's container is **deployed** by the first thing that uses it, the start of an agent it is served to
-among them, and **undeployed** `idle_seconds` (default 10) after the last thing holding it lets go. The rule is the same for every tool, standalone,
-connected or dependency. What **holds** a tool:
+**Adding** (`"value":{}`):
 
-1. An agent it is served to is **starting** (from its registration on), has **a message on its way** into
-   it, or is **active**. A deployed agent that is none of the three holds nothing. Served means attached to
-   the agent or its template, or, for a dependency tool, declared by the agent's latest registration. An
-   agent's start deploys every tool it is served, all together, and **fails if any one cannot be
-   deployed**; a message for an agent that is already up first brings back any that went down, and fails if
-   one cannot be brought back.
-2. An MCP exchange in flight into it: a call, a read, a tools list or a resources list.
-3. An open `standalone-tools connect` scope, with or without an exchange in flight.
-4. A `filetree` watch, a `download`, an `upload` or a `transfer` in progress.
-5. An `exec` in progress, or an open `terminal`.
-6. A `frontend` or an `api` request in progress.
-7. Any scope the tool's own program has open on its daemon connection, an endless stream included. A tool
-   that wants to go idle closes its streams.
-8. `eager` only: any agent attached to it, running or not.
+- The template must already exist on the daemon, or that entry fails with `"not_found"`. Create it first.
+- The template is checked as an image's declaration of it is: its image must be a tool image, and it may
+  mount the agent's files only where the image says `"mode":"lazy"` and `"scope":"instance"`.
+- The tool is found or made under the owner the image's `scope` gives it.
+- **Agent's container running:** the tool is deployed and waited for, then served to the agent, and the
+  agent is told its tool list changed. If the tool cannot be deployed, the add is undone and that entry fails.
+- **Agent's container down:** only the record is written. The agent's next start deploys it.
 
-Rules 2 to 6 also deploy a tool that is not running. None of the eight makes a tool **active**: a tool is
-active only while a tool call or a resource read it was asked is unanswered. Every hold ending starts the
-idle countdown from that moment.
+**Taking:**
 
-The image's `mode`, stated in its `DIVERGE.md`, decides only rule 8:
+- Refused with `"active"` while **this agent** has a tool call or a resource read into that tool unanswered,
+  whether its own program made it or it was made as the agent through `agents connect`. Wait and ask again.
+- Otherwise the agent is served the tool no more and is told its tool list changed.
+- If the agent's image also declares the same template, the agent still has the tool and it stays served.
+- A tool nothing has any more is deleted at once.
 
-- `lazy`: an attachment alone holds nothing.
-- `eager`: an attachment holds it, to any agent or template, whether or not an agent runs. It is started at
-  the first attach, started again if its container ends while attached, and started at daemon boot. Once
-  nothing is attached it is held and undeployed exactly as a lazy tool is. An image says this when its tool
-  holds live state between calls (open sockets, timers).
+**While the agent runs.** A `tools` change is allowed whether the agent's container is down, up, or in the
+middle of a turn. Every other member of the agent keeps its old rule (`"active"` when changed while the
+container runs, except FUSE mounts appended; see `diverge-agents`).
 
-`arguments` is whatever the image's `DIVERGE.md` schema says; the example tools all take `{}`. A credential
-an image needs is a member of them.
+**Each tool change stands alone.** Everything else in the patch (name, provider, mounts) is judged and made
+first, whole; if that part is refused, nothing of the request is made, the tools included. Then every entry
+taken, then every entry added, each by itself:
+
+```json
+"edited"
+{"partly_edited":{"failed":[{"template":"<id>","reason":"active"}]}}
+```
+
+| `reason` | meaning |
+|---|---|
+| `"active"` | the entry was to be taken and the agent is in the middle of a call or read into that tool |
+| `"forbidden"` | no grant you hold allows this over this template and this agent together |
+| `"not_found"` | the entry was to be added and no tool template has that id (or, for another daemon's tool, the daemon named is no record here) |
+| `{"error":…}` | the tool could not be made or deployed, in the daemon's own words |
+
+`"partly_edited"` means every change **not** named in `failed` was made and stays made. Fix the named ones
+and send only those again.
+
+**Grants.** Each tool change takes one grant over tool templates that holds `attach` (to add) or `detach`
+(to take) and reaches **both** the template and the agent. A patch that changes only `tools` needs no `edit`
+over the agent. See `diverge-access`.
+
+### Another daemon's tool
+
+An agent here can have a tool that another daemon runs. List it with a value that names the daemon:
+
+```bash
+diverge run agents edit '{"agent":{"name":"echo"},"patch":[
+  {"op":"add","path":"/tools/<tool template id on the other daemon>","value":{"daemon":"3kTq9ZbW1xY"}}
+]}'
+```
+
+| member | meaning |
+|---|---|
+| `daemon` | the id of **this** daemon's record of the other daemon (`diverge run daemons list`, in `diverge-daemons`) |
+| `route` | optional: further daemon record ids, each a record of the daemon before it, for a tool beyond the first daemon |
+| `agent` | optional: the agent that owns the tool **there**, as that daemon names it. Leave it out for a tool that is nobody's in particular there (`scope: "template"`) |
+
+- The key is the tool template's id. It is a hash of the template's content, so it is the same on every daemon.
+- Nothing runs here. This daemon opens the other daemon's `tools connect` on the tool and serves the agent
+  over it. The tool must already exist there (some agent there has it): a connect never makes a tool.
+- It shows in `tools get` and `tools list` here with owner `{"daemon":{…}}`. It has a log here. It has no
+  tags, no `template`, `mode`, `scope`, `run`, `permissions` or `exposures` here, and none of the container
+  leaves work on it (files, `exec`, `terminal`, `frontend`, `api`, usage): the container is the other daemon's.
+- If it cannot be reached, the agent's start fails, as for any tool.
+- Grants: the attach grant must reach it by `"within":"any"` or by a filter naming only its id in `ids`, and
+  you also need `relay` over the daemon's record. The account this daemon uses there needs `connect` over
+  the tool. See `diverge-access` and `diverge-daemons`.
+
+## Tool templates
+
+A tool template is one JSON object:
+
+| member | meaning |
+|---|---|
+| `image` | `{"digest":…,"references":[…]}`. Must be a tool image (`"type":"tool"` in its `DIVERGE.md`) |
+| `extra_memory`, `extra_disk` | bytes, required: what the container gets beyond what its image's document says it needs. The limit is the sum; `0` is what the image needs and no more |
+| `arguments` | whatever the image's `DIVERGE.md` schema says; the example tools all take `{}`. A credential an image needs is a member of them |
+| `provider` | optional: `{"identity":{…},"volume_mounts":[…]}`, the one provider the tool runs on and that provider's volumes mounted in it. Never a provider alone |
+| `fuse_file_mounts`, `fuse_directory_mounts` | optional: files or directories of any provider's volume, served live |
+| `agent_fuse_file_mounts`, `agent_fuse_directory_mounts` | optional: each `{"agent_path":[…],"tool_path":[…]}`, a path of the **agent's** container served live into the tool. Only where the image says `"mode":"lazy"` and `"scope":"instance"` |
+| `expose` | optional: public URLs for the tool's frontend or API (see `expose` below) |
+
+- These members and no others. There is no `type`, no name, no description, no `mode`, no `scope`, no
+  `memory` and no `disk`: the image's `DIVERGE.md` states those.
+- The **id** is the lowercase hex SHA-256 of the template's canonical JSON (compact, keys sorted, absent
+  members omitted, image references dropped). Change any member and it is a different template, so a
+  different tool with different data.
+- **A template is made two ways and is the same template either way:** `tools templates create`, or an
+  agent's image declaring it when its container registers (which makes it if the daemon has none). Creating
+  one that exists answers `{"exists":"<id>"}`.
+- A template cannot be edited.
+- **Nothing cleans a template up.** It stays until you delete it, however it was made. The delete answers
+  `"in_use"` while any tool is made from it. Deleting the template is also the only thing that removes its
+  `template` database (`diverge-storage`).
+- A template holds the volumes it names: they answer `"in_use"` to a delete until the template is deleted.
+  `tools templates create` needs `mount` over each volume it names; a declaration by an agent's image asks
+  no grant.
+- Agent templates and tool templates are two namespaces; an id of one is not found by the other family.
 
 | command | body | answers |
 |---|---|---|
-| `standalone-tools templates create` | the template | `{"created":"<id>"}`, `{"exists":"<id>"}` |
-| `standalone-tools templates get` | `{"id":"<id>","arguments":false}` | `{"found":{id, created, creator, tags, template}}`, `"not_found"`, `"forbidden"` |
-| `standalone-tools templates list` | `{"arguments":false}`, plus any of `ids`, `creators`, `in_use`, `all_tags`, `any_tags`, `created_from`, `created_to`, `count` | `{"added":…}` each, then `"listed"` (`--watch` keeps it open) |
-| `standalone-tools templates delete` | `{"id":"<id>"}` | `"deleted"`, `"not_found"`, `"in_use"` (a tool was made from it) |
-| `standalone-tools templates tag` / `untag` | `{"id":"<id>","tags":[…]}` | `"tagged"` / `"untagged"`, `"not_found"` |
+| `tools templates create` | the template | `{"created":"<id>"}`, `{"exists":"<id>"}` |
+| `tools templates get` | `{"id":"<id>","arguments":false}` | `{"found":{id, created, creator, tags, template}}`, `"not_found"`, `"forbidden"` |
+| `tools templates list` | `{"arguments":false}`, plus any of `ids`, `creators`, `in_use`, `all_tags`, `any_tags`, `created_from`, `created_to`, `count` | `{"added":…}` each, then `"listed"` (`--watch` keeps it open) |
+| `tools templates delete` | `{"id":"<id>"}` | `"deleted"`, `"not_found"`, `"in_use"` (a tool is made from it) |
+| `tools templates tag` / `untag` | `{"id":"<id>","tags":[…]}` | `"tagged"` / `"untagged"`, `"not_found"` |
 
 **`arguments` is required on `get` and `list`**, `true` or `false`; a body without it, a bare `list`
 included, is refused. `false`: the `template` in the answer has no `arguments`. `true`: it carries them,
-which needs the `arguments` grant over the template beside `get` / `list`; a `get` without it answers
-`"forbidden"`, and a `list` answers `"forbidden"` unless `arguments` grants reach every template it would
-show (kept open with `--watch`, it does not show a later template outside that reach). Arguments carry
-credentials: say `false` unless you need them.
+which needs the `arguments` grant beside `get` / `list`; a `get` without it answers `"forbidden"`, and a
+`list` answers `"forbidden"` unless `arguments` grants reach everything it would show. Arguments carry
+credentials: say `false` unless you need them. The same holds for `tools get` and `tools list`.
 
-### Create, get, list, edit, delete, tag
+## Declared tools (dependencies)
 
-`standalone-tools create` takes exactly what `agents create` takes: `template` (required), optional `name`,
-and the tool's own beside its template's: `provider` (an identity, only when the template names none),
-`volume_mounts`, `fuse_file_mounts`, `fuse_directory_mounts`, and `expose`. All of these are added to what the template
-says and replace none of it. Mount shapes and rules are the agents' own, a FUSE mount of a volume on another
-daemon and the `mount_lost` end included: see the `diverge-agents` skill's `references/mounts.md`. Answers `"created"`, `"in_use"` (the name is a standalone or connected tool's
-already), `"forbidden"`, `{"error":…}`. A create runs nothing.
-
-```bash
-diverge run standalone-tools get  '{"tool":{"name":"chat"}}'                 # {"found":{…}} | "not_found"
-diverge run standalone-tools list '{"attached_agent_instances":["echo"]}'    # {"added":…}… "listed"
-diverge run standalone-tools edit '{"tool":{"name":"chat"},"patch":[{"op":"replace","path":"/name","value":"lobby"}]}'
-diverge run standalone-tools tag  '{"tool":{"name":"chat"},"tags":["ui"]}'   # "tagged"
-diverge run standalone-tools untag '{"tool":{"name":"chat"},"tags":["ui"]}'  # "untagged"
-diverge run standalone-tools delete '{"tool":{"name":"chat"}}'               # "deleted" | "not_found" | "attached"
-```
-
-- A list item carries `name`, `template`, `index`, `mode` (the image's), `provider`, `id` (container id while it runs),
-  `creator`, `created`, `active`, `last_active`, `deployed`, `last_deployed`, `attached_agent_instances`,
-  `attached_agent_templates`, `permissions`, `tags`, `exposures`. Filters: `names`, `templates`, `creators`, `modes`,
-  `active`, `deployed`, `attached_agent_instances` (agent names; attached to every one),
-  `attached_agent_templates`, `all_tags`, `any_tags`, `created_from`, `created_to`, `count`.
-- `edit` is a JSON Patch over the tool's own `name`, `provider`, `volume_mounts`, `fuse_file_mounts`,
-  `fuse_directory_mounts`, `expose`; nothing its template names can be edited. `/expose` may be changed
-  while the tool runs. `provider` can be set, changed or
-  cleared only when the template names none.
-  Answers `"edited"`, `"not_found"`, `"in_use"`, `"active"`. While the container runs, only FUSE
-  mounts appended are accepted; anything else is `"active"`. An eager tool that is attached is always
-  running, so detach it and wait until nothing holds it and `idle_seconds` have passed before any other edit.
-- `delete` answers `"attached"` while the tool is attached to any agent or agent template: detach it
-  everywhere first (`get` lists where). Delete is irreversible; the name is free afterwards.
-
-### Attach and detach
-
-| command | body | answers |
-|---|---|---|
-| `standalone-tools attach-agent-instance` | `{"tool":<ref>,"agent":<ref>}` | `"attached"`, `"no_tool"`, `"no_agent"` |
-| `standalone-tools detach-agent-instance` | `{"tool":<ref>,"agent":<ref>}` | `"detached"`, `"no_tool"`, `"no_agent"` |
-| `standalone-tools attach-agent-template` | `{"tool":<ref>,"template":"<agent template id>"}` | `"attached"`, `"no_tool"`, `"no_template"` |
-| `standalone-tools detach-agent-template` | `{"tool":<ref>,"template":"<agent template id>"}` | `"detached"`, `"no_tool"`, `"no_template"` |
-
-- Idempotent: attaching twice, or detaching what is not attached, is not a failure.
-- Takes effect at once, on a running agent too: its tool list changes immediately and the agent is told so.
-  A call already in flight is still answered.
-- A template attach covers every agent of that template, those already made and those made later.
-- An agent attached both directly and through its template has the tool once. Each attachment is removed
-  the way it was made: a `detach-agent-instance` leaves a template attachment in place, and the reverse.
-- One container serves every agent the tool is attached to. The tool tells callers apart by the caller the
-  daemon attests on each request, never by what the caller claims.
-- Grants: `attach` / `detach` over the tool, plus `edit` over the agent (instance) or `attach` over the agent
-  template (template).
-
-## Dependency tools
-
-A dependency tool is declared by the **agent's program**, not by you and not by the agent template's own
-members. For the agent-loop images in this repository the declaration is the agent template's
-`arguments.dependencies`: a list of dependency templates, each deployed by the daemon when the agent's
-container registers, before the agent's first turn.
+An agent's **image** can declare tool templates itself: its program answers its registration with a list of
+them, and the daemon makes each template (if it has none), makes or joins each tool, and deploys them
+before the agent's first turn. For the agent-loop images in this repository the declaration is the agent
+template's `arguments.dependencies`:
 
 ```json
 "arguments": {
@@ -204,113 +221,147 @@ container registers, before the agent's first turn.
 }
 ```
 
-A declaration states neither `mode` nor `scope`: the tool image's own `DIVERGE.md` does. Here the `memory`
-image says `"mode":"lazy","scope":"instance"` and the `courier` image says `"mode":"eager","scope":"template"`.
+- Each entry is a tool template, exactly as `tools templates create` takes one, with the same id.
+- **Every registration resets what the agent declares** to exactly the templates it declared then. A tool
+  it no longer declares is declared no more. A tool its record **lists** is untouched by a registration, and
+  what it declares is untouched by an edit.
+- Declared and listed at once is one tool, served once.
+- **A changed argument is a different template, so a different tool.** The old tool is deleted with its
+  data when it is no longer declared, unless the agent's record lists it or a connect is open on it.
+- What a declared template names (provider, volumes) is checked when the agent registers: an unknown
+  provider or a missing volume fails the agent's start. No `mount` grant is asked.
+- Declaring the same template twice in one list, or an agent image, fails the registration.
+- A tool declares no dependencies of its own.
 
-| the tool image says | lives | owner |
-|---|---|---|
-| `lazy`, `scope: "instance"` | deployed when the agent's container starts, or by the first thing that uses it; then held and undeployed as any tool | that agent |
-| `lazy`, `scope: "template"` | one container for every agent that declares it, from any agent template; deployed when any of them starts, or by the first thing that uses it; undeployed once nothing holds it | nobody (`"template"`) |
-| `eager`, `scope: "instance"` | held as well while its agent declares it | that agent |
-| `eager`, `scope: "template"` | one for every agent that declares it, from any agent template; held as well while any declares it | nobody (`"template"`) |
+## Mode, scope, owner, lifetime
 
-`scope` decides how far the **container** is shared, not the data. Every dependency tool reaches the
-same three databases (`instance`, `template`, `image`, one loopback port each; see `postgres` in `diverge-storage`):
-`template` is shared by every tool of the same dependency template across all agents, and `image` by
-every tool of the same image. A `template` tool has no `instance` database.
+| the tool image says | one tool per | owner | container |
+|---|---|---|---|
+| `lazy`, `scope: "instance"` | agent | that agent | deployed when the agent's container starts, or by the first thing that uses it; undeployed when idle |
+| `lazy`, `scope: "template"` | tool template | `"template"` | one container for every agent that has it; the same |
+| `eager`, `scope: "instance"` | agent | that agent | held up as well for as long as the agent has it |
+| `eager`, `scope: "template"` | tool template | `"template"` | one for every agent that has it; held up as well while any has it |
 
-- The dependency template's **id** is the SHA-256 of its canonical JSON. The same
-  declaration under the same owner is the same tool, joined and not made again. Change any member and it is
-  a different tool, with different `instance` and `template` databases.
-- The image must be a tool image (`"type":"tool"`). A declaration of an agent image fails the
-  registration.
-- `extra_memory` and `extra_disk` are what the tool's container gets beyond what its image's document says
-  it needs: the limit is the sum, and `0` is what the image needs and no more.
-- A declaration whose tool image says `"mode":"lazy"` and `"scope":"instance"` may also mount the agent's own paths live: `agent_fuse_file_mounts` /
-  `agent_fuse_directory_mounts`, each `{"agent_path":[…],"tool_path":[…]}`. No other dependency mounts anything of an agent's; a declaration that names an agent mount of an image of any other mode or scope is refused.
-- A declaration of **any** mode and scope may name the provider the tool runs on and volumes it mounts,
-  with the same members an agent or tool template uses: `provider` (`{"identity":{…},"volume_mounts":[…]}`,
-  never a provider alone) and `fuse_file_mounts` / `fuse_directory_mounts` of any provider's volume. They are
-  checked when the agent registers: an unknown provider or a volume that does not exist fails the agent's
-  start. No `mount` grant is needed. While some agent's latest registration declares the tool, those volumes
-  (and that provider) answer `"in_use"` to a delete; they are freed when every such agent is deleted or
-  registers again without declaring it.
-- Every registration **resets** what the agent depends on to exactly what it declared then. An eager tool no
-  agent declares any more is undeployed once nothing else holds it and `idle_seconds` have passed; its record
-  and its databases stay.
+**A tool exists while any of these holds:**
+
+1. an agent's last registration **declared** its template;
+2. an agent's record **lists** its template;
+3. a `tools connect` scope is open on it.
+
+When none holds, the tool is deleted at once. A tool an agent owns (`scope: "instance"`) is deleted with its
+own `instance` database. The template stays. **No tool runs without something having it.**
+
+Deleting an agent deletes the tools it owns, closing any connect open on them, and any other tool it had
+that nothing else has. The delete answers `"active"` while such a tool has a call or a read unanswered.
+
+**Deployed and undeployed.** A tool's container is **deployed** by the first thing that uses it, the start
+of an agent that has it among them, and **undeployed** `idle_seconds` (default 10) after the last thing
+holding it lets go. What **holds** a tool:
+
+1. An agent that has it is **starting** (from its registration on), has **a message on its way** into it,
+   or is **active**. A deployed agent that is none of the three holds nothing. An agent's start deploys
+   every tool it has, all together, and **fails if any one cannot be deployed**; a message for an agent that
+   is already up first brings back any that went down, and fails if one cannot be brought back.
+2. An MCP exchange in flight into it: a call, a read, a tools list or a resources list.
+3. An open `tools connect` scope, with or without an exchange in flight.
+4. A `filetree` watch, a `download`, an `upload` or a `transfer` in progress.
+5. An `exec` in progress, or an open `terminal`.
+6. A `frontend` or an `api` request in progress.
+7. Any scope the tool's own program has open on its daemon connection, an endless stream included. A tool
+   that wants to go idle closes its streams.
+8. `eager` only: any agent that has it, running or not.
+
+Rules 2 to 6 also deploy a tool that is not running. None of the eight makes a tool **active**: a tool is
+active only while a tool call or a resource read it was asked is unanswered. Every hold ending starts the
+idle countdown from that moment.
+
+- `eager`: started when the first agent comes to have it, started again if its container ends while an
+  agent has it, and started at daemon boot. An image says this when its tool holds live state between calls
+  (open sockets, timers).
 - An `instance` tool has its own idle time. It can go down while its agent's container is up and idle, and
   the next message for the agent brings it back before it is delivered.
 - An `instance` tool that mounts its agent's files needs the agent's container: deploying it starts that
-  container if it is down, it holds that container up for as long as it is up itself, it goes down when
-  that container does, and a mount that is lost fails it. One with no mounts is deployed alone.
-- A tool that will not deploy fails the agent's start, whatever its kind: a dependency of either scope and
-  mode, an attached standalone tool, a connected tool. The message (or the file operation or connect that
-  asked for the start) answers `{"error":…}` and the agent's log keeps an `error` naming the tool.
-- An instance tool is deleted with its agent. A template-scoped tool's record goes when no agent is
-  attached to it and its dependency template has no `template` compartment, which is made only by a
-  connection to that database. Where the compartment exists, the record goes only when the compartment is
-  deleted (`postgres compartments delete`, in `diverge-storage`), which removes every tool of that
-  template.
-- A tool declares no dependencies of its own.
+  container if it is down, it holds that container up for as long as it is up itself, and it goes down
+  when that container does.
+- A tool that will not deploy fails the agent's start, whatever it is: declared or listed, of either scope
+  and mode, another daemon's. The message (or the file operation or connect that asked for the start)
+  answers `{"error":…}` and the agent's log keeps an `error` naming the tool.
+
+`scope` decides how far the **container** is shared, not the data. Every tool reaches three databases
+(`instance`, `template`, `image`, one loopback port each; see `postgres` in `diverge-storage`): `template`
+is shared by every tool of the same tool template, and `image` by every tool of the same image. A tool whose
+owner is `"template"` has no `instance` database.
+
+## Get, list, tag
 
 ```bash
-diverge run dependency-tools list '{"arguments":false}'             # {"added":…}… "listed"
-diverge run dependency-tools list '{"arguments":false,"modes":["eager"],"in_use":true}'
-diverge run dependency-tools get '{"dependency":{"template":"<id>","owner":"template"},"arguments":false}'
-diverge run dependency-tools tag '{"dependency":{"template":"<id>","owner":{"agent":{"name":"echo"}}},"tags":["keep"]}'
-diverge run dependency-tools untag '{"dependency":{"template":"<id>","owner":"template"},"tags":["keep"]}'
+diverge run tools list '{"arguments":false}'                                         # {"added":…}… "listed"
+diverge run tools list '{"arguments":false,"modes":["eager"],"listed":true}'
+diverge run tools list '{"arguments":false,"owners":[{"agent":{"name":"echo"}}]}'
+diverge run tools get '{"tool":{"template":"<id>","owner":"template"},"arguments":false}'
+diverge run tools tag '{"tool":{"template":"<id>","owner":{"agent":{"name":"echo"}}},"tags":["keep"]}'   # "tagged"
+diverge run tools untag '{"tool":{"template":"<id>","owner":"template"},"tags":["keep"]}'                # "untagged"
 ```
 
-There is no `dependency-tools delete`. List item fields and filters are in
-[references/dependency-tools.md](references/dependency-tools.md).
+There is no `tools create`, `tools edit` or `tools delete`. A list item carries `id` (the template's),
+`owner`, `mode`, `scope`, `created`, `creator`, `tags`, `template`, `agents` (each
+`{"agent":{…},"declared":"<time>","listed":<bool>}`, `declared` absent where the agent's image does not
+declare it), `active`, `last_active`, `deployed`, `last_deployed`, `run`, `permissions`, `exposures`. Fields
+and filters are in [references/tools-in-detail.md](references/tools-in-detail.md).
 
 ## How an agent sees a tool's MCP tools
 
-The agent's program sees one MCP server. Every tool in it is exposed as `<prefix>_<tool name>`, and a call
-is routed by the text before the first `_`:
+The agent's program sees one MCP server. Every MCP tool in it is exposed as `<prefix>_<tool name>`, and a
+call is routed by the text before the first `_`.
 
-| served tool | prefix |
-|---|---|
-| named standalone or connected tool | its name folded to `[a-z0-9-]`: lowercased, every other run of characters one `-` (`"My Notes"` → `my-notes`) |
-| unnamed standalone tool | first 8 hex characters of its tool template id, `-`, its index (`3fa9c2d1-1`) |
-| unnamed connected tool | `connected-<daemon record id>-<index>` |
-| dependency tool | first 8 hex characters of its dependency template id (`b6dd4f61`) |
-
-- Two tools folding to the same prefix: the later one gets `name-2`, `name-3`, …. Direct attachments come
-  first in attach order, then the template's, so prefixes are stable from run to run.
-- Example: standalone tool `lobby` running the chat image exposes `lobby_read_messages` and
-  `lobby_send_message`. The memory image, a dependency, exposes `b6dd4f61_remember` and so on.
-- Renaming a standalone tool changes its prefix, and so the names an agent's prompt may rely on.
+- **The prefix is always the tool server's own name**: the `serverInfo.name` its MCP server answers
+  `initialize` with, folded: lowercased, every character outside `[a-z0-9]` made `-`, runs of `-` made one,
+  none leading or trailing (`"My Notes"` → `my-notes`).
+- **There is no fallback.** A tool whose server gives no name, or a name with no letter or digit in it,
+  does not start. You cannot choose or rename a prefix from the daemon; it is the image's.
+- Two tools an agent has whose names fold alike: the first keeps the name, the next get `name-2`, `name-3`,
+  in the order the agent came to have the tools.
+- A prefix is assigned when the tool's container is first found up for the agent's container, and kept
+  for as long as that container runs and the agent has the tool. Each start of the agent assigns them
+  again, in the same order.
+- Example: the chat image's server names itself `chat`, so an agent sees `chat_read_messages` and
+  `chat_send_message`. The memory image's sees `memory_remember`, and so on.
 - Resources are not renamed: a read is by URI.
 - Each listed tool, resource and result carries who serves it under `_meta` → `diverge.network`:
-  `{"kind":"created"|"connected"|"dependency","image":…,"template":…}`. Each request reaching a tool carries
-  the caller there the same way: `{"kind":"agent",…}` or `{"kind":"client",…}`. The daemon sets these; values
-  sent from outside are replaced.
+  `{"kind":"tool","image":…,"template":"<id>","owner":…}`. Each request reaching a tool carries the caller
+  there the same way: `{"kind":"agent",…}`, `{"kind":"client",…}` or `{"kind":"tool",…}`. The daemon sets
+  these; values sent from outside are replaced.
 
 To see exactly what an agent has, list as the agent: `diverge run agents connect list-tools '{"agent":…}'`.
 
-## `standalone-tools connect`: MCP straight into one tool
+## `tools connect`: MCP straight into one tool
 
-This is the scope another daemon uses to reach a tool here (a connected standalone tool there). From the
-CLI it runs one MCP exchange against the tool's own server, unprefixed, as the client:
+This is the scope another daemon uses to reach a tool here. From the CLI it runs one MCP exchange against
+the tool's own server, unprefixed, as the client:
 
 ```bash
-diverge run standalone-tools connect list-tools     '{"tool":{"name":"chat"}}'
-diverge run standalone-tools connect call-tool --name send_message --arguments '{"text":"hi"}' '{"tool":{"name":"chat"}}'
-diverge run standalone-tools connect list-resources '{"tool":{"name":"chat"}}'
-diverge run standalone-tools connect read-resource --uri '<uri>' '{"tool":{"name":"chat"}}'
+T='{"tool":{"template":"<id>","owner":"template"}}'
+diverge run tools connect list-tools     "$T"
+diverge run tools connect call-tool --name send_message --arguments '{"text":"hi"}' "$T"
+diverge run tools connect list-resources "$T"
+diverge run tools connect read-resource --uri '<uri>' "$T"
 ```
 
-- Starts the tool's container if it is down and holds it while the exchange runs. Prints the MCP result's
-  JSON; `--cursor` pages the two lists. Cannot be opened → `"not_found"`, `"forbidden"`, `{"error":…}`.
+- Works on any tool of this daemon: lazy or eager, either scope. Never on another daemon's tool
+  (`"not_found"`).
+- **It never makes a tool.** A template no agent has under that owner answers `"not_found"`, whether or not
+  the template exists.
+- Starts the tool's container if it is down and holds it while the scope is open. While open it also keeps
+  the tool in existence: a tool whose last agent stops having it is deleted when the last connect ends.
+- Prints the MCP result's JSON; `--cursor` pages the two lists. Cannot be opened → `"not_found"`,
+  `"forbidden"`, `{"error":…}`.
 - Names here are the tool's own (`send_message`), not the prefixed names an agent sees.
 - The tool sees the caller as `kind: client` (your account's identity), not as an agent. A tool may refuse
   that: the MCP tools of `chat` are for agents only and refuse a client over a connect. To call a tool
   **as an agent**, use `diverge run agents connect call-tool` with the prefixed name.
 - The wire's fifth exchange, the notifications stream, is not carried by the CLI. Notifications a tool sent
   are in its log.
-- Needs the `connect` grant over the tool. There is no `dependency-tools connect`: reach a dependency tool
-  through its agent.
+- Needs the `connect` grant over the tool.
 
 ## Tool logs
 
@@ -318,93 +369,88 @@ The daemon keeps a log per tool of every call and read it routed into it. Read i
 command (`diverge-logs` has every filter):
 
 ```bash
-diverge run logs '{"of":{"type":"standalone_tool","name":"chat"}}'
-diverge run logs '{"of":{"type":"dependency_tool","template":"<id>","owner":"template"},"include":["call_error"]}'
-diverge run logs '{"of":{"type":"standalone_tool","name":"chat"},"watch":true}'
+diverge run logs '{"of":{"type":"tool","template":"<id>","owner":"template"}}'
+diverge run logs '{"of":{"type":"tool","template":"<id>","owner":{"agent":{"name":"echo"}}},"include":["call_error"]}'
+diverge run logs '{"of":{"type":"tool","template":"<id>","owner":"template"},"watch":true}'
 ```
 
 Item types: the lifecycle `deployed`, `active`, `inactive`, `undeployed` (as for an agent; a tool is
 `active` while a call or read is in flight); `call` then `call_result`, `call_error` or `call_interrupted`;
 `read` then `read_result`, `read_error` or `read_interrupted`; `notification`; `error`; `command`. Each call
-records the caller the daemon attested. A dependency tool's log is readable whether or not it runs. Needs the
-`logs` grant over the tool.
+records the caller the daemon attested. A tool's log is readable whether or not it runs, another daemon's
+tool included. Needs the `logs` grant over the tool.
 
 ## A tool's permissions
 
 A tool's program declares, each time its container starts, what it may ask of the daemon: a list of grants.
 For every kind a grant reaches `"any"`, exactly the records it lists, or by tags, and never two of those in
-one grant. Over agents there are two words more: `"attached"` (the agents attached to this tool, or for a
-dependency the agents that declare it) and `"never_active"` (agents that have never run). `"attached"` over
-a tool kind reaches nothing for a tool: that direction is an agent's (see `diverge-agents`).
-`"attached"` over `agents_templates` reaches the template of every agent attached to this tool, and every
-agent template a standalone tool is attached to:
-`[{"agents_templates":{"actions":["get","arguments"],"within":"attached"}}]`.
-Example, the alarm tool: `[{"agents":{"actions":["message"],"within":"attached"}}]`.
-Tagging grants take the same reaches, `"attached"` included, and name the tags they may touch:
+one grant. A tool's program has these words besides:
+
+| word | over | reaches |
+|---|---|---|
+| `"attached"` | `agents` | the agents that have this tool, declared or listed |
+| `"attached"` | `agents_templates` | the agent template of every agent that has this tool |
+| `"self"` | `tools` | this tool itself |
+| `"never_active"` | `agents` | agents that have never run |
+
+`"attached"` over `tools` or `tools_templates` reaches nothing for a tool: that direction is an agent's
+(see `diverge-agents`). Example, the alarm tool: `[{"agents":{"actions":["message"],"within":"attached"}}]`.
+Tagging grants take the same reaches and name the tags they may touch:
 `[{"agents":{"actions":["tag","untag"],"within":"attached","tags":["at:hall"]}}]`.
 
 - A list names records by what names each once and for all: `{"agents":[{"template":"<id>","index":<n>}, …]}`,
-  `{"ids":["<daemon id>"]}` for remote daemons, `{"volumes":[{"provider":…,"name":…}]}`, and so on. The member
-  for each kind is in the `diverge-access` skill's grants reference.
+  `{"tools":[{"template":"<id>","owner":"template"}]}`, `{"ids":["<daemon id>"]}` for remote daemons, and so
+  on. The member for each kind is in the `diverge-access` skill's grants reference.
 - A list is never fixed in the image. It is for a tool whose arguments name records: the program declares the
   records its arguments gave it, so the list differs from one tool to the next.
 - "These records, or anything tagged so" is two grants.
-
 - You do not set these; the image does. They are reported as `permissions` on the tool's list item after its
   first start (absent before, or when it declares none).
-- The daemon holds the tool to exactly those. A tool that messages an agent it is not attached to is
-  refused. An action held only within `"attached"` is held at all only while an agent is attached.
+- The daemon holds the tool to exactly those. A tool that messages an agent that does not have it is
+  refused. An action held only within `"attached"` is held at all only while some agent has the tool.
+- A tool's program may itself give agents tools: it declares the attach grant,
+  `{"tools_templates":{"actions":["attach","detach"],"within":…,"agents":"attached"}}` (see `diverge-access`).
 - No request is closed to a tool's container as such. With the grant, it may use another tool's `frontend`
-  and `api` and `standalone-tools connect`; the tool reached is told the caller is this tool.
-- The program is told which record it is when it registers: its template's id and, for a standalone tool,
-  its own `index`; for a dependency tool, its `owner` (`"template"`, or `{"agent":{"template":…,"index":…}}`).
-- A tool reaches its own record with `"within":"self"`, over `standalone_tools` for a standalone tool and
-  over `dependency_tools` for a dependency tool: `{"standalone_tools":{"actions":["get"],"within":"self"}}`.
-  `"attached"` never includes the tool itself.
+  and `api` and `tools connect`; the tool reached is told the caller is this tool.
+- The program is told which record it is when it registers: its template's id and its `owner` (`"template"`,
+  or `{"agent":{"template":…,"index":…}}`), with `"kind":"tool"`.
 - Every request a tool puts to the daemon is kept in the tool's own log as a `command` item: the request's
   path and body and `allowed` (`false` exactly when the daemon answered `forbidden`). Read these to see why a
   tool could not reach an agent.
 
 ## Files, exec, terminal, frontend, api
 
-Both families have the six file, `exec` and `terminal` leaves agents have, with the same flags and answers
-(see `diverge-agents` for the full description), and two leaves that are a tool's alone: `frontend` and
-`api`. Only the reference member differs between the families: `"tool":<ref>` for standalone,
-`"dependency":{"template":…,"owner":…}` for dependency tools.
+Tools have the six file, `exec` and `terminal` leaves agents have, with the same flags and answers (see
+`diverge-agents` for the full description), and two leaves that are a tool's alone: `frontend` and `api`.
+Every body names the tool as `"tool":{"template":…,"owner":…}`.
 
 ```bash
-diverge run standalone-tools filetree '{"tool":{"name":"chat"}}'                       # --watch for changes
-diverge run standalone-tools download --path ./db.bak '{"tool":{"name":"chat"},"path":["data","db.bak"]}'
-diverge run standalone-tools upload --path ./seed.json '{"kind":"file","tool":{"name":"chat"},"path":["data","seed.json"]}'
-diverge run standalone-tools transfer '{"tool":{"name":"chat"},"path":["data"],"to":{"agent":{"name":"echo"},"path":["import"]}}'
-diverge run standalone-tools exec --raw '{"tool":{"name":"chat"},"argv":["ls","-la","/"]}'
-diverge run standalone-tools terminal '{"tool":{"name":"chat"},"cols":120,"rows":40}'
-diverge run standalone-tools frontend '{"tool":{"name":"chat"},"method":"GET","path":"/frontend/","headers":[]}' </dev/null
-echo '{"q":"hello"}' | diverge run standalone-tools api '{"tool":{"name":"search"},"method":"POST","path":"/api/query","headers":[["Content-Type","application/json"]]}'
-
-diverge run dependency-tools api '{"dependency":{"template":"<id>","owner":"template"},"method":"GET","path":"/api/status","headers":[]}' </dev/null
-diverge run dependency-tools exec --raw '{"dependency":{"template":"<id>","owner":"template"},"argv":["env"]}'
-diverge run dependency-tools download --path ./out '{"dependency":{"template":"<id>","owner":{"agent":{"name":"echo"}}},"path":["data"]}'
+T='"tool":{"template":"<id>","owner":{"agent":{"name":"echo"}}}'
+diverge run tools filetree "{$T}"                                                # --watch for changes
+diverge run tools download --path ./db.bak "{$T,\"path\":[\"data\",\"db.bak\"]}"
+diverge run tools upload --path ./seed.json "{\"kind\":\"file\",$T,\"path\":[\"data\",\"seed.json\"]}"
+diverge run tools transfer "{$T,\"path\":[\"data\"],\"to\":{\"agent\":{\"name\":\"echo\"},\"path\":[\"import\"]}}"
+diverge run tools exec --raw "{$T,\"argv\":[\"ls\",\"-la\",\"/\"]}"
+diverge run tools terminal "{$T,\"cols\":120,\"rows\":40}"
+diverge run tools frontend "{$T,\"method\":\"GET\",\"path\":\"/frontend/\",\"headers\":[]}" </dev/null
+echo '{"q":"hello"}' | diverge run tools api '{"tool":{"template":"<id>","owner":"template"},"method":"POST","path":"/api/query","headers":[["Content-Type","application/json"]]}'
 ```
 
-What happens when the container is not running:
-
-| | container not running |
-|---|---|
-| standalone tool | **deployed** for the operation and held up while it runs; undeployed `idle_seconds` after nothing holds it |
-| dependency tool | **deployed** for the operation and held up while it runs, the same. One that mounts its agent's files brings its agent's container up with it; if that agent, started, no longer declares the tool, the answer is `"not_found"` (`"no_destination"` as a transfer destination). |
-
+- A tool whose container is not running is **deployed** for the operation and held up while it runs;
+  undeployed `idle_seconds` after nothing holds it. One that mounts its agent's files brings its agent's
+  container up with it; if that agent, started, no longer has the tool, the answer is `"not_found"`.
+- A transfer's destination is `{"agent":<agent>,"path":[…]}`, `{"tool":<tool>,"path":[…]}` or
+  `{"volume":{…},"path":[…]}`. A tool is written only while it runs: one that does not is
+  `"no_destination"`, and nothing is started for it.
 - Grants: `download`, `upload`, `transfer`, `filetree`, `exec` (also `terminal`), `frontend`, `api`, each over
-  the tool. For dependency tools the grant is over `dependency_tools`.
-- A connected standalone tool's files and container are on the other daemon: none of these leaves find it.
+  `tools`.
+- Another daemon's tool has none of these here: its files and container are on the other daemon.
 
 ### memory-usage, disk-usage
 
 ```bash
-diverge run standalone-tools memory-usage '{"tool":{"name":"notebook"}}'                                # {"usage":{"bytes":183500800}}
-diverge run standalone-tools disk-usage   '{"tool":{"name":"notebook"}}'
-diverge run dependency-tools memory-usage '{"dependency":{"template":"<id>","owner":"template"}}'
-diverge run connected-standalone-tools disk-usage '{"tool":{"name":"notes"}}'
+diverge run tools memory-usage '{"tool":{"template":"<id>","owner":"template"}}'         # {"usage":{"bytes":183500800}}
+diverge run tools disk-usage   '{"tool":{"template":"<id>","owner":{"agent":{"name":"echo"}}}}'
 ```
 
 - One poll each: the provider's reading of the tool's container right now, in bytes. `memory-usage` is the
@@ -413,11 +459,9 @@ diverge run connected-standalone-tools disk-usage '{"tool":{"name":"notes"}}'
 - **Unlike every leaf above, these deploy nothing.** A tool with no container running answers
   `"not_deployed"`, and a poll neither holds a container up nor counts as use of it.
 - `"unsupported"`: the provider does not measure that number.
-- A connected standalone tool is asked of the daemon that owns it, so `"not_deployed"`, `"not_found"` and
-  `"forbidden"` there are that daemon's answers about its own tool and about this daemon's account.
 - Nothing is stored. A tool that wants history polls and keeps it; give its image the `usage` grant over
   what it should poll, for example `{"agents":{"actions":["usage"],"within":"attached"}}`.
-- Grant: `usage`, over `standalone_tools`, `dependency_tools` or `connected_standalone_tools`.
+- Grant: `usage` over `tools`.
 
 ### frontend and api: two doors into a tool's program
 
@@ -431,7 +475,7 @@ A tool's program is one HTTP server. Two parts of it can be reached from outside
 
 They work the same way. One command is one HTTP request:
 
-- **BODY** carries the request's head: the reference, `method`, `path` and `headers`, a list of
+- **BODY** carries the request's head: the tool, `method`, `path` and `headers`, a list of
   `[name, value]` pairs. There are no flags for these.
 - **The request's body is the command's stdin**, sent as it is read. Use `</dev/null` for none.
 - **The answer's head** is one JSON line on **stderr**: `{"head":{"status":…,"headers":[…]}}`. **Its body**
@@ -442,7 +486,7 @@ They work the same way. One command is one HTTP request:
   `"no_api"`, `{"error":…}`.
 - Each deploys a tool that is down and holds it up while the request is in progress. Neither makes the
   tool active.
-- An agent has neither. A connected tool's are the other daemon's.
+- An agent has neither. Another daemon's tool has neither here.
 - Of the examples, `chat` and `human-desk` have a frontend, and `human-desk` has an API.
 
 **Who is calling.** Any requester the grants reach may call either: an account, an agent's container, a
@@ -452,13 +496,12 @@ sent, whose value is JSON saying who it is:
 ```json
 {"kind":"client","identity":{"issuer":"…","subject":"…"},"scope":"<uuid>"}
 {"kind":"agent","image":{…},"template":"<id>","index":3,"name":"echo"}
-{"kind":"tool","tool":{"kind":"created","image":{…},"template":"<id>","index":1,"name":"chat"},"scope":"<uuid>"}
-{"kind":"tool","tool":{"kind":"dependency","image":{…},"template":"<id>","owner":"template"},"scope":"<uuid>"}
+{"kind":"tool","tool":{"kind":"tool","image":{…},"template":"<id>","owner":"template"},"scope":"<uuid>"}
 ```
 
 - A `client`'s and a `tool`'s `scope` is new for each request; an `agent` has none and is the same caller
   as on its MCP calls.
-- `name` is absent where the record has none. A program decides for itself whom it serves: `chat`'s
+- `name` is absent where the agent has none. A program decides for itself whom it serves: `chat`'s
   frontend refuses a caller that is not a `client`.
 - A fourth form, `{"kind":"public","scope":"<uuid>"}`, is a request that came through a public URL: see
   `expose` below.
@@ -466,7 +509,8 @@ sent, whose value is JSON saying who it is:
 ### expose: a public URL for a tool's frontend or API
 
 A tool can be reached from outside Diverge, by anyone with the URL, through a provider that has `expose`
-turned on (`diverge-config`). You say what to expose with an `expose` list; the daemon does the rest.
+turned on (`diverge-config`). You say what to expose with an `expose` list on the **tool template**; the
+daemon does the rest.
 
 ```json
 "expose": [
@@ -479,56 +523,42 @@ turned on (`diverge-config`). You say what to expose with an `expose` list; the 
 |---|---|
 | `door` | `"frontend"` or `"api"`. The image's `DIVERGE.md` must declare that door, or every request is refused. |
 | `provider` | optional: the provider that serves the URL. Absent, the daemon picks once: the tool's own provider if it exposes, else one at random among the connected providers that do. It keeps that pick while the provider stays connected; if the provider goes, or the daemon restarts, it picks again and the URL changes. Name the provider when the URL must not move. |
-| `path` | optional: the last part of the URL (letters, digits, `-`, `.`, `_`, `~`; one segment). Absent, the daemon derives a fixed 32-character one from the tool, the same after every restart. |
+| `path` | optional: the last part of the URL (letters, digits, `-`, `.`, `_`, `~`; one segment). Absent, the daemon derives a fixed 32-character one from the tool (its template and its owner), the same after every restart. |
 
-Where the list goes:
-
-- **A tool template** (`standalone-tools templates create`): every tool made from it is exposed. Part of the
-  template's id; cannot be changed.
-- **A standalone tool** (`standalone-tools create`, and `edit` at `/expose`): its own, added to its
-  template's. An edit of `/expose` is accepted whether the tool is running or not, and refused if the new
-  exposures cannot be opened.
-- **A dependency template** (an agent's `arguments.dependencies` entry): exposed while some agent currently
-  declares it.
-
-What happens:
-
-- The URL is `<the provider's URL for this daemon>/<path>`, and everything beneath it. `get` and `list` show
-  it: each tool has `exposures`, one per entry, with `door`, `provider`, `path`, and either `url` or `closed`
-  (a sentence saying why it is not open).
+- `expose` is part of the template, so part of its id, and cannot be changed: another list is another
+  template. It is the same member whether you create the template or an agent's image declares it.
+- The URL is `<the provider's URL for this daemon>/<path>`, and everything beneath it. `tools get` and
+  `tools list` show it: each tool has `exposures`, one per entry, with `door`, `provider`, `path`, and either
+  `url` or `closed` (a sentence saying why it is not open).
 - **The exposure does not depend on the tool running.** A request to the URL starts the tool if it is down,
   exactly as a `frontend` or `api` request through the daemon does, and holds it up while the request lasts.
 - **The program sees the caller `{"kind":"public","scope":"<uuid>"}`** in the `diverge.network` header. No
   grant is checked for the public: anyone with the URL gets through, and the program must decide what the
   public may do. Refuse it by default and allow only what you mean to publish.
-- **An exposure is permanent.** The daemon holds it open for as long as the standalone tool exists, or for
-  as long as some agent declares the dependency tool. If it closes (the provider disconnects), the daemon
-  opens it again as soon as it can, and `get` shows `closed` meanwhile.
+- **An exposure lasts as long as its tool exists**: while an agent has it, declared or listed, or a connect
+  is open on it. If it closes (the provider disconnects), the daemon opens it again as soon as it can, and
+  `get` shows `closed` meanwhile. Another daemon's tool exposes nothing here.
 - **No two exposures may be at the same place.** Two entries conflict when they have the same `path` and
-  either name the same provider or at least one names none. This holds across every standalone tool and
-  every dependency tool an agent currently declares. A create, an edit, or an agent's registration that
-  would conflict is refused. A dependency tool nobody declares any more holds nothing, so an agent may swap
-  one dependency tool for another at the same path in one registration.
-- A named `path` on a tool template means only one tool can ever be made from it; the second create
-  conflicts. Leave `path` out on a template that makes more than one tool.
+  either name the same provider or at least one names none. This holds across every tool that exists. An
+  `agents edit` that would conflict fails for that entry, and an agent's registration that would conflict is
+  refused. A tool nothing has any more holds no place.
+- A named `path` on a template whose image says `scope: "instance"` can be open for one agent's tool only;
+  a second agent's tool of that template conflicts. Leave `path` out on a template more than one agent will
+  have.
 - **A tool that is not exposed counts as failed.**
-  - `standalone-tools create` and an edit of `/expose` are refused unless every exposure opens (a provider
-    that exposes must be connected at that moment).
-  - An agent's registration is refused if a dependency tool it declares has an exposure that does not open.
+  - Adding a tool with `agents edit` fails for that entry unless every exposure opens (a provider that
+    exposes must be connected at that moment).
+  - An agent's registration is refused if a tool it declares has an exposure that does not open.
   - A tool's container is not started while any of its exposures is closed, and an agent's start fails if
-    any tool it is served, standalone or dependency, has a closed exposure.
+    any tool it has has a closed exposure.
   - A tool already running when its exposure closes keeps running, and running agents keep using it. Only
     new starts fail until the exposure is open again.
   - After the daemon restarts, tools that expose, and the agents that use them, cannot start until a
     provider that exposes has connected.
-- A tool finds its own URL with a `get` of itself: its program is told its template id and its index (or
-  owner) when it registers, and declares `get` within `"self"` to be allowed to.
+- A tool finds its own URL with a `get` of itself: its program is told its template id and its owner when it
+  registers, and declares `{"tools":{"actions":["get"],"within":"self"}}` to be allowed to.
 - Requests through an exposure go: caller, provider, daemon, the tool's provider, tool. The daemon must be
   connected to the exposing provider for the URL to work.
-
-`dependency-tools get` and `list` take the same required `arguments` member as the template requests
-above, judged by the `arguments` grant over `dependency_tools`: with `true` the item's `template` carries the
-declared arguments, with `false` it has none.
 
 ## The example tools
 
@@ -536,48 +566,50 @@ Each is an image under `diverge-examples/` with a `DIVERGE.md` (read it with `di
 `arguments: {}`. Details and the exact MCP tools of each are in
 [references/example-tools.md](references/example-tools.md).
 
-| example | what it is | what its `DIVERGE.md` says it is |
-|---|---|---|
-| `courier` | an inbox between agents; notifies the recipient by messaging it | tool, `eager`, `template` |
-| `taskboard` | a shared board of tasks agents post, claim and complete | tool, `eager`, `template` |
-| `memory` | an agent's notebook: remember, recall, forget | tool, `lazy`, `instance` |
-| `alarm` | an agent sets alarms that message it later (once or cron) | tool, `eager`, `template` |
-| `chat` | a person chats with attached agents through the tool's frontend | tool, `eager`, `instance`, has a frontend |
-| `human-desk` | the page a person answers as the `human` agent at | tool, `eager`, `instance`, has a frontend and an API |
-| `human` | not a tool: an **agent** image with no model (`diverge-examples/agents/human`), answered by a person at its `human-desk` | agent |
+| example | what it is | what its `DIVERGE.md` says it is | its server names itself |
+|---|---|---|---|
+| `courier` | an inbox between agents; notifies the recipient by messaging it | tool, `eager`, `template` | `courier` |
+| `taskboard` | a shared board of tasks agents post, claim and complete | tool, `eager`, `template` | `taskboard` |
+| `memory` | an agent's notebook: remember, recall, forget | tool, `lazy`, `instance` | `memory` |
+| `alarm` | an agent sets alarms that message it later (once or cron) | tool, `eager`, `template` | `alarm` |
+| `chat` | a person chats with the agent that has it through the tool's frontend | tool, `eager`, `instance`, has a frontend | `chat` |
+| `human-desk` | the page a person answers as the `human` agent at | tool, `eager`, `instance`, has a frontend and an API | `human-desk` |
+| `human` | not a tool: an **agent** image with no model (`diverge-examples/agents/human`), answered by a person at its `human-desk` | agent | |
 
 ## Pitfalls
 
-- Creating a standalone tool does nothing for any agent until it is attached.
-- Every example is a tool image and can be used either way, but each is written for one: `memory`,
-  `courier`, `taskboard` and `alarm` to be declared as dependencies, `chat` to be a standalone tool.
-- A standalone-tools request never finds a dependency or connected tool, and the reverse. Pick the family by
-  how the tool came to be.
-- Deleting order: detach → delete tool → delete tool template. Each earlier step blocks the later one
-  (`"attached"`, `"in_use"`).
-- `standalone-tools connect call-tool` uses the tool's own names; `agents connect call-tool` uses prefixed
-  names. Mixing them gives an MCP error, not a Diverge one.
-- The first message to an agent with dependencies can fail while they are still deploying ("connection ended
+- A tool template alone does nothing: no tool exists until an agent declares it or lists it.
+- There is no way to keep a tool, or its `instance` data, without an agent having it (or a connect open on
+  it). Take a tool from its last agent and it is gone, with its `instance` database.
+- **A tool's MCP server must name itself.** A server with no `serverInfo.name` fails the tool's start.
+- The names an agent's prompt relies on are `<the tool server's name>_<tool>`. They do not come from the
+  template's id, and not from anything you name on the daemon.
+- A changed argument in a declared dependency is a new tool with empty `instance` and `template` data; the
+  old tool is deleted when nothing has it.
+- Deleting order: take the tool from every agent (and stop declaring it) → delete the tool template. The
+  template's delete answers `"in_use"` until no tool is made from it.
+- `tools connect call-tool` uses the tool's own names; `agents connect call-tool` uses prefixed names.
+  Mixing them gives an MCP error, not a Diverge one.
+- `tools connect` on a template nobody has answers `"not_found"`: it does not start a tool for you.
+- The first message to an agent with tools can fail while they are still deploying ("connection ended
   before the channel answered"). Send it again.
-- `"forbidden"` on an attach may be about the agent (`edit`) or the template (`attach`), not the tool. See
-  `diverge-access`.
+- `"forbidden"` as an edit's `reason` means no single grant reaches both that template and that agent. Two
+  grants, one over each, allow nothing. See `diverge-access`.
 
 ## Reference files
 
-- [references/dependency-tools.md](references/dependency-tools.md) — the dependency template shape, owners,
-  list item fields and filters, lifetimes.
-- [references/answers.md](references/answers.md) — every leaf of both families with its body and answers.
+- [references/tools-in-detail.md](references/tools-in-detail.md) — the template members, owners, the list
+  item and its filters, databases, lifetimes and deleting.
+- [references/answers.md](references/answers.md) — every leaf with its body and answers, and the grant each
+  takes.
 - [references/example-tools.md](references/example-tools.md) — the example tools' MCP tools, permissions and
   worked setups.
 
 ## Not verified
 
-- `standalone-tools terminal`, `frontend`, `api` and every `dependency-tools` container leaf were not run live while
-  writing this; behaviour is from the CLI and SDK source.
-- Whether a dependency tool's exposed prefix escalates (`-2`) when two dependency template ids share their
-  first 8 characters; the prefix registry is shared, so it should.
-- The task brief mentions a `self` permission; no such word exists in the SDK's permission types at this
-  commit.
+- `tools terminal`, `frontend`, `api` and the container leaves were not run live while writing this;
+  behaviour is from the CLI, SDK and daemon source.
+- Giving an agent another daemon's tool was not run live between two daemons.
 
 ## When this task is done
 

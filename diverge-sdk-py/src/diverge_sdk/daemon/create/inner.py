@@ -1,4 +1,4 @@
-"""The members an agent's create and a tool's create share."""
+"""The members an agent's create names beside its name."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ class Inner(Model):
     """Everything a create names beside the name: the template, and what
     the container has beyond its template (a provider where the template
     names none, volume mounts on the provider in effect, and FUSE
-    mounts). No account is among them. Flattened into an agent's and a
-    tool's create, so its members are the request's own: a family's
+    mounts). No account is among them: no container holds one. Flattened
+    into an agent's create, so its members are the request's own: the
     request extends this.
 
     Beside the template's, never in its place:
@@ -32,9 +32,10 @@ class Inner(Model):
       create's error."""
 
     template: str
-    """The template the container is made from, by its id: the hash its
-    family's `templates.create` answered. An id no template of the
-    caller's has, or one of the other family, is the create's error."""
+    """The template the container is made from, by its id: the hash an
+    agents `templates.create` answered. An id no agent template of the
+    caller's has is the create's error. Everything the template says is
+    the container's for its life."""
     provider: Identity | None = Field(default=None, exclude_if=is_none)
     """The one provider the container runs on, where its template names
     none, by its identity as the daemon knows it. Absent, and the

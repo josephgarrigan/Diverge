@@ -26,21 +26,12 @@ Kind = Literal[
     "agents_templates_delete",
     "agents_templates_tag",
     "agents_templates_untag",
-    "standalone_tools_create",
-    "standalone_tools_get",
-    "standalone_tools_edit",
-    "standalone_tools_attach_agent_instance",
-    "standalone_tools_detach_agent_instance",
-    "standalone_tools_delete",
-    "standalone_tools_list",
-    "standalone_tools_tag",
-    "standalone_tools_untag",
-    "standalone_tools_templates_create",
-    "standalone_tools_templates_get",
-    "standalone_tools_templates_list",
-    "standalone_tools_templates_delete",
-    "standalone_tools_templates_tag",
-    "standalone_tools_templates_untag",
+    "tools_templates_create",
+    "tools_templates_get",
+    "tools_templates_list",
+    "tools_templates_delete",
+    "tools_templates_tag",
+    "tools_templates_untag",
     "providers_get",
     "providers_list",
     "accounts_create",
@@ -60,9 +51,6 @@ Kind = Literal[
     "agents_download",
     "agents_upload",
     "agents_transfer",
-    "standalone_tools_download",
-    "standalone_tools_upload",
-    "standalone_tools_transfer",
     "volumes_create",
     "volumes_get",
     "volumes_list",
@@ -75,34 +63,28 @@ Kind = Literal[
     "volumes_upload",
     "volumes_transfer",
     "agents_filetree",
-    "standalone_tools_filetree",
     "volumes_filetree",
     "postgres_get",
     "postgres_list",
-    "standalone_tools_connect",
+    "tools_connect",
     "daemons_get",
     "daemons_list",
-    "dependency_tools_list",
-    "dependency_tools_get",
-    "dependency_tools_tag",
-    "dependency_tools_untag",
-    "dependency_tools_filetree",
-    "dependency_tools_download",
-    "dependency_tools_upload",
-    "dependency_tools_transfer",
-    "standalone_tools_attach_agent_template",
-    "standalone_tools_detach_agent_template",
+    "tools_list",
+    "tools_get",
+    "tools_tag",
+    "tools_untag",
+    "tools_filetree",
+    "tools_download",
+    "tools_upload",
+    "tools_transfer",
     "events_list",
     "info",
     "logs",
     "agents_exec",
-    "standalone_tools_exec",
-    "dependency_tools_exec",
+    "tools_exec",
     "agents_terminal",
-    "standalone_tools_terminal",
-    "dependency_tools_terminal",
-    "standalone_tools_frontend",
-    "dependency_tools_frontend",
+    "tools_terminal",
+    "tools_frontend",
     "agents_connect",
     "providers_daemons_list",
     "identities_list",
@@ -136,17 +118,6 @@ Kind = Literal[
     "requests_listen",
     "requests_create",
     "images_merge",
-    "connected_standalone_tools_create",
-    "connected_standalone_tools_get",
-    "connected_standalone_tools_list",
-    "connected_standalone_tools_edit",
-    "connected_standalone_tools_delete",
-    "connected_standalone_tools_tag",
-    "connected_standalone_tools_untag",
-    "connected_standalone_tools_attach_agent_instance",
-    "connected_standalone_tools_detach_agent_instance",
-    "connected_standalone_tools_attach_agent_template",
-    "connected_standalone_tools_detach_agent_template",
     "postgres_compartments_list",
     "postgres_compartments_get",
     "postgres_compartments_tag",
@@ -156,14 +127,9 @@ Kind = Literal[
     "postgres_compartments_connect",
     "agents_memory_usage",
     "agents_disk_usage",
-    "standalone_tools_memory_usage",
-    "standalone_tools_disk_usage",
-    "dependency_tools_memory_usage",
-    "dependency_tools_disk_usage",
-    "connected_standalone_tools_memory_usage",
-    "connected_standalone_tools_disk_usage",
-    "standalone_tools_api",
-    "dependency_tools_api",
+    "tools_memory_usage",
+    "tools_disk_usage",
+    "tools_api",
     "invalid",
 ]
 """Which request a `ClientRequest` is: the Rust's variant, snake case.
@@ -182,21 +148,12 @@ Kind = Literal[
 - `agents_templates_delete`: Tag `12`. Delete a template by id.
 - `agents_templates_tag`: Tag `13`. Put tags on a template.
 - `agents_templates_untag`: Tag `14`. Take tags off a template.
-- `standalone_tools_create`: Tag `15`. Create a tool under a name.
-- `standalone_tools_get`: Tag `16`. Get one tool.
-- `standalone_tools_edit`: Tag `17`. Change a tool.
-- `standalone_tools_attach_agent_instance`: Tag `19`. Attach a tool to one agent.
-- `standalone_tools_detach_agent_instance`: Tag `20`. Detach a tool from one agent.
-- `standalone_tools_delete`: Tag `21`. Delete a tool.
-- `standalone_tools_list`: Tag `22`. List the caller's tools, narrowed, and keep the list.
-- `standalone_tools_tag`: Tag `23`. Put tags on a tool.
-- `standalone_tools_untag`: Tag `24`. Take tags off a tool.
-- `standalone_tools_templates_create`: Tag `25`. Make a tool template.
-- `standalone_tools_templates_get`: Tag `26`. Get one tool template by id.
-- `standalone_tools_templates_list`: Tag `27`. List the caller's tool templates, narrowed, and keep the list.
-- `standalone_tools_templates_delete`: Tag `28`. Delete a tool template by id.
-- `standalone_tools_templates_tag`: Tag `29`. Put tags on a tool template.
-- `standalone_tools_templates_untag`: Tag `30`. Take tags off a tool template.
+- `tools_templates_create`: Tag `25`. Make a tool template.
+- `tools_templates_get`: Tag `26`. Get one tool template by id.
+- `tools_templates_list`: Tag `27`. List the caller's tool templates, narrowed, and keep the list.
+- `tools_templates_delete`: Tag `28`. Delete a tool template by id.
+- `tools_templates_tag`: Tag `29`. Put tags on a tool template.
+- `tools_templates_untag`: Tag `30`. Take tags off a tool template.
 - `providers_get`: Tag `32`. Get one provider.
 - `providers_list`: Tag `33`. List the providers, narrowed.
 - `accounts_create`: Tag `45`. Create an account.
@@ -216,9 +173,6 @@ Kind = Literal[
 - `agents_download`: Tag `59`. Send the client files out of an agent's container.
 - `agents_upload`: Tag `60`. Put files into an agent's container.
 - `agents_transfer`: Tag `61`. Copy files out of an agent's container elsewhere.
-- `standalone_tools_download`: Tag `62`. Send the client files out of a tool's container.
-- `standalone_tools_upload`: Tag `63`. Put files into a tool's container.
-- `standalone_tools_transfer`: Tag `64`. Copy files out of a tool's container elsewhere.
 - `volumes_create`: Tag `65`. Create a volume on a provider.
 - `volumes_get`: Tag `66`. Get one volume.
 - `volumes_list`: Tag `67`. List the volumes, narrowed.
@@ -231,34 +185,28 @@ Kind = Literal[
 - `volumes_upload`: Tag `74`. Put files into a volume.
 - `volumes_transfer`: Tag `75`. Copy files out of a volume elsewhere.
 - `agents_filetree`: Tag `76`. Watch an agent's container whole.
-- `standalone_tools_filetree`: Tag `77`. Watch a tool's container whole.
 - `volumes_filetree`: Tag `78`. See a volume's tree, once.
 - `postgres_get`: Tag `79`. Read which database the daemon serves.
 - `postgres_list`: Tag `80`. List the container connections open through the database.
-- `standalone_tools_connect`: Tag `81`. Serve a tool to another daemon.
+- `tools_connect`: Tag `81`. Connect to a tool, as a client or as another daemon.
 - `daemons_get`: Tag `83`. Get one daemon.
 - `daemons_list`: Tag `84`. List the remote daemons, narrowed.
-- `dependency_tools_list`: Tag `89`. List the caller's dependency templates, narrowed.
-- `dependency_tools_get`: Tag `90`. Get one dependency template.
-- `dependency_tools_tag`: Tag `92`. Put tags on a dependency template.
-- `dependency_tools_untag`: Tag `93`. Take tags off a dependency template.
-- `dependency_tools_filetree`: Tag `94`. Watch a running dependency tool's container whole.
-- `dependency_tools_download`: Tag `95`. Download out of a running dependency tool's container.
-- `dependency_tools_upload`: Tag `96`. Upload into a running dependency tool's container.
-- `dependency_tools_transfer`: Tag `97`. Transfer out of a running dependency tool's container.
-- `standalone_tools_attach_agent_template`: Tag `101`. Attach a tool to every agent of a template.
-- `standalone_tools_detach_agent_template`: Tag `102`. Detach a tool from every agent of a template.
-- `events_list`: Something this version cannot read, kept as it arrived.  Tag `109`. List the events, narrowed, and keep the list.
+- `tools_list`: Tag `89`. List the daemon's tools, narrowed.
+- `tools_get`: Tag `90`. Get one tool.
+- `tools_tag`: Tag `92`. Put tags on a tool.
+- `tools_untag`: Tag `93`. Take tags off a tool.
+- `tools_filetree`: Tag `94`. Watch a running tool's container whole.
+- `tools_download`: Tag `95`. Download out of a running tool's container.
+- `tools_upload`: Tag `96`. Upload into a running tool's container.
+- `tools_transfer`: Tag `97`. Transfer out of a running tool's container.
+- `events_list`: Tag `109`. List the events, narrowed, and keep the list.
 - `info`: Tag `111`. Say what the daemon is: its version.
 - `logs`: Tag `114`. Read an agent's or a tool's log, and perhaps watch it.
 - `agents_exec`: Tag `115`. Run one command in an agent's container, its output streamed.
-- `standalone_tools_exec`: Tag `116`. Run one command in a standalone tool's container, its output streamed.
-- `dependency_tools_exec`: Tag `117`. Run one command in a dependency tool's container, its output streamed.
+- `tools_exec`: Tag `117`. Run one command in a tool's container, its output streamed.
 - `agents_terminal`: Tag `118`. An interactive shell in an agent's container, on a terminal.
-- `standalone_tools_terminal`: Tag `119`. An interactive shell in a standalone tool's container, on a terminal.
-- `dependency_tools_terminal`: Tag `120`. An interactive shell in a dependency tool's container, on a terminal.
-- `standalone_tools_frontend`: Tag `121`. One HTTP request to a standalone tool's frontend.
-- `dependency_tools_frontend`: Tag `122`. One HTTP request to a dependency tool's frontend.
+- `tools_terminal`: Tag `120`. An interactive shell in a tool's container, on a terminal.
+- `tools_frontend`: Tag `122`. One HTTP request to a tool's frontend.
 - `agents_connect`: Tag `124`. MCP exchanges as an agent's own.
 - `providers_daemons_list`: Tag `125`. Every identity announced on the connected providers, kept.
 - `identities_list`: Tag `126`. The host's identities, each with its tags.
@@ -292,17 +240,6 @@ Kind = Literal[
 - `requests_listen`: Tag `165`. Hear the requests made of the caller, and answer them.
 - `requests_create`: Tag `166`. Make a request of others, and wait for its answer.
 - `images_merge`: Tag `167`. Make one image of one or more, in the daemon's Store on a provider.
-- `connected_standalone_tools_create`: Tag `146`. Hold another daemon's standalone tool under a name.
-- `connected_standalone_tools_get`: Tag `147`. Get one connected tool.
-- `connected_standalone_tools_list`: Tag `148`. List the caller's connected tools, narrowed, and keep the list.
-- `connected_standalone_tools_edit`: Tag `149`. Change a connected tool's name.
-- `connected_standalone_tools_delete`: Tag `150`. Delete a connected tool.
-- `connected_standalone_tools_tag`: Tag `151`. Put tags on a connected tool.
-- `connected_standalone_tools_untag`: Tag `152`. Take tags off a connected tool.
-- `connected_standalone_tools_attach_agent_instance`: Tag `153`. Attach a connected tool to one agent.
-- `connected_standalone_tools_detach_agent_instance`: Tag `154`. Detach a connected tool from one agent.
-- `connected_standalone_tools_attach_agent_template`: Tag `155`. Attach a connected tool to every agent of a template.
-- `connected_standalone_tools_detach_agent_template`: Tag `156`. Detach a connected tool from every agent of a template.
 - `postgres_compartments_list`: Tag `168`. List the database's compartments, narrowed.
 - `postgres_compartments_get`: Tag `169`. Get one compartment.
 - `postgres_compartments_tag`: Tag `170`. Put tags on a compartment.
@@ -312,14 +249,9 @@ Kind = Literal[
 - `postgres_compartments_connect`: Tag `176`. One Postgres connection into a compartment.
 - `agents_memory_usage`: Tag `177`. How much memory an agent's container is using.
 - `agents_disk_usage`: Tag `178`. How much of its own disk an agent's container is using.
-- `standalone_tools_memory_usage`: Tag `179`. How much memory a standalone tool's container is using.
-- `standalone_tools_disk_usage`: Tag `180`. How much of its own disk a standalone tool's container is using.
-- `dependency_tools_memory_usage`: Tag `181`. How much memory a dependency tool's container is using.
-- `dependency_tools_disk_usage`: Tag `182`. How much of its own disk a dependency tool's container is using.
-- `connected_standalone_tools_memory_usage`: Tag `183`. How much memory a connected standalone tool's container is using.
-- `connected_standalone_tools_disk_usage`: Tag `184`. How much of its own disk a connected standalone tool's container is using.
-- `standalone_tools_api`: Tag `173`. One HTTP request to a standalone tool's API.
-- `dependency_tools_api`: Tag `174`. One HTTP request to a dependency tool's API.
+- `tools_memory_usage`: Tag `181`. How much memory a tool's container is using.
+- `tools_disk_usage`: Tag `182`. How much of its own disk a tool's container is using.
+- `tools_api`: Tag `174`. One HTTP request to a tool's API.
 - `invalid`: no tag of its own. It is not a request a client sends; it
   is what a request BECOMES when the daemon cannot make one of the
   others out of it, so it carries the payload verbatim and encodes back
@@ -353,21 +285,12 @@ _TABLE: tuple[_Row, ...] = (
     _Row(12, "agents_templates_delete", "agents/templates/delete", "agents templates delete", "diverge_sdk.daemon.endpoints.agents.templates.delete"),
     _Row(13, "agents_templates_tag", "agents/templates/tag", "agents templates tag", "diverge_sdk.daemon.endpoints.agents.templates.tag"),
     _Row(14, "agents_templates_untag", "agents/templates/untag", "agents templates untag", "diverge_sdk.daemon.endpoints.agents.templates.untag"),
-    _Row(15, "standalone_tools_create", "standalone_tools/create", "standalone tools create", "diverge_sdk.daemon.endpoints.standalone_tools.create"),
-    _Row(16, "standalone_tools_get", "standalone_tools/get", "standalone tools get", "diverge_sdk.daemon.endpoints.standalone_tools.get"),
-    _Row(17, "standalone_tools_edit", "standalone_tools/edit", "standalone tools edit", "diverge_sdk.daemon.endpoints.standalone_tools.edit"),
-    _Row(19, "standalone_tools_attach_agent_instance", "standalone_tools/attach_agent_instance", "standalone tools attach agent instance", "diverge_sdk.daemon.endpoints.standalone_tools.attach_agent_instance"),
-    _Row(20, "standalone_tools_detach_agent_instance", "standalone_tools/detach_agent_instance", "standalone tools detach agent instance", "diverge_sdk.daemon.endpoints.standalone_tools.detach_agent_instance"),
-    _Row(21, "standalone_tools_delete", "standalone_tools/delete", "standalone tools delete", "diverge_sdk.daemon.endpoints.standalone_tools.delete"),
-    _Row(22, "standalone_tools_list", "standalone_tools/list", "standalone tools list", "diverge_sdk.daemon.endpoints.standalone_tools.list"),
-    _Row(23, "standalone_tools_tag", "standalone_tools/tag", "standalone tools tag", "diverge_sdk.daemon.endpoints.standalone_tools.tag"),
-    _Row(24, "standalone_tools_untag", "standalone_tools/untag", "standalone tools untag", "diverge_sdk.daemon.endpoints.standalone_tools.untag"),
-    _Row(25, "standalone_tools_templates_create", "standalone_tools/templates/create", "standalone tools templates create", "diverge_sdk.daemon.endpoints.standalone_tools.templates.create"),
-    _Row(26, "standalone_tools_templates_get", "standalone_tools/templates/get", "standalone tools templates get", "diverge_sdk.daemon.endpoints.standalone_tools.templates.get"),
-    _Row(27, "standalone_tools_templates_list", "standalone_tools/templates/list", "standalone tools templates list", "diverge_sdk.daemon.endpoints.standalone_tools.templates.list"),
-    _Row(28, "standalone_tools_templates_delete", "standalone_tools/templates/delete", "standalone tools templates delete", "diverge_sdk.daemon.endpoints.standalone_tools.templates.delete"),
-    _Row(29, "standalone_tools_templates_tag", "standalone_tools/templates/tag", "standalone tools templates tag", "diverge_sdk.daemon.endpoints.standalone_tools.templates.tag"),
-    _Row(30, "standalone_tools_templates_untag", "standalone_tools/templates/untag", "standalone tools templates untag", "diverge_sdk.daemon.endpoints.standalone_tools.templates.untag"),
+    _Row(25, "tools_templates_create", "tools/templates/create", "tools templates create", "diverge_sdk.daemon.endpoints.tools.templates.create"),
+    _Row(26, "tools_templates_get", "tools/templates/get", "tools templates get", "diverge_sdk.daemon.endpoints.tools.templates.get"),
+    _Row(27, "tools_templates_list", "tools/templates/list", "tools templates list", "diverge_sdk.daemon.endpoints.tools.templates.list"),
+    _Row(28, "tools_templates_delete", "tools/templates/delete", "tools templates delete", "diverge_sdk.daemon.endpoints.tools.templates.delete"),
+    _Row(29, "tools_templates_tag", "tools/templates/tag", "tools templates tag", "diverge_sdk.daemon.endpoints.tools.templates.tag"),
+    _Row(30, "tools_templates_untag", "tools/templates/untag", "tools templates untag", "diverge_sdk.daemon.endpoints.tools.templates.untag"),
     _Row(32, "providers_get", "providers/get", "providers get", "diverge_sdk.daemon.endpoints.providers.get"),
     _Row(33, "providers_list", "providers/list", "providers list", "diverge_sdk.daemon.endpoints.providers.list"),
     _Row(45, "accounts_create", "accounts/create", "accounts create", "diverge_sdk.daemon.endpoints.accounts.create"),
@@ -387,9 +310,6 @@ _TABLE: tuple[_Row, ...] = (
     _Row(59, "agents_download", "agents/download", "agents download", "diverge_sdk.daemon.endpoints.agents.download"),
     _Row(60, "agents_upload", "agents/upload", "agents upload", "diverge_sdk.daemon.endpoints.agents.upload"),
     _Row(61, "agents_transfer", "agents/transfer", "agents transfer", "diverge_sdk.daemon.endpoints.agents.transfer"),
-    _Row(62, "standalone_tools_download", "standalone_tools/download", "standalone tools download", "diverge_sdk.daemon.endpoints.standalone_tools.download"),
-    _Row(63, "standalone_tools_upload", "standalone_tools/upload", "standalone tools upload", "diverge_sdk.daemon.endpoints.standalone_tools.upload"),
-    _Row(64, "standalone_tools_transfer", "standalone_tools/transfer", "standalone tools transfer", "diverge_sdk.daemon.endpoints.standalone_tools.transfer"),
     _Row(65, "volumes_create", "volumes/create", "volumes create", "diverge_sdk.daemon.endpoints.volumes.create"),
     _Row(66, "volumes_get", "volumes/get", "volumes get", "diverge_sdk.daemon.endpoints.volumes.get"),
     _Row(67, "volumes_list", "volumes/list", "volumes list", "diverge_sdk.daemon.endpoints.volumes.list"),
@@ -402,34 +322,28 @@ _TABLE: tuple[_Row, ...] = (
     _Row(74, "volumes_upload", "volumes/upload", "volumes upload", "diverge_sdk.daemon.endpoints.volumes.upload"),
     _Row(75, "volumes_transfer", "volumes/transfer", "volumes transfer", "diverge_sdk.daemon.endpoints.volumes.transfer"),
     _Row(76, "agents_filetree", "agents/filetree", "agents filetree", "diverge_sdk.daemon.endpoints.agents.filetree"),
-    _Row(77, "standalone_tools_filetree", "standalone_tools/filetree", "standalone tools filetree", "diverge_sdk.daemon.endpoints.standalone_tools.filetree"),
     _Row(78, "volumes_filetree", "volumes/filetree", "volumes filetree", "diverge_sdk.daemon.endpoints.volumes.filetree"),
     _Row(79, "postgres_get", "postgres/get", "postgres get", "diverge_sdk.daemon.endpoints.postgres.get"),
     _Row(80, "postgres_list", "postgres/list", "postgres list", "diverge_sdk.daemon.endpoints.postgres.list"),
-    _Row(81, "standalone_tools_connect", "standalone_tools/connect", "standalone tools connect", "diverge_sdk.daemon.endpoints.standalone_tools.connect"),
+    _Row(81, "tools_connect", "tools/connect", "tools connect", "diverge_sdk.daemon.endpoints.tools.connect"),
     _Row(83, "daemons_get", "daemons/get", "daemons get", "diverge_sdk.daemon.endpoints.daemons.get"),
     _Row(84, "daemons_list", "daemons/list", "daemons list", "diverge_sdk.daemon.endpoints.daemons.list"),
-    _Row(89, "dependency_tools_list", "dependency_tools/list", "dependency tools list", "diverge_sdk.daemon.endpoints.dependency_tools.list"),
-    _Row(90, "dependency_tools_get", "dependency_tools/get", "dependency tools get", "diverge_sdk.daemon.endpoints.dependency_tools.get"),
-    _Row(92, "dependency_tools_tag", "dependency_tools/tag", "dependency tools tag", "diverge_sdk.daemon.endpoints.dependency_tools.tag"),
-    _Row(93, "dependency_tools_untag", "dependency_tools/untag", "dependency tools untag", "diverge_sdk.daemon.endpoints.dependency_tools.untag"),
-    _Row(94, "dependency_tools_filetree", "dependency_tools/filetree", "dependency tools filetree", "diverge_sdk.daemon.endpoints.dependency_tools.filetree"),
-    _Row(95, "dependency_tools_download", "dependency_tools/download", "dependency tools download", "diverge_sdk.daemon.endpoints.dependency_tools.download"),
-    _Row(96, "dependency_tools_upload", "dependency_tools/upload", "dependency tools upload", "diverge_sdk.daemon.endpoints.dependency_tools.upload"),
-    _Row(97, "dependency_tools_transfer", "dependency_tools/transfer", "dependency tools transfer", "diverge_sdk.daemon.endpoints.dependency_tools.transfer"),
-    _Row(101, "standalone_tools_attach_agent_template", "standalone_tools/attach_agent_template", "standalone tools attach agent template", "diverge_sdk.daemon.endpoints.standalone_tools.attach_agent_template"),
-    _Row(102, "standalone_tools_detach_agent_template", "standalone_tools/detach_agent_template", "standalone tools detach agent template", "diverge_sdk.daemon.endpoints.standalone_tools.detach_agent_template"),
+    _Row(89, "tools_list", "tools/list", "tools list", "diverge_sdk.daemon.endpoints.tools.list"),
+    _Row(90, "tools_get", "tools/get", "tools get", "diverge_sdk.daemon.endpoints.tools.get"),
+    _Row(92, "tools_tag", "tools/tag", "tools tag", "diverge_sdk.daemon.endpoints.tools.tag"),
+    _Row(93, "tools_untag", "tools/untag", "tools untag", "diverge_sdk.daemon.endpoints.tools.untag"),
+    _Row(94, "tools_filetree", "tools/filetree", "tools filetree", "diverge_sdk.daemon.endpoints.tools.filetree"),
+    _Row(95, "tools_download", "tools/download", "tools download", "diverge_sdk.daemon.endpoints.tools.download"),
+    _Row(96, "tools_upload", "tools/upload", "tools upload", "diverge_sdk.daemon.endpoints.tools.upload"),
+    _Row(97, "tools_transfer", "tools/transfer", "tools transfer", "diverge_sdk.daemon.endpoints.tools.transfer"),
     _Row(109, "events_list", "events/list", "events list", "diverge_sdk.daemon.endpoints.events.list"),
     _Row(111, "info", "info", "info", "diverge_sdk.daemon.endpoints.info"),
     _Row(114, "logs", "logs", "logs", "diverge_sdk.daemon.endpoints.logs"),
     _Row(115, "agents_exec", "agents/exec", "agents exec", "diverge_sdk.daemon.endpoints.agents.exec"),
-    _Row(116, "standalone_tools_exec", "standalone_tools/exec", "standalone tools exec", "diverge_sdk.daemon.endpoints.standalone_tools.exec"),
-    _Row(117, "dependency_tools_exec", "dependency_tools/exec", "dependency tools exec", "diverge_sdk.daemon.endpoints.dependency_tools.exec"),
+    _Row(117, "tools_exec", "tools/exec", "tools exec", "diverge_sdk.daemon.endpoints.tools.exec"),
     _Row(118, "agents_terminal", "agents/terminal", "agents terminal", "diverge_sdk.daemon.endpoints.agents.terminal"),
-    _Row(119, "standalone_tools_terminal", "standalone_tools/terminal", "standalone tools terminal", "diverge_sdk.daemon.endpoints.standalone_tools.terminal"),
-    _Row(120, "dependency_tools_terminal", "dependency_tools/terminal", "dependency tools terminal", "diverge_sdk.daemon.endpoints.dependency_tools.terminal"),
-    _Row(121, "standalone_tools_frontend", "standalone_tools/frontend", "standalone tools frontend", "diverge_sdk.daemon.endpoints.standalone_tools.frontend"),
-    _Row(122, "dependency_tools_frontend", "dependency_tools/frontend", "dependency tools frontend", "diverge_sdk.daemon.endpoints.dependency_tools.frontend"),
+    _Row(120, "tools_terminal", "tools/terminal", "tools terminal", "diverge_sdk.daemon.endpoints.tools.terminal"),
+    _Row(122, "tools_frontend", "tools/frontend", "tools frontend", "diverge_sdk.daemon.endpoints.tools.frontend"),
     _Row(124, "agents_connect", "agents/connect", "agents connect", "diverge_sdk.daemon.endpoints.agents.connect"),
     _Row(125, "providers_daemons_list", "providers/daemons/list", "providers daemons list", "diverge_sdk.daemon.endpoints.providers.daemons.list"),
     _Row(126, "identities_list", "identities/list", "identities list", "diverge_sdk.daemon.endpoints.identities.list"),
@@ -463,17 +377,6 @@ _TABLE: tuple[_Row, ...] = (
     _Row(165, "requests_listen", "requests/listen", "requests listen", "diverge_sdk.daemon.endpoints.requests.listen"),
     _Row(166, "requests_create", "requests/create", "requests create", "diverge_sdk.daemon.endpoints.requests.create"),
     _Row(167, "images_merge", "images/merge", "images merge", "diverge_sdk.daemon.endpoints.images.merge"),
-    _Row(146, "connected_standalone_tools_create", "connected_standalone_tools/create", "connected standalone tools create", "diverge_sdk.daemon.endpoints.connected_standalone_tools.create"),
-    _Row(147, "connected_standalone_tools_get", "connected_standalone_tools/get", "connected standalone tools get", "diverge_sdk.daemon.endpoints.connected_standalone_tools.get"),
-    _Row(148, "connected_standalone_tools_list", "connected_standalone_tools/list", "connected standalone tools list", "diverge_sdk.daemon.endpoints.connected_standalone_tools.list"),
-    _Row(149, "connected_standalone_tools_edit", "connected_standalone_tools/edit", "connected standalone tools edit", "diverge_sdk.daemon.endpoints.connected_standalone_tools.edit"),
-    _Row(150, "connected_standalone_tools_delete", "connected_standalone_tools/delete", "connected standalone tools delete", "diverge_sdk.daemon.endpoints.connected_standalone_tools.delete"),
-    _Row(151, "connected_standalone_tools_tag", "connected_standalone_tools/tag", "connected standalone tools tag", "diverge_sdk.daemon.endpoints.connected_standalone_tools.tag"),
-    _Row(152, "connected_standalone_tools_untag", "connected_standalone_tools/untag", "connected standalone tools untag", "diverge_sdk.daemon.endpoints.connected_standalone_tools.untag"),
-    _Row(153, "connected_standalone_tools_attach_agent_instance", "connected_standalone_tools/attach_agent_instance", "connected standalone tools attach agent instance", "diverge_sdk.daemon.endpoints.connected_standalone_tools.attach_agent_instance"),
-    _Row(154, "connected_standalone_tools_detach_agent_instance", "connected_standalone_tools/detach_agent_instance", "connected standalone tools detach agent instance", "diverge_sdk.daemon.endpoints.connected_standalone_tools.detach_agent_instance"),
-    _Row(155, "connected_standalone_tools_attach_agent_template", "connected_standalone_tools/attach_agent_template", "connected standalone tools attach agent template", "diverge_sdk.daemon.endpoints.connected_standalone_tools.attach_agent_template"),
-    _Row(156, "connected_standalone_tools_detach_agent_template", "connected_standalone_tools/detach_agent_template", "connected standalone tools detach agent template", "diverge_sdk.daemon.endpoints.connected_standalone_tools.detach_agent_template"),
     _Row(168, "postgres_compartments_list", "postgres/compartments/list", "postgres compartments list", "diverge_sdk.daemon.endpoints.postgres.compartments.list"),
     _Row(169, "postgres_compartments_get", "postgres/compartments/get", "postgres compartments get", "diverge_sdk.daemon.endpoints.postgres.compartments.get"),
     _Row(170, "postgres_compartments_tag", "postgres/compartments/tag", "postgres compartments tag", "diverge_sdk.daemon.endpoints.postgres.compartments.tag"),
@@ -483,14 +386,9 @@ _TABLE: tuple[_Row, ...] = (
     _Row(176, "postgres_compartments_connect", "postgres/compartments/connect", "postgres compartments connect", "diverge_sdk.daemon.endpoints.postgres.compartments.connect"),
     _Row(177, "agents_memory_usage", "agents/memory_usage", "agents memory usage", "diverge_sdk.daemon.endpoints.agents.memory_usage"),
     _Row(178, "agents_disk_usage", "agents/disk_usage", "agents disk usage", "diverge_sdk.daemon.endpoints.agents.disk_usage"),
-    _Row(179, "standalone_tools_memory_usage", "standalone_tools/memory_usage", "standalone tools memory usage", "diverge_sdk.daemon.endpoints.standalone_tools.memory_usage"),
-    _Row(180, "standalone_tools_disk_usage", "standalone_tools/disk_usage", "standalone tools disk usage", "diverge_sdk.daemon.endpoints.standalone_tools.disk_usage"),
-    _Row(181, "dependency_tools_memory_usage", "dependency_tools/memory_usage", "dependency tools memory usage", "diverge_sdk.daemon.endpoints.dependency_tools.memory_usage"),
-    _Row(182, "dependency_tools_disk_usage", "dependency_tools/disk_usage", "dependency tools disk usage", "diverge_sdk.daemon.endpoints.dependency_tools.disk_usage"),
-    _Row(183, "connected_standalone_tools_memory_usage", "connected_standalone_tools/memory_usage", "connected standalone tools memory usage", "diverge_sdk.daemon.endpoints.connected_standalone_tools.memory_usage"),
-    _Row(184, "connected_standalone_tools_disk_usage", "connected_standalone_tools/disk_usage", "connected standalone tools disk usage", "diverge_sdk.daemon.endpoints.connected_standalone_tools.disk_usage"),
-    _Row(173, "standalone_tools_api", "standalone_tools/api", "standalone tools api", "diverge_sdk.daemon.endpoints.standalone_tools.api"),
-    _Row(174, "dependency_tools_api", "dependency_tools/api", "dependency tools api", "diverge_sdk.daemon.endpoints.dependency_tools.api"),
+    _Row(181, "tools_memory_usage", "tools/memory_usage", "tools memory usage", "diverge_sdk.daemon.endpoints.tools.memory_usage"),
+    _Row(182, "tools_disk_usage", "tools/disk_usage", "tools disk usage", "diverge_sdk.daemon.endpoints.tools.disk_usage"),
+    _Row(174, "tools_api", "tools/api", "tools api", "diverge_sdk.daemon.endpoints.tools.api"),
 )
 """The table, as a type: one row per request, in the Rust's variant
 order. This is the only place the tag values meet."""
@@ -580,7 +478,7 @@ def encode(request: ClientRequest) -> bytes:
 def tag(path: str) -> int | None:
     """The tag of the request `path` names: the request's name as a
     client writes it on a command line, the family and the endpoint
-    joined by `/` (`agents/create`, `standalone_tools/templates/list`,
+    joined by `/` (`agents/create`, `tools/templates/list`,
     `daemons/add`), which is the module path of the endpoint, slashed.
     `None` for a name that is no request."""
     row = _BY_PATH.get(path)

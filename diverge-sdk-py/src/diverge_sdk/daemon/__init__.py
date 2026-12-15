@@ -2,10 +2,10 @@
 
 The daemon speaks the same frames, scopes and channels the provider
 protocol does, over the same `wire`, and defines its own `endpoints` on
-top: agents, the tools attached to them, the templates both are made
-from (one shape, `template`, shared by the two families' endpoints, as
-what their creates share is one `create` and what their edits share one
-`patch`), the providers it dials and the credentials of those that dial
+top: agents, the tools they have, the templates both are made from (an
+agent's a `template`, a tool's the template an agent's program
+declares), what an agent's create names, a `create`, and what an edit
+carries, a `patch`, the providers it dials and the credentials of those that dial
 it, the volumes those providers hold, and the one database it serves
 into every container. Who may ask for any of it is an account, holding
 roles of `grant`s. Who made each of those is `creator`, carried by every

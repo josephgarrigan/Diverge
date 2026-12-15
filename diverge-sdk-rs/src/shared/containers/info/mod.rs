@@ -19,7 +19,7 @@
 //! says of itself ([`Chat`], [`StructuredDecisions`]), at least one of
 //! them said; in both, `mode`, how its agents or its tools are kept
 //! running ([`Mode`]); in a tool's and in no agent's, `scope`, how far a
-//! dependency tool of it is shared ([`Scope`]), `frontend` where the
+//! tool of it is shared ([`Scope`]), `frontend` where the
 //! program serves one and `api` where the program serves one; and no
 //! member besides — and then a markdown body: what the image runs.
 //! The description and the body are the short and the long account of

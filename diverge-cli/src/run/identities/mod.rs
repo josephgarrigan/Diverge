@@ -10,6 +10,7 @@ use crate::run::{Emitter, Error, Target};
 
 pub mod get;
 pub mod list;
+#[cfg(feature = "host")]
 pub mod login;
 pub mod tag;
 pub mod untag;
@@ -27,6 +28,7 @@ pub enum Identities {
     Untag(untag::Arguments),
     /// Signing an identity in on the daemon's host: the code printed,
     /// and approved in a browser here or anywhere.
+    #[cfg(feature = "host")]
     Login(login::Arguments),
 }
 
@@ -41,6 +43,7 @@ pub async fn run(
         Identities::List(arguments) => list::run(arguments, target, emitter).await,
         Identities::Tag(arguments) => tag::run(arguments, target, emitter).await,
         Identities::Untag(arguments) => untag::run(arguments, target, emitter).await,
+        #[cfg(feature = "host")]
         Identities::Login(arguments) => login::run(arguments, target, emitter).await,
     }
 }

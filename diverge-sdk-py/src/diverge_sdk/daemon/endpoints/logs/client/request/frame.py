@@ -22,8 +22,8 @@ class _Head(Strict):
     """The members before the kinds."""
 
     of: Subject
-    """Whose log: an agent's, a standalone tool's, a connected tool's or a
-    dependency tool's, or an account's or an administrator's commands."""
+    """Whose log: an agent's or a tool's, or an account's or an
+    administrator's commands."""
     logs_index_from: Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)] | None = Field(default=None, exclude_if=is_none)
     """The first `logs_index` to read, inclusive; absent, the log's first."""
     logs_index_to: Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)] | None = Field(default=None, exclude_if=is_none)

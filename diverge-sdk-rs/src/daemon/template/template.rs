@@ -1,4 +1,4 @@
-//! What an agent or a tool is made from, less its name and what its
+//! What an agent is made from, less its name and what its
 //! create adds.
 
 use serde::{Deserialize, Serialize};
@@ -6,41 +6,36 @@ use serde_json::Value;
 
 use crate::daemon::endpoints::agents::create::client::request::{FuseMount, Image, Provider};
 
-/// Everything an agent or a tool is made from that is the same for
+/// Everything an agent is made from that is the same for
 /// every one made from it, and that the image does not say for itself:
 /// what it is for, the image, what it is given beyond what the image
 /// needs, the arguments, the provider it runs on with the volumes it
 /// mounts there, and its FUSE mounts.
 /// What is not here is what differs one to the next — the name, and
 /// what the
-/// [agent's](crate::daemon::endpoints::agents::create) or the
-/// [tool's](crate::daemon::endpoints::standalone_tools::create) create
+/// [agent's](crate::daemon::endpoints::agents::create) create
 /// adds: a provider where the template names none, and mounts beside
 /// the template's; and what the image says of itself, in its
 /// [document](crate::shared::containers::info::Document): the memory
-/// and the disk it needs, and, of
-/// a tool, how it is kept running. No template says any of those
+/// and the disk it needs. No template says any of those
 /// again, so no two templates of one image disagree about the image.
 ///
 /// # One shape, typed
 ///
-/// `Type` is what the family says of itself, flat among the members —
+/// `Type` is what the family says of itself, flat among the members:
 /// [`AgentType`](crate::daemon::endpoints::agents::templates::AgentType),
-/// which is `"type":"agent"` and nothing beside it, or
-/// [`ToolType`](crate::daemon::endpoints::standalone_tools::templates::ToolType),
-/// which is `"type":"tool"` and nothing beside it — so an agent
-/// template is `{"type":"agent",…}` and a tool template
-/// `{"type":"tool",…}`, neither decoding as the other, and the two
-/// hashing apart however alike the rest.
+/// which is `"type":"agent"` and nothing beside it, so an agent
+/// template is `{"type":"agent",…}`. A tool template is not this
+/// shape: it is a
+/// [`dependencies::Template`](crate::shared::containers::dependencies::Template),
+/// which carries no `type`, so the two hash apart however alike the
+/// rest.
 ///
 /// # The image's kind is the template's
 ///
 /// An agent template's image is one whose document's `type` is
-/// `agent`. A tool template's image is one whose document's `type` is
-/// `tool`: any tool's image, one an agent's program also declares as
-/// a dependency among them. The image's `scope` is not read for a
-/// tool made from a tool template. A template of an image of the
-/// other kind is the create's error.
+/// `agent`: an agent's create from a template of an image of the
+/// other kind is that create's error.
 ///
 /// # The provider and the mounts are the template's, and fixed
 ///
@@ -49,7 +44,7 @@ use crate::daemon::endpoints::agents::create::client::request::{FuseMount, Image
 /// mounts of providers' volumes. They are inside the hash: the same
 /// image pinned to two providers is two templates, and nothing of a
 /// template changes after its create. A template that names no
-/// provider leaves it to the agent's or the tool's create, and to its
+/// provider leaves it to the agent's create, and to its
 /// edit after; one that names a provider leaves no such choice. What
 /// a create adds is added beside the template's, never in place of
 /// it: the mounts a container has are the template's, in order, and
@@ -64,14 +59,13 @@ use crate::daemon::endpoints::agents::create::client::request::{FuseMount, Image
 /// Its id is its hash: see [`template`](super). What a caller may
 /// not choose is not here at all rather than here and ignored: the
 /// container's name, its ports, its entrypoint and its environment
-/// are the provider's. What a tool may ask of the daemon is not here
+/// are the provider's. What an agent may ask of the daemon is not here
 /// either: its program declares it at its registration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Template<Type> {
     /// What the family says of itself, flat among the members: its
-    /// `type`, `agent` or `tool`. Inside the hash, so the two kinds
-    /// never hash the same.
+    /// `type`, `agent`. Inside the hash.
     #[serde(flatten)]
     pub r#type: Type,
     /// The image: a digest and its references. See [`Image`]; the id
@@ -124,7 +118,7 @@ pub struct Template<Type> {
     /// [`Provider`]. Named only with at least one volume mount: a
     /// provider with none is the create's error.
     ///
-    /// Absent, the template names none: the agent's or the tool's
+    /// Absent, the template names none: the agent's
     /// create may name one, its edit may change it, and where neither
     /// does the daemon chooses a provider at each start. Present, it
     /// is every such container's for its life, and a create or an

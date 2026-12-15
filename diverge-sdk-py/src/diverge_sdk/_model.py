@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-__all__ = ["Model", "Strict", "is_none", "is_empty"]
+__all__ = ["Model", "Strict", "is_none", "is_empty", "by_key"]
 
 class Model(BaseModel):
     """A struct whose unknown members are ignored."""
@@ -48,3 +48,10 @@ def is_none(value: Any) -> bool:
 def is_empty(value: Any) -> bool:
     """`skip_serializing_if = "Vec::is_empty"` (or a map's): for `Field(exclude_if=...)`."""
     return value is not None and len(value) == 0
+
+
+def by_key(value: dict[str, Any]) -> dict[str, Any]:
+    """A `BTreeMap`'s order: the map with its keys sorted, as serde writes
+    one. For `AfterValidator(by_key)`, so a map made in any order is
+    written in the one."""
+    return {key: value[key] for key in sorted(value)}

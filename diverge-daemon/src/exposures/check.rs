@@ -64,11 +64,10 @@ pub async fn check(conn: &mut PgConnection, entries: &[Expose]) -> Result<Option
 /// 1. **One at a time.** A lock of the transaction's is taken first,
 ///    and held until it ends: of two changes that would conflict, the
 ///    second waits for the first, and then reads what it wrote.
-/// 2. **Among what is exposed.** Every entry of every standalone tool
-///    on record, and every entry of every dependency tool an agent is
-///    attached to, as [`entries`] reads them on `conn`: what the
-///    transaction attached is counted, and what it detached is not.
-///    A dependency tool no agent declares holds no place, so an agent
+/// 2. **Among what is exposed.** Every entry of every tool on
+///    record, as [`entries`] reads them on `conn`: a tool the
+///    transaction made is counted, and one it removed is not.
+///    A tool nothing has is removed, and holds no place, so an agent
 ///    whose registration leaves one tool and declares another at the
 ///    same place is not refused.
 /// 3. **Alike.** Two entries are at the same place where their paths

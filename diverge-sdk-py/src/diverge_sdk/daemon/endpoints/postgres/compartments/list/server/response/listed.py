@@ -29,8 +29,8 @@ class Listed(Model):
     """Its tags, sorted bytewise: what `tag` put on it and `untag` has not
     taken off. Absent when empty."""
     created: UtcDateTime
-    """Since when it is on record: when the first agent, tool or dependency
-    tool it is of was made. On the wire an RFC 3339 timestamp in UTC."""
+    """Since when it is on record: when the first connection that named
+    it, or a create, made it. On the wire an RFC 3339 timestamp in UTC."""
     deletable: bool
     """Whether a `delete` would be allowed now, connections apart: see
     `compartments` for the rules."""

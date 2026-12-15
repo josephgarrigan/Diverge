@@ -31,7 +31,7 @@
 //! unused — active being a loop running or a call in flight, and
 //! nothing else; a tool's runs while a container of the daemon's uses
 //! it or another daemon's connect scope holds it, and not a moment
-//! longer, and a connected tool's connection is let go `idle_seconds`
+//! longer, and a remote tool's connection is let go `idle_seconds`
 //! after the last use; an agent's declared dependencies are deployed the moment
 //! its container asks, tools of its own for its container's life;
 //! the provider's asks on a run — the container's `/daemon`
@@ -68,8 +68,8 @@
 //! live and shared is [`daemon`]; the local Postgres is [`postgres`];
 //! the connections to providers are [`providers`]; what every file
 //! movement is made of is [`content`]; every agent's
-//! and every tool's log is [`logs`]', under `<dir>/agents/`,
-//! `<dir>/tools/` and `<dir>/dependency_tools/`; what runs, and
+//! and every tool's log is [`logs`]', under `<dir>/agents/` and
+//! `<dir>/tool_logs/`; what runs, and
 //! everything that runs through it, is [`containers`];
 //! and [`serve`] is the daemon running: the port bound, every
 //! connection read, every request dispatched, and the stop.

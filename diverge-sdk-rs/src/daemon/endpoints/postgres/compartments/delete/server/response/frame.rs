@@ -45,18 +45,16 @@ use crate::shared::error::Error;
 #[serde(rename_all = "snake_case")]
 pub enum Frame {
     /// The compartment is gone: its database, with everything in it,
-    /// and its role. A dependency template's took the template's tools and its
-    /// body with it. Tag `0`.
+    /// and its role. Tag `0`.
     Deleted,
     /// No compartment is the one named; nothing changed. Tag `1`.
     NotFound,
     /// The compartment goes with what it is of and by no delete of its
     /// own, or what would keep it is there still: a template that
-    /// contains the image, an agent whose last registration declared
-    /// the dependency template. Nothing changed. Tag `2`.
+    /// contains the image. Nothing changed. Tag `2`.
     NotDeletable,
-    /// A container holds a connection through the compartment, or a
-    /// dependency tool of its template runs. Nothing changed: wait for
+    /// A container holds a connection through the compartment.
+    /// Nothing changed: wait for
     /// the container to stop, and ask again. Tag `3`.
     InUse,
     /// The account the request is served for holds no grant allowing

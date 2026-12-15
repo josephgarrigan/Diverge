@@ -6,15 +6,15 @@ import { Error } from "../../../../../../shared/error.js";
 
 /**
  * A delete's answer: the agent is gone, no agent is the one named,
- * the agent is active or a dependency tool it owns is, forbidden, or
- * a failure.
+ * the agent is active or a tool that would go with it is, forbidden,
+ * or a failure.
  */
 export const Frame = z.union([
   /** The agent is gone, and its name may be given again. Tag `0`. */
   z.literal("deleted"),
   /** No agent is the one named; nothing changed. Tag `1`. */
   z.literal("not_found"),
-  /** The agent is active, or a dependency tool it owns is; nothing changed. Tag `2`. */
+  /** The agent is active — a loop is running in it, or an exchange is in flight for it — or a tool that would go with it is, one it owns or one nothing else has, a call or a read that tool was asked still unanswered; it was left as it is, and nothing was deleted. Tag `2`. */
   z.literal("active"),
   /** The account the request is served for holds no grant allowing it; nothing changed. Tag `3`. */
   z.literal("forbidden"),

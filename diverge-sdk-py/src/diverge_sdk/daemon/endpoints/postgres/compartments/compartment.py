@@ -24,18 +24,15 @@ __all__ = [
     "Scope",
 ]
 
-Kind = Literal["agent", "standalone_tool", "dependency_tool"]
-"""What kind of container a compartment is of: the family of the
-container that first reached it. Snake case on the wire: `"agent"`,
-`"standalone_tool"`, `"dependency_tool"`. It is not the `type` of an
-image's document, which is `agent` or `tool`: an `image` compartment
-of a tool's image is one compartment, whichever of the two tool
-families reached it first, and both reach it."""
+Kind = Literal["agent", "tool"]
+"""What kind of container a compartment is of. Snake case on the wire:
+`"agent"`, `"tool"`: the `type` of the container's image's document."""
 
 
 class Instance(Strict):
-    """One container's own: see `Container`. A dependency tool's owner is
-    an agent, never `"template"`: a template-scoped tool has none."""
+    """One container's own: see `Container`. A tool's owner is an agent,
+    never `"template"`: a tool that is nobody's in particular has
+    none."""
 
     instance: Container
 
@@ -107,9 +104,9 @@ listener of its scope, `instance`, `template` or `image`. Externally
 tagged on the wire, snake case, the member naming which of
 the three it is:
 
-- `{"instance":{"agent":{...}}}`, `{"instance":{"tool":{...}}}` or
-  `{"instance":{"dependency":{"template":...,"owner":{"agent":{...}}}}}`:
-  one container's own, see `Container`.
+- `{"instance":{"agent":{...}}}` or
+  `{"instance":{"tool":{"template":...,"owner":{"agent":{...}}}}}`: one
+  container's own, see `Container`.
 - `{"template":{"kind":...,"template":...}}`: every container's made
   from one template, the template by id.
 - `{"image":{"digest":...}}`: every container's of one image, the image
@@ -120,9 +117,8 @@ the three it is:
 | container | `instance` | `template` | `image` |
 |---|---|---|---|
 | an agent | the agent | its agent template | its image |
-| a standalone tool | the tool | its tool template | its image |
-| a dependency tool, scope `instance` | the agent and the dependency template | the dependency template | its image |
-| a dependency tool, scope `template` | none: the connection is refused | the dependency template | its image |
+| a tool whose owner is an agent | the tool: its template and that agent | its tool template | its image |
+| a tool whose owner is `template` | none: the connection is refused | its tool template | its image |
 
 A request names an agent either way, by name or by template and index;
 the daemon answers the form that always names, template and index. A

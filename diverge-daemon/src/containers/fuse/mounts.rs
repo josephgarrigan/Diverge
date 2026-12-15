@@ -185,7 +185,7 @@ impl Table {
 }
 
 impl Mounts {
-    /// No mount: a connected tool's, whose container is somebody
+    /// No mount: a remote tool's, whose container is somebody
     /// else's.
     pub fn empty() -> Mounts {
         Mounts {
@@ -559,7 +559,7 @@ async fn serve_volume(daemon: &Arc<Daemon>, mount: &VolumeFuseMount) -> Result<S
 }
 
 /// One volume mount's serve, opened on the daemon the volume is on:
-/// that daemon's `volumes fuse_serve`, as a connected tool's connect
+/// that daemon's `volumes fuse_serve`, as a remote tool's connect
 /// is opened. The rules:
 ///
 /// 1. **The record, and its one connection.** The record `id` names

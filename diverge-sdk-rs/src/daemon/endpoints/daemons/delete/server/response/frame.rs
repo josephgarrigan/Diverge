@@ -7,8 +7,8 @@ use crate::shared::error::Error;
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
 
-/// A daemons delete's answer: deleted, no such record, in use by a
-/// connected tool, forbidden, or a failure.
+/// A daemons delete's answer: deleted, no such record, in use,
+/// forbidden, or a failure.
 ///
 /// One question and one reply, so there is exactly one of these per
 /// scope, before the finish that ends it. A payload leads with one byte
@@ -30,7 +30,8 @@ pub enum Frame {
     Deleted,
     /// No record has the ID; nothing changed. Tag `1`.
     NotFound,
-    /// A connected tool names it; nothing changed. Tag `2`.
+    /// A tool an agent lists, or a FUSE mount, names it; nothing
+    /// changed. Tag `2`.
     InUse,
     /// The account the request is served for holds no grant allowing
     /// it; nothing changed. Tag `3`.

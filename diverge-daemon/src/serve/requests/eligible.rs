@@ -11,22 +11,13 @@ use sqlx::PgConnection;
 use crate::daemon::Daemon;
 use crate::judge::{self, Standing};
 use crate::requests::Party;
-use crate::serve::{self, dependency_tools, standalone_tools};
-use crate::store::{self, accounts, agents, dependency_tools as dependencies, tools};
+use crate::serve::{self, tools};
+use crate::store::{self, accounts, agents, tools as records};
 
 /// Whether any of `named` is among `carried`: a party is addressed by
 /// a tag where it carries one of those named.
 fn tagged(named: &[String], carried: &[String]) -> bool {
     named.iter().any(|tag| carried.contains(tag))
-}
-
-/// Whether the standalone tool reference names the tool: by its name,
-/// or by its template and its index.
-fn names(reference: &reference::Tool, tool: &tools::Tool) -> bool {
-    match reference {
-        reference::Tool::Name { name } => tool.name.as_deref() == Some(name.as_str()),
-        reference::Tool::TemplateIndex { template, index } => tool.template == *template && tool.index == *index,
-    }
 }
 
 /// Whether the agent reference names the agent: by its name, or by its
@@ -42,17 +33,16 @@ fn names_agent(reference: &reference::Agent, agent: &agents::Agent) -> bool {
 /// one `party` is sent. The rules:
 ///
 /// 1. **Addressed.** `all` addresses every party. Otherwise the party
-///    is named by itself — an account by its identity, an agent and a
-///    standalone tool each by its name or its template and index, a
-///    dependency tool by its template and its owner — or carries a tag
+///    is named by itself — an account by its identity, an agent
+///    by its name or its template and index, a
+///    tool by its template and its owner — or carries a tag
 ///    its own kind's
 ///    member names. An administrator is an account, addressed by its
 ///    identity and by the tags it carries.
 /// 2. **Reached.** The creator's `request` grant for the party's kind
 ///    reaches it, as that grant's reach is read everywhere else: an
 ///    account by `accounts`, an agent by `agents`, with whether it
-///    is active now, a standalone tool by `standalone_tools`, a
-///    dependency tool by `dependency_tools`. A listener is
+///    is active now, a tool by `tools`. A listener is
 ///    connected, and is judged as connected.
 /// 3. **Both, as of now.** The party's record is read here, so a tag
 ///    it gained or lost, and a row that is gone, are as they are at
@@ -87,36 +77,26 @@ pub async fn eligible(conn: &mut PgConnection, daemon: &Arc<Daemon>, party: &Par
             };
             addressed && judge::agents::over(standing, grant::agents::Over::Request, &agent, serve::agents::state(daemon, agent.id).await)
         }
-        Party::Standalone(id) => {
-            let Some(tool) = tools::by_id(conn, *id, false).await? else {
-                return Ok(false);
-            };
-            let addressed = match to {
-                To::All => true,
-                To::Only(only) => only.standalone_tools.iter().any(|reference| names(reference, &tool)) || tagged(&only.standalone_tool_tags, &tool.tags),
-            };
-            addressed && standalone_tools::reaches(conn, daemon, standing, grant::standalone_tools::Over::Request, &tool).await?
-        }
-        Party::Dependency(id) => {
-            let Some(tool) = dependencies::by_id(conn, *id, false).await? else {
+        Party::Tool(id) => {
+            let Some(tool) = records::by_id(conn, *id, false).await? else {
                 return Ok(false);
             };
             let addressed = match to {
                 To::All => true,
                 To::Only(only) => {
                     let owner = owner(conn, &tool).await?;
-                    only.dependency_tools.iter().any(|reference| reference.template == tool.template && owner.as_ref().is_some_and(|owner| judge::filter::dependency_tools::owned_by(owner, &reference.owner)))
-                        || tagged(&only.dependency_tool_tags, &tool.tags)
+                    only.tools.iter().any(|reference| reference.template == tool.template && owner.as_ref().is_some_and(|owner| judge::filter::tools::owned_by(owner, &reference.owner)))
+                        || tagged(&only.tool_tags, &tool.tags)
                 }
             };
-            addressed && dependency_tools::reaches(conn, daemon, standing, grant::dependency_tools::Over::Request, &tool).await?
+            addressed && tools::reaches(conn, daemon, standing, grant::tools::Over::Request, &tool).await?
         }
     })
 }
 
-/// A dependency tool's owner, as a reference names one: `None` for a
-/// per-agent tool whose agent is gone.
-async fn owner(conn: &mut PgConnection, tool: &dependencies::DependencyTool) -> Result<Option<diverge_sdk::daemon::key::Owner>, store::Error> {
+/// A tool's owner, as a reference names one: `None` for an
+/// agent's tool whose agent is gone.
+async fn owner(conn: &mut PgConnection, tool: &records::Tool) -> Result<Option<diverge_sdk::daemon::key::Owner>, store::Error> {
     let agent = match tool.owner_agent {
         Some(id) => agents::by_id(conn, id, false).await?,
         None => None,
@@ -133,13 +113,12 @@ pub async fn named(conn: &mut PgConnection, party: &Party, standing: &Standing) 
     Ok(match party {
         Party::Account(_) | Party::Admin(_) => Some(standing.creator.clone()),
         Party::Agent(id) => agents::by_id(conn, *id, false).await?.map(|agent| Creator::Agent(agent.snapshot())),
-        Party::Standalone(id) => tools::by_id(conn, *id, false).await?.map(|tool| Creator::Tool(tool.snapshot())),
-        Party::Dependency(id) => {
-            let Some(tool) = dependencies::by_id(conn, *id, false).await? else {
+        Party::Tool(id) => {
+            let Some(tool) = records::by_id(conn, *id, false).await? else {
                 return Ok(None);
             };
             owner(conn, &tool).await?.map(|owner| {
-                Creator::Tool(creator::Tool::Dependency {
+                Creator::Tool(creator::Tool {
                     template: tool.template.clone(),
                     owner,
                 })

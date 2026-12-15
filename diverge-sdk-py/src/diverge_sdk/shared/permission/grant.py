@@ -10,9 +10,7 @@ from . import (
     accounts,
     agents,
     agents_templates,
-    connected_standalone_tools,
     daemons,
-    dependency_tools,
     events,
     identities,
     images,
@@ -21,8 +19,8 @@ from . import (
     providers,
     providers_daemons,
     roles,
-    standalone_tools,
-    standalone_tools_templates,
+    tools,
+    tools_templates,
     volumes,
 )
 
@@ -31,10 +29,8 @@ __all__ = [
     "GRANT",
     "Agents",
     "AgentsTemplates",
-    "StandaloneTools",
-    "StandaloneToolsTemplates",
-    "ConnectedStandaloneTools",
-    "DependencyTools",
+    "Tools",
+    "ToolsTemplates",
     "Providers",
     "ProvidersDaemons",
     "Daemons",
@@ -50,10 +46,8 @@ __all__ = [
 
 _agents = agents.Permission
 _agents_templates = agents_templates.Permission
-_standalone_tools = standalone_tools.Permission
-_standalone_tools_templates = standalone_tools_templates.Permission
-_connected_standalone_tools = connected_standalone_tools.Permission
-_dependency_tools = dependency_tools.Permission
+_tools = tools.Permission
+_tools_templates = tools_templates.Permission
 _providers = providers.Permission
 _providers_daemons = providers_daemons.Permission
 _daemons = daemons.Permission
@@ -79,30 +73,17 @@ class AgentsTemplates(Strict):
     agents_templates: _agents_templates
 
 
-class StandaloneTools(Strict):
-    """Over standalone tools: see `standalone_tools.Permission`."""
+class Tools(Strict):
+    """Over tools: see `tools.Permission`."""
 
-    standalone_tools: _standalone_tools
-
-
-class StandaloneToolsTemplates(Strict):
-    """Over standalone tool templates: see
-    `standalone_tools_templates.Permission`."""
-
-    standalone_tools_templates: _standalone_tools_templates
+    tools: _tools
 
 
-class ConnectedStandaloneTools(Strict):
-    """Over connected tools, other daemons' standalone tools held here:
-    see `connected_standalone_tools.Permission`."""
+class ToolsTemplates(Strict):
+    """Over tool templates, and over giving agents the tools made from
+    them: see `tools_templates.Permission`."""
 
-    connected_standalone_tools: _connected_standalone_tools
-
-
-class DependencyTools(Strict):
-    """Over dependency tools: see `dependency_tools.Permission`."""
-
-    dependency_tools: _dependency_tools
+    tools_templates: _tools_templates
 
 
 class Providers(Strict):
@@ -176,10 +157,8 @@ class Identities(Strict):
 Grant = (
     Agents
     | AgentsTemplates
-    | StandaloneTools
-    | StandaloneToolsTemplates
-    | ConnectedStandaloneTools
-    | DependencyTools
+    | Tools
+    | ToolsTemplates
     | Providers
     | ProvidersDaemons
     | Daemons
@@ -197,9 +176,8 @@ reaching all, the records it lists, or by tags (or, over agents and the
 tool kinds, by the words their `Within` adds). Externally tagged by the
 kind's name: one object with one member, `{"agents":...}`,
 `{"volumes":...}`, whose value is that kind's `Permission`. Snake case
-on the wire: `"agents"`, `"agents_templates"`, `"standalone_tools"`,
-`"standalone_tools_templates"`, `"connected_standalone_tools"`,
-`"dependency_tools"`, `"providers"`, `"providers_daemons"`, `"daemons"`,
+on the wire: `"agents"`, `"agents_templates"`, `"tools"`,
+`"tools_templates"`, `"providers"`, `"providers_daemons"`, `"daemons"`,
 `"accounts"`, `"roles"`, `"volumes"`, `"postgres"`,
 `"postgres_compartments"`, `"events"`, `"images"`, `"identities"`: the
 kinds of the daemon's `Grant`, which is made of these."""

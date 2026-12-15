@@ -29,7 +29,7 @@ use crate::daemon::Daemon;
 ///      upload, a transfer, a command, a terminal,
 ///      an `agents connect` scope open on it, with or without an
 ///      exchange in flight
-///      — or a dependency tool of its own that mounts its files is up;
+///      — or a tool of its own that mounts its files is up;
 ///    - its own program has a scope open on its daemon connection,
 ///      whatever the scope asks, an endless stream included: an agent
 ///      that wants to go idle ends its scopes. A scope makes the
@@ -163,8 +163,8 @@ pub async fn idle(daemon: Arc<Daemon>, run: Arc<AgentRun>) {
 }
 
 /// Run a tool's idle clock until the run ends. Every tool's run has
-/// this one clock — a standalone tool's, a connected tool's and a
-/// dependency tool's, lazy or eager, of either scope — and nothing
+/// this one clock — lazy or eager, of either scope, this daemon's
+/// or a remote tool's connect — and nothing
 /// else undeploys a tool for want of use.
 ///
 /// A HOLD stops the clock. The tool is undeployed only when nothing
@@ -175,9 +175,8 @@ pub async fn idle(daemon: Arc<Daemon>, run: Arc<AgentRun>) {
 /// 1. **An agent the tool is served to is in setup past its
 ///    registration, has a message on its way, or is active** — any
 ///    of the three, as [`Holding`](super::Holding) states. Served
-///    means, for a standalone or a connected tool, attached to the
-///    agent or to its template; for a dependency tool, declared by
-///    the agent's latest registration. An agent that is deployed and
+///    means declared by the agent's latest registration, or listed
+///    on the agent's record. An agent that is deployed and
 ///    is none of the three holds nothing. The tool is deployed with
 ///    it: an agent's start deploys every tool it is served once its
 ///    registration is over, and a message for an agent that was up
@@ -187,7 +186,7 @@ pub async fn idle(daemon: Arc<Daemon>, run: Arc<AgentRun>) {
 ///    read, a tools list or a resources list, from an agent's
 ///    container, as an agent, or on a connect scope. An exchange
 ///    deploys the tool it is put to.
-/// 3. **An open `standalone-tools connect` scope**, for as long as it
+/// 3. **An open `tools connect` scope**, for as long as it
 ///    is open, with or without an exchange in flight. Opening one
 ///    deploys the tool.
 /// 4. **A file tree watch, a download, an upload or a transfer in

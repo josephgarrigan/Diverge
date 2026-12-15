@@ -9,14 +9,13 @@ import type { Following } from "./log";
 /** The tree as it stands: the fold every frame goes into. */
 export type Root = shared.filetree.response.Root;
 
-/** A frame of a container's watch, as the three families answer it alike. */
+/** A frame of a container's watch, as the two families answer it alike. */
 type Watched = daemon.endpoints.agents.filetree.server.response.Frame;
 
 /** Open a container's watch, by the family the entity is of, on the daemon `route` reaches. */
 function open(files: Exclude<Files, { volume: unknown }>, route: Route) {
   if ("agent" in files) return daemon.endpoints.agents.filetree.client.execute(handle, { agent: files.agent, ...relayed(route) });
-  if ("tool" in files) return daemon.endpoints.standalone_tools.filetree.client.execute(handle, { tool: files.tool, ...relayed(route) });
-  return daemon.endpoints.dependency_tools.filetree.client.execute(handle, { dependency: files.dependency, ...relayed(route) });
+  return daemon.endpoints.tools.filetree.client.execute(handle, { tool: files.tool, ...relayed(route) });
 }
 
 /**
@@ -24,7 +23,7 @@ function open(files: Exclude<Files, { volume: unknown }>, route: Route) {
  *
  * The rules:
  *
- * 1. A container's — an agent's, a tool's, a dependency tool's — is
+ * 1. A container's — an agent's or a tool's — is
  *    watched (its `filetree`): every frame is folded into one root, and
  *    `changed` is told the root and the paths the frame named
  *    (`inserted` and `modified`; a `snapshot` or a `removed` names
@@ -88,7 +87,7 @@ export function readTree(files: Files, route: Route, changed: (root: Root, touch
       for await (const frame of stream as AsyncIterable<Watched>) {
         if (stopped) return;
         // Rule 3.
-        if (frame === "not_found") return ended("dependency" in files ? "not running" : "not found", false);
+        if (frame === "not_found") return ended("not found", false);
         if (frame === "forbidden") return ended("this account may not read the files", true);
         if ("error" in frame) return ended("the daemon could not read the files", true);
         const f = frame.filetree;

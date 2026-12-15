@@ -14,7 +14,7 @@
 //! [roles](crate::daemon::endpoints::roles): each a list of
 //! [grants](crate::daemon::grant), the union of which is what the
 //! account may do. No container is served for an account. A
-//! container — an agent's, a standalone tool's or a dependency tool's —
+//! container — an agent's or a tool's —
 //! holds the grants its program
 //! declared at its registration and nothing else: see the
 //! `permissions` of the

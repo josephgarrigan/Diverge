@@ -65,7 +65,7 @@ pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitte
     let request: request::Frame = body(arguments.body.as_deref())?;
     let handle = target.dial().await?;
     let (mut heard, responder) = execute::execute(&handle, &request).await.map_err(exchange::open)?;
-    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    let mut lines = BufReader::new(emitter.input()).lines();
     let mut reading = true;
     let mut answers = FuturesUnordered::new();
     loop {

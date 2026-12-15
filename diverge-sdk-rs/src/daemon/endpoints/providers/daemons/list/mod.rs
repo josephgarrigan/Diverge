@@ -24,7 +24,7 @@
 //!    of the daemon's configuration is made from: its `issuer`, and one
 //!    link per provider — that provider, and the item's identity as the
 //!    remote's there — by which the remote is relayed to, and its tools
-//!    connected.
+//!    served to this daemon's agents.
 //!
 //! Split by who SENDS, as everywhere else. A client asks — so the
 //! question is in [`client`] — and the daemon answers, so the answer is

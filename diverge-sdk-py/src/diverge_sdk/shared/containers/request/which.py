@@ -13,14 +13,15 @@ __all__ = ["Which", "WHICH", "Index", "OwnerVariant"]
 
 
 class Index(Strict):
-    """An agent's or a standalone tool's: its number among all the
-    records the caller ever made from the template."""
+    """An agent's: its number among all the agents the caller ever made
+    from the template, as its list item carries it."""
 
     index: Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)]
 
 
 class OwnerVariant(Strict):
-    """A dependency tool's: whose it is."""
+    """A tool's, always: whose it is: the one agent it is for, or nobody
+    in particular. See `Owner`."""
 
     owner: Owner
 
@@ -28,7 +29,7 @@ class OwnerVariant(Strict):
 Which = Index | OwnerVariant
 """Which of the records made from its template a container is: the
 caller's word, beside the template's id, for which one this is (an
-agent's or a standalone tool's index, a dependency tool's owner).
+agent's index, a tool's owner).
 Externally tagged, snake case, and laid flat beside `template` wherever
 it is carried: `"index":3`, or `"owner":"template"`, or
 `"owner":{"agent":{"template":...,"index":...}}`."""

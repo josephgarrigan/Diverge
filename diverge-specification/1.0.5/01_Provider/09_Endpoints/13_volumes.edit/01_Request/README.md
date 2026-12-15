@@ -1,0 +1,44 @@
+---
+summary: 'The payload is the tag byte 12 followed by the name of the volume as a varint length and UTF-8 bytes and the change as a varint discriminant, 0 for a size, 1 for a mode, 2 for both, followed by the fields of that kind, in the postcard wire format.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/volumes/edit/client/request/frame.rs
+---
+
+The payload of the request is the tag byte followed by the request in
+the postcard wire format, as the postcard reading of
+[Notation](../../#notation) provides:
+
+```text
+[12][name_len: varint][name: utf8 …][0][bytes: varint]
+[12][name_len: varint][name: utf8 …][1][mode: 0 | 1 | 2]
+[12][name_len: varint][name: utf8 …][2][bytes: varint][mode: 0 | 1 | 2]
+```
+
+- **`name`.** The name of the volume, UTF-8, preceded by its byte
+  length as a varint. It is the `name` of a volume in the client's
+  [volumes.list](../../04_volumes.list/) listing.
+- **`change`.** The change, as a postcard enum: a varint
+  discriminant, which is `0`, `1` or `2`, followed by the fields of
+  that kind. `0` is a size and is followed by `bytes`. `1` is a
+  mode and is followed by `mode`. `2` is both and is followed by
+  `bytes` and by `mode`, in that order. A discriminant
+  other than `0`, `1` and `2` does not decode.
+- **`bytes`.** The size the volume has after the edit, in bytes, as a
+  varint. It is absolute, not a difference from the current size.
+- **`mode`.** The mode the volume has after the edit, as one byte,
+  the postcard discriminant of the enum: `0` is `persistent`, `1` is
+  `ephemeral`, `2` is `read_only`. A byte other than `0`, `1` and `2`
+  does not decode.
+- **Bytes after the request.** A server ignores every byte that
+  follows the last field of the change. A request whose payload
+  extends past the request is not malformed.
+- **Malformed.** A payload with no byte, a payload whose first byte
+  is not `12`, and a payload whose bytes after the tag do not decode
+  as the request are malformed. [Endpoints](../../) states how a
+  server answers a request it cannot read.
+
+The request is defined by `diverge-sdk-rs/src/provider/endpoints/volumes/edit/client/request/frame.rs`:
+
+```rust
+{{ frame }}
+```

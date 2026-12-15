@@ -180,27 +180,20 @@ pub async fn delete(conn: &mut PgConnection, identity: &Identity) -> Result<(), 
     Ok(())
 }
 
-/// Whether something names `identity`'s provider — an agent or a tool
-/// as its own provider or in a FUSE mount of its own, or a live
-/// template of either family as its provider or in a FUSE mount: what
-/// refuses its delete. A deleted template names nothing. So does a
-/// dependency template some agent's latest registration declares —
-/// one a dependency tool of it has an attachment for — as its
-/// provider or in a FUSE mount of a volume; one no agent declares any
-/// more names nothing.
+/// Whether something names `identity`'s provider — an agent as its
+/// own provider or in a FUSE mount of its own, or a live agent
+/// template or tool template as its provider or in a FUSE mount: what
+/// refuses its delete. A tool has no provider and no mount but its
+/// template's. A deleted template names nothing.
 pub async fn in_use(conn: &mut PgConnection, identity: &Identity) -> Result<bool, Error> {
     let mounts = serde_json::json!([{ "provider": identity }]);
     let row = sqlx::query(
         "SELECT EXISTS ( \
              SELECT 1 FROM diverge.agents WHERE provider = $1 OR fuse_file_mounts @> $2 OR fuse_directory_mounts @> $2 \
              UNION ALL \
-             SELECT 1 FROM diverge.tools WHERE provider = $1 OR fuse_file_mounts @> $2 OR fuse_directory_mounts @> $2 \
-             UNION ALL \
              SELECT 1 FROM diverge.agents_templates WHERE NOT deleted AND (template->'provider'->'identity' = $1 OR template->'fuse_file_mounts' @> $2 OR template->'fuse_directory_mounts' @> $2) \
              UNION ALL \
              SELECT 1 FROM diverge.tools_templates WHERE NOT deleted AND (template->'provider'->'identity' = $1 OR template->'fuse_file_mounts' @> $2 OR template->'fuse_directory_mounts' @> $2) \
-             UNION ALL \
-             SELECT 1 FROM diverge.dependency_attachments a JOIN diverge.dependency_tools t ON t.id = a.tool JOIN diverge.dependencies d ON d.id = t.template WHERE d.template->'provider'->'identity' = $1 OR d.template->'fuse_file_mounts' @> $2 OR d.template->'fuse_directory_mounts' @> $2 \
          ) AS used",
     )
     .bind(Json(identity))

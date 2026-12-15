@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { UtcDateTime } from "../../../../../time.js";
 import { Creator } from "../../../../../../daemon/creator/creator.js";
-import { Tool } from "../../../../../../daemon/key/tool.js";
+import { Listing } from "../../../edit/client/request/listing.js";
 import type { Keyed } from "../../../../../../shared/listing/keyed.js";
 import { Grant } from "../../../../../../shared/permission/grant.js";
 import { Provider } from "../../../../../agent_log/provider.js";
@@ -34,7 +34,7 @@ export const Agent = z.object({
   active: z.boolean(),
   /** When that last changed: the time its loop began, if one runs; the time its last loop ended, if not; absent for an agent that has never run a loop. */
   last_active: UtcDateTime.optional(),
-  /** Whether its container is up now (a connected tool: the daemon holds a connect to it). */
+  /** Whether its container is up now. */
   deployed: z.boolean(),
   /** When that last changed; absent for one never deployed. */
   last_deployed: UtcDateTime.optional(),
@@ -42,9 +42,9 @@ export const Agent = z.object({
   provider: Provider.optional(),
   /** The `logs_index` of its latest log item: how long its log is, and where a read that wants only what comes next starts. `0` for an empty log. */
   logs_index: z.number().int().nonnegative(),
-  /** The `standalone_tools` and the `connected_standalone_tools` it has: those attached to it directly, in the order they were attached, then those attached to its template, in theirs, one it has both ways once — each by its `key`, a `record` by its template and its index, a `connected_standalone` by its daemon, its tool there and its index, with its name beside when it has one; empty for an agent with none. The two tools lists report the same attachments from the other side. */
-  tools: skipEmpty(z.array(Tool)),
-  /** The dependency templates its LAST registration declared, by id, in the order it first declared them, each once: what it depends on now, as `dependency_tools` lists the same attachments from the other side. A registration replaces them whole. Absent when empty — an agent that never registered, or declared nothing. */
+  /** The tools its record lists, each keyed by the id of its tool template, its value where it runs — `{}` for a tool of this daemon, or another daemon: what an `edit` gave it, as it stands. See `Listing`. Absent when empty. The `tools` list reports the same from the other side. */
+  tools: skipEmpty(z.record(z.string(), Listing)),
+  /** The tool templates its LAST registration declared, by id, in the order it first declared them, each once: the tools it has as dependencies now, as `tools` lists them from the other side. A registration replaces them whole. A template here may be among `tools` as well: the agent has that tool once. Absent when empty — an agent that never registered, or declared nothing. */
   dependencies: skipEmpty(z.array(z.string())),
   /** What its container declared it may ask of the daemon, at its registration when it last started. Declared anew at every start, so it changes as the image does. Absent when empty — an agent whose container declared none, or has never started. */
   permissions: skipEmpty(z.array(Grant)),

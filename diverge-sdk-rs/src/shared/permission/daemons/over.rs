@@ -31,9 +31,9 @@ pub enum Over {
     ///
     /// 1. Relay any request to it, served there: the first ID of a
     ///    request's `relay`, see [`Relay`](crate::shared::relay::Relay).
-    /// 2. Hold a connected tool on it, as
-    ///    [`connected_standalone_tools::create`](crate::daemon::endpoints::connected_standalone_tools::create)
-    ///    does.
+    /// 2. Give an agent a tool it runs: an entry of the agent's
+    ///    `tools` that names it, added by an
+    ///    [`agents::edit`](crate::daemon::endpoints::agents::edit).
     /// 3. Name a volume on it in a container's FUSE mounts, at the
     ///    container's create or edit.
     /// 4. Ask it for images, as

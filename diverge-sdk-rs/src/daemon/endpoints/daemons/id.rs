@@ -20,7 +20,8 @@ const ALPHABET: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn
 const DIGITS: usize = 11;
 
 /// A remote daemon's record, by the hash of what it reaches and as whom:
-/// the one way every relay, every connected tool, every key, reference
+/// the one way every relay, every agent's listing of another daemon's
+/// tool, every key, reference
 /// and attestation, and every list filter and grant names a record. On
 /// the wire a base62 string — `0-9A-Za-z`, the shortest form, one to
 /// eleven characters. The rules of [`DaemonId::of`]:

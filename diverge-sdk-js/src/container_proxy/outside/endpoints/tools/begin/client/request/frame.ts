@@ -21,8 +21,9 @@ import * as tagged_json from "../../../../tagged_json.js";
  * The template rides beside them: the id of the template the
  * container is made from, as the run request named it, handed to the
  * program with them and read by nothing else. Which record of that
- * template the container is rides with it — `index` or `owner`, flat
- * beside `template` — by the same way and for the same reader.
+ * template the container is rides with it — a tool's is always its
+ * `owner`, flat beside `template` — by the same way and for the same
+ * reader.
  *
  * The image rides beside them too: the `image` of the request that
  * made the container, verbatim, its references with it — the image

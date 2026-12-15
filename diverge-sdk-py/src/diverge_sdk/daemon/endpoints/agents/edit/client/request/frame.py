@@ -16,13 +16,14 @@ __all__ = ["Frame", "TAG", "encode", "decode"]
 
 class Frame(Model):
     """Ask the daemon to change an agent: a patch to its editable members,
-    its name, its own provider and its own mounts.
+    its name, its own provider, its own mounts and its tools.
 
     The agent is named by its name or by its template and its index, as
     `daemon.reference` states. The patch is applied to the agent's
-    `Editable` document, whole or not at all, and the result is the agent
-    from then on. An agent whose container is running takes one kind of
-    change: FUSE mounts appended to either list, each mounted into the
+    `Editable` document, and the result is the agent from then on:
+    everything but the tools whole or not at all, and then each tool by
+    itself, as `agents.edit` states. Its tools apart, an agent whose
+    container is running takes one kind of change: FUSE mounts appended to either list, each mounted into the
     running container before the edit persists (the edit answers once the
     provider has mounted them, and what the provider mounted is what
     persists); a result differing in anything else is answered `active`,

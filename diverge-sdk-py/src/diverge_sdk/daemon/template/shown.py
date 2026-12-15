@@ -38,7 +38,7 @@ class Shown(Flat, Generic[TypeT]):
 
     type: TypeT
     """What the family says of itself, flat among the members: its
-    `type`, `agent` or `tool`."""
+    `type`, `agent`."""
     image: Image
     """The image: a digest and its references."""
     extra_memory: _U64

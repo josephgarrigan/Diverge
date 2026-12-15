@@ -5,7 +5,7 @@ import { json, tagged } from "../../../../../../wire/encode.js";
 import { Identity } from "../../../../../../shared/identity.js";
 import { Relay } from "../../../../../../shared/relay.js";
 
-/** Ask the daemon to forget a disabled provider that no agent or tool is pinned to or mounts the volumes of; its volumes' tags go with it. */
+/** Ask the daemon to forget a disabled provider that no agent, tool or template is pinned to or mounts the volumes of; its volumes' tags go with it. */
 export const Frame = z.object({
   /** The provider, by the identity its token establishes. */
   identity: Identity,

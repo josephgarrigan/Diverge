@@ -4,8 +4,10 @@ use std::fmt;
 use std::io;
 use std::path::PathBuf;
 
+#[cfg(feature = "host")]
 use crate::detach;
 use crate::jq;
+#[cfg(feature = "host")]
 use crate::ours;
 
 /// What [`run`](super::run) fails with. What a request takes and
@@ -48,8 +50,10 @@ pub enum Error {
     Stdout(io::Error),
     /// A command that leaves its wait behind could not be relayed, or
     /// ended before it left.
+    #[cfg(feature = "host")]
     Detach(detach::Error),
     /// A login at `identity.diverge.network` could not be made here.
+    #[cfg(feature = "host")]
     Ours(ours::Error),
     /// The request was not complete within the seconds given, and
     /// was abandoned.
@@ -83,7 +87,9 @@ impl fmt::Display for Error {
             Error::Json(error) => write!(f, "a frame could not be written as JSON: {error}"),
             Error::Jq(error) => write!(f, "{error}"),
             Error::Stdout(error) => write!(f, "stdout could not be written: {error}"),
+            #[cfg(feature = "host")]
             Error::Detach(error) => write!(f, "{error}"),
+            #[cfg(feature = "host")]
             Error::Ours(error) => write!(f, "{error}"),
             Error::Timeout(seconds) => {
                 write!(f, "the request was not complete within {seconds} seconds")
@@ -102,7 +108,9 @@ impl std::error::Error for Error {
             Error::Io { source, .. } => Some(source),
             Error::Jq(error) => Some(error),
             Error::Stdout(error) => Some(error),
+            #[cfg(feature = "host")]
             Error::Detach(error) => Some(error),
+            #[cfg(feature = "host")]
             Error::Ours(error) => Some(error),
             Error::Rejected
             | Error::Identities(_)

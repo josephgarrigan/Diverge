@@ -56,8 +56,8 @@ pub struct Frame {
     pub template: String,
     /// Which record of that template the container is, as the
     /// [`which`](crate::shared::containers::request::Container::which)
-    /// of the request that made the container names it: `index` or
-    /// `owner`, flat beside `template`.
+    /// of the request that made the container names it: a tool's is
+    /// always its `owner`, flat beside `template`.
     #[serde(flatten)]
     pub which: Which,
     /// The image the container runs, as the

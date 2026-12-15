@@ -1,4 +1,4 @@
-"""What an agent or a tool is made from, less its name and what its
+"""What an agent is made from, less its name and what its
 create adds."""
 
 from __future__ import annotations
@@ -23,24 +23,29 @@ _U64 = Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)]
 
 
 class Template(Flat, Generic[TypeT]):
-    """Everything an agent or a tool is made from that is the same for
+    """Everything an agent is made from that is the same for
     every one made from it, and that the image does not say for itself:
     what it is for, the image, what it is given beyond what the image
     needs, the arguments, the provider it runs on with the volumes it
     mounts there, and its FUSE mounts. What is not here is what differs
     one to the next (the name, and what the create adds) and what the
     image says of itself in its document: the memory and the disk it
-    needs and, of a tool, how it is kept running.
+    needs.
 
     # One shape, typed
 
     `TypeT` is what the family says of itself, flat among the members:
     `agents.templates.AgentType`, which is `"type":"agent"` and nothing
-    beside it, or `standalone_tools.templates.ToolType`, which is
-    `"type":"tool"` and its `expose`. So an agent template is
-    `{"type":"agent",...}` and a tool template `{"type":"tool",...}`,
-    neither validating as the other, and the two hashing apart however
-    alike the rest.
+    beside it, so an agent template is `{"type":"agent",...}`. A tool
+    template is not this shape: it is a
+    `shared.containers.dependencies.Template`, which carries no `type`,
+    so the two hash apart however alike the rest.
+
+    # The image's kind is the template's
+
+    An agent template's image is one whose document's `type` is `agent`:
+    an agent's create from a template of an image of the other kind is
+    that create's error.
 
     # The provider and the mounts are the template's, and fixed
 
@@ -55,7 +60,7 @@ class Template(Flat, Generic[TypeT]):
 
     type: TypeT
     """What the family says of itself, flat among the members: its
-    `type`, `agent` or `tool`. Inside the hash."""
+    `type`, `agent`. Inside the hash."""
     image: Image
     """The image: a digest and its references. The id hashes it with the
     references absent: see `hashed`."""

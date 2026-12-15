@@ -40,7 +40,7 @@ export const Volume = z.object({
   provided: skipFalse(z.boolean()),
   /** The agents that name it in their mounts, running or not. Absent when empty. */
   agents: skipEmpty(z.array(Agent)),
-  /** The tools that name it in their mounts. Absent when empty. */
+  /** The tools that name it in their mounts, the same way — a tool names what its template names: see `key.Tool`. A tool another daemon runs mounts nothing of this daemon's, and is never among them. Absent when empty. */
   tools: skipEmpty(z.array(Tool)),
   /** The tags on it: the daemon's, not the provider's. Absent when empty. */
   tags: skipEmpty(z.array(z.string())),

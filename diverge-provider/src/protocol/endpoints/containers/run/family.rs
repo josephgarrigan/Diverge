@@ -116,8 +116,10 @@ pub(crate) trait Runs: Family {
     /// caller's id for the mount put back in front of it.
     fn fuse<'a>(mount_id: &'a str, ask: &'a MountAsk) -> Self::Ask<'a>;
 
-    /// The container's id, on channel `0`.
-    fn id(id: &Id) -> Option<Vec<u8>>;
+    /// The container's id, on channel `0`: with `name`, a tool
+    /// container's MCP server's own, which a tool container's id
+    /// carries and an agent container's has none of.
+    fn id(id: &Id, name: Option<&str>) -> Option<Vec<u8>>;
     /// The run refused for a volume an operation has, on channel `0`.
     fn volume_held(refused: &VolumeHeld) -> Option<Vec<u8>>;
     /// The run refused for a volume a running container has, on

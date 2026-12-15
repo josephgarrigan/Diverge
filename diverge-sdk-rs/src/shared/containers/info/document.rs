@@ -23,10 +23,10 @@ use crate::shared::description::Description;
 /// kept as the author left it — and is the long account of the image,
 /// as `description` is the short one.
 ///
-/// An image is one of the two and never both. How a tool's image is
-/// used is not the image's to say: it is made into a standalone tool
-/// by hand, from a tool template, and into a dependency tool by an
-/// agent's program that declares it, and one image may be both at
+/// An image is one of the two and never both. How an agent comes to
+/// have a tool of a tool's image is not the image's to say: its
+/// program declares a template of the image, or its record lists one,
+/// and one image may be had both ways at
 /// once. See [`Tool`].
 ///
 /// The two are different documents and not one with members left
@@ -345,7 +345,7 @@ impl Document {
         }
     }
 
-    /// How far a dependency tool made from the image is shared, where
+    /// How far a tool made from the image is shared, where
     /// the image is a tool's; `None` for an agent's.
     pub fn scope(&self) -> Option<Scope> {
         match self {

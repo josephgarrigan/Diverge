@@ -1,22 +1,29 @@
 //! The prefixes an agent's served tools are named under: assigned
 //! once per run, kept while served, never two the same.
 //!
-//! An earlier proxy named every server by a prefix free of the
-//! separator, escalating on collision and never dropping a server;
-//! an earlier agent loop kept names stable across refreshes by giving a
-//! newcomer a name avoiding those in use and freeing a leaver's. This
-//! is both: a prefix is the serve-name folded to `[a-z0-9-]`,
-//! escalated to `name-2`, `name-3`, … while taken, assigned when the
-//! tool is first served in a run and kept until it leaves, so a
-//! program that holds a name holds it for as long as the tool is
-//! there. The exposed MCP name is `<prefix>_<name>`, and a call is
-//! routed by its first `_`.
+//! A tool is named by its own server: a prefix is the tool's run's
+//! name — its MCP server's `serverInfo.name`, folded to `[a-z0-9-]`
+//! as [`fold`](diverge_sdk::shared::mcp::prefix::fold) folds it —
+//! and nothing else is ever one. The rules:
+//!
+//! 1. **Assigned when the tool's run is first found up** in the
+//!    agent's run, never before: a tool that has not run has told no
+//!    name, and has no prefix.
+//! 2. **Escalated while taken**: `name-2`, `name-3`, …, for a tool
+//!    whose server names itself as one served already does. Tools are
+//!    named in the order the agent is served them, so two of one name
+//!    keep their numbers from one run of the agent to the next.
+//! 3. **Kept until the tool leaves**, so a program that holds a name
+//!    holds it for as long as the tool is there: a tool whose run
+//!    ends and starts again under another name keeps the prefix it
+//!    was first given.
+//!
+//! The exposed MCP name is `<prefix>_<name>`, and a call is routed by
+//! its first `_`.
 
 use std::collections::{HashMap, HashSet};
 
-/// The separator between the prefix and the tool's own name: the one
-/// character a prefix never holds.
-pub const SEPARATOR: char = '_';
+pub use diverge_sdk::shared::mcp::prefix::{SEPARATOR, exposed, split};
 
 /// The prefixes of one run's served tools, by whatever the caller
 /// keys a served tool by.
@@ -35,14 +42,14 @@ impl<K: std::hash::Hash + Eq + Clone> Registry<K> {
         }
     }
 
-    /// The prefix the tool is served under, assigned now from
-    /// `serve_name` if it has none: the folded name, or the first
-    /// `name-N` not taken.
-    pub fn assign(&mut self, key: K, serve_name: &str) -> String {
+    /// The prefix the tool is served under, assigned now from `name`
+    /// — its run's name, folded already — if it has none: the name, or
+    /// the first `name-N` not taken.
+    pub fn assign(&mut self, key: K, name: &str) -> String {
         if let Some(prefix) = self.assigned.get(&key) {
             return prefix.clone();
         }
-        let base = fold(serve_name);
+        let base = name.to_string();
         let mut prefix = base.clone();
         let mut n = 2u64;
         while self.taken.contains(&prefix) {
@@ -75,35 +82,4 @@ impl<K: std::hash::Hash + Eq + Clone> Registry<K> {
     pub fn all(&self) -> impl Iterator<Item = (&K, &str)> {
         self.assigned.iter().map(|(key, prefix)| (key, prefix.as_str()))
     }
-}
-
-/// The exposed name of a tool's MCP tool, resource or prompt.
-pub fn exposed(prefix: &str, name: &str) -> String {
-    format!("{prefix}{SEPARATOR}{name}")
-}
-
-/// An exposed name split at its first separator: the prefix and the
-/// name the tool itself knows. None for a name with no separator.
-pub fn split(exposed: &str) -> Option<(&str, &str)> {
-    exposed.split_once(SEPARATOR)
-}
-
-/// A serve-name folded to a prefix: lowercase, every character outside
-/// `[a-z0-9]` — the separator among them — made `-`, and runs of `-`
-/// collapsed; `tool` for a name with nothing left.
-pub fn fold(serve_name: &str) -> String {
-    let mut folded = String::with_capacity(serve_name.len());
-    let mut dash = true;
-    for character in serve_name.chars() {
-        let lower = character.to_ascii_lowercase();
-        if lower.is_ascii_alphanumeric() {
-            folded.push(lower);
-            dash = false;
-        } else if !dash {
-            folded.push('-');
-            dash = true;
-        }
-    }
-    let folded = folded.trim_end_matches('-').to_string();
-    if folded.is_empty() { "tool".to_string() } else { folded }
 }

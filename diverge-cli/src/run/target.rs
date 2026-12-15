@@ -1,35 +1,88 @@
-//! The daemon a run dials, as whom — dialled only when a request is
-//! put.
+//! The daemon a run puts its request to — reached only when a request
+//! is put.
 
-use std::path::Path;
+use std::future::Future;
+use std::pin::Pin;
 
-use diverge_sdk::identities::{Identities, Name, Presenter};
-use diverge_sdk::shared::Identity;
-use diverge_sdk::wire::client::dial::{DialError, dial};
 use diverge_sdk::wire::client::handle::Handle;
 
 use super::Error;
-use crate::config::Account;
 
-/// The selected daemon's address and the selected account: what a
-/// leaf dials with, when its command line puts a request and not
-/// something answered without one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How a handle to the daemon is had. The `diverge` binary dials a
+/// daemon's address as an account — see [`Account`]; a program that
+/// runs a request as a library has its own way, as a container has
+/// the proxy beside it.
+pub trait Dial: Send + Sync {
+    /// A connection to the daemon, its handshake done and its router
+    /// reading on a task of its own: the handle every request is put
+    /// on. The connection ends when the handle is dropped.
+    fn dial(&self) -> Pin<Box<dyn Future<Output = Result<Handle, Error>> + Send + '_>>;
+}
+
+/// The daemon a leaf dials, when its command line puts a request and
+/// not something answered without one.
+#[derive(Clone, Copy)]
 pub struct Target<'a> {
+    /// How it is reached.
+    dial: &'a dyn Dial,
+    /// The host's root, where the run is the `diverge` binary's.
+    #[cfg(feature = "host")]
+    root: Option<&'a std::path::Path>,
+}
+
+impl<'a> Target<'a> {
+    /// The daemon `dial` reaches.
+    pub fn new(dial: &'a dyn Dial) -> Target<'a> {
+        Target {
+            dial,
+            #[cfg(feature = "host")]
+            root: None,
+        }
+    }
+
+    /// The daemon `account` reaches, for a run of the `diverge`
+    /// binary's: one that has the host's root, which a request that
+    /// is the host's own works on.
+    #[cfg(feature = "host")]
+    pub fn of(account: &'a Account<'a>) -> Target<'a> {
+        Target { dial: account, root: Some(account.root) }
+    }
+
+    /// The host's root, where the run has one: a run put as a library
+    /// has none.
+    #[cfg(feature = "host")]
+    pub fn root(&self) -> Option<&'a std::path::Path> {
+        self.root
+    }
+
+    /// The daemon dialled: see [`Dial::dial`].
+    pub async fn dial(&self) -> Result<Handle, Error> {
+        self.dial.dial().await
+    }
+}
+
+/// A daemon's address and an account of the root's: how the `diverge`
+/// binary reaches a daemon.
+#[cfg(feature = "host")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Account<'a> {
     /// The daemon's WebSocket address.
     pub address: &'a str,
     /// The root, whose identities hold the account's.
-    pub root: &'a Path,
+    pub root: &'a std::path::Path,
     /// The account: the identity the CLI presents.
-    pub account: &'a Account,
+    pub account: &'a crate::config::Account,
     /// The daemon's own identity, where the document states it: who
     /// must answer.
-    pub expected: Option<&'a Identity>,
+    pub expected: Option<&'a diverge_sdk::shared::Identity>,
 }
 
-impl Target<'_> {
-    /// The daemon dialled as the account, with the SDK's [`dial`]: the
-    /// handshake made as its connector by a [`Presenter`] — the
+#[cfg(feature = "host")]
+impl Dial for Account<'_> {
+    /// The daemon dialled as the account, with the SDK's
+    /// [`dial`](diverge_sdk::wire::client::dial::dial): the
+    /// handshake made as its connector by a
+    /// [`Presenter`](diverge_sdk::identities::Presenter) — the
     /// account's access token presented, refreshed where it must be, with
     /// the account's key on this host; the daemon's token verified
     /// against its issuer's keys and the daemon held to the key it
@@ -40,22 +93,26 @@ impl Target<'_> {
     /// that could not be made is [`Error::Dial`]; a handshake that did
     /// not complete — the account's token not to be had, or the daemon
     /// closing on it — [`Error::Handshake`].
-    pub async fn dial(&self) -> Result<Handle, Error> {
-        let identities = Identities::open(self.root)
-            .await
-            .map_err(|error| Error::Identities(error.to_string()))?;
-        let name = Name {
-            issuer: self.account.issuer.clone(),
-            subject: self.account.subject.clone(),
-        };
-        let presenter = Presenter::new(identities, name).expecting(self.expected.cloned());
-        let (handle, run, _) = dial(self.address, &presenter, diverge_sdk::daemon::endpoints::cancels)
-            .await
-            .map_err(|error| match error {
-                DialError::Dial(why) => Error::Dial(why),
-                DialError::Handshake(why) => Error::Handshake(why),
-            })?;
-        tokio::spawn(run);
-        Ok(handle)
+    fn dial(&self) -> Pin<Box<dyn Future<Output = Result<Handle, Error>> + Send + '_>> {
+        use diverge_sdk::identities::{Identities, Name, Presenter};
+        use diverge_sdk::wire::client::dial::{DialError, dial};
+        Box::pin(async move {
+            let identities = Identities::open(self.root)
+                .await
+                .map_err(|error| Error::Identities(error.to_string()))?;
+            let name = Name {
+                issuer: self.account.issuer.clone(),
+                subject: self.account.subject.clone(),
+            };
+            let presenter = Presenter::new(identities, name).expecting(self.expected.cloned());
+            let (handle, run, _) = dial(self.address, &presenter, diverge_sdk::daemon::endpoints::cancels)
+                .await
+                .map_err(|error| match error {
+                    DialError::Dial(why) => Error::Dial(why),
+                    DialError::Handshake(why) => Error::Handshake(why),
+                })?;
+            tokio::spawn(run);
+            Ok(handle)
+        })
     }
 }

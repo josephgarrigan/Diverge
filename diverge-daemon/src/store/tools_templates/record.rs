@@ -2,8 +2,8 @@
 
 use chrono::{DateTime, Utc};
 use diverge_sdk::daemon::creator::Creator;
-use diverge_sdk::daemon::endpoints::standalone_tools::templates::Template;
-use diverge_sdk::daemon::endpoints::standalone_tools::templates::list::server::response::Listed;
+use diverge_sdk::daemon::endpoints::tools::templates::list::server::response::Listed;
+use diverge_sdk::daemon::endpoints::tools::templates::{Shown, Template};
 
 /// A live tool template row: the template whole, its id, its tags,
 /// and who first made it.
@@ -31,7 +31,7 @@ impl Record {
             created: self.created,
             creator: self.creator.clone(),
             tags: self.tags.clone(),
-            template: self.template.shown(arguments),
+            template: Shown::of(&self.template, arguments),
         }
     }
 }

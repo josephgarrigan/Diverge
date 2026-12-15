@@ -38,7 +38,7 @@ states nothing about the client beyond the order
    connection has not begun.
 3. **The server answers `Begun`.** Exactly once, and before any chunk,
    carrying what the container's program answered its registration
-   with: the dependency tool templates it declared and the
+   with: the tool templates it declared as its dependencies and the
    permissions it declared. The server reads none of them.
 4. **The server relays the conversation.** A message the client sends
    on an [enqueue](03_Client%20Channels/02_Enqueue/) channel is the

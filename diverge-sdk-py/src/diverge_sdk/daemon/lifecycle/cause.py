@@ -42,18 +42,25 @@ request.
   alone.
 - `connect`: a connect scope's opening, or an exchange run as an agent
   on its connect scope that found a tool it is served down.
-- `registration`: an agent's program declared the tool at its
-  registration. A dependency tool's alone.
-- `agent_deployed`: an agent the tool is served to was deployed.
+- `registration`: an agent's container started and its program declared
+  the tool at its registration. A tool's alone.
+- `agent_deployed`: an agent the tool is served to was deployed: every
+  tool an agent is served is deployed with it. A tool's the agent's
+  record lists, another daemon's among them; one the agent's program
+  declared is a `registration`, whether or not the record lists it too.
 - `agent_active`: a tool an agent is served had gone down while the
   agent's container stayed up, and was brought back for the agent.
-- `attachment`: an agent came to be attached to an eager tool.
+- `attachment`: an agent came to have the tool: an eager tool an agent
+  now declares or lists, or any tool listed on an agent while that
+  agent's container runs. A tool's alone.
 - `restart`: an eager agent, or an eager tool that is still held, was
   started again: after its container ended, or at the daemon's start.
 - `create`: an eager agent was made, and its container started with it.
   An agent's alone.
-- `dependency_tool`: a dependency tool of the agent's that mounts the
-  agent's files was deployed while the agent's container was down.
+- `dependency_tool`: a tool of the agent's that mounts the agent's
+  files was deployed while the agent's container was down. An agent's
+  alone. On the wire `dependency_tool`, the word it had when only a tool
+  the agent's program declared could mount them.
 - `download`, `upload`, `transfer`, `filetree`, `exec`, `terminal`: a
   request into the container.
 - `frontend`, `api`: a request to the tool program's frontend or API. A

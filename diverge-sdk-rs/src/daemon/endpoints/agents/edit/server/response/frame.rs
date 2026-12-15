@@ -5,6 +5,7 @@ use std::fmt;
 
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
+use super::ToolFailure;
 use crate::shared::error::Error;
 
 /// An edit's answer: the agent is as the request states, no agent is
@@ -16,8 +17,9 @@ use crate::shared::error::Error;
 /// with one byte saying which — `0` for [`Edited`](Self::Edited), `1`
 /// for [`NotFound`](Self::NotFound), `2` for [`Active`](Self::Active),
 /// `3` for [`InUse`](Self::InUse), `4` for
-/// [`Forbidden`](Self::Forbidden), `5` for [`Error`](Self::Error) — and
-/// only the error carries anything after it.
+/// [`Forbidden`](Self::Forbidden), `5` for [`Error`](Self::Error), `6`
+/// for [`PartlyEdited`](Self::PartlyEdited) — and
+/// only the last two carry anything after it.
 ///
 /// # Answers, and one failure
 ///
@@ -31,7 +33,23 @@ use crate::shared::error::Error;
 /// and nothing is retried. An [`Error`](Self::Error) is the absence of
 /// an answer: the daemon could not make the change, for whatever reason
 /// it knows, and the agent is as it was. The request is applied whole
-/// or not at all.
+/// or not at all, but for its changes to the agent's `tools`.
+///
+/// # Each tool stands alone
+///
+/// A patch may add tools and take tools, and each such change is made
+/// or not by itself. The rules:
+///
+/// 1. **Everything else first, whole.** What the patch changes besides
+///    `tools` is judged and made as one: where it is refused — any of
+///    the answers above — nothing of the request is made, its tools
+///    included.
+/// 2. **Then each tool, in turn**: every entry taken, then every entry
+///    added or replaced. One that is refused, or fails, is left as it
+///    was and named in the answer; the rest are made, and stay made.
+/// 3. **[`Edited`](Self::Edited) says every one was made**;
+///    [`PartlyEdited`](Self::PartlyEdited) says which were not, and
+///    why, and that the rest of the request was.
 ///
 /// # Forbidden
 ///
@@ -72,6 +90,14 @@ pub enum Frame {
     /// [`shared::error::Error`](crate::shared::error::Error) for why it
     /// says so little.
     Error(Error),
+    /// The agent is as the request states but for the tools named
+    /// here, each as it was: at least one, and each with why. Tag `6`,
+    /// then `{"failed":[…]}`. See [`ToolFailure`].
+    PartlyEdited {
+        /// The changes to the agent's `tools` that were not made, in
+        /// the order they were tried.
+        failed: Vec<ToolFailure>,
+    },
 }
 
 /// Tag for [`Frame::Edited`].
@@ -91,6 +117,16 @@ const FORBIDDEN: u8 = 4;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 5;
+
+/// Tag for [`Frame::PartlyEdited`].
+const PARTLY_EDITED: u8 = 6;
+
+/// What follows the `PartlyEdited` tag, as JSON.
+#[derive(Serialize, serde::Deserialize)]
+struct Partly<F> {
+    /// The failures.
+    failed: F,
+}
 
 /// A tag, and — for the error alone — that variant's own JSON.
 impl Encode for Frame {
@@ -125,6 +161,10 @@ impl Encode for Frame {
                 out.extend_from_slice(&[ERROR]);
                 error.encode(out)
             }
+            Frame::PartlyEdited { failed } => {
+                out.extend_from_slice(&[PARTLY_EDITED]);
+                serde_json::to_writer(out, &Partly { failed })
+            }
         }
     }
 }
@@ -143,6 +183,9 @@ impl Decode<'_> for Frame {
             IN_USE => Ok(Frame::InUse),
             FORBIDDEN => Ok(Frame::Forbidden),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
+            PARTLY_EDITED => serde_json::from_slice::<Partly<Vec<ToolFailure>>>(rest)
+                .map(|partly| Frame::PartlyEdited { failed: partly.failed })
+                .map_err(FrameError::PartlyEdited),
             tag => Err(FrameError::UnknownTag(tag)),
         }
     }
@@ -153,10 +196,12 @@ impl Decode<'_> for Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's six.
+    /// A tag that is none of this frame's seven.
     UnknownTag(u8),
     /// The error did not parse.
     Error(serde_json::Error),
+    /// The failed tools did not parse.
+    PartlyEdited(serde_json::Error),
 }
 
 impl fmt::Display for FrameError {
@@ -165,6 +210,7 @@ impl fmt::Display for FrameError {
             FrameError::Empty => f.write_str("agents edit response frame is empty"),
             FrameError::UnknownTag(tag) => write!(f, "unknown agents edit response frame tag {tag}"),
             FrameError::Error(error) => write!(f, "agents edit error did not parse: {error}"),
+            FrameError::PartlyEdited(error) => write!(f, "agents edit's failed tools did not parse: {error}"),
         }
     }
 }
@@ -172,7 +218,7 @@ impl fmt::Display for FrameError {
 impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            FrameError::Error(error) => Some(error),
+            FrameError::Error(error) | FrameError::PartlyEdited(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }
     }

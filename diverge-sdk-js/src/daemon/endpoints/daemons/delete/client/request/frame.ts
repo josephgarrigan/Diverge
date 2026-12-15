@@ -5,7 +5,7 @@ import { json, tagged } from "../../../../../../wire/encode.js";
 import { Relay } from "../../../../../../shared/relay.js";
 import { DaemonId } from "../../../id.js";
 
-/** Ask the daemon to delete a record, by its ID. Refused while a connected tool names it. */
+/** Ask the daemon to delete a record, by its ID. Refused while something names it as the daemon it is on — a tool of that daemon's an agent lists, or a FUSE mount of a volume there, an agent's or a template's: those are taken first. */
 export const Frame = z.object({
   /** The record, by its ID. */
   id: DaemonId,

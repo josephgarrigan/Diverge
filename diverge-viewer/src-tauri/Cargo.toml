@@ -1,6 +1,6 @@
 [package]
 name = "diverge-viewer"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2024"
 description = "Diverge Viewer"
 publish = false

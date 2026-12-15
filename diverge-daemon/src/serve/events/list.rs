@@ -40,7 +40,7 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, daemon:
 ///
 /// 0. The store is read again at every `Events` word, at every word
 ///    of the records an edge's end can be — `Accounts`, `Agents`,
-///    `AgentsTemplates`, `StandaloneTools`, `DependencyTools`, each
+///    `AgentsTemplates`, `Tools`, each
 ///    said by every delete of its kind, whose cascade may have taken
 ///    edges — and whenever the listing fell behind the words.
 ///
@@ -89,7 +89,7 @@ async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, daemon: &Da
                 let again = match word {
                     Ok(kind) => matches!(
                         kind,
-                        Kind::Events | Kind::Accounts | Kind::Agents | Kind::AgentsTemplates | Kind::StandaloneTools | Kind::DependencyTools
+                        Kind::Events | Kind::Accounts | Kind::Agents | Kind::AgentsTemplates | Kind::Tools
                     ),
                     Err(broadcast::error::RecvError::Lagged(_)) => true,
                     Err(broadcast::error::RecvError::Closed) => return Ok(()),

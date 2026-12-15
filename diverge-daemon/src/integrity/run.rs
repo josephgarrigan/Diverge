@@ -9,7 +9,7 @@ use futures_util::stream;
 use super::{BOOKS, Closed, Error, admins, close, mark_upgraded, owned, upgrade, upgraded};
 use crate::containers::ToolKey;
 use crate::logs;
-use crate::store::{self, AgentId, ConnectedToolId, DependencyToolId, Store, ToolId, agents, connected_standalone_tools, dependency_tools, tools};
+use crate::store::{self, AgentId, Store, ToolId, agents, tools};
 
 /// How many log folders are mended at once: each holds two files
 /// open, and a daemon may keep many thousands of logs.
@@ -20,7 +20,7 @@ const AT_ONCE: usize = 16;
 enum Folder {
     /// An agent's: a run's log.
     Agent(AgentId),
-    /// A tool's, of any of the three kinds: a run's log.
+    /// A tool's: a run's log.
     Tool(ToolKey),
     /// A command log, an account's or an administrator's: it holds no
     /// run, and only its files are made whole.
@@ -39,9 +39,7 @@ pub async fn run(store: &Store, logs: &Path) -> Result<(), Error> {
             for id in owned(&mut conn, logs, folder, table).await? {
                 folders.push(match folder {
                     "agents" => Folder::Agent(AgentId(id)),
-                    "tools" => Folder::Tool(ToolKey::Record(ToolId(id))),
-                    "dependency_tools" => Folder::Tool(ToolKey::Dependency(DependencyToolId(id))),
-                    "connected_standalone_tools" => Folder::Tool(ToolKey::Connected(ConnectedToolId(id))),
+                    "tool_logs" => Folder::Tool(ToolId(id)),
                     _ => Folder::Commands(logs.join(folder).join(id.to_string())),
                 });
             }
@@ -97,41 +95,19 @@ async fn mend(store: &Store, logs: &Path, folder: Folder, upgrading: bool) -> Re
             };
             let now = Utc::now();
             let mut conn = store.acquire().await?;
-            told(&mut conn, key, &provider, now, active).await?;
+            let _ = provider;
+            told(&mut conn, key, now, active).await?;
             Ok(())
         }
     }
 }
 
 /// A tool's record told its run went down at `now`, and stopped
-/// working then where it was `active`: the kind's own columns, a tool
-/// on record alone keeping the provider.
-async fn told(
-    conn: &mut sqlx::PgConnection,
-    key: ToolKey,
-    provider: &diverge_sdk::shared::Identity,
-    now: chrono::DateTime<Utc>,
-    active: bool,
-) -> Result<(), store::Error> {
-    match key {
-        ToolKey::Record(id) => {
-            tools::set_deployed(conn, id, provider, now).await?;
-            if active {
-                tools::set_active(conn, id, now).await?;
-            }
-        }
-        ToolKey::Dependency(id) => {
-            dependency_tools::set_deployed(conn, id, now).await?;
-            if active {
-                dependency_tools::set_active(conn, id, now).await?;
-            }
-        }
-        ToolKey::Connected(id) => {
-            connected_standalone_tools::set_deployed(conn, id, now).await?;
-            if active {
-                connected_standalone_tools::set_active(conn, id, now).await?;
-            }
-        }
+/// working then where it was `active`.
+async fn told(conn: &mut sqlx::PgConnection, key: ToolKey, now: chrono::DateTime<Utc>, active: bool) -> Result<(), store::Error> {
+    tools::set_deployed(conn, key, now).await?;
+    if active {
+        tools::set_active(conn, key, now).await?;
     }
     Ok(())
 }

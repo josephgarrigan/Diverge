@@ -107,12 +107,12 @@ A volume as `get` (`{"found":{…}}`) and `list` (`{"added":{…}}`) report it:
 {"provider":{"issuer":"…","subject":"ronald.provider"},"name":"data","bytes":1073741824,"mode":"persistent",
  "created":"2026-11-10T09:00:00Z",
  "agents":[{"template":"…","index":0,"name":"worker"}],
- "tools":[{"record":{"template":"…","index":0,"name":"notes"}}],"tags":["prod"]}
+ "tools":[{"template":"…","owner":"template"}],"tags":["prod"]}
 ```
 
 `agents` and `tools` are the records that name the volume in their mounts, running or not (absent
-when empty; a tool is `{"record":{…}}` for a standalone tool or `{"dependency":{…}}` for a dependency
-tool). There is no creator: a volume is the provider's.
+when empty; a tool is `{"template":"<tool template id>","owner":…}`, and names what its tool template
+names). There is no creator: a volume is the provider's.
 
 `list` filter members, all optional: `providers` (identities), `names`, `modes`, `mounted`
 (true/false: whether any agent or tool names it in its mounts), `all_tags`, `any_tags`,
@@ -162,13 +162,14 @@ diverge run volumes delete '{"volume":{"provider":{…},"name":"data"}}'
 Irreversible: the content is gone. Answers: `"deleted"`, `"not_found"`, `"in_use"`, `"forbidden"`,
 `{"error":…}`. **`in_use`** means some agent or tool of the daemon's names the volume in its mounts —
 whether or not it is running — or an agent template or tool template names it, whether or not anything
-was made from that template, or a dependency tool some agent currently declares names it, or a download, upload, transfer or FUSE serve is on it now. Find the mounters with
-`volumes get` (`agents`, `tools`), take the volume out of their mounts (an edit of the agent or tool)
-or delete them, and ask again. A template's mounts cannot be edited: a volume a template names is freed
+was made from that template, or a download, upload, transfer or FUSE serve is on it now. Find the mounters with
+`volumes get` (`agents`, `tools`), take the volume out of an agent's own mounts (an edit of the agent)
+or delete the agent, and ask again. A template's mounts cannot be edited: a volume a template names is freed
 only by deleting the template (`volumes get` does not list templates; look in the template lists). A
-volume a dependency tool names is freed when every agent that declares that tool is deleted, or starts
-again without declaring it. To get space back and keep the name, delete and create. Grant:
-`delete`.
+tool's mounts are its tool template's: a volume a tool names is freed only by deleting that tool template,
+which is possible once no agent has a tool of it. A tool template that an agent's image declared stays on
+the daemon until you delete it, and holds its volumes until then. To get space back and keep the name,
+delete and create. Grant: `delete`.
 
 ## Tag, untag
 
@@ -202,7 +203,7 @@ diverge run volumes upload --path ./config.json '{"kind":"file","volume":{…},"
 diverge run volumes upload --path ./site '{"kind":"directory","volume":{…},"path":["site"],
   "files":["index.html","css/main.css"]}'
 
-# copy from the volume into an agent, a tool, a dependency tool or a volume; bytes never reach you
+# copy from the volume into an agent, a tool or a volume; bytes never reach you
 diverge run volumes transfer '{"volume":{…},"path":["site"],"to":{"agent":{"name":"worker"},"path":["srv","site"]}}'
 diverge run volumes transfer '{"volume":{…},"path":["site"],"to":{"volume":{"provider":{…},"name":"backup"},"path":["site"]}}'
 ```
@@ -219,11 +220,12 @@ diverge run volumes transfer '{"volume":{…},"path":["site"],"to":{"volume":{"p
   **the CLI uploads only the files you list**, it does not walk the directory. Each file lands whole,
   parents made, replacing what was at its path and touching nothing else. Answers `"uploaded"`,
   `"not_found"`, `"held"`.
-- **transfer** `to` is exactly one of `{"agent":…,"path":[…]}`, `{"tool":…,"path":[…]}`,
-  `{"dependency":{"template":…,"owner":…},"path":[…]}`, `{"volume":…,"path":[…]}`; the destination
+- **transfer** `to` is exactly one of `{"agent":…,"path":[…]}`,
+  `{"tool":{"template":…,"owner":…},"path":[…]}`, `{"volume":…,"path":[…]}`; the destination
   `path` has at least one component. A file lands at `path`; a directory lands *as* `path`, nothing
-  already there removed. An agent, a tool or a dependency tool that is not running is started for the copy and
-  stopped after. Answers `"transferred"`, `"not_found"`,
+  already there removed. An agent that is not running is started for the copy and
+  stopped after. A tool is a destination only while it runs: one that does not answers
+  `"no_destination"`, and nothing is started for it. Answers `"transferred"`, `"not_found"`,
   `"no_destination"`, `"held"` (either end).
 
 Grants: `filetree`, `download`, `upload`, `transfer` over the source volume; a transfer's
@@ -232,9 +234,11 @@ destination is judged by its own grant (`upload` over a destination volume).
 ## Mounting a volume into an agent or a tool
 
 Mounts are stated in two places. A **template** may name a provider and mounts, which every agent or
-tool made from it gets and which never change. The **create** of an agent or a tool (or a later edit) adds
-its own beside them. Naming a volume in a mount takes the `mount` grant over it, wherever it is named. Two
-ways:
+tool made from it gets and which never change. The **create** of an agent (or a later edit) adds
+its own beside them. **A tool has no create and no edit: every mount into a tool comes from its tool
+template**, and a different mount is a different template, so a different tool. Naming a volume in a mount
+takes the `mount` grant over it, wherever a request names it; a tool template that an agent's image
+declares is asked no grant. Two ways:
 
 1. **Volume mount** — the container runs on the volume's provider and the volume is mounted directly.
    On a create, when the template names no provider:
@@ -264,8 +268,8 @@ inside another mount; a persistent volume cannot be FUSE-served while a containe
 another serve holds it; a FUSE mount with `"daemon":"<record id>"` reaches a volume on another daemon,
 judged here only by `relay` over that record; a FUSE mount whose serve is lost ends the run
 (`mount_lost`). Full rules, the capability flags and every start error are in
-[references/mounting.md](references/mounting.md). The create and edit commands themselves are in
-`diverge-agents` and `diverge-tools`.
+[references/mounting.md](references/mounting.md). The agent create and edit commands are in
+`diverge-agents`; tool templates are in `diverge-tools`.
 
 ---
 
@@ -305,13 +309,12 @@ Which compartment each scope reaches:
 | container | `instance` | `template` | `image` |
 |---|---|---|---|
 | an agent | that agent's own | every agent's of the same agent template | every agent's of the same image digest |
-| a standalone tool | that tool's own | every tool's of the same tool template | every tool's of the same image digest |
-| a dependency tool, scope `instance` | that agent's, for that dependency template | every tool's of that dependency template, across all agents | every tool's of the same image digest |
-| a dependency tool, scope `template` | **none**: the connection is refused | the same | the same |
+| a tool an agent owns (its image's `scope` is `instance`) | that tool's own: that agent's, for that tool template | every tool's of the same tool template, under whatever owner | every tool's of the same image digest |
+| a tool that is nobody's in particular (owner `"template"`; its image's `scope` is `template`) | **none**: the connection is refused | the same | the same |
 
 - One connection reaches exactly one compartment. A program may hold any number of connections to
   each, so a pool per scope is the ordinary case. No single query reaches two compartments.
-- A connection to port `81` from a `template` dependency tool, which runs for no one agent, is
+- A connection to port `81` from a tool whose owner is `"template"`, which runs for no one agent, is
   refused with Postgres's own error for a database that does not exist (SQLSTATE `3D000`). A wrong
   name in the URL changes nothing: the port alone decides.
 - A compartment is made by the first connection to it (or by `postgres compartments create`): its
@@ -353,13 +356,13 @@ postgres://reader@127.0.0.1:82?sslmode=disable
   ```
 
   In the JS SDK it is `await roleName(registered, "template", "reader")`. The name is only `a`-`z`,
-  `0`-`9` and `_`, so it goes into SQL unquoted. It fails for scope `instance` in a dependency tool
+  `0`-`9` and `_`, so it goes into SQL unquoted. It fails for scope `instance` in a tool
   whose owner is `template` (that tool has no `instance` compartment), and for a user the role rules
   refuse.
 
   The compartment's name is `d` and 25 base-36 digits: the first 16 bytes of the SHA-256 of the
   compartment's JSON form (keys sorted, compact) as one 128-bit number, zeros leading. Its JSON form is
-  built from the registration's `template`, `index` or `owner`, `kind` and image `digest`, exactly as
+  built from the registration's `template`, `index` (an agent) or `owner` (a tool), `kind` (`agent` or `tool`) and image `digest`, exactly as
   the `postgres compartments` forms below write it, an agent always by template and index. The SDK
   function is that computation; there is no need to write it by hand.
 
@@ -385,11 +388,9 @@ How each compartment goes away:
 |---|---|
 | an agent's `instance` | with the agent's delete |
 | an agent's `template` | with the agent template's delete |
-| a standalone tool's `instance` | with the tool's delete |
-| a standalone tool's `template` | with the tool template's delete |
-| a dependency tool's `instance` | with its agent's delete |
-| a dependency template's `template` | only by `postgres compartments delete`, and only while no agent's latest registration declares that dependency template. While it exists it keeps the template's tools on record |
-| an `image` | only by `postgres compartments delete`. An agent's image: only while no existing agent template contains the digest. A tool's image: only while no existing tool template contains the digest and no agent's latest registration declares a dependency template of that digest |
+| a tool's `instance` | with the tool: when nothing has the tool any more (no agent declares or lists it and no `tools connect` is open on it), or with the delete of the agent that owns it. **A tool you take from its agent loses this database at once** |
+| a tool template's `template` | **only** with the tool template's delete (`tools templates delete`). It stays while the tools made from the template come and go, and no `postgres compartments delete` removes it |
+| an `image` | only by `postgres compartments delete`. An agent's image: only while no existing agent template contains the digest. A tool's image: only while no existing tool template contains the digest |
 
 Removing a compartment drops its database with everything in it (every schema, table and extension),
 then its roles, the owner and every role of its own. It cannot be undone.
@@ -416,8 +417,8 @@ One line per connection a container holds open through the database now, oldest 
 {"added":{"id":17,"container":{"agent":{"template":"…","index":0}},"opened":"2026-11-10T09:01:02Z"}}
 ```
 
-`container` is `{"agent":…}`, `{"tool":…}` (each by template and index) or
-`{"dependency":{"template":…,"owner":…}}`. `compartment` is which of the container's three the
+`container` is `{"agent":{"template":…,"index":…}}` or `{"tool":{"template":…,"owner":…}}`.
+`compartment` is which of the container's three the
 connection reaches, in the form below. A container holding a pool is listed once per connection,
 told apart by `id`. There is no filter and no count. With `--watch`, connections are printed as
 `{"added":…}` when they open and `{"removed":…}` when they close. Use it to see which containers are
@@ -430,12 +431,11 @@ A compartment is named by one JSON object, its one member saying which of the th
 | form | names |
 |---|---|
 | `{"instance":{"agent":<agent>}}` | an agent's own. `<agent>` is `{"name":…}` or `{"template":…,"index":…}` |
-| `{"instance":{"tool":<tool>}}` | a standalone tool's own, named the same two ways |
-| `{"instance":{"dependency":{"template":"<dependency template id>","owner":{"agent":<agent>}}}}` | a dependency tool's own |
-| `{"template":{"kind":"agent"\|"standalone_tool"\|"dependency_tool","template":"<id>"}}` | a template's |
+| `{"instance":{"tool":{"template":"<tool template id>","owner":{"agent":<agent>}}}}` | a tool's own. Only a tool an agent owns has one: a tool whose owner is `"template"` has no `instance` compartment |
+| `{"template":{"kind":"agent"\|"tool","template":"<id>"}}` | a template's: an agent template's or a tool template's |
 | `{"image":{"digest":"sha256:…"}}` | an image's |
 
-The daemon always answers an agent or a tool by template and index. A list filter and a grant's
+The daemon always answers an agent by template and index, a tool's owning agent included. A list filter and a grant's
 `within` match that form only.
 
 ```bash
@@ -443,7 +443,7 @@ diverge run postgres compartments list                              # {"added":�
 diverge run postgres compartments list '{"deletable":true}'         # what a delete would be allowed for now
 diverge run postgres compartments list '{"scopes":["image"]}' --watch
 diverge run postgres compartments get '{"compartment":{"image":{"digest":"sha256:…"}}}'
-diverge run postgres compartments tag '{"compartment":{"template":{"kind":"dependency_tool","template":"<id>"}},"tags":["keep"]}'
+diverge run postgres compartments tag '{"compartment":{"template":{"kind":"tool","template":"<id>"}},"tags":["keep"]}'
 diverge run postgres compartments untag '{"compartment":{"instance":{"agent":{"name":"echo"}}},"tags":["keep"]}'
 diverge run postgres compartments delete '{"compartment":{"image":{"digest":"sha256:…"}}}'
 ```
@@ -464,8 +464,8 @@ diverge run postgres compartments connect '{"compartment":{"instance":{"agent":{
 # {"done":"SELECT 2"}
 ```
 
-- `create` answers `"not_found"` where there is nothing to make it for: no such agent, tool, dependency
-  tool or template, or an image no template contains. `"exists"` changes nothing.
+- `create` answers `"not_found"` where there is nothing to make it for: no such agent, tool
+  or template, or an image no template contains. `"exists"` changes nothing.
 - `connect` makes the compartment if it is not there yet, and reaches one that is on record even where its
   agent, tool or template is gone.
 - `connect` runs one `--sql`, which may hold several statements separated by `;`. It prints one line per
@@ -484,7 +484,7 @@ One list item:
 | member | meaning |
 |---|---|
 | `compartment` | which one, in the form above |
-| `kind` | `"agent"`, `"standalone_tool"` or `"dependency_tool"`: what kind of container it is of. For an `image`, the family that first used the image; a tool image's one compartment is shared by its standalone tools and its dependency tools |
+| `kind` | `"agent"` or `"tool"`: what kind of container it is of. For an `image`, the `type` its image's `DIVERGE.md` states |
 | `tags` | absent when empty |
 | `created` | since when it is on record |
 | `deletable` | whether `delete` would be allowed now, connections apart. Always `false` for the compartments that go with an agent, a tool or their template |
@@ -496,8 +496,8 @@ List filter, all optional; a list matches any one of its items:
 |---|---|
 | `compartments` | exactly these, each in the answered form |
 | `scopes` | `"instance"`, `"template"`, `"image"` |
-| `kinds` | `"agent"`, `"standalone_tool"`, `"dependency_tool"` |
-| `templates` | template ids: a `template` compartment's own, an agent's or a tool's `instance`'s template, a dependency tool's `instance`'s dependency template |
+| `kinds` | `"agent"`, `"tool"` |
+| `templates` | template ids: a `template` compartment's own, an agent's `instance`'s agent template, a tool's `instance`'s tool template |
 | `images` | image digests: an `image` compartment's own |
 | `deletable` | `true` or `false` |
 | `all_tags`, `any_tags` | tags |
@@ -514,16 +514,16 @@ Answers:
 | `untag` | `"untagged"`, `"not_found"` |
 | `delete` | `"deleted"`, `"not_found"`, `"not_deletable"`, `"in_use"` |
 
+- **Only an `image` compartment is ever deleted by this command.** An `instance` compartment goes with its
+  agent or its tool, and a `template` compartment with its template: both always answer `"not_deletable"`.
 - `"not_deletable"`: the compartment goes with what it is of, or what keeps it is still there (a
-  template that contains the image, an agent that declares the dependency template). Nothing changed.
-- `"in_use"`: a container holds a connection through it, or a dependency tool of its template runs.
+  template that contains the image). Nothing changed.
+- `"in_use"`: a container holds a connection through it.
   Nothing changed. Wait for the container to stop and retry. A tool stays up until nothing holds it
-  for `idle_seconds`, and an attachment holds an eager one (see `diverge-tools`).
-- Deleting a dependency template's `template` compartment also removes **every tool of that
-  template** (the template-scoped one, and any instance ones no agent declares any more, each with its own
-  `instance` compartment) and the stored template. An agent that declares the template again at its
-  next start gets a new tool with new, empty compartments. This is the only way a `template`
-  dependency tool's record goes away.
+  for `idle_seconds`, and an agent that has it holds an eager one (see `diverge-tools`).
+- To empty a tool template's `template` compartment, take the tool from every agent that has it, then
+  `diverge run tools templates delete '{"id":"<id>"}'`. An agent that comes to have the same template
+  again gets a new tool with new, empty compartments.
 
 Grants: `{"postgres_compartments":{"actions":["get","list","delete","create","connect"],"within":…}}` and
 the tagging shape, `{"postgres_compartments":{"actions":["tag","untag"],"within":"any","tags":"any"}}`.

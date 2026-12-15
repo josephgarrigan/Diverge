@@ -13,10 +13,11 @@
 //! identity the daemon established at its handshake (`client`) —
 //! stamped by the serving daemon on every exchange before it reaches
 //! the tool, in place of whatever the connector stamped. The tool is
-//! this daemon's own word on everything the tool answers: every kind
-//! with the image its container was made from and the template it was
-//! made from; a created tool and a connected tool one shape, told
-//! apart by the kind; what this daemon cannot see of a connected
+//! this daemon's own word on everything the tool answers: its `kind`
+//! `tool`, with the image its container was made from, the template it
+//! was made from and whose it is; a tool this daemon runs and a tool
+//! another daemon runs one shape, told
+//! apart by the owner; what this daemon cannot see of another daemon's
 //! tool — its image, its template — the daemon that runs it told
 //! once, in the answer that opened the connect, and this daemon
 //! attests it as its own stamp, replacing whatever that daemon

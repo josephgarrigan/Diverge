@@ -4,8 +4,9 @@ use std::fmt;
 
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
+use super::Id;
 use crate::shared::containers::response::{
-    Id, VolumeFuseServed, VolumeHeld, VolumeMode, VolumeMountUnsupported, VolumeMounted,
+    VolumeFuseServed, VolumeHeld, VolumeMode, VolumeMountUnsupported, VolumeMounted,
 };
 use crate::shared::error::Error;
 
@@ -83,15 +84,19 @@ use crate::shared::error::Error;
 ///
 /// Everything else a caller reads from the container — the tree, the
 /// family's own exchange — is a channel it opens, not this stream.
-/// Which is why this carries no readiness signal either: a provider
-/// knows when a CONTAINER has started, and that is not the same fact
-/// as the thing inside it having bound its port. The channels find
+/// The id says that the container's program answered its
+/// registration and that its MCP server answered one `initialize`,
+/// since the name is read from that answer, and it says no more: a
+/// provider knows when a CONTAINER has started, and not what the
+/// thing inside it does after. The channels find
 /// out, one exchange at a time.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
-    /// The container's id. Tag `0`.
+    /// The container's id, and its MCP server's name. Tag `0`.
     ///
-    /// Arrives once, whenever the provider has it. See [`Id`].
+    /// Arrives once, whenever the provider has it: after the
+    /// container's program registered, since the name is read then.
+    /// See [`Id`].
     Id(Id),
     /// The run was refused: a volume it names is under a stat, a
     /// read, a write, a filetree, an edit or a delete. Tag `1`.

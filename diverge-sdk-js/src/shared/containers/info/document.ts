@@ -65,11 +65,15 @@ export type Agent = z.infer<typeof Agent>;
 /**
  * A tool's image's document: `"type":"tool"`. What every document
  * has, its two doors, the `mode` its tools are kept by and the
- * `scope` a dependency tool of it is shared by, both required. One
- * tool's image is used two ways, and does not say which: made into a
- * standalone tool by hand from a tool template, where its `scope` is
- * not read, and declared as a dependency by an agent's program, where
- * it is.
+ * `scope` a tool of it is shared by, both required. A tool is made
+ * from the image by a tool template of it — see
+ * `shared.containers.dependencies` — and an agent comes to have one
+ * two ways, which the image does not choose between: declared, the
+ * agent's program naming the template at its registration, a
+ * dependency; or listed, the caller naming the template on the
+ * agent's record. One template may be had both ways at once, and is
+ * one tool. The image's `mode` and its `scope` are read either way:
+ * how the tool is kept running, and how far it is shared.
  */
 export const Tool = z.strictObject({
   type: z.literal("tool"),

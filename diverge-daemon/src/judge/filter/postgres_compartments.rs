@@ -18,16 +18,15 @@ pub struct Facts<'a> {
 }
 
 /// The template the compartment is of, by id: a `template`
-/// compartment's own, an agent's or a tool's `instance`'s, a
-/// dependency tool's `instance`'s dependency template. An `image`
+/// compartment's own, an agent's `instance`'s, a
+/// tool's `instance`'s tool template. An `image`
 /// compartment is of none, and an agent named by name is not how the
 /// daemon names one.
 fn template(compartment: &Compartment) -> Option<&str> {
     match compartment {
         Compartment::Template { template, .. } => Some(template),
         Compartment::Instance(Container::Agent(reference::Agent::TemplateIndex { template, .. })) => Some(template),
-        Compartment::Instance(Container::Tool(reference::Tool::TemplateIndex { template, .. })) => Some(template),
-        Compartment::Instance(Container::Dependency(reference::Dependency { template, .. })) => Some(template),
+        Compartment::Instance(Container::Tool(reference::Tool { template, .. })) => Some(template),
         _ => None,
     }
 }

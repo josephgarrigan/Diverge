@@ -16,7 +16,7 @@ pub async fn held(daemon: &Daemon, volume: &reference::Volume) -> bool {
 }
 
 /// Whether the volume is in use: some agent or tool names it in its
-/// mounts, running or not — a dependency tool only while some agent's
+/// mounts, running or not — a tool only while some agent's
 /// latest registration declares it — a live template names it in its own,
 /// whether or not anything was made from it, an operation is on it, or a FUSE serve of
 /// the daemon's serves it to someone — another daemon's container

@@ -1,22 +1,22 @@
 ---
 name: diverge-daemons
-description: Connecting a Diverge daemon to providers and to other daemons. Covers provider records (`diverge run providers add|get|list|edit|delete|enable|disable|tag|untag`, incoming vs outgoing direction, ips and address, the per-provider `announcement`, `accept_daemons` and `messageable` settings, what an edit does to a live connection, status, capabilities and capacity), the peers seen through providers (`diverge run providers daemons list|listen|message`, direct messages), remote daemon records (`diverge run daemons add|get|list|edit|delete|tag|untag`, DaemonId, routes by providers / ips / addresses), the `relay` member every request may carry to have another daemon serve it, and connected standalone tools (`diverge run connected-standalone-tools create|get|list|edit|delete|tag|untag|attach-agent-instance|attach-agent-template|detach-agent-instance|detach-agent-template`), which hold another daemon's tool here for this daemon's agents. Load it when a provider shows `disconnected`, when adding or changing a provider, when making two daemons talk, when a request should run on another daemon, or when an agent needs a tool that lives on another daemon.
+description: Connecting a Diverge daemon to providers and to other daemons. Covers provider records (`diverge run providers add|get|list|edit|delete|enable|disable|tag|untag`, incoming vs outgoing direction, ips and address, the per-provider `announcement`, `accept_daemons` and `messageable` settings, what an edit does to a live connection, status, capabilities and capacity), the peers seen through providers (`diverge run providers daemons list|listen|message`, direct messages), remote daemon records (`diverge run daemons add|get|list|edit|delete|tag|untag`, DaemonId, routes by providers / ips / addresses), the `relay` member every request may carry to have another daemon serve it, and giving an agent here a tool that another daemon runs (an entry of the agent's `tools` that names the daemon, set with `diverge run agents edit`). Load it when a provider shows `disconnected`, when adding or changing a provider, when making two daemons talk, when a request should run on another daemon, or when an agent needs a tool that lives on another daemon.
 ---
 
-# Diverge daemons: providers, peers, relay, connected tools
+# Diverge daemons: providers, peers, relay, another daemon's tools
 
 A **provider** is where containers run and volumes live; a daemon works with the providers it has records
 of. A provider is also the meeting point between daemons: two daemons connected to the same provider can
 reach each other through it. A daemon keeps **remote daemon records** (one account of ours on another
-daemon), may serve any request **on** such a remote (`relay`), and may hold a tool that runs on a remote
-under a local name for its own agents (a **connected standalone tool**).
+daemon), may serve any request **on** such a remote (`relay`), and may give its own agents a tool that
+runs on a remote (an entry of the agent's `tools` that names the remote daemon).
 
 All commands are `diverge run <family> <request> '<JSON body>'`, one compact JSON line per answer. Run
 `<command> request-schema` / `response-schema` for exact shapes. An identity is always
 `{"issuer":"…","subject":"…"}`. Grants named below are explained in `diverge-access`.
 
 **What has never been run live:** everything daemon-to-daemon. Remote daemon records connecting, `relay`,
-connected standalone tools, and direct messages (`providers daemons listen|message`) are built and
+another daemon's tools on an agent, and direct messages (`providers daemons listen|message`) are built and
 compile-checked only. Provider records with an outgoing provider are live-proven. Expect to debug the
 two-daemon flow; see "Not verified" at the end.
 
@@ -28,7 +28,7 @@ One record per provider identity. The record says which end dials, whether the d
 | Field | Default | What it does |
 |---|---|---|
 | `announcement` | none: required on `add` | `true` or a line of text: the daemon **announces itself** on that provider (with the text, if one is given), so other parties connected there see it in `providers daemons list`. `false`: the daemon is not listed there. |
-| `accept_daemons` | `true` | Whether the daemon **accepts connections from other daemons** through that provider (relay into it, connected tools from it). |
+| `accept_daemons` | `true` | Whether the daemon **accepts connections from other daemons** through that provider (relay into it, its tools served to their agents). |
 | `messageable` | `false` | Whether the daemon **listens for direct messages** on that provider. |
 
 The three are independent: any combination is valid, and none is needed for the daemon to use the provider
@@ -168,7 +168,7 @@ to parse.
   | `announcement` set to `false` | The daemon stops announcing; it leaves the provider's listing. |
   | `messageable` → `true` / `false` | The daemon starts / stops listening for messages on that provider. |
   | `accept_daemons` → `true` | The daemon starts accepting other daemons through that provider. |
-  | `accept_daemons` → `false` | The daemon stops accepting; **every daemon connection that came in through that provider is dropped at once** (relays into this daemon and connected tools held from it fail until it accepts again). The provider's own connection stays. |
+  | `accept_daemons` → `false` | The daemon stops accepting; **every daemon connection that came in through that provider is dropped at once** (relays into this daemon fail, and its tools that other daemons' agents list cannot be reached, until it accepts again). The provider's own connection stays. |
   | `description` | Nothing. |
   | `ips` | Nothing, unless the live connection is incoming and its source IP is no longer admitted: then, and only then, the connection is closed. |
 
@@ -201,7 +201,7 @@ Each is a setting of one provider's record, and each is independent of the other
 - **Messageable** (`messageable: true`): the daemon listens for direct messages on that provider, from
   the moment it connects, whether or not any client runs `providers daemons listen`.
 
-For another daemon to **reach** this one through a provider (relay, connected tools), this daemon must be
+For another daemon to **reach** this one through a provider (relay, a tool of this daemon's on one of its agents), this daemon must be
 both announced and accepting there. For another daemon to **message** this one with
 `providers daemons message`, it must be both announced and messageable there. A daemon **sends** messages
 through any connected provider that relays them, whatever its own three settings are.
@@ -213,8 +213,8 @@ connecting its `connections` capability, and messages its `messages` capability 
 there.
 
 The `announcement` is not the record's `description`: the description is your own note about the
-provider and is never sent anywhere. There is no daemon-wide description any more, and no
-`accept_daemons` among the daemon's settings: both are per provider record, changed by `providers edit` with no
+provider and is never sent anywhere. The daemon has no description of its own, and no
+`accept_daemons` among its settings: both are per provider record, changed by `providers edit` with no
 restart.
 
 ## 2. Peers through providers (`diverge run providers daemons …`)
@@ -321,16 +321,17 @@ Rules:
 - `identity` and `daemon` may be from different issuers. `identity` must be signed in on this daemon's
   host (`diverge run identities list`).
 - **Nothing connects at `add`**, and nothing is checked: a provider named in `providers` need not be
-  connected. The first relay or connected tool naming the record connects; `connected` in a list says
+  connected. The first relay, or the first use of a tool an agent lists from that daemon, connects; `connected` in a list says
   whether a connection is held now. One connection per record, reused.
 - **Routes** are filters over the vias `providers daemons list` shows for the remote: `providers` (the via's
   provider is one of them), `ips` (the via's `ip` is in one of them), `addresses` (the via's `address` is
   exactly one of them; a via with no address passes no `addresses` filter). A route must pass every filter
   given. One passing route is chosen at random; if none passes, the remote is not reached, with no fallback.
-- `delete` answers `in_use` while a connected tool names the record, or an agent's or a standalone tool's
-  FUSE mount does; delete those tools, or take the mounts out, first. Deleting drops a held connection.
+- `delete` answers `in_use` while an agent's `tools` lists a tool on that daemon, or an agent's or a tool
+  template's FUSE mount names the record; take those tools from their agents, or take the mounts out,
+  first. Deleting drops a held connection.
 - Grants: `{"daemons":["add"]}`; `get`, `list`, `edit`, `delete`, `relay` over daemons. `relay` is the one
-  grant to **use** a remote daemon: relaying a request, holding a connected tool on it, FUSE-mounting a
+  grant to **use** a remote daemon: relaying a request, giving an agent a tool on it, FUSE-mounting a
   volume on it, and asking it for images
   (`within` filter members `ids`, `issuers`, `creators`, `connected`, tags, created range); tagging shape.
 - There is no `daemons accept` or `daemons connections` request. Whether a daemon accepts other daemons
@@ -387,90 +388,85 @@ Consequences:
   with `diverge run daemons list '{"relay":["<first id>"]}'`.
 - An old ID finds nothing after its record is deleted and re-added differently.
 
-## 5. Connected standalone tools (`diverge run connected-standalone-tools …`)
+## 5. Another daemon's tool on an agent here
 
-A connected tool is a standalone tool that **another daemon** holds and runs, held here under a local name
-so this daemon's agents can call it. This daemon never starts, stops, edits or inspects the container: its
-image, limits, files, exec, terminal, frontend and API all belong to the other daemon. Here it can only be
-named, attached to agents, tagged, logged and deleted.
+An agent on this daemon can have a tool that **another daemon** runs. There is no record to create for it:
+you list the tool on the agent, in the agent's `tools`, with a value that names the daemon. This daemon
+never starts, stops, edits or inspects the container: its image, limits, files, exec, terminal, frontend,
+API and usage all belong to the other daemon. Here it can only be listed on agents, seen and logged.
 
 ```bash
-# Hold B's tool "notebook" here as "b-notebook". Connects nothing yet.
-diverge run connected-standalone-tools create \
-  '{"daemon":"3kTq9ZbW1xY","tool":{"template":"<tool template id on B>","index":1},"name":"b-notebook"}'
-# -> "created" | "in_use" (name taken) | "forbidden" | {"error":…} (no record of that ID)
+# Give A's agent "echo" the tool of template <id> that daemon B (record 3kTq9ZbW1xY) runs.
+diverge run agents edit '{"agent":{"name":"echo"},"patch":[
+  {"op":"add","path":"/tools/<tool template id>","value":{"daemon":"3kTq9ZbW1xY"}}
+]}'
+# -> "edited" | {"partly_edited":{"failed":[{"template":"<id>","reason":"forbidden"|"not_found"|{"error":…}}]}}
+#    | "not_found" (no such agent) | "forbidden"
 
-# The remote tool is always named by its template id and index on that daemon, never by its name there:
-# naming the remote tool by its name is refused as a malformed request. (The `"name"` beside it is the
-# connected tool's own name here, which the commands below use.)
-# It may lie further away:
-#   "route":["7Qm2"]      <- B's record of C; the tool is on the last daemon of daemon + route
+# The value says where the tool is:
+#   {"daemon":"3kTq9ZbW1xY"}                          a tool that is nobody's in particular on B (scope "template")
+#   {"daemon":"3kTq9ZbW1xY","agent":{"name":"keeper"}}  the tool B's agent "keeper" owns (scope "instance")
+#   {"daemon":"3kTq9ZbW1xY","route":["7Qm2"]}         further away: 7Qm2 is B's record of C; the tool is on C
 
-diverge run connected-standalone-tools get  '{"tool":{"name":"b-notebook"}}'     # {"found":{…}}
-diverge run connected-standalone-tools list                                       # --watch supported
-diverge run connected-standalone-tools list '{"daemons":["3kTq9ZbW1xY"],"deployed":true}'
+diverge run agents get '{"agent":{"name":"echo"}}' --jq '.found.tools'     # {"<id>":{"daemon":"3kTq9ZbW1xY"}}
+diverge run tools list '{"arguments":false,"owners":[{"daemon":{"daemon":"3kTq9ZbW1xY"}}]}'   # --watch supported
+diverge run tools get  '{"tool":{"template":"<id>","owner":{"daemon":{"daemon":"3kTq9ZbW1xY"}}},"arguments":false}'
 
-diverge run connected-standalone-tools attach-agent-instance '{"tool":{"name":"b-notebook"},"agent":{"name":"echo"}}'
-diverge run connected-standalone-tools attach-agent-template '{"tool":{"name":"b-notebook"},"template":"<agent template id>"}'
-# -> "attached" | "no_tool" | "no_agent" / "no_template" | "forbidden"
-diverge run connected-standalone-tools detach-agent-instance '{"tool":{"name":"b-notebook"},"agent":{"name":"echo"}}'
-diverge run connected-standalone-tools detach-agent-template '{"tool":{"name":"b-notebook"},"template":"<agent template id>"}'
-# -> "detached" | "no_tool" | "no_agent" / "no_template" | "forbidden"
+# Take it away again
+diverge run agents edit '{"agent":{"name":"echo"},"patch":[{"op":"remove","path":"/tools/<tool template id>"}]}'
 
-# Rename (JSON Patch over {"name":…}; null = no name)
-diverge run connected-standalone-tools edit '{"tool":{"name":"b-notebook"},"patch":[{"op":"replace","path":"/name","value":"notes"}]}'
-# -> "edited" | "not_found" | "in_use" | "forbidden"
-
-diverge run connected-standalone-tools tag    '{"tool":{"name":"notes"},"tags":["shared"]}'    # "tagged"
-diverge run connected-standalone-tools untag  '{"tool":{"name":"notes"},"tags":["shared"]}'    # "untagged"
-diverge run connected-standalone-tools delete '{"tool":{"name":"notes"}}'
-# -> "deleted" | "not_found" | "attached" (detach everywhere first) | "forbidden"
-
-# How much its container is using, asked of the daemon that owns it (nothing is started there)
-diverge run connected-standalone-tools memory-usage '{"tool":{"name":"notes"}}'
-diverge run connected-standalone-tools disk-usage   '{"tool":{"name":"notes"}}'
-# -> {"usage":{"bytes":<n>}} | "not_deployed" | "unsupported" | "not_found" | "forbidden" | {"error":…}
-# Needs `usage` over the connected tool here, and the owner must grant this daemon's account `usage` over the tool there.
-
-diverge run logs '{"of":{"type":"connected_standalone_tool","name":"notes"}}'     # every call routed into it
+diverge run logs '{"of":{"type":"tool","template":"<id>","owner":{"daemon":{"daemon":"3kTq9ZbW1xY"}}}}'   # every call routed into it
 ```
 
 What to know:
 
-- **Naming the tool.** A connected tool is referenced by `{"name":…}` or, once and for all, by
-  `{"daemon":"<id>","tool":<the tool as the remote names it>,"index":<n>}` (the list item carries all
-  three). Names are one namespace across this daemon's standalone *and* connected tools. A tool created
-  without a name is reachable only by the long form.
-- **`create` checks nothing on the remote.** A remote that is unreachable, or that has no such tool or does
-  not allow it, is not the create's error: the tool simply shows `deployed: false` and the agent's calls to
-  it fail. Verify the name first through a relay: `diverge run standalone-tools list '{"relay":["<id>"]}'`.
-- **One connect per tool, opened on use.** Attaching connects nothing. When an attached agent first calls
-  the tool, this daemon connects to the remote (as the record's account) and opens that daemon's
-  `standalone-tools connect` on the tool; the remote starts the container if needed and holds it while
-  connected. The connect is let go after `idle_seconds` without use. `deployed` = the connect is held;
-  `active` = a call is in flight.
-- **Attaching works on a running agent**: the tool appears in its tool list at once and the agent is told
-  its tool list changed. An agent attached both directly and through its template has the tool once.
-  Attach and detach are idempotent.
-- **Fixed at create:** `daemon`, `route` and `tool`. `edit` changes the name only.
-- A list item: `name`, `daemon`, `route`, `tool`, `index`, `creator`, `created`, `active`, `last_active`,
-  `deployed`, `last_deployed`, `attached_agent_instances`, `attached_agent_templates`, `tags`. Filter
-  members: `names`, `daemons`, `creators`, `active`, `deployed`, `attached_agent_instances`,
-  `attached_agent_templates`, tags, created range, `count`.
-- No request of the `standalone-tools` family finds a connected tool, and none here finds a standalone one.
+- **Naming the tool.** The key under `/tools/` is the tool template's id. A template's id is a hash of what
+  the template says, so it is the same id on every daemon. The value names the daemon (`daemon`, this
+  daemon's record of it), optionally the way beyond it (`route`, each id a record of the daemon before it),
+  and optionally whose the tool is there (`agent`, as that daemon names it; leave it out for a tool that is
+  nobody's in particular there). Everywhere else here the tool is named
+  `{"template":"<id>","owner":{"daemon":<that same value>}}`.
+- **The tool must exist there.** A tool exists on the other daemon only while an agent there has it (its
+  image declares it, or its record lists it) or a connect is open on it. A connect never makes a tool: if
+  nothing there has it, the connect answers `"not_found"`. Check first through a relay:
+  `diverge run tools list '{"arguments":false,"relay":["<id>"]}'`.
+- **Listing checks little.** The add checks that the daemon named is a record here and that you hold the
+  grants. On an agent whose container is **running**, this daemon then opens the connect at once and waits
+  for it: a remote that is unreachable, has no such tool, or does not allow it makes that entry fail with
+  `{"error":…}`, and the entry is not kept. On an agent whose container is **down**, only the record is
+  written, and the agent's next start opens the connect.
+- **If it cannot be reached, the agent's start fails**, as for any tool an agent has.
+- **One connect per tool.** This daemon connects to the remote (as the record's account) and opens that
+  daemon's `tools connect` on the tool; the remote starts the container if needed and holds it while
+  connected. The connect is let go after `idle_seconds` without use and opened again on the next use.
+  `deployed` = the connect is held; `active` = a call is in flight.
+- **Adding and taking work on a running agent**: the tool appears in its tool list and the agent is told
+  its tool list changed. Taking it answers `"active"` for that entry while the agent has a call or a read
+  into it unanswered.
+- **One tool per template id per agent.** The same template is not listed here and on another daemon at
+  once, or on two daemons. To move an entry, `replace` its value: the old one is taken and the new one added.
+- **What it has here, and has not.** `tools get` and `tools list` show it with owner `{"daemon":{…}}`,
+  `created`, `creator`, `agents`, `active`, `last_active`, `deployed`, `last_deployed`. It has no tags, and
+  no `template`, `mode`, `scope`, `run`, `permissions` or `exposures` here. `tools tag`, `filetree`,
+  `download`, `upload`, `transfer`, `exec`, `terminal`, `frontend`, `api`, `memory-usage`, `disk-usage` and
+  `tools connect` do not work on it here; relay them to the daemon that runs it instead, naming the tool as
+  that daemon does.
+- **It is deleted here when no agent here lists it.** Nothing happens to the tool on the other daemon.
+- The agent sees its MCP tools under the tool server's own name, as for any tool (`diverge-tools`).
 
 Grants needed:
 
 | Where | Who | Grant |
 |---|---|---|
-| This daemon | the caller of `create` | `{"connected_standalone_tools":["create"]}` and `relay` over the daemons record |
-| This daemon | the caller of an attach / detach | `attach` / `detach` over the connected tool, and `edit` over the agent (or `attach` over the agent template) |
-| Remote daemon | the account the record names | `{"standalone_tools":{"actions":["connect"],"within":…}}` reaching the tool; for a `route`, `relay` over each further record on each hop |
+| This daemon | the caller of the `agents edit` that adds it | one attach grant reaching both the tool and the agent, `{"tools_templates":{"actions":["attach"],"within":"any","agents":…}}` or with `"within":{"ids":["<tool template id>"]}`; **and** `relay` over the daemons record. A `within` of tags, creators or dates reaches no tool of another daemon |
+| This daemon | the caller of the `agents edit` that takes it | the same with `detach` (no `relay` needed) |
+| Remote daemon | the account the record names | `{"tools":{"actions":["connect"],"within":…}}` reaching the tool; for a `route`, `relay` over each further record on each hop |
 
 ## 5b. Mounting a volume that is on another daemon
 
-An agent or a standalone tool on this daemon can FUSE-mount a file or a directory of a volume that belongs
-to a provider of **another daemon's**. The mount entry, on its create or on its template, names the remote daemon:
+An agent or a tool on this daemon can FUSE-mount a file or a directory of a volume that belongs
+to a provider of **another daemon's**. The mount entry, on an agent's create or edit, on an agent template
+or on a tool template, names the remote daemon:
 
 ```json
 "fuse_directory_mounts": [
@@ -482,9 +478,10 @@ to a provider of **another daemon's**. The mount entry, on its create or on its 
 ```
 
 - `daemon` is this daemon's record of the remote; `route` (optional) names further records beyond it, each
-  on the daemon before, exactly as a connected tool's `daemon` and `route` do. A `route` without a `daemon`
+  on the daemon before, exactly as the `daemon` and `route` of another daemon's tool do. A `route` without a `daemon`
   is the create's error. `provider` and `volume_name` name the volume **as the last daemon names it**.
-- **The create checks one thing: `relay` over the `daemon` record.** It does not look at the remote volume,
+- **A create by a request checks one thing: `relay` over the `daemon` record.** A tool template that an
+  agent's image declares is asked no grant: the record must exist. It does not look at the remote volume,
   its provider, its path or its mode. A wrong name is not the create's error.
 - **At the container's start** this daemon opens the remote's `volumes fuse_serve` of the volume, as the
   account the record names, and forwards every file operation to it. The remote refuses with its own
@@ -501,13 +498,12 @@ to a provider of **another daemon's**. The mount entry, on its create or on its 
 - `diverge run volumes fuse-serve` exists as a command so its `request-schema` and `response-schema` can be
   read, but the request itself is refused by the CLI: it holds a scope open and answers a filesystem, which
   a command cannot do. It is what one daemon asks of another.
-- Dependency tools cannot mount from another daemon; they mount only from their agent's container.
 
-## 6. Worked example: A records B, relays, and holds B's tool
+## 6. Worked example: A records B, relays, and gives its agent B's tool
 
 Daemon A is the CLI's default daemon; daemon B is `--daemon b`, a daemon the CLI was given with `diverge cli daemons add`. Both are connected to one
 provider, and each has an `announcement` on its record of it. A's daemon presents `ronald.daemon-a`; B's presents `ronald.daemon-b`. You are an
-administrator on both. (This is step 10 of `reports/SETUP_INSTRUCTIONS_1.md`.)
+administrator on both. B has an agent named `keeper`.
 
 ```bash
 ISS=https://identity.diverge.network
@@ -516,10 +512,8 @@ ISS=https://identity.diverge.network
 diverge run --daemon b roles create '{"name":"peer","description":"daemon A on this daemon","grants":[
   {"agents":{"actions":["get","list","logs","message"],"within":"any"}},
   {"agents_templates":{"actions":["get","list"],"within":"any"}},
-  {"standalone_tools":["create"]},
-  {"standalone_tools":{"actions":["get","list","logs","connect"],"within":"any"}},
-  {"standalone_tools_templates":["create"]},
-  {"standalone_tools_templates":{"actions":["get","list"],"within":"any"}},
+  {"tools":{"actions":["get","list","logs","connect"],"within":"any"}},
+  {"tools_templates":{"actions":["get","list"],"within":"any"}},
   {"events":["list"]},
   {"providers":{"actions":["read"],"within":"any"}}]}'
 diverge run --daemon b accounts create '{"identity":{"issuer":"'$ISS'","subject":"ronald.daemon-a"},"roles":["peer"]}'
@@ -537,25 +531,29 @@ diverge run info        '{"relay":["'$ID_B'"]}'       # {"info":{"version":"…"
 diverge run agents list '{"relay":["'$ID_B'"]}'       # B's agents (or just "listed"); not "forbidden"
 diverge run daemons get '{"id":"'$ID_B'"}' --jq '.found.connected'    # true once the first relay connected
 
-# --- A tool on B, made through the relay (creator there: ronald.daemon-a's account).
-# The image must be a tool image (its DIVERGE.md says "type":"tool"), here a notebook of your own. Any
-# tool image works, one that agents also declare as a dependency included.
-TPL="$(diverge run standalone-tools templates create --jq '.created // .exists' \
-  '{"type":"tool","image":{"digest":"sha256:<digest>","references":[{"registry":"docker.io","name":"<repository of the image>"}]},
-    "extra_memory":0,"extra_disk":0,"arguments":{},"relay":["'$ID_B'"]}' | tr -d '"')"
-diverge run standalone-tools create '{"template":"'$TPL'","name":"notebook","relay":["'$ID_B'"]}'
+# --- A tool on B. A tool exists only while an agent has it, so B's own agent "keeper" is given one.
+# The image must be a tool image (its DIVERGE.md says "type":"tool"), here a notebook of your own whose
+# document says "scope":"template": the tool is nobody's in particular, and any agent that has it shares it.
+TPL="$(diverge run --daemon b tools templates create --jq '.created // .exists'   '{"image":{"digest":"sha256:<digest>","references":[{"registry":"docker.io","name":"<repository of the image>"}]},
+    "extra_memory":0,"extra_disk":0,"arguments":{}}' | tr -d '"')"
+diverge run --daemon b agents edit '{"agent":{"name":"keeper"},"patch":[{"op":"add","path":"/tools/'$TPL'","value":{}}]}'   # "edited"
 
-# --- Hold B's tool on A, attach it to A's agent "echo", use it.
-diverge run connected-standalone-tools create '{"daemon":"'$ID_B'","tool":{"template":"<tool template id on B>","index":1},"name":"b-notebook"}'
-diverge run connected-standalone-tools attach-agent-instance '{"tool":{"name":"b-notebook"},"agent":{"name":"echo"}}'
+# --- From A, through the relay: B's tool is there for ronald.daemon-a's account to see.
+diverge run tools get '{"tool":{"template":"'$TPL'","owner":"template"},"arguments":false,"relay":["'$ID_B'"]}'   # {"found":{…}}
+
+# --- Give A's agent "echo" B's tool, use it.
+diverge run agents edit '{"agent":{"name":"echo"},"patch":[{"op":"add","path":"/tools/'$TPL'","value":{"daemon":"'$ID_B'"}}]}'   # "edited"
 diverge run agents message '{"agent":{"name":"echo"},"type":"chat","content":[{"type":"text","text":"remember that the launch is on Friday"}]}'
 
 # --- See what happened.
 diverge run logs '{"of":{"type":"agent","name":"echo"}}'                               # the agent's side
-diverge run logs '{"of":{"type":"connected_standalone_tool","name":"b-notebook"}}'    # every call A routed into B's tool
-diverge run connected-standalone-tools get '{"tool":{"name":"b-notebook"}}' --jq '.found | {deployed, active, last_deployed}'
-diverge run logs '{"of":{"type":"standalone_tool","name":"notebook"},"relay":["'$ID_B'"]}'   # B's own log of the tool
+diverge run logs '{"of":{"type":"tool","template":"'$TPL'","owner":{"daemon":{"daemon":"'$ID_B'"}}}}'    # every call A routed into B's tool
+diverge run tools get '{"tool":{"template":"'$TPL'","owner":{"daemon":{"daemon":"'$ID_B'"}}},"arguments":false}' --jq '.found | {deployed, active, last_deployed}'
+diverge run logs '{"of":{"type":"tool","template":"'$TPL'","owner":"template"},"relay":["'$ID_B'"]}'   # B's own log of the tool
 ```
+
+If the notebook image said `"scope":"instance"` instead, the tool on B would be `keeper`'s own, and A would
+list it with `"value":{"daemon":"'$ID_B'","agent":{"name":"keeper"}}`.
 
 Template and tool bodies are covered in `diverge-tools`; image digests in `diverge-images`.
 
@@ -570,8 +568,8 @@ Template and tool bodies are covered in `diverge-tools`; image digests in `diver
 | `providers daemons list` is empty on A | B's record of the shared provider has `announcement` `false`; A and B share no connected provider; A's grant reaches no provider. A never lists itself. |
 | Relayed request answers `{"error":…}` | No record of that ID; B not announced on a provider A is connected to by a route the record allows; B has no **account** for the identity presented (admins do not count); B's record of that provider has `accept_daemons: false`; the account is already held by another daemon connection; the identity is not signed in on A's host. |
 | Relayed request answers `"forbidden"` | Caller lacks `relay` over the record on A, or the account on B lacks the grant for the request itself. |
-| Connected tool never `deployed`, agent's calls fail | Wrong tool name on B; B's account lacks `connect` over that tool; B unreachable. Check with a relayed `standalone-tools get`. |
-| `daemons delete` answers `in_use` | A connected tool names the record, or an agent's or tool's FUSE mount does. |
+| An agent's start fails naming a tool on another daemon; or adding it answers `partly_edited` with `{"error":…}` | No agent on B has a tool of that template under that owner (a connect makes none); wrong `agent` in the entry for a tool that an agent owns there; B's account lacks `connect` over that tool; B unreachable. Check with a relayed `tools get`. |
+| `daemons delete` answers `in_use` | An agent's `tools` lists a tool on that daemon, or an agent's or a tool template's FUSE mount names the record. |
 | A run ends `undeployed` with reason `mount_lost` | A FUSE mount's serve ended under the running container: the link to the volume's daemon dropped at some hop, or the volume's provider went. Restore the link and message again. |
 | A container with a remote FUSE mount fails at start | The account on the remote lacks `fuse_serve` over the volume; wrong provider or volume name there; the volume is in another mode; the remote is unreachable. Read the start error in the log. |
 | `message` answers `not_listening` | The receiving daemon's record of the shared provider is not `messageable: true`, or the provider relays no messages. |
@@ -581,10 +579,9 @@ Template and tool bodies are covered in `diverge-tools`; image digests in `diver
 ## Not verified
 
 - **Daemon-to-daemon has never been run live**: remote records connecting, `relay` (single or multi-hop),
-  connected standalone tools (create, attach, calls, logs), `route` on a connected tool, and FUSE mounts of
+  another daemon's tool on an agent (listing it, calls, logs), `route` on such an entry, and FUSE mounts of
   a volume on another daemon (`volumes fuse_serve`). Everything in
-  sections 3 to 6 is from the SDK, the daemon source, the CLI schemas and
-  `reports/SETUP_INSTRUCTIONS_1.md` step 10, which itself says to expect debugging.
+  sections 3 to 6 is from the SDK, the daemon source and the CLI schemas. Expect debugging.
 - **Direct messages** (`providers daemons listen|message`) and incoming-direction providers have not been
   run live either.
 - **The per-provider settings** (`announcement`, `accept_daemons`, `messageable`) and what `providers edit`
@@ -592,10 +589,10 @@ Template and tool bodies are covered in `diverge-tools`; image digests in `diver
   against a connected provider.
 - Live-checked while writing this (read-only, as an administrator): `providers list` with one connected
   outgoing provider (the status, capabilities and capacity shapes above are real), `providers daemons list`,
-  `daemons list` and `connected-standalone-tools list` answering `"listed"` with nothing held.
-- Whether a tool on B created by someone other than the relayed account can be held: the source judges the
-  remote `connect` by the account's grant reach over the tool (not by who created it), so a
-  `within: "any"` connect grant should reach any standalone tool on B. Not exercised.
+  `daemons list` answering `"listed"` with nothing held.
+- Whether a tool on B made by someone other than the relayed account can be reached: the source judges the
+  remote `connect` by the account's grant reach over the tool (not by who made it), so a
+  `within: "any"` connect grant should reach any tool on B. Not exercised.
 - The exact example ID `3kTq9ZbW1xY`, the peer listing output and the `messages` capability shape are
   illustrative.
 

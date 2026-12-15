@@ -11,10 +11,11 @@ as far back as it goes, to the client.
 
 A creator is named once and for all, so that what it made still says so
 after the creator is deleted and after its name is given to another: an
-`Agent` by its template and its index, a `Tool` by its template and its
-index (or, a dependency tool, by the template it runs from and whose it
-is), the `Client` by its identity. The name is carried beside, when the
-create gave one. A connected tool makes nothing and is never a creator.
+`Agent` by its template and its index, a `Tool` by its template and
+whose it is, the `Client` by its identity. An agent's name is carried
+beside, when its create gave one. A tool another daemon runs is that
+daemon's container and calls nothing of this daemon's, so it makes
+nothing and is never a creator.
 
 Every list narrows by creator: a request naming creators matches what
 was made by any one of them, directly."""

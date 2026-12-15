@@ -41,7 +41,7 @@ export type Ask =
   | { readonly kind: "oci_has"; readonly image: Image }
   /** The proof that the caller holds the scope's image: the platform manifest's digest when its digest names an index, and the nonce. */
   | { readonly kind: "oci_prove"; readonly request: prove.Request }
-  /** The container's registration: the run's id, told before the id response; the dependency tool templates, in the order declared, empty for a tool container; the grants the program holds over the caller. */
+  /** The container's registration: the run's id, told before the id response; the tool templates declared, in the order declared, empty for a tool container; the grants the program holds over the caller. */
   | { readonly kind: "registration"; readonly id: string; readonly dependencies: readonly Template[]; readonly permissions: readonly Grant[] }
   /** The content of a write this caller started, by its id. */
   | { readonly kind: "write"; readonly write_id: number }

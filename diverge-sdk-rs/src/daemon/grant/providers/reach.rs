@@ -29,7 +29,7 @@ use crate::daemon::agent_log::Identity;
 /// [`providers_daemons`](crate::daemon::grant::providers_daemons),
 /// over the daemons connected through them; and
 /// [`images`](crate::daemon::grant::images), over the daemon's Stores
-/// on them. A grant a tool's program declares that lists providers
+/// on them. A grant a container's program declares that lists providers
 /// becomes one of these carrying its identities alone, and one that
 /// reaches by tags, its tags alone.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

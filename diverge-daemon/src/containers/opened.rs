@@ -74,8 +74,7 @@ pub enum Opened {
     /// A tool's run, or the connect scope held on another daemon's
     /// tool, whose every file operation answers an error; and, for a
     /// run here, the file use this is, which holds the run up until
-    /// the last clone is dropped — a dependency tool's on its own
-    /// run, as a standalone tool's is.
+    /// the last clone is dropped.
     Tool(Arc<ToolRun>, Option<Arc<Use>>),
 }
 
@@ -105,7 +104,7 @@ impl Opened {
     }
 
     /// The container's id on its provider, which a transfer into it
-    /// names; a connected tool has none here, its container being the
+    /// names; a remote tool has none here, its container being the
     /// other daemon's.
     pub fn container(&self) -> Option<&str> {
         match self {

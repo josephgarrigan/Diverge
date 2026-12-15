@@ -160,6 +160,7 @@ impl Runs for Tools {
                     activity: Some(events),
                     dependencies: Vec::new(),
                     permissions: registered.permissions,
+                    name: Some(registered.name),
                 }),
                 Err(begin::ExecuteError::Refused(error)) => Err(error),
                 Err(error) => Err(render::proxy(error)),
@@ -196,8 +197,15 @@ impl Runs for Tools {
         fuse(mount_id, ask)
     }
 
-    fn id(id: &Id) -> Option<Vec<u8>> {
-        encoded(&response::Frame::Id(id.clone()))
+    /// The id, with the name the tool's begin told: a tool's begin
+    /// always tells one, so none is an id that is not sent, and the
+    /// run ends unanswered.
+    fn id(id: &Id, name: Option<&str>) -> Option<Vec<u8>> {
+        encoded(&response::Frame::Id(response::Id {
+            id: id.id.clone(),
+            source: id.source.clone(),
+            name: name?.to_string(),
+        }))
     }
 
     fn volume_held(refused: &VolumeHeld) -> Option<Vec<u8>> {

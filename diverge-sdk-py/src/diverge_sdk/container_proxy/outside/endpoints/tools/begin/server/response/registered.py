@@ -12,12 +12,34 @@ __all__ = ["Registered"]
 
 class Registered(Model):
     """The program's answer to its registration, as `Begun` carries it:
-    the permissions it holds over the daemon, the container's for its
-    life. A tool container declares no dependencies: a list its program
-    answers with is ignored by the proxy, and none rides here. The
-    provider carries them to the caller in one `registration` ask when
-    there is at least one, and reads nothing of them."""
+    the name its MCP server gives itself, and the permissions it holds
+    over the daemon, the container's for its life. A tool container
+    declares no dependencies: a list its program answers with is ignored
+    by the proxy, and none rides here. The provider carries them to the
+    caller in one `registration` ask when there is at least one, and
+    reads nothing of them.
 
+    # The name
+
+    The proxy asks the program's MCP server who it is once, when the
+    registration is answered and before `Begun` is sent: one
+    `initialize`, carrying no caller, whose answer's `serverInfo.name` is
+    the `name`, and the session is closed. A program serves MCP by the
+    time it answers its registration. The rules:
+
+    1. **The name is required.** An answer with no `serverInfo`, or a
+       name with nothing left once it is folded as rule 2 folds it, is
+       the begin's `error`: the connection has not begun.
+    2. **It is carried as the server said it.** The caller that merges
+       the tool's list under it folds it: lowercase, every character
+       outside `[a-z0-9]` made `-`, runs of `-` one, none leading or
+       trailing.
+    3. **It is asked once.** A server that names itself otherwise later
+       in the container's life is not asked again."""
+
+    name: str
+    """The name the program's MCP server gives itself: its
+    `serverInfo.name`, as it answered the proxy's `initialize`."""
     permissions: list[Grant] = Field(default_factory=list[Grant], exclude_if=is_empty)
     """What the program may ask of the daemon, as grants, in the order it
     declared them: see `shared.permission.Grant`. Absent when empty."""

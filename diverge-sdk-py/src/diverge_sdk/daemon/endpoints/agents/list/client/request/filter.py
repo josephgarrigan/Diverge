@@ -48,11 +48,12 @@ class Filter(Model):
     deployed: bool | None = Field(default=None, exclude_if=is_none)
     """Whether deployed (its container up), `True`, or not, `False`;
     absent, either."""
-    dependency_tool_templates: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
-    """Depending on any one of these dependency tool templates, by id: an
-    agent whose LAST registration declared one of them, as its
-    `dependencies` say. Absent when empty, and then whatever it depends
-    on, or nothing."""
+    tool_templates: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
+    """Having a tool of any one of these tool templates, by id: an agent
+    whose LAST registration declared one of them, as its `dependencies`
+    say, or whose record lists one, as its `tools` say, another daemon's
+    tool among them. Absent when empty, and then whatever tools it has,
+    or none."""
     all_tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Every one of these among the agent's tags, as `tag` put them.
     Absent when empty, and then any tags."""

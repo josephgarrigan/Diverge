@@ -16,21 +16,12 @@ import * as agents_templates_list from "./agents/templates/list/client/request/i
 import * as agents_templates_delete from "./agents/templates/delete/client/request/index.js";
 import * as agents_templates_tag from "./agents/templates/tag/client/request/index.js";
 import * as agents_templates_untag from "./agents/templates/untag/client/request/index.js";
-import * as standalone_tools_create from "./standalone_tools/create/client/request/index.js";
-import * as standalone_tools_get from "./standalone_tools/get/client/request/index.js";
-import * as standalone_tools_edit from "./standalone_tools/edit/client/request/index.js";
-import * as standalone_tools_attach_agent_instance from "./standalone_tools/attach_agent_instance/client/request/index.js";
-import * as standalone_tools_detach_agent_instance from "./standalone_tools/detach_agent_instance/client/request/index.js";
-import * as standalone_tools_delete from "./standalone_tools/delete/client/request/index.js";
-import * as standalone_tools_list from "./standalone_tools/list/client/request/index.js";
-import * as standalone_tools_tag from "./standalone_tools/tag/client/request/index.js";
-import * as standalone_tools_untag from "./standalone_tools/untag/client/request/index.js";
-import * as standalone_tools_templates_create from "./standalone_tools/templates/create/client/request/index.js";
-import * as standalone_tools_templates_get from "./standalone_tools/templates/get/client/request/index.js";
-import * as standalone_tools_templates_list from "./standalone_tools/templates/list/client/request/index.js";
-import * as standalone_tools_templates_delete from "./standalone_tools/templates/delete/client/request/index.js";
-import * as standalone_tools_templates_tag from "./standalone_tools/templates/tag/client/request/index.js";
-import * as standalone_tools_templates_untag from "./standalone_tools/templates/untag/client/request/index.js";
+import * as tools_templates_create from "./tools/templates/create/client/request/index.js";
+import * as tools_templates_get from "./tools/templates/get/client/request/index.js";
+import * as tools_templates_list from "./tools/templates/list/client/request/index.js";
+import * as tools_templates_delete from "./tools/templates/delete/client/request/index.js";
+import * as tools_templates_tag from "./tools/templates/tag/client/request/index.js";
+import * as tools_templates_untag from "./tools/templates/untag/client/request/index.js";
 import * as providers_get from "./providers/get/client/request/index.js";
 import * as providers_list from "./providers/list/client/request/index.js";
 import * as accounts_create from "./accounts/create/client/request/index.js";
@@ -50,9 +41,6 @@ import * as roles_untag from "./roles/untag/client/request/index.js";
 import * as agents_download from "./agents/download/client/request/index.js";
 import * as agents_upload from "./agents/upload/client/request/index.js";
 import * as agents_transfer from "./agents/transfer/client/request/index.js";
-import * as standalone_tools_download from "./standalone_tools/download/client/request/index.js";
-import * as standalone_tools_upload from "./standalone_tools/upload/client/request/index.js";
-import * as standalone_tools_transfer from "./standalone_tools/transfer/client/request/index.js";
 import * as volumes_create from "./volumes/create/client/request/index.js";
 import * as volumes_get from "./volumes/get/client/request/index.js";
 import * as volumes_list from "./volumes/list/client/request/index.js";
@@ -65,38 +53,33 @@ import * as volumes_download from "./volumes/download/client/request/index.js";
 import * as volumes_upload from "./volumes/upload/client/request/index.js";
 import * as volumes_transfer from "./volumes/transfer/client/request/index.js";
 import * as agents_filetree from "./agents/filetree/client/request/index.js";
-import * as standalone_tools_filetree from "./standalone_tools/filetree/client/request/index.js";
 import * as volumes_filetree from "./volumes/filetree/client/request/index.js";
 import * as postgres_get from "./postgres/get/client/request/index.js";
 import * as postgres_list from "./postgres/list/client/request/index.js";
-import * as standalone_tools_connect from "./standalone_tools/connect/client/request/index.js";
+import * as tools_connect from "./tools/connect/client/request/index.js";
 import * as daemons_get from "./daemons/get/client/request/index.js";
 import * as daemons_list from "./daemons/list/client/request/index.js";
-import * as dependency_tools_list from "./dependency_tools/list/client/request/index.js";
-import * as dependency_tools_get from "./dependency_tools/get/client/request/index.js";
-import * as dependency_tools_tag from "./dependency_tools/tag/client/request/index.js";
-import * as dependency_tools_untag from "./dependency_tools/untag/client/request/index.js";
-import * as dependency_tools_filetree from "./dependency_tools/filetree/client/request/index.js";
-import * as dependency_tools_download from "./dependency_tools/download/client/request/index.js";
-import * as dependency_tools_upload from "./dependency_tools/upload/client/request/index.js";
-import * as dependency_tools_transfer from "./dependency_tools/transfer/client/request/index.js";
-import * as standalone_tools_attach_agent_template from "./standalone_tools/attach_agent_template/client/request/index.js";
-import * as standalone_tools_detach_agent_template from "./standalone_tools/detach_agent_template/client/request/index.js";
+import * as tools_list from "./tools/list/client/request/index.js";
+import * as tools_get from "./tools/get/client/request/index.js";
+import * as tools_tag from "./tools/tag/client/request/index.js";
+import * as tools_untag from "./tools/untag/client/request/index.js";
+import * as tools_filetree from "./tools/filetree/client/request/index.js";
+import * as tools_download from "./tools/download/client/request/index.js";
+import * as tools_upload from "./tools/upload/client/request/index.js";
+import * as tools_transfer from "./tools/transfer/client/request/index.js";
 import * as events_list from "./events/list/client/request/index.js";
 import * as info from "./info/client/request/index.js";
 import * as logs from "./logs/client/request/index.js";
 import * as agents_exec from "./agents/exec/client/request/index.js";
-import * as standalone_tools_exec from "./standalone_tools/exec/client/request/index.js";
-import * as dependency_tools_exec from "./dependency_tools/exec/client/request/index.js";
+import * as tools_exec from "./tools/exec/client/request/index.js";
 import * as agents_terminal from "./agents/terminal/client/request/index.js";
-import * as standalone_tools_terminal from "./standalone_tools/terminal/client/request/index.js";
-import * as dependency_tools_terminal from "./dependency_tools/terminal/client/request/index.js";
-import * as standalone_tools_frontend from "./standalone_tools/frontend/client/request/index.js";
-import * as dependency_tools_frontend from "./dependency_tools/frontend/client/request/index.js";
+import * as tools_terminal from "./tools/terminal/client/request/index.js";
+import * as tools_frontend from "./tools/frontend/client/request/index.js";
 import * as agents_connect from "./agents/connect/client/request/index.js";
 import * as providers_daemons_list from "./providers/daemons/list/client/request/index.js";
 import * as identities_list from "./identities/list/client/request/index.js";
 import * as identities_tag from "./identities/tag/client/request/index.js";
+import * as identities_login from "./identities/login/client/request/index.js";
 import * as identities_untag from "./identities/untag/client/request/index.js";
 import * as daemons_add from "./daemons/add/client/request/index.js";
 import * as daemons_edit from "./daemons/edit/client/request/index.js";
@@ -125,18 +108,6 @@ import * as images_publish from "./images/publish/client/request/index.js";
 import * as requests_listen from "./requests/listen/client/request/index.js";
 import * as requests_create from "./requests/create/client/request/index.js";
 import * as images_merge from "./images/merge/client/request/index.js";
-import * as connected_standalone_tools_create from "./connected_standalone_tools/create/client/request/index.js";
-import * as connected_standalone_tools_get from "./connected_standalone_tools/get/client/request/index.js";
-import * as connected_standalone_tools_list from "./connected_standalone_tools/list/client/request/index.js";
-import * as connected_standalone_tools_edit from "./connected_standalone_tools/edit/client/request/index.js";
-import * as connected_standalone_tools_delete from "./connected_standalone_tools/delete/client/request/index.js";
-import * as connected_standalone_tools_tag from "./connected_standalone_tools/tag/client/request/index.js";
-import * as connected_standalone_tools_untag from "./connected_standalone_tools/untag/client/request/index.js";
-import * as connected_standalone_tools_attach_agent_instance from "./connected_standalone_tools/attach_agent_instance/client/request/index.js";
-import * as connected_standalone_tools_detach_agent_instance from "./connected_standalone_tools/detach_agent_instance/client/request/index.js";
-import * as connected_standalone_tools_attach_agent_template from "./connected_standalone_tools/attach_agent_template/client/request/index.js";
-import * as connected_standalone_tools_detach_agent_template from "./connected_standalone_tools/detach_agent_template/client/request/index.js";
-import * as identities_login from "./identities/login/client/request/index.js";
 import * as postgres_compartments_list from "./postgres/compartments/list/client/request/index.js";
 import * as postgres_compartments_get from "./postgres/compartments/get/client/request/index.js";
 import * as postgres_compartments_tag from "./postgres/compartments/tag/client/request/index.js";
@@ -146,14 +117,9 @@ import * as postgres_compartments_create from "./postgres/compartments/create/cl
 import * as postgres_compartments_connect from "./postgres/compartments/connect/client/request/index.js";
 import * as agents_memory_usage from "./agents/memory_usage/client/request/index.js";
 import * as agents_disk_usage from "./agents/disk_usage/client/request/index.js";
-import * as standalone_tools_memory_usage from "./standalone_tools/memory_usage/client/request/index.js";
-import * as standalone_tools_disk_usage from "./standalone_tools/disk_usage/client/request/index.js";
-import * as dependency_tools_memory_usage from "./dependency_tools/memory_usage/client/request/index.js";
-import * as dependency_tools_disk_usage from "./dependency_tools/disk_usage/client/request/index.js";
-import * as connected_standalone_tools_memory_usage from "./connected_standalone_tools/memory_usage/client/request/index.js";
-import * as connected_standalone_tools_disk_usage from "./connected_standalone_tools/disk_usage/client/request/index.js";
-import * as standalone_tools_api from "./standalone_tools/api/client/request/index.js";
-import * as dependency_tools_api from "./dependency_tools/api/client/request/index.js";
+import * as tools_memory_usage from "./tools/memory_usage/client/request/index.js";
+import * as tools_disk_usage from "./tools/disk_usage/client/request/index.js";
+import * as tools_api from "./tools/api/client/request/index.js";
 
 /**
  * The payload of a request frame, decoded: one variant per scope, in
@@ -201,36 +167,18 @@ export type ClientRequest =
   | { readonly kind: "agents_templates_tag"; readonly frame: agents_templates_tag.Frame }
   /** Tag `14`. Take tags off a template. */
   | { readonly kind: "agents_templates_untag"; readonly frame: agents_templates_untag.Frame }
-  /** Tag `15`. Create a tool under a name. */
-  | { readonly kind: "standalone_tools_create"; readonly frame: standalone_tools_create.Frame }
-  /** Tag `16`. Get one tool. */
-  | { readonly kind: "standalone_tools_get"; readonly frame: standalone_tools_get.Frame }
-  /** Tag `17`. Change a tool. */
-  | { readonly kind: "standalone_tools_edit"; readonly frame: standalone_tools_edit.Frame }
-  /** Tag `19`. Attach a tool to one agent. */
-  | { readonly kind: "standalone_tools_attach_agent_instance"; readonly frame: standalone_tools_attach_agent_instance.Frame }
-  /** Tag `20`. Detach a tool from one agent. */
-  | { readonly kind: "standalone_tools_detach_agent_instance"; readonly frame: standalone_tools_detach_agent_instance.Frame }
-  /** Tag `21`. Delete a tool. */
-  | { readonly kind: "standalone_tools_delete"; readonly frame: standalone_tools_delete.Frame }
-  /** Tag `22`. List the caller's tools, narrowed, and keep the list. */
-  | { readonly kind: "standalone_tools_list"; readonly frame: standalone_tools_list.Frame }
-  /** Tag `23`. Put tags on a tool. */
-  | { readonly kind: "standalone_tools_tag"; readonly frame: standalone_tools_tag.Frame }
-  /** Tag `24`. Take tags off a tool. */
-  | { readonly kind: "standalone_tools_untag"; readonly frame: standalone_tools_untag.Frame }
   /** Tag `25`. Make a tool template. */
-  | { readonly kind: "standalone_tools_templates_create"; readonly frame: standalone_tools_templates_create.Frame }
+  | { readonly kind: "tools_templates_create"; readonly frame: tools_templates_create.Frame }
   /** Tag `26`. Get one tool template by id. */
-  | { readonly kind: "standalone_tools_templates_get"; readonly frame: standalone_tools_templates_get.Frame }
+  | { readonly kind: "tools_templates_get"; readonly frame: tools_templates_get.Frame }
   /** Tag `27`. List the caller's tool templates, narrowed, and keep the list. */
-  | { readonly kind: "standalone_tools_templates_list"; readonly frame: standalone_tools_templates_list.Frame }
+  | { readonly kind: "tools_templates_list"; readonly frame: tools_templates_list.Frame }
   /** Tag `28`. Delete a tool template by id. */
-  | { readonly kind: "standalone_tools_templates_delete"; readonly frame: standalone_tools_templates_delete.Frame }
+  | { readonly kind: "tools_templates_delete"; readonly frame: tools_templates_delete.Frame }
   /** Tag `29`. Put tags on a tool template. */
-  | { readonly kind: "standalone_tools_templates_tag"; readonly frame: standalone_tools_templates_tag.Frame }
+  | { readonly kind: "tools_templates_tag"; readonly frame: tools_templates_tag.Frame }
   /** Tag `30`. Take tags off a tool template. */
-  | { readonly kind: "standalone_tools_templates_untag"; readonly frame: standalone_tools_templates_untag.Frame }
+  | { readonly kind: "tools_templates_untag"; readonly frame: tools_templates_untag.Frame }
   /** Tag `32`. Get one provider. */
   | { readonly kind: "providers_get"; readonly frame: providers_get.Frame }
   /** Tag `33`. List the providers, narrowed. */
@@ -269,12 +217,6 @@ export type ClientRequest =
   | { readonly kind: "agents_upload"; readonly frame: agents_upload.Frame }
   /** Tag `61`. Copy files out of an agent's container elsewhere. */
   | { readonly kind: "agents_transfer"; readonly frame: agents_transfer.Frame }
-  /** Tag `62`. Send the client files out of a tool's container. */
-  | { readonly kind: "standalone_tools_download"; readonly frame: standalone_tools_download.Frame }
-  /** Tag `63`. Put files into a tool's container. */
-  | { readonly kind: "standalone_tools_upload"; readonly frame: standalone_tools_upload.Frame }
-  /** Tag `64`. Copy files out of a tool's container elsewhere. */
-  | { readonly kind: "standalone_tools_transfer"; readonly frame: standalone_tools_transfer.Frame }
   /** Tag `65`. Create a volume on a provider. */
   | { readonly kind: "volumes_create"; readonly frame: volumes_create.Frame }
   /** Tag `66`. Get one volume. */
@@ -299,40 +241,34 @@ export type ClientRequest =
   | { readonly kind: "volumes_transfer"; readonly frame: volumes_transfer.Frame }
   /** Tag `76`. Watch an agent's container whole. */
   | { readonly kind: "agents_filetree"; readonly frame: agents_filetree.Frame }
-  /** Tag `77`. Watch a tool's container whole. */
-  | { readonly kind: "standalone_tools_filetree"; readonly frame: standalone_tools_filetree.Frame }
   /** Tag `78`. See a volume's tree, once. */
   | { readonly kind: "volumes_filetree"; readonly frame: volumes_filetree.Frame }
   /** Tag `79`. Read which database the daemon serves. */
   | { readonly kind: "postgres_get"; readonly frame: postgres_get.Frame }
   /** Tag `80`. List the container connections open through the database. */
   | { readonly kind: "postgres_list"; readonly frame: postgres_list.Frame }
-  /** Tag `81`. Serve a tool to another daemon. */
-  | { readonly kind: "standalone_tools_connect"; readonly frame: standalone_tools_connect.Frame }
+  /** Tag `81`. Connect to a tool, as a client or as another daemon. */
+  | { readonly kind: "tools_connect"; readonly frame: tools_connect.Frame }
   /** Tag `83`. Get one daemon. */
   | { readonly kind: "daemons_get"; readonly frame: daemons_get.Frame }
   /** Tag `84`. List the remote daemons, narrowed. */
   | { readonly kind: "daemons_list"; readonly frame: daemons_list.Frame }
-  /** Tag `89`. List the caller's dependency templates, narrowed. */
-  | { readonly kind: "dependency_tools_list"; readonly frame: dependency_tools_list.Frame }
-  /** Tag `90`. Get one dependency template. */
-  | { readonly kind: "dependency_tools_get"; readonly frame: dependency_tools_get.Frame }
-  /** Tag `92`. Put tags on a dependency template. */
-  | { readonly kind: "dependency_tools_tag"; readonly frame: dependency_tools_tag.Frame }
-  /** Tag `93`. Take tags off a dependency template. */
-  | { readonly kind: "dependency_tools_untag"; readonly frame: dependency_tools_untag.Frame }
-  /** Tag `94`. Watch a running dependency tool's container whole. */
-  | { readonly kind: "dependency_tools_filetree"; readonly frame: dependency_tools_filetree.Frame }
-  /** Tag `95`. Download out of a running dependency tool's container. */
-  | { readonly kind: "dependency_tools_download"; readonly frame: dependency_tools_download.Frame }
-  /** Tag `96`. Upload into a running dependency tool's container. */
-  | { readonly kind: "dependency_tools_upload"; readonly frame: dependency_tools_upload.Frame }
-  /** Tag `97`. Transfer out of a running dependency tool's container. */
-  | { readonly kind: "dependency_tools_transfer"; readonly frame: dependency_tools_transfer.Frame }
-  /** Tag `101`. Attach a tool to every agent of a template. */
-  | { readonly kind: "standalone_tools_attach_agent_template"; readonly frame: standalone_tools_attach_agent_template.Frame }
-  /** Tag `102`. Detach a tool from every agent of a template. */
-  | { readonly kind: "standalone_tools_detach_agent_template"; readonly frame: standalone_tools_detach_agent_template.Frame }
+  /** Tag `89`. List the daemon's tools, narrowed. */
+  | { readonly kind: "tools_list"; readonly frame: tools_list.Frame }
+  /** Tag `90`. Get one tool. */
+  | { readonly kind: "tools_get"; readonly frame: tools_get.Frame }
+  /** Tag `92`. Put tags on a tool. */
+  | { readonly kind: "tools_tag"; readonly frame: tools_tag.Frame }
+  /** Tag `93`. Take tags off a tool. */
+  | { readonly kind: "tools_untag"; readonly frame: tools_untag.Frame }
+  /** Tag `94`. Watch a running tool's container whole. */
+  | { readonly kind: "tools_filetree"; readonly frame: tools_filetree.Frame }
+  /** Tag `95`. Download out of a running tool's container. */
+  | { readonly kind: "tools_download"; readonly frame: tools_download.Frame }
+  /** Tag `96`. Upload into a running tool's container. */
+  | { readonly kind: "tools_upload"; readonly frame: tools_upload.Frame }
+  /** Tag `97`. Transfer out of a running tool's container. */
+  | { readonly kind: "tools_transfer"; readonly frame: tools_transfer.Frame }
   /** Tag `109`. List the events, narrowed, and keep the list. */
   | { readonly kind: "events_list"; readonly frame: events_list.Frame }
   /** Tag `111`. Say what the daemon is: its version. */
@@ -341,20 +277,14 @@ export type ClientRequest =
   | { readonly kind: "logs"; readonly frame: logs.Frame }
   /** Tag `115`. Run one command in an agent's container, its output streamed. */
   | { readonly kind: "agents_exec"; readonly frame: agents_exec.Frame }
-  /** Tag `116`. Run one command in a standalone tool's container, its output streamed. */
-  | { readonly kind: "standalone_tools_exec"; readonly frame: standalone_tools_exec.Frame }
-  /** Tag `117`. Run one command in a dependency tool's container, its output streamed. */
-  | { readonly kind: "dependency_tools_exec"; readonly frame: dependency_tools_exec.Frame }
+  /** Tag `117`. Run one command in a tool's container, its output streamed. */
+  | { readonly kind: "tools_exec"; readonly frame: tools_exec.Frame }
   /** Tag `118`. An interactive shell in an agent's container, on a terminal. */
   | { readonly kind: "agents_terminal"; readonly frame: agents_terminal.Frame }
-  /** Tag `119`. An interactive shell in a standalone tool's container, on a terminal. */
-  | { readonly kind: "standalone_tools_terminal"; readonly frame: standalone_tools_terminal.Frame }
-  /** Tag `120`. An interactive shell in a dependency tool's container, on a terminal. */
-  | { readonly kind: "dependency_tools_terminal"; readonly frame: dependency_tools_terminal.Frame }
-  /** Tag `121`. One HTTP request to a standalone tool's frontend. */
-  | { readonly kind: "standalone_tools_frontend"; readonly frame: standalone_tools_frontend.Frame }
-  /** Tag `122`. One HTTP request to a dependency tool's frontend. */
-  | { readonly kind: "dependency_tools_frontend"; readonly frame: dependency_tools_frontend.Frame }
+  /** Tag `120`. An interactive shell in a tool's container, on a terminal. */
+  | { readonly kind: "tools_terminal"; readonly frame: tools_terminal.Frame }
+  /** Tag `122`. One HTTP request to a tool's frontend. */
+  | { readonly kind: "tools_frontend"; readonly frame: tools_frontend.Frame }
   /** Tag `124`. MCP exchanges as an agent's own. */
   | { readonly kind: "agents_connect"; readonly frame: agents_connect.Frame }
   /** Tag `125`. Every identity announced on the connected providers, kept. */
@@ -363,6 +293,8 @@ export type ClientRequest =
   | { readonly kind: "identities_list"; readonly frame: identities_list.Frame }
   /** Tag `127`. Tags put on one of the host's identities. */
   | { readonly kind: "identities_tag"; readonly frame: identities_tag.Frame }
+  /** Tag `128`. An identity signed in on the daemon's host. */
+  | { readonly kind: "identities_login"; readonly frame: identities_login.Frame }
   /** Tag `129`. Tags taken off one of the host's identities. */
   | { readonly kind: "identities_untag"; readonly frame: identities_untag.Frame }
   /** Tag `130`. A remote daemon recorded. */
@@ -419,30 +351,6 @@ export type ClientRequest =
   | { readonly kind: "requests_create"; readonly frame: requests_create.Frame }
   /** Tag `167`. Make one image of one or more, in the daemon's Store on a provider. */
   | { readonly kind: "images_merge"; readonly frame: images_merge.Frame }
-  /** Tag `146`. Hold another daemon's standalone tool under a name. */
-  | { readonly kind: "connected_standalone_tools_create"; readonly frame: connected_standalone_tools_create.Frame }
-  /** Tag `147`. Get one connected tool. */
-  | { readonly kind: "connected_standalone_tools_get"; readonly frame: connected_standalone_tools_get.Frame }
-  /** Tag `148`. List the caller's connected tools, narrowed, and keep the list. */
-  | { readonly kind: "connected_standalone_tools_list"; readonly frame: connected_standalone_tools_list.Frame }
-  /** Tag `149`. Change a connected tool's name. */
-  | { readonly kind: "connected_standalone_tools_edit"; readonly frame: connected_standalone_tools_edit.Frame }
-  /** Tag `150`. Delete a connected tool. */
-  | { readonly kind: "connected_standalone_tools_delete"; readonly frame: connected_standalone_tools_delete.Frame }
-  /** Tag `151`. Put tags on a connected tool. */
-  | { readonly kind: "connected_standalone_tools_tag"; readonly frame: connected_standalone_tools_tag.Frame }
-  /** Tag `152`. Take tags off a connected tool. */
-  | { readonly kind: "connected_standalone_tools_untag"; readonly frame: connected_standalone_tools_untag.Frame }
-  /** Tag `153`. Attach a connected tool to one agent. */
-  | { readonly kind: "connected_standalone_tools_attach_agent_instance"; readonly frame: connected_standalone_tools_attach_agent_instance.Frame }
-  /** Tag `154`. Detach a connected tool from one agent. */
-  | { readonly kind: "connected_standalone_tools_detach_agent_instance"; readonly frame: connected_standalone_tools_detach_agent_instance.Frame }
-  /** Tag `155`. Attach a connected tool to every agent of a template. */
-  | { readonly kind: "connected_standalone_tools_attach_agent_template"; readonly frame: connected_standalone_tools_attach_agent_template.Frame }
-  /** Tag `156`. Detach a connected tool from every agent of a template. */
-  | { readonly kind: "connected_standalone_tools_detach_agent_template"; readonly frame: connected_standalone_tools_detach_agent_template.Frame }
-  /** Tag `128`. An identity signed in on the daemon's host. */
-  | { readonly kind: "identities_login"; readonly frame: identities_login.Frame }
   /** Tag `168`. List the database's compartments, narrowed. */
   | { readonly kind: "postgres_compartments_list"; readonly frame: postgres_compartments_list.Frame }
   /** Tag `169`. Get one compartment. */
@@ -461,22 +369,12 @@ export type ClientRequest =
   | { readonly kind: "agents_memory_usage"; readonly frame: agents_memory_usage.Frame }
   /** Tag `178`. How much of its own disk an agent's container is using. */
   | { readonly kind: "agents_disk_usage"; readonly frame: agents_disk_usage.Frame }
-  /** Tag `179`. How much memory a standalone tool's container is using. */
-  | { readonly kind: "standalone_tools_memory_usage"; readonly frame: standalone_tools_memory_usage.Frame }
-  /** Tag `180`. How much of its own disk a standalone tool's container is using. */
-  | { readonly kind: "standalone_tools_disk_usage"; readonly frame: standalone_tools_disk_usage.Frame }
-  /** Tag `181`. How much memory a dependency tool's container is using. */
-  | { readonly kind: "dependency_tools_memory_usage"; readonly frame: dependency_tools_memory_usage.Frame }
-  /** Tag `182`. How much of its own disk a dependency tool's container is using. */
-  | { readonly kind: "dependency_tools_disk_usage"; readonly frame: dependency_tools_disk_usage.Frame }
-  /** Tag `183`. How much memory a connected standalone tool's container is using. */
-  | { readonly kind: "connected_standalone_tools_memory_usage"; readonly frame: connected_standalone_tools_memory_usage.Frame }
-  /** Tag `184`. How much of its own disk a connected standalone tool's container is using. */
-  | { readonly kind: "connected_standalone_tools_disk_usage"; readonly frame: connected_standalone_tools_disk_usage.Frame }
-  /** Tag `173`. One HTTP request to a standalone tool's API. */
-  | { readonly kind: "standalone_tools_api"; readonly frame: standalone_tools_api.Frame }
-  /** Tag `174`. One HTTP request to a dependency tool's API. */
-  | { readonly kind: "dependency_tools_api"; readonly frame: dependency_tools_api.Frame }
+  /** Tag `181`. How much memory a tool's container is using. */
+  | { readonly kind: "tools_memory_usage"; readonly frame: tools_memory_usage.Frame }
+  /** Tag `182`. How much of its own disk a tool's container is using. */
+  | { readonly kind: "tools_disk_usage"; readonly frame: tools_disk_usage.Frame }
+  /** Tag `174`. One HTTP request to a tool's API. */
+  | { readonly kind: "tools_api"; readonly frame: tools_api.Frame }
   /** No tag of its own: what a payload becomes when no other variant can be made of it, carried verbatim. */
   | { readonly kind: "invalid"; readonly bytes: Uint8Array };
 
@@ -504,21 +402,12 @@ const TABLE: readonly Row[] = [
   { tag: 12, kind: "agents_templates_delete", path: "agents/templates/delete", request: agents_templates_delete },
   { tag: 13, kind: "agents_templates_tag", path: "agents/templates/tag", request: agents_templates_tag },
   { tag: 14, kind: "agents_templates_untag", path: "agents/templates/untag", request: agents_templates_untag },
-  { tag: 15, kind: "standalone_tools_create", path: "standalone_tools/create", request: standalone_tools_create },
-  { tag: 16, kind: "standalone_tools_get", path: "standalone_tools/get", request: standalone_tools_get },
-  { tag: 17, kind: "standalone_tools_edit", path: "standalone_tools/edit", request: standalone_tools_edit },
-  { tag: 19, kind: "standalone_tools_attach_agent_instance", path: "standalone_tools/attach_agent_instance", request: standalone_tools_attach_agent_instance },
-  { tag: 20, kind: "standalone_tools_detach_agent_instance", path: "standalone_tools/detach_agent_instance", request: standalone_tools_detach_agent_instance },
-  { tag: 21, kind: "standalone_tools_delete", path: "standalone_tools/delete", request: standalone_tools_delete },
-  { tag: 22, kind: "standalone_tools_list", path: "standalone_tools/list", request: standalone_tools_list },
-  { tag: 23, kind: "standalone_tools_tag", path: "standalone_tools/tag", request: standalone_tools_tag },
-  { tag: 24, kind: "standalone_tools_untag", path: "standalone_tools/untag", request: standalone_tools_untag },
-  { tag: 25, kind: "standalone_tools_templates_create", path: "standalone_tools/templates/create", request: standalone_tools_templates_create },
-  { tag: 26, kind: "standalone_tools_templates_get", path: "standalone_tools/templates/get", request: standalone_tools_templates_get },
-  { tag: 27, kind: "standalone_tools_templates_list", path: "standalone_tools/templates/list", request: standalone_tools_templates_list },
-  { tag: 28, kind: "standalone_tools_templates_delete", path: "standalone_tools/templates/delete", request: standalone_tools_templates_delete },
-  { tag: 29, kind: "standalone_tools_templates_tag", path: "standalone_tools/templates/tag", request: standalone_tools_templates_tag },
-  { tag: 30, kind: "standalone_tools_templates_untag", path: "standalone_tools/templates/untag", request: standalone_tools_templates_untag },
+  { tag: 25, kind: "tools_templates_create", path: "tools/templates/create", request: tools_templates_create },
+  { tag: 26, kind: "tools_templates_get", path: "tools/templates/get", request: tools_templates_get },
+  { tag: 27, kind: "tools_templates_list", path: "tools/templates/list", request: tools_templates_list },
+  { tag: 28, kind: "tools_templates_delete", path: "tools/templates/delete", request: tools_templates_delete },
+  { tag: 29, kind: "tools_templates_tag", path: "tools/templates/tag", request: tools_templates_tag },
+  { tag: 30, kind: "tools_templates_untag", path: "tools/templates/untag", request: tools_templates_untag },
   { tag: 32, kind: "providers_get", path: "providers/get", request: providers_get },
   { tag: 33, kind: "providers_list", path: "providers/list", request: providers_list },
   { tag: 45, kind: "accounts_create", path: "accounts/create", request: accounts_create },
@@ -538,9 +427,6 @@ const TABLE: readonly Row[] = [
   { tag: 59, kind: "agents_download", path: "agents/download", request: agents_download },
   { tag: 60, kind: "agents_upload", path: "agents/upload", request: agents_upload },
   { tag: 61, kind: "agents_transfer", path: "agents/transfer", request: agents_transfer },
-  { tag: 62, kind: "standalone_tools_download", path: "standalone_tools/download", request: standalone_tools_download },
-  { tag: 63, kind: "standalone_tools_upload", path: "standalone_tools/upload", request: standalone_tools_upload },
-  { tag: 64, kind: "standalone_tools_transfer", path: "standalone_tools/transfer", request: standalone_tools_transfer },
   { tag: 65, kind: "volumes_create", path: "volumes/create", request: volumes_create },
   { tag: 66, kind: "volumes_get", path: "volumes/get", request: volumes_get },
   { tag: 67, kind: "volumes_list", path: "volumes/list", request: volumes_list },
@@ -553,38 +439,33 @@ const TABLE: readonly Row[] = [
   { tag: 74, kind: "volumes_upload", path: "volumes/upload", request: volumes_upload },
   { tag: 75, kind: "volumes_transfer", path: "volumes/transfer", request: volumes_transfer },
   { tag: 76, kind: "agents_filetree", path: "agents/filetree", request: agents_filetree },
-  { tag: 77, kind: "standalone_tools_filetree", path: "standalone_tools/filetree", request: standalone_tools_filetree },
   { tag: 78, kind: "volumes_filetree", path: "volumes/filetree", request: volumes_filetree },
   { tag: 79, kind: "postgres_get", path: "postgres/get", request: postgres_get },
   { tag: 80, kind: "postgres_list", path: "postgres/list", request: postgres_list },
-  { tag: 81, kind: "standalone_tools_connect", path: "standalone_tools/connect", request: standalone_tools_connect },
+  { tag: 81, kind: "tools_connect", path: "tools/connect", request: tools_connect },
   { tag: 83, kind: "daemons_get", path: "daemons/get", request: daemons_get },
   { tag: 84, kind: "daemons_list", path: "daemons/list", request: daemons_list },
-  { tag: 89, kind: "dependency_tools_list", path: "dependency_tools/list", request: dependency_tools_list },
-  { tag: 90, kind: "dependency_tools_get", path: "dependency_tools/get", request: dependency_tools_get },
-  { tag: 92, kind: "dependency_tools_tag", path: "dependency_tools/tag", request: dependency_tools_tag },
-  { tag: 93, kind: "dependency_tools_untag", path: "dependency_tools/untag", request: dependency_tools_untag },
-  { tag: 94, kind: "dependency_tools_filetree", path: "dependency_tools/filetree", request: dependency_tools_filetree },
-  { tag: 95, kind: "dependency_tools_download", path: "dependency_tools/download", request: dependency_tools_download },
-  { tag: 96, kind: "dependency_tools_upload", path: "dependency_tools/upload", request: dependency_tools_upload },
-  { tag: 97, kind: "dependency_tools_transfer", path: "dependency_tools/transfer", request: dependency_tools_transfer },
-  { tag: 101, kind: "standalone_tools_attach_agent_template", path: "standalone_tools/attach_agent_template", request: standalone_tools_attach_agent_template },
-  { tag: 102, kind: "standalone_tools_detach_agent_template", path: "standalone_tools/detach_agent_template", request: standalone_tools_detach_agent_template },
+  { tag: 89, kind: "tools_list", path: "tools/list", request: tools_list },
+  { tag: 90, kind: "tools_get", path: "tools/get", request: tools_get },
+  { tag: 92, kind: "tools_tag", path: "tools/tag", request: tools_tag },
+  { tag: 93, kind: "tools_untag", path: "tools/untag", request: tools_untag },
+  { tag: 94, kind: "tools_filetree", path: "tools/filetree", request: tools_filetree },
+  { tag: 95, kind: "tools_download", path: "tools/download", request: tools_download },
+  { tag: 96, kind: "tools_upload", path: "tools/upload", request: tools_upload },
+  { tag: 97, kind: "tools_transfer", path: "tools/transfer", request: tools_transfer },
   { tag: 109, kind: "events_list", path: "events/list", request: events_list },
   { tag: 111, kind: "info", path: "info", request: info },
   { tag: 114, kind: "logs", path: "logs", request: logs },
   { tag: 115, kind: "agents_exec", path: "agents/exec", request: agents_exec },
-  { tag: 116, kind: "standalone_tools_exec", path: "standalone_tools/exec", request: standalone_tools_exec },
-  { tag: 117, kind: "dependency_tools_exec", path: "dependency_tools/exec", request: dependency_tools_exec },
+  { tag: 117, kind: "tools_exec", path: "tools/exec", request: tools_exec },
   { tag: 118, kind: "agents_terminal", path: "agents/terminal", request: agents_terminal },
-  { tag: 119, kind: "standalone_tools_terminal", path: "standalone_tools/terminal", request: standalone_tools_terminal },
-  { tag: 120, kind: "dependency_tools_terminal", path: "dependency_tools/terminal", request: dependency_tools_terminal },
-  { tag: 121, kind: "standalone_tools_frontend", path: "standalone_tools/frontend", request: standalone_tools_frontend },
-  { tag: 122, kind: "dependency_tools_frontend", path: "dependency_tools/frontend", request: dependency_tools_frontend },
+  { tag: 120, kind: "tools_terminal", path: "tools/terminal", request: tools_terminal },
+  { tag: 122, kind: "tools_frontend", path: "tools/frontend", request: tools_frontend },
   { tag: 124, kind: "agents_connect", path: "agents/connect", request: agents_connect },
   { tag: 125, kind: "providers_daemons_list", path: "providers/daemons/list", request: providers_daemons_list },
   { tag: 126, kind: "identities_list", path: "identities/list", request: identities_list },
   { tag: 127, kind: "identities_tag", path: "identities/tag", request: identities_tag },
+  { tag: 128, kind: "identities_login", path: "identities/login", request: identities_login },
   { tag: 129, kind: "identities_untag", path: "identities/untag", request: identities_untag },
   { tag: 130, kind: "daemons_add", path: "daemons/add", request: daemons_add },
   { tag: 131, kind: "daemons_edit", path: "daemons/edit", request: daemons_edit },
@@ -613,18 +494,6 @@ const TABLE: readonly Row[] = [
   { tag: 165, kind: "requests_listen", path: "requests/listen", request: requests_listen },
   { tag: 166, kind: "requests_create", path: "requests/create", request: requests_create },
   { tag: 167, kind: "images_merge", path: "images/merge", request: images_merge },
-  { tag: 146, kind: "connected_standalone_tools_create", path: "connected_standalone_tools/create", request: connected_standalone_tools_create },
-  { tag: 147, kind: "connected_standalone_tools_get", path: "connected_standalone_tools/get", request: connected_standalone_tools_get },
-  { tag: 148, kind: "connected_standalone_tools_list", path: "connected_standalone_tools/list", request: connected_standalone_tools_list },
-  { tag: 149, kind: "connected_standalone_tools_edit", path: "connected_standalone_tools/edit", request: connected_standalone_tools_edit },
-  { tag: 150, kind: "connected_standalone_tools_delete", path: "connected_standalone_tools/delete", request: connected_standalone_tools_delete },
-  { tag: 151, kind: "connected_standalone_tools_tag", path: "connected_standalone_tools/tag", request: connected_standalone_tools_tag },
-  { tag: 152, kind: "connected_standalone_tools_untag", path: "connected_standalone_tools/untag", request: connected_standalone_tools_untag },
-  { tag: 153, kind: "connected_standalone_tools_attach_agent_instance", path: "connected_standalone_tools/attach_agent_instance", request: connected_standalone_tools_attach_agent_instance },
-  { tag: 154, kind: "connected_standalone_tools_detach_agent_instance", path: "connected_standalone_tools/detach_agent_instance", request: connected_standalone_tools_detach_agent_instance },
-  { tag: 155, kind: "connected_standalone_tools_attach_agent_template", path: "connected_standalone_tools/attach_agent_template", request: connected_standalone_tools_attach_agent_template },
-  { tag: 156, kind: "connected_standalone_tools_detach_agent_template", path: "connected_standalone_tools/detach_agent_template", request: connected_standalone_tools_detach_agent_template },
-  { tag: 128, kind: "identities_login", path: "identities/login", request: identities_login },
   { tag: 168, kind: "postgres_compartments_list", path: "postgres/compartments/list", request: postgres_compartments_list },
   { tag: 169, kind: "postgres_compartments_get", path: "postgres/compartments/get", request: postgres_compartments_get },
   { tag: 170, kind: "postgres_compartments_tag", path: "postgres/compartments/tag", request: postgres_compartments_tag },
@@ -634,14 +503,9 @@ const TABLE: readonly Row[] = [
   { tag: 176, kind: "postgres_compartments_connect", path: "postgres/compartments/connect", request: postgres_compartments_connect },
   { tag: 177, kind: "agents_memory_usage", path: "agents/memory_usage", request: agents_memory_usage },
   { tag: 178, kind: "agents_disk_usage", path: "agents/disk_usage", request: agents_disk_usage },
-  { tag: 179, kind: "standalone_tools_memory_usage", path: "standalone_tools/memory_usage", request: standalone_tools_memory_usage },
-  { tag: 180, kind: "standalone_tools_disk_usage", path: "standalone_tools/disk_usage", request: standalone_tools_disk_usage },
-  { tag: 181, kind: "dependency_tools_memory_usage", path: "dependency_tools/memory_usage", request: dependency_tools_memory_usage },
-  { tag: 182, kind: "dependency_tools_disk_usage", path: "dependency_tools/disk_usage", request: dependency_tools_disk_usage },
-  { tag: 183, kind: "connected_standalone_tools_memory_usage", path: "connected_standalone_tools/memory_usage", request: connected_standalone_tools_memory_usage },
-  { tag: 184, kind: "connected_standalone_tools_disk_usage", path: "connected_standalone_tools/disk_usage", request: connected_standalone_tools_disk_usage },
-  { tag: 173, kind: "standalone_tools_api", path: "standalone_tools/api", request: standalone_tools_api },
-  { tag: 174, kind: "dependency_tools_api", path: "dependency_tools/api", request: dependency_tools_api },
+  { tag: 181, kind: "tools_memory_usage", path: "tools/memory_usage", request: tools_memory_usage },
+  { tag: 182, kind: "tools_disk_usage", path: "tools/disk_usage", request: tools_disk_usage },
+  { tag: 174, kind: "tools_api", path: "tools/api", request: tools_api },
 ];
 
 const BY_TAG = new Map(TABLE.map((row) => [row.tag, row]));
@@ -676,8 +540,8 @@ export function encode(request: ClientRequest): Uint8Array {
 /**
  * The tag of the request `path` names: the request's name as a client
  * writes it on a command line, the family and the endpoint joined by
- * `/` — `agents/create`, `standalone_tools/templates/list` — which is
- * the module path of the endpoint, slashed. `undefined` for a name
+ * `/` — `agents/create`, `tools/templates/list`, `daemons/add` — which
+ * is the module path of the endpoint, slashed. `undefined` for a name
  * that is no request.
  */
 export function tag(path: string): number | undefined {

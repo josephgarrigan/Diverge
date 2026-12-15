@@ -10,8 +10,11 @@ import { Inner } from "../../../../../../daemon/create/inner.js";
  * a name if one is given,
  * pinned to a provider with that provider's volumes mounted, and
  * with providers' volumes served live over FUSE — `create.Inner`,
- * flattened, and the name. Nothing runs: the container is work made
- * from the record on its first message. A name is unique among the
+ * flattened, and the name. The tools its program declares are
+ * deployed by the daemon when its container starts, and the tools its
+ * record lists are given it by an `edit`: nothing of either is named
+ * here. Nothing runs: the container is work made from the record on
+ * its first message. A name is unique among the
  * caller's agents, else `in_use`; a nameless agent is reached by
  * template and index.
  */

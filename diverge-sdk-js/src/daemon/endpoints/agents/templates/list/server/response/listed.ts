@@ -3,16 +3,15 @@
 import { z } from "zod";
 import { UtcDateTime } from "../../../../../../time.js";
 import { Creator } from "../../../../../../../daemon/creator/creator.js";
-import { Tool } from "../../../../../../../daemon/key/tool.js";
 import type { Keyed } from "../../../../../../../shared/listing/keyed.js";
 import { Shown } from "../../../shown.js";
 import { skipEmpty } from "../../../../../../../wire/encode.js";
 
 /**
  * One template of the caller's: its id, when it was made, who made it,
- * its tags, the tools attached to it, and the template whole. The tags
- * and the attachments are the caller's and not the template's: not in
- * it, and not in its hash.
+ * its tags, and the template, with its arguments where the request
+ * asked for them. The tags are the caller's and not the template's:
+ * not in it, and not in its hash.
  */
 export const Listed = z.object({
   /** The id: the template's hash, as `templates` states it. */
@@ -23,8 +22,6 @@ export const Listed = z.object({
   creator: Creator,
   /** Its tags, sorted bytewise: what `tag` put on it and `untag` has not taken off. Absent when empty. */
   tags: skipEmpty(z.array(z.string())),
-  /** The `standalone_tools` attached to it by `attach_agent_template`, which every agent made from it has, each by its `key`, in the order they were attached; empty for none. */
-  tools: skipEmpty(z.array(Tool)),
   /** The template, as it was handed in, its `arguments` only where the request asked for them: see `Shown`. */
   template: Shown,
 });

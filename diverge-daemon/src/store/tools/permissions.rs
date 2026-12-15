@@ -1,10 +1,11 @@
-//! What a tool's container last declared it may ask of the daemon.
+//! What a tool's container last declared it may ask of the
+//! daemon.
 
 use diverge_sdk::shared::permission::Grant;
 use sqlx::PgConnection;
 use sqlx::types::Json;
 
-use crate::store::{Error, ToolId};
+use crate::store::{ToolId, Error};
 
 /// Keep `permissions` as what the tool's container declared at its
 /// registration when it last started: written once its run is up, and

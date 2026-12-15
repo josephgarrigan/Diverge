@@ -8,13 +8,13 @@ use std::time::Instant;
 
 use chrono::Utc;
 use diverge_sdk::shared::mcp::attestation;
+use diverge_sdk::shared::mcp::prefix::fold;
 use diverge_sdk::shared::relay::Relay;
 use diverge_sdk::daemon::agent_log::{self as log, Item};
 use diverge_sdk::daemon::lifecycle::Cause;
-use diverge_sdk::daemon::endpoints::standalone_tools::connect::client::{execute as tools_connect, request as connect_request};
-use diverge_sdk::shared::containers::info::Mode;
+use diverge_sdk::daemon::endpoints::tools::connect::client::{execute as tools_connect, request as connect_request};
+use diverge_sdk::daemon::{key, reference};
 use diverge_sdk::provider::endpoints::containers::agents::run::client::{execute as agents_run, request as agents_request};
-use diverge_sdk::provider::endpoints::containers::tools::run::client::{execute as tools_run, request as tools_request};
 use tokio::sync::{Mutex, watch};
 
 use super::answerers::{Answerer, Registration};
@@ -23,16 +23,14 @@ use super::capable::Needs;
 use super::effective::Effective;
 use super::fuse::Mounts;
 use super::lifecycle::{self, End};
-use super::mcp::Served;
-use super::{AgentRun, Gate, Holding, Inflight, activity, deploy, Key, StartError, ToolHandle, ToolKey, ToolRun, build, idle, lost, provider, pump, pump_tool, sender_of_agent, sender_of_connected, sender_of_tool, serve_name, serve_name_connected, eager, stop};
+use super::mcp::{How, Kind as ServedKind, Served};
+use super::{AgentRun, Gate, Holding, Inflight, activity, deploy, Key, StartError, ToolHandle, ToolRun, build, idle, lost, provider, pump, sender_of_agent, eager, stop};
 use crate::daemon::{Daemon, Kind};
 use crate::daemons;
-use crate::containers::permissions;
-use crate::judge::{Container, ToolRef};
+use crate::judge::Container;
 use crate::store::agents::Agent;
-use crate::store::connected_standalone_tools::ConnectedTool;
-use crate::store::tools::{Tool, attachments};
-use crate::store::{agents, agents_templates, connected_standalone_tools as connected_records, tools as tool_records, tools_templates};
+use crate::store::tools::{self as tool_records, RemoteTool, Where};
+use crate::store::{agents, agents_templates};
 
 /// The agent's run, started now if it was not up, `cause` being what
 /// started it: the providers it
@@ -93,7 +91,7 @@ pub fn agent_for(daemon: Arc<Daemon>, record: Agent, cause: Cause) -> Pin<Box<dy
 /// tool's holds with it where the start left no run and they hold
 /// nothing. A drop
 /// cannot wait on the live map's lock, so that is a task of its own.
-pub(super) struct Starting {
+pub struct Starting {
     /// The daemon whose map the entry is in.
     daemon: Arc<Daemon>,
     /// Whose start it is.
@@ -105,7 +103,7 @@ pub(super) struct Starting {
 
 impl Starting {
     /// The start lock of `key`, waited for and held.
-    pub(super) async fn hold(daemon: &Arc<Daemon>, key: Key) -> Starting {
+    pub(crate) async fn hold(daemon: &Arc<Daemon>, key: Key) -> Starting {
         let lock = daemon.live.starting(key).await;
         let held = lock.lock_owned().await;
         Starting { daemon: Arc::clone(daemon), key, held: Some(held) }
@@ -140,8 +138,9 @@ impl Drop for Starting {
 ///    earlier start and not on this one are not served, not held and
 ///    not touched.
 /// 2. **Every served tool is deployed, at once, and waited for** —
-///    [`deploy::served`]: the dependency tools of either scope, lazy
-///    or eager, the attached standalone tools and the connected ones.
+///    [`deploy::served`]: every tool its program declared and every
+///    one its record lists, of either scope, lazy or eager, this
+///    daemon's or another's.
 ///    This is before the run's `deployed` is kept: an agent whose
 ///    tools are not all up did not come up.
 /// 3. **One that cannot be deployed fails the start**, naming it —
@@ -160,40 +159,35 @@ impl Drop for Starting {
 ///    the container ends that attempt's hold; the next attempt's
 ///    registration begins its own.
 async fn start_agent(daemon: &Arc<Daemon>, agent: &Agent, cause: Cause) -> Result<Arc<AgentRun>, StartError> {
-    let (template, attached, connected) = {
+    let (template, listed) = {
         let mut conn = daemon.store.acquire().await?;
         let template = agents_templates::by_id(&mut conn, &agent.template, false)
             .await?
             .ok_or_else(|| StartError::NoTemplate(agent.template.clone()))?;
-        // The agent's own attachments first, in attach order, then its
-        // template's, so the prefixes are the same at every run; the
-        // standalone tools before the connected ones, each family in
-        // its own order.
-        let mut ids = attachments::of_agent(&mut conn, agent.id).await?;
-        for id in tool_records::template_attachments::of_template(&mut conn, &agent.template).await? {
-            if !ids.contains(&id) {
-                ids.push(id);
+        // The tools the agent's record lists, in the order it came to
+        // have them, so the prefixes are the same at every run. What
+        // its program declares is its registration's to say, and is
+        // served as that says.
+        let mut listed = Vec::new();
+        for hold in tool_records::holds::of_agent(&mut conn, agent.id).await? {
+            if !hold.listed {
+                continue;
+            }
+            match tool_records::where_is(&mut conn, hold.tool).await? {
+                Some(Where::Here) => {
+                    if let Some(tool) = tool_records::by_id(&mut conn, hold.tool, false).await? {
+                        listed.push((tool.id, tool.template.clone(), ServedKind::of(&tool)));
+                    }
+                }
+                Some(Where::Remote) => {
+                    if let Some(tool) = tool_records::remote_by_id(&mut conn, hold.tool).await? {
+                        listed.push((tool.id, tool.template, ServedKind::Remote));
+                    }
+                }
+                None => {}
             }
         }
-        let mut attached = Vec::new();
-        for id in ids {
-            if let Some(tool) = tool_records::by_id(&mut conn, id, false).await? {
-                attached.push(tool);
-            }
-        }
-        let mut ids = connected_records::attachments::of_agent(&mut conn, agent.id).await?;
-        for id in connected_records::template_attachments::of_template(&mut conn, &agent.template).await? {
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
-        }
-        let mut connected = Vec::new();
-        for id in ids {
-            if let Some(tool) = connected_records::by_id(&mut conn, id, false).await? {
-                connected.push(tool);
-            }
-        }
-        (template, attached, connected)
+        (template, listed)
     };
     // The template's provider and mounts, and the agent's own after
     // them.
@@ -222,13 +216,8 @@ async fn start_agent(daemon: &Arc<Daemon>, agent: &Agent, cause: Cause) -> Resul
     let served = Arc::new(Mutex::new(Served::new()));
     {
         let mut set = served.lock().await;
-        for tool in attached {
-            let name = serve_name(&tool);
-            set.insert(tool, &name);
-        }
-        for tool in connected {
-            let name = serve_name_connected(&tool);
-            set.insert_connected(tool, &name);
+        for (id, template, kind) in &listed {
+            set.insert(*id, template, *kind, How::Listed);
         }
     }
     let touched = watch::channel(Instant::now()).0;
@@ -268,15 +257,15 @@ async fn start_agent(daemon: &Arc<Daemon>, agent: &Agent, cause: Cause) -> Resul
         let (id, handle, stream) = match opened {
             Ok(opened) => opened,
             Err(error) => {
-                // The dependencies served for this attempt go with it,
-                // and those that mount this attempt's container are
-                // stopped: the next attempt registers anew.
+                // What this attempt's registration declared goes with
+                // it — the next attempt registers anew — and what the
+                // agent's record lists stays. The agent's own tools,
+                // which may mount this attempt's container, are
+                // stopped either way.
                 let own = {
                     let mut set = served.lock().await;
                     let own = set.own();
-                    for id in &own {
-                        set.remove(ToolKey::Dependency(*id));
-                    }
+                    set.undeclare_except(&[]);
                     own
                 };
                 stop::stop_mounted(daemon, &own, End::Expected).await;
@@ -381,183 +370,7 @@ async fn start_agent(daemon: &Arc<Daemon>, agent: &Agent, cause: Cause) -> Resul
     Err(StartError::Run(last))
 }
 
-/// The tool's run, started now, `cause` being what started it: its
-/// container run on the first of its
-/// providers that runs it, with its mounts served.
-/// [`pump_tool`](super::pump_tool) reads the
-/// container's activity to its end and takes the run down; its idle
-/// clock ends it `idle_seconds` after the last hold left it, as
-/// [`idle_tool`](super::idle_tool) states. A tool declares no
-/// dependencies, so nothing is served to it. Whether the tool is a
-/// eager tool is its image's mode, read here for the run. A start that
-/// fails after its run was made is undone as
-/// [`undo_tool`](stop::undo_tool) states; the start runs in a task of
-/// its own, waited for, as an agent's does. A connected tool's run is
-/// [`connected`]'s.
-pub async fn tool(daemon: &Arc<Daemon>, tool: &Tool, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
-    let (daemon, tool) = (Arc::clone(daemon), tool.clone());
-    let started = tokio::spawn(async move {
-        let _starting = Starting::hold(&daemon, Key::Tool(ToolKey::Record(tool.id))).await;
-        if let Some(run) = daemon.live.tool_run(ToolKey::Record(tool.id)).await {
-            return Ok(run);
-        }
-        start_tool(&daemon, &tool, cause).await
-    });
-    started.await.unwrap_or_else(|error| Err(StartError::Unfinished(error.to_string())))
-}
-
-async fn start_tool(daemon: &Arc<Daemon>, tool: &Tool, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
-    // A tool is started only with every exposure of its open.
-    daemon.exposures.green(ToolKey::Record(tool.id)).await.map_err(StartError::Exposure)?;
-    let touched = watch::channel(Instant::now()).0;
-    let template = &tool.template;
-    let (identity, container, handle, mounts, attestation, eager, stream, permissions, scopes, volumes) = {
-        let record = {
-            let mut conn = daemon.store.acquire().await?;
-            tools_templates::by_id(&mut conn, template, false)
-                .await?
-                .ok_or_else(|| StartError::NoTemplate(template.clone()))?
-        };
-        // The template's provider and mounts, and the tool's own
-        // after them.
-        let effective = Effective::of_tool(&record.template, tool);
-        let volumes = effective.volume_mounts.as_slice();
-        // What the container needs, and how it is kept, is the
-        // image's own to say: its document, and what the template
-        // adds to it.
-        let document = images::document(daemon, &build::image(&record.template.image)).await?.map_err(StartError::Document)?;
-        let limits = images::limits(&document, record.template.extra_memory, record.template.extra_disk).map_err(StartError::Document)?;
-        let needs = Needs {
-            volume_modes: volumes.iter().map(|mount| mount.volume_mode).collect(),
-            image: Some(build::image(&record.template.image)),
-            memory: limits.0,
-            disk: super::capable::overlay(limits.1, volumes),
-        };
-        let candidates = provider::candidates(daemon, effective.provider.as_ref(), &needs)
-            .await
-            .map_err(StartError::Provider)?;
-        let mounts = Arc::new(
-            Mounts::build(daemon, &effective.fuse_file_mounts, &effective.fuse_directory_mounts)
-                .await
-                .map_err(StartError::mounts)?,
-        );
-        let container = build::container(template, tool.index, &record.template, limits, volumes, &mounts).await;
-        let image = container.image.clone();
-        let mut last = String::new();
-        let mut opened = None;
-        for (identity, handle) in candidates {
-            let answerer = Arc::new(Answerer {
-                daemon: Arc::clone(daemon),
-                key: Key::Tool(ToolKey::Record(tool.id)),
-                caller: None,
-                sender: sender_of_tool(tool),
-                container: Container::Tool(ToolRef::Standalone(tool.id)),
-                permissions: Mutex::new(Vec::new()),
-                provider: identity.clone(),
-                mounts: Arc::clone(&mounts),
-                served: Arc::new(Mutex::new(Served::new())),
-                pulls: Arc::new(Pulls::new()),
-                touched: touched.clone(),
-                inflight: Arc::new(Inflight::new()),
-                files: Arc::new(Inflight::new()),
-                scopes: Arc::new(Inflight::new()),
-                holding: Holding::new(),
-                kept: Mutex::new(None),
-                registration: watch::Sender::new(Registration::Pending),
-            });
-            let started = tools_run::execute(&handle, &tools_request::Frame(container.clone()), answerer.set()).await;
-            // The run is answered: its pull is over either way, and so
-            // is the wait on its registration.
-            answerer.answered(started.is_ok());
-            answerer.pulls.release().await;
-            match started {
-                Ok((id, handle, stream)) => {
-                    let permissions = answerer.permissions.lock().await.clone();
-                    opened = Some((identity, id.id, handle, stream, permissions, Arc::clone(&answerer.scopes)));
-                    break;
-                }
-                Err(error) => {
-                    last = format!("{error:?}");
-                }
-            }
-        }
-        let Some((identity, id, handle, stream, permissions, scopes)) = opened else {
-            mounts.stop().await;
-            return Err(StartError::Run(last));
-        };
-        let attestation = attestation::Tool::Created {
-            image,
-            template: template.clone(),
-            index: tool.index,
-            name: tool.name.clone(),
-        };
-        let eager = document.mode() == Mode::Eager;
-        (identity, Some(id), ToolHandle::Run(handle), mounts, attestation, eager, stream, permissions, scopes, effective.volumes())
-    };
-    let run = Arc::new(ToolRun {
-        id: ToolKey::Record(tool.id),
-        attestation,
-        sender: sender_of_tool(tool),
-        provider: identity.clone(),
-        container,
-        handle,
-        eager,
-        connections: Mutex::new(HashSet::new()),
-        held: watch::channel(false).0,
-        holds: daemon.live.holds(ToolKey::Record(tool.id)).await,
-        scopes,
-        agent: Mutex::new(None),
-        inflight: Arc::new(Inflight::new()),
-        files: Arc::new(Inflight::new()),
-        touched,
-        mounts,
-        volumes,
-        ended: watch::channel(false).0,
-        tasks: Mutex::new(Vec::new()),
-        edits: Mutex::new(()),
-        dependency: None,
-        sessions: Mutex::new(HashMap::new()),
-        epoch: daemon.live.epoch().await,
-        log: daemon.live.tool_log(&daemon.store, ToolKey::Record(tool.id)).await,
-        ending: Mutex::new(None),
-    });
-    // From here a failure is the run's undoing: its container, its
-    // mounts and its `deployed`. What its program
-    // declared it may ask of the daemon is kept on its row.
-    let recorded = permissions::record(daemon, Container::Tool(ToolRef::Standalone(tool.id)), &permissions).await;
-    if let Err(error) = recorded {
-        stop::undo_tool(daemon, run, false).await;
-        return Err(error.into());
-    }
-    lifecycle::deployed(daemon.logs.clone(), run.id, Arc::clone(&run.log), run.epoch, identity.clone(), cause).await;
-    let recorded: Result<(), crate::store::Error> = async {
-        let mut conn = daemon.store.acquire().await?;
-        tool_records::set_deployed(&mut conn, tool.id, &identity, Utc::now()).await?;
-        Ok(())
-    }
-    .await;
-    if let Err(error) = recorded {
-        stop::undo_tool(daemon, run, false).await;
-        return Err(error.into());
-    }
-    daemon.live.insert_tool(Arc::clone(&run)).await;
-    daemon.live.changed(Kind::StandaloneTools);
-    daemon.live.nudge_capacity(&run.provider);
-    // Spawned and kept under the tasks' lock, while the run is still
-    // the live one, as an agent's are.
-    {
-        let mut tasks = run.tasks.lock().await;
-        if daemon.live.is_tool_run(&run).await {
-            tasks.push(tokio::spawn(pump_tool::pump_tool(Arc::clone(daemon), Arc::clone(&run), stream)).abort_handle());
-            // A mount's serve lost is the run's end: see `lost_tool`.
-            tasks.push(tokio::spawn(lost::lost_tool(Arc::clone(&run))).abort_handle());
-            tasks.push(tokio::spawn(idle::idle_tool(Arc::clone(daemon), Arc::clone(&run))).abort_handle());
-        }
-    }
-    Ok(run)
-}
-
-/// The connected tool's run, connected now, `cause` being what
+/// The remote tool's run, connected now, `cause` being what
 /// connected it: the daemon its record
 /// names connected to, over the one connection to it, and that
 /// daemon's connect opened naming the tool, relayed along the record's
@@ -567,50 +380,60 @@ async fn start_tool(daemon: &Arc<Daemon>, tool: &Tool, cause: Cause) -> Result<A
 /// provider reserved, no permission kept. The waiter takes the run down
 /// when the connect scope ends, which the other daemon finishes when
 /// the tool's run ends there; the idle clock ends it `idle_seconds`
-/// after the last hold left it. A connected tool is never a
+/// after the last hold left it. A remote tool is never a
 /// eager tool here. The start runs in a task of its own, waited for, as a
 /// tool's does.
-pub async fn connected(daemon: &Arc<Daemon>, tool: &ConnectedTool, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
+pub async fn remote(daemon: &Arc<Daemon>, tool: &RemoteTool, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
     let (daemon, tool) = (Arc::clone(daemon), tool.clone());
     let started = tokio::spawn(async move {
-        let _starting = Starting::hold(&daemon, Key::Tool(ToolKey::Connected(tool.id))).await;
-        if let Some(run) = daemon.live.tool_run(ToolKey::Connected(tool.id)).await {
+        let _starting = Starting::hold(&daemon, Key::Tool(tool.id)).await;
+        if let Some(run) = daemon.live.tool_run(tool.id).await {
             return Ok(run);
         }
-        start_connected(&daemon, &tool, cause).await
+        start_remote(&daemon, &tool, cause).await
     });
     started.await.unwrap_or_else(|error| Err(StartError::Unfinished(error.to_string())))
 }
 
-async fn start_connected(daemon: &Arc<Daemon>, tool: &ConnectedTool, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
+async fn start_remote(daemon: &Arc<Daemon>, tool: &RemoteTool, cause: Cause) -> Result<Arc<ToolRun>, StartError> {
     let record = {
         let mut conn = daemon.store.acquire().await?;
-        crate::store::daemons::by_id(&mut conn, tool.daemon, false).await?
+        crate::store::daemons::by_id(&mut conn, tool.remote.daemon, false).await?
     };
-    let record = record.ok_or(StartError::NoDaemon(tool.daemon))?;
+    let record = record.ok_or(StartError::NoDaemon(tool.remote.daemon))?;
     let peer = daemons::connect(daemon, &record).await.map_err(StartError::Daemon)?;
     // The connect relayed along the record's route, when it has one:
     // each hop served as an account, as any relay is.
+    // The tool as the daemon that runs it names it: by its template,
+    // and the agent it is for there, or nobody in particular.
     let request = connect_request::Frame {
-        tool: tool.tool.clone().into(),
-        relay: (!tool.route.is_empty()).then(|| Relay(tool.route.clone())),
+        tool: reference::Tool {
+            template: tool.template.clone(),
+            owner: match &tool.remote.agent {
+                Some(agent) => reference::Owner::Agent(agent.clone()),
+                None => reference::Owner::Template,
+            },
+        },
+        relay: (!tool.remote.route.is_empty()).then(|| Relay(tool.remote.route.clone())),
     };
     let connected = tools_connect::execute(&peer.connected.handle, &request)
         .await
         .map_err(|error| StartError::Run(connect_failed(&error)))?;
-    let attestation = attestation::Tool::Connected {
+    let attestation = attestation::Tool {
         image: connected.image().clone(),
         template: connected.template().to_string(),
-        index: tool.index,
-        name: tool.name.clone(),
-        daemon: tool.daemon,
+        owner: key::Owner::Daemon(tool.remote.clone()),
     };
     let identity = peer.provider.clone();
-    let key = ToolKey::Connected(tool.id);
+    let key = tool.id;
+    let name = connected.name().to_string();
     let run = Arc::new(ToolRun {
         id: key,
         attestation,
-        sender: sender_of_connected(tool),
+        // Another daemon's tool is no party of its own: it stands as
+        // whoever first listed it here.
+        sender: tool.creator.clone(),
+        name: fold(&name).unwrap_or_default(),
         provider: identity.clone(),
         container: None,
         handle: ToolHandle::Connected(connected),
@@ -618,7 +441,7 @@ async fn start_connected(daemon: &Arc<Daemon>, tool: &ConnectedTool, cause: Caus
         connections: Mutex::new(HashSet::new()),
         held: watch::channel(false).0,
         holds: daemon.live.holds(key).await,
-        // A connected tool's program is another daemon's, and opens
+        // A remote tool's program is another daemon's, and opens
         // nothing on this one.
         scopes: Arc::new(Inflight::new()),
         agent: Mutex::new(None),
@@ -630,18 +453,23 @@ async fn start_connected(daemon: &Arc<Daemon>, tool: &ConnectedTool, cause: Caus
         ended: watch::channel(false).0,
         tasks: Mutex::new(Vec::new()),
         edits: Mutex::new(()),
-        dependency: None,
         sessions: Mutex::new(HashMap::new()),
         epoch: daemon.live.epoch().await,
         log: daemon.live.tool_log(&daemon.store, key).await,
         ending: Mutex::new(None),
     });
+    // A server whose name folds to nothing names no tool: the other
+    // daemon told one this daemon can serve nothing under.
+    if run.name.is_empty() {
+        stop::undo_tool(daemon, run, false).await;
+        return Err(StartError::Run(unnamed(&name)));
+    }
     lifecycle::deployed(daemon.logs.clone(), run.id, Arc::clone(&run.log), run.epoch, identity, cause).await;
     // From here a failure is the run's undoing: its connect and its
     // `deployed`.
     let recorded: Result<(), crate::store::Error> = async {
         let mut conn = daemon.store.acquire().await?;
-        connected_records::set_deployed(&mut conn, tool.id, Utc::now()).await?;
+        tool_records::set_deployed(&mut conn, tool.id, Utc::now()).await?;
         Ok(())
     }
     .await;
@@ -650,7 +478,7 @@ async fn start_connected(daemon: &Arc<Daemon>, tool: &ConnectedTool, cause: Caus
         return Err(error.into());
     }
     daemon.live.insert_tool(Arc::clone(&run)).await;
-    daemon.live.changed(Kind::ConnectedStandaloneTools);
+    daemon.live.changed(Kind::Tools);
     // Spawned and kept under the tasks' lock, while the run is still
     // the live one, as an agent's are.
     {
@@ -670,6 +498,11 @@ async fn start_connected(daemon: &Arc<Daemon>, tool: &ConnectedTool, cause: Caus
         }
     }
     Ok(run)
+}
+
+/// A start's refusal of a tool whose server's name folds to nothing.
+pub(super) fn unnamed(name: &str) -> String {
+    format!("the tool's server names itself `{name}`, which holds no letter or digit to name its tools by")
 }
 
 /// Why the other daemon's connect did not connect, in a start's words:

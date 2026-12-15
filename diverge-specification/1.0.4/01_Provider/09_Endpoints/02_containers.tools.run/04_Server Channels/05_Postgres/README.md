@@ -33,8 +33,8 @@ channel the client opens, quoting the same id.
   exactly one ErrorResponse whose SQLSTATE is `28000`, and the channel
   response finish follows them.
 - **A compartment that does not exist.** A request that names the
-  scope `instance` for the program of a dependency whose image states
-  the `scope` `template` names a compartment that does not exist. The client answers
+  scope `instance` for the program of a tool whose `owner` is the
+  string `template` names a compartment that does not exist. The client answers
   it with channel responses that carry exactly one ErrorResponse whose
   SQLSTATE is `3D000`, and the channel response finish follows them.
 - **What the server holds.** From the moment it opens this channel,

@@ -1,8 +1,11 @@
 //! One agent, as the store holds it.
 
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Utc};
 use diverge_sdk::daemon::creator::{self, Creator};
 use diverge_sdk::daemon::endpoints::agents::create::client::request::{FuseMount, VolumeMount};
+use diverge_sdk::daemon::endpoints::agents::edit::client::request::Listing;
 use diverge_sdk::daemon::endpoints::agents::list::server::response;
 use diverge_sdk::daemon::agent_log::{self as logs, Identity};
 use diverge_sdk::daemon::key;
@@ -49,10 +52,13 @@ pub struct Agent {
     pub created: DateTime<Utc>,
     /// Who made it.
     pub creator: Creator,
-    /// The dependency templates its last registration declared, by
+    /// The tool templates its last registration declared, by
     /// id, each once, in the order first declared: read with the row
-    /// from the dependency attachments, never stored on it.
+    /// from its holds, never stored on it.
     pub dependencies: Vec<String>,
+    /// The tools its record lists, each by its template's id, and
+    /// where it is: read with the row from its holds, likewise.
+    pub tools: BTreeMap<String, Listing>,
 }
 
 impl Agent {
@@ -76,9 +82,8 @@ impl Agent {
     }
 
     /// The agent as a list reports it, given whether a loop runs in it
-    /// now, whether its container is up, the tools attached to it in
-    /// attach order, and how long its log is.
-    pub fn report(&self, active: bool, deployed: bool, tools: Vec<key::Tool>, logs_index: u64) -> response::Agent {
+    /// now, whether its container is up, and how long its log is.
+    pub fn report(&self, active: bool, deployed: bool, logs_index: u64) -> response::Agent {
         response::Agent {
             name: self.name.clone(),
             template: self.template.clone(),
@@ -91,7 +96,7 @@ impl Agent {
             last_deployed: self.last_deployed,
             provider: self.last_provider.clone().map(|identity| logs::Provider { identity }),
             logs_index,
-            tools,
+            tools: self.tools.clone(),
             dependencies: self.dependencies.clone(),
             permissions: self.permissions.clone(),
             tags: self.tags.clone(),

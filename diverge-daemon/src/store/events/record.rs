@@ -22,9 +22,9 @@ pub async fn record(conn: &mut PgConnection, sender: &Creator, receiver: &Creato
     };
     sqlx::query(
         "INSERT INTO diverge.events \
-         (sender_kind, sender_issuer, sender_subject, sender_agent, sender_tool, sender_dependency, \
-          receiver_kind, receiver_issuer, receiver_subject, receiver_agent, receiver_tool, receiver_dependency) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
+         (sender_kind, sender_issuer, sender_subject, sender_agent, sender_tool, \
+          receiver_kind, receiver_issuer, receiver_subject, receiver_agent, receiver_tool) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
          ON CONFLICT ON CONSTRAINT events_edge DO UPDATE SET count = diverge.events.count + 1",
     )
     .bind(sender.kind)
@@ -32,13 +32,11 @@ pub async fn record(conn: &mut PgConnection, sender: &Creator, receiver: &Creato
     .bind(sender.subject)
     .bind(sender.agent)
     .bind(sender.tool)
-    .bind(sender.dependency)
     .bind(receiver.kind)
     .bind(receiver.issuer)
     .bind(receiver.subject)
     .bind(receiver.agent)
     .bind(receiver.tool)
-    .bind(receiver.dependency)
     .execute(&mut *conn)
     .await?;
     Ok(true)

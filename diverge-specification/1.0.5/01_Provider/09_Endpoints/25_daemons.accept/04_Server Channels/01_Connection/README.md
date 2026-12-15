@@ -1,0 +1,36 @@
+---
+summary: 'No tag: the server announces a daemon connection a connector opened, under a connection id it minted, with the connector’s identity and address; the acceptor answers with everything it says on the connection, one message per channel response, and its channel response finish hangs up.'
+---
+
+The server opens this channel when a connect scope names the
+acceptor's identity. It is the server's half of the connection; the
+acceptor's half is a
+[connection](../../03_Client%20Channels/01_Connection/) channel the
+acceptor opens, quoting the same id.
+
+- **The request.** The connection as JSON: the id the server minted,
+  the connector's identity and peer address as the server observed
+  them.
+  [Request](01_Request/)
+  states its form.
+- **The response.** What the acceptor says on the connection, as
+  channel responses, each one message of the relayed connection, and
+  the channel response finish, which hangs up.
+  [Response](02_Response/)
+  states the sequence.
+- **The id.** The server chooses the id and keeps it unique among the
+  connections it has announced on the scope and the acceptor has not
+  finished. It may reuse an id after both halves of its connection
+  have finished.
+- **The handshake.** The connection begins with the connector's
+  offer, the acceptor's answer, and the connector's proof, as
+  [Authorization](../../../../04_Authorization/) states. The server relays the
+  three and reads none. Every message after the proof is sealed, as
+  [Sealing](../../../../05_Sealing/) states, and the server holds no key of it.
+- **Before the other half.** The server sends nothing on the connect
+  scope until the acceptor has opened its half. A channel response
+  the acceptor sends before then is held, and relayed onto the
+  connect scope after the byte `0`, in order.
+- **The conduit.** The server relays each channel response onto the
+  connect scope as one response, the byte `2` followed by the frame
+  verbatim, in order, and reads none of them.

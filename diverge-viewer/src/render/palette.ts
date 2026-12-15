@@ -17,9 +17,7 @@ export const CREAM = 0xf5ead0;
 export const KIND: Record<Kind, number> = {
   account: 0xd9a521,
   agent: 0x2f6fd0,
-  standalone_tool: 0xc0392b,
-  connected_standalone_tool: 0xd9621f,
-  dependency_tool: 0x8044b8,
+  tool: 0xc0392b,
   volume: 0x1f9e89,
   provider: 0x5b6878,
   daemon: 0x8b5a2b,

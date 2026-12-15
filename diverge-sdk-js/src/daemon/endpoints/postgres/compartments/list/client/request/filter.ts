@@ -21,7 +21,7 @@ export const Filter = z.object({
   scopes: skipEmpty(z.array(Scope)),
   /** Of any one of these kinds of container. */
   kinds: skipEmpty(z.array(Kind)),
-  /** Of any one of these templates, by id: a `template` compartment's own, an agent's or a tool's `instance`'s, a dependency tool's `instance`'s dependency template. */
+  /** Of any one of these templates, by id: a `template` compartment's own, an agent's `instance`'s agent template, a tool's `instance`'s tool template. Absent when empty, and then any. */
   templates: skipEmpty(z.array(z.string())),
   /** Of any one of these images, by digest: an `image` compartment's own. */
   images: skipEmpty(z.array(z.string())),

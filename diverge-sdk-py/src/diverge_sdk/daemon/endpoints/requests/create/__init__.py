@@ -13,8 +13,8 @@ The rules:
    addressed and not reached is sent nothing and refuses nothing,
    named by itself or by a tag; so is a name that names nothing.
 3. **Refused only where it is made of nobody.** The caller holds
-   `request` over accounts, over agents, over standalone tools or over
-   dependency tools, or the answer is `Forbidden`. At least one
+   `request` over accounts, over agents or over tools, or the answer
+   is `Forbidden`. At least one
    account, agent or tool there is, as of the create, is one the
    request is made of, or the answer is `NoRecipient`: `all` with
    nothing the grants reach, as much as names that name nothing.

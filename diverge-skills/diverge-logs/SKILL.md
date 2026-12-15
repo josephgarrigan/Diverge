@@ -1,6 +1,6 @@
 ---
 name: diverge-logs
-description: Observing a running Diverge daemon. Covers `diverge run logs` (the one log read for an agent, a standalone tool, a connected standalone tool, a dependency tool, an account's command log or an administrator's; index and time ranges, `types` to include or exclude, `last`, `count`, `watch`; what every log entry type means), `diverge run events list` (the graph of who sent to whom, parties and counts), `--watch` on list commands and the added / changed / removed / listed frames, `diverge run info`, and `--jq` recipes for common questions. Load it when asked what an agent said or did, whether an agent or tool is deployed or active, why a container stopped, who messaged whom, which tool calls were made, which requests an account made or was refused, to follow a log or a list live, to wait for an agent's reply, or to check that a daemon is up and which version it is.
+description: Observing a running Diverge daemon. Covers `diverge run logs` (the one log read for an agent, a tool, an account's command log or an administrator's; index and time ranges, `types` to include or exclude, `last`, `count`, `watch`; what every log entry type means), `diverge run events list` (the graph of who sent to whom, parties and counts), `--watch` on list commands and the added / changed / removed / listed frames, `diverge run info`, and `--jq` recipes for common questions. Load it when asked what an agent said or did, whether an agent or tool is deployed or active, why a container stopped, who messaged whom, which tool calls were made, which requests an account made or was refused, to follow a log or a list live, to wait for an agent's reply, or to check that a daemon is up and which version it is.
 ---
 
 # Diverge logs, events, watching
@@ -59,14 +59,14 @@ subject that does not exist is an error, not `not_found`).
 | `of.type` | Rest of `of` | Log | Grant (`diverge-access`) |
 |---|---|---|---|
 | `agent` | `"name":…` or `"template":…,"index":…` | agent log | `logs` over agents |
-| `standalone_tool` | `"name":…` or `"template":…,"index":…` | tool log | `logs` over standalone tools |
-| `connected_standalone_tool` | `"name":…` or `"daemon":"<id>","tool":{…},"index":…` | tool log (calls this daemon routed into the remote tool) | `logs` over connected tools |
-| `dependency_tool` | `"template":"<dependency template id>","owner":…` where owner is `{"agent":{"name":…}}` or `"template"` | tool log | `logs` over dependency tools |
+| `tool` | `"template":"<tool template id>","owner":…` where owner is `{"agent":{"name":…}}` (or `{"agent":{"template":…,"index":…}}`), `"template"`, or `{"daemon":{"daemon":"<daemon record id>",…}}` for another daemon's tool an agent here lists | tool log (for another daemon's tool: the calls this daemon routed into it) | `logs` over tools |
 | `account` | `"issuer":…,"subject":…` | command log | `logs` over accounts |
 | `admin` | `"issuer":…,"subject":…` | an administrator's command log | administrators only |
 
-The `{"template","index"}` forms name a subject once and for all; a name is reusable after a delete. Logs
-are removed with their subject.
+The `{"template","index"}` form names an agent once and for all; a name is reusable after a delete. A tool
+has no name and no index: its template and its owner are all that names it. Logs are removed with their
+subject, and **a tool is deleted as soon as nothing has it** (no agent declares or lists it and no connect
+is open on it), so read a tool's log before you take the tool from its last agent.
 
 ### Filters
 
@@ -141,13 +141,15 @@ Reading rules:
 `result`), `call_error` (`call`, `error`) or `call_interrupted` (`call`); `read` (`caller`, `uri`) answered
 by `read_result`, `read_error` or `read_interrupted` (each with `read`); `notification` (`to`,
 `notification`); `error` (the daemon's own); `command` (a request the tool's container put to the daemon:
-`path`, `request`, `allowed`). `caller` is `{"kind":"agent","template":…,"index":…,"name":…,"image":…}`
-or `{"kind":"client","identity":{…},"scope":…}`. `tools/list` and `resources/list` are not logged.
+`path`, `request`, `allowed`). `caller` is `{"kind":"agent","template":…,"index":…,"name":…,"image":…}`,
+`{"kind":"client","identity":{…},"scope":…}` or
+`{"kind":"tool","tool":{"kind":"tool","image":…,"template":…,"owner":…},"scope":…}`. `tools/list` and
+`resources/list` are not logged.
 
 ### What a command log holds
 
 One entry type, `command`: `path` (`agents/message`, `roles/create`, `logs`), `request` (the body as
-sent, `relay` included, with the `arguments` of an `agents templates create` or `standalone-tools
+sent, `relay` included, with the `arguments` of an `agents templates create` or `tools
 templates create`, and every header's value of a tool's `frontend` or `api` request, replaced by `"[redacted]"`), `allowed` (`false` exactly when the answer was `forbidden`; a
 request that was let through and then failed is still `true`). One entry per request; what the request
 came to is not kept. Requests the daemon could not parse are not kept.
@@ -172,10 +174,10 @@ diverge run events list --watch                              # then {"changed":{
   receiver's kind implies it. Nothing else is recorded: no body, no arguments, no result, no time.
 - **Parties** are named by what never changes, never by name:
   `{"kind":"account","issuer":…,"subject":…}` (an account or an administrator),
-  `{"kind":"agent","template":…,"index":…}`, `{"kind":"standalone_tool","template":…,"index":…}`,
-  `{"kind":"dependency_tool","template":…,"index":…}`. A connected tool is never a party: it stands as the
-  party that connected it. To turn a party into a name, match `template` and `index` against the family's
-  list.
+  `{"kind":"agent","template":…,"index":…}`, `{"kind":"tool","template":…,"owner":…}` (owner
+  `"template"` or `{"agent":{"template":…,"index":…}}`). Another daemon's tool is never a party: it stands
+  as the party that first listed it. To turn an agent party into a name, match `template` and `index`
+  against `agents list`; a tool party is already how `tools get` names the tool.
 - **Filter**: `parties` (either side), `senders`, `receivers`; every member given must hold. `count`
   bounds only the initial listing, to the latest that many by id; what arrives after `"listed"` is uncapped.
 - An edge is removed when either party is deleted (`{"removed":{…}}` when watching).
@@ -199,13 +201,13 @@ With `--watch` the command stays open after `"listed"` and prints every change u
 
 Leaves with `--watch`:
 
-- Lists: `accounts list`, `roles list`, `agents list`, `agents templates list`, `standalone-tools list`,
-  `standalone-tools templates list`, `connected-standalone-tools list`, `dependency-tools list`,
+- Lists: `accounts list`, `roles list`, `agents list`, `agents templates list`, `tools list`,
+  `tools templates list`,
   `providers list`, `providers daemons list`, `daemons list`, `volumes list`, `postgres list`, `postgres compartments list`,
   `events list`. The three lists that return templates (`agents templates list`,
-  `standalone-tools templates list`, `dependency-tools list`) need a body stating `arguments`, for example
+  `tools templates list`, `tools list`) need a body stating `arguments`, for example
   `'{"arguments":false}'`.
-- Filetrees: `agents filetree`, `standalone-tools filetree`, `dependency-tools filetree` (they end at the
+- Filetrees: `agents filetree`, `tools filetree` (they end at the
   first snapshot without `--watch`; see `diverge-agents` and `diverge-tools`).
 
 Not watchable this way: `identities list` (one snapshot answer), `logs` (use `"watch":true` in the body),
@@ -227,7 +229,7 @@ diverge run --timeout 120 agents list --watch '{"names":["echo"]}' \
 ## 4. `diverge run info`
 
 ```bash
-diverge run info                              # {"info":{"version":"1.0.3"}}
+diverge run info                              # {"info":{"version":"1.0.4"}}
 diverge run --daemon b info
 diverge run info '{"relay":["<daemon id>"]}'  # the remote's version: also tests the relay
 ```
@@ -273,12 +275,12 @@ diverge run logs '{"of":{"type":"agent","name":"echo"}}' \
   --jq '.item.agent | select(.type=="assistant_tool_call" or .type=="tool_response") | {logs_index, type, id, name, arguments, isError}'
 
 # Every call into a tool, and who made it
-diverge run logs '{"of":{"type":"standalone_tool","name":"notebook"},"include":["call"]}' \
-  --jq '.item.standalone_tool | {logs_index, created, tool: .name, by: (.caller.name // .caller.identity.subject), arguments}'
+diverge run logs '{"of":{"type":"tool","template":"<tool template id>","owner":"template"},"include":["call"]}' \
+  --jq '.item.tool | {logs_index, created, tool: .name, by: (.caller.name // .caller.identity.subject), arguments}'
 
 # Calls that failed or were cut off
-diverge run logs '{"of":{"type":"standalone_tool","name":"notebook"}}' \
-  --jq '.item.standalone_tool | select(.type=="call_error" or .type=="call_interrupted")'
+diverge run logs '{"of":{"type":"tool","template":"<tool template id>","owner":"template"}}' \
+  --jq '.item.tool | select(.type=="call_error" or .type=="call_interrupted")'
 
 # Why did the container stop?  (no reason = expected: idle or deleted)
 diverge run logs '{"of":{"type":"agent","name":"echo"},"include":["undeployed"]}' --jq '.item.agent | {created, reason, interrupted}'
@@ -321,7 +323,7 @@ bare number, which `.found.logs_index` prints.
 - **`count: 0`**: the SDK says it sends nothing; the installed daemon answered one entry for
   `{"count":0}` on `logs`. Do not rely on `0`; use `count >= 1`.
 - Tool-log entries (`call`, `read`, `notification`, tool `command`), `account`-typed command logs,
-  `connected_standalone_tool` and `dependency_tool` subjects, and `removed` frames were not observed live;
+  the `tool` subject, and `removed` frames were not observed live;
   their shapes are from the SDK types and the CLI's `response-schema`.
 - Whether an assistant reply is split into several `assistant_text_content` entries depends on the agent
   image; the one observed (the python loop) wrote one entry per reply.

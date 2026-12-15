@@ -6,7 +6,7 @@ import { Error } from "../../../../../../shared/error.js";
 
 /**
  * A transfer's answer: it landed, no volume is the one named, no
- * agent, tool, dependency tool or volume is the destination's, a
+ * agent, tool or volume is the destination's, a
  * volume held, forbidden, or a failure. Sent once everything has
  * landed, so there is exactly one per scope, before the finish.
  * `not_found`, `no_destination` and `held` are ANSWERS: nothing
@@ -20,7 +20,7 @@ export const Frame = z.union([
   z.literal("transferred"),
   /** No volume is the one named, or nothing is at the path; nothing landed. Tag `1`. */
   z.literal("not_found"),
-  /** The destination names an agent, a tool, a dependency tool or a volume that is none; nothing landed. Tag `2`. */
+  /** The destination names an agent, a tool or a volume that is none; nothing landed. Tag `2`. */
   z.literal("no_destination"),
   /** A volume at either end is held: a running container has it, or another download, upload or transfer is on it; nothing landed. Tag `3`. */
   z.literal("held"),

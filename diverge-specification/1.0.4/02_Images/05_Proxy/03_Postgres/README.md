@@ -69,22 +69,26 @@ container.
 | `image` | every container of the same image, by digest |
 
 - **`instance`.** The compartment of the scope `instance` is the
-  compartment of an agent, of a tool a caller made by its own choice,
-  or of a dependency deployed for the one agent it serves. No other
-  record reaches it.
+  compartment of one agent, or of one tool whose owner is an agent.
+  No other record reaches it.
 - **`template`.** The compartment of the scope `template` is the
-  compartment of every container made from one agent template, from
-  one tool template, or from one dependency template across every
-  agent whose program declares it.
+  compartment of every container made from one agent template, or of
+  every container made from one tool template, under whatever owner.
 - **`image`.** The compartment of the scope `image` is the compartment
   of every container whose image has the same digest.
-- **A dependency shared by its template has no `instance`.** A
-  dependency whose image states the `scope` `template` serves no one
-  agent, and no compartment of the scope `instance` is its. A
-  connection of its program to port `81` is refused as a connection to
-  a database that does not exist: the driver receives exactly one
-  ErrorResponse whose SQLSTATE is `3D000`, and the connection closes
-  after it.
+- **A tool that is no one agent's has no `instance`.** A tool whose
+  `owner` is the string `template`, which is a tool whose image
+  states the `scope` `template`, is no one agent's, and no
+  compartment of the scope `instance` is its. A connection of its
+  program to port `81` is refused as a connection to a database that
+  does not exist: the driver receives exactly one ErrorResponse whose
+  SQLSTATE is `3D000`, and the connection closes after it.
+- **The life of each.** The compartment of the scope `instance` of a
+  tool is deleted with the tool: when nothing has the tool any more,
+  and when the agent that owns it is deleted, as
+  [Dependencies](../../04_Program/02_Dependencies/#what-a-registration-does)
+  states. The compartment of the scope `template` of a tool template
+  is deleted with the template, and by nothing else.
 - **One connection, one compartment.** A connection reaches exactly
   one of the three compartments. The program may hold any number of
   connections to each.
@@ -119,9 +123,8 @@ and the caller computes the same name.
 | Scope | The container | The compartment |
 |-------|---------------|-----------------|
 | `instance` | an agent | `{"instance":{"agent":{"index":<index>,"template":"<template>"}}}` |
-| `instance` | a tool a caller made by its own choice | `{"instance":{"tool":{"index":<index>,"template":"<template>"}}}` |
-| `instance` | a dependency whose `owner` is an agent | `{"instance":{"dependency":{"owner":{"agent":{"index":<owner index>,"template":"<owner template>"}},"template":"<template>"}}}` |
-| `instance` | a dependency whose `owner` is the string `template` | none |
+| `instance` | a tool whose `owner` is an agent | `{"instance":{"tool":{"owner":{"agent":{"index":<owner index>,"template":"<owner template>"}},"template":"<template>"}}}` |
+| `instance` | a tool whose `owner` is the string `template` | none |
 | `template` | every container | `{"template":{"kind":"<kind>","template":"<template>"}}` |
 | `image` | every container | `{"image":{"digest":"<digest>"}}` |
 
@@ -129,12 +132,17 @@ and the caller computes the same name.
   `<index>` is the `index` of the registration. `<owner template>` and
   `<owner index>` are the `template` and the `index` of the agent that
   the `owner` of the registration names. `<kind>` is the `kind` of the
-  registration. `<digest>` is the `digest` of the `image` of the
+  registration, exactly the string `agent` or exactly the string
+  `tool`. `<digest>` is the `digest` of the `image` of the
   registration. A number is written in decimal, with no sign, no
   fraction, no exponent and no leading zero.
+- **The name of the agent is not included.** The object `agent` of
+  an `owner` is written with its `index` and its `template` and with
+  no other member, whether or not the registration states a `name`
+  for that agent.
 - **The kind of the scope `template`.** The `kind` makes the
-  compartment of an agent template, of a tool template and of a
-  dependency template three compartments, whatever their ids.
+  compartment of an agent template and the compartment of a tool
+  template two compartments, whatever their ids.
 - **One object, one compartment.** Two containers whose compartments
   of one scope have the same JSON object reach one compartment. Two
   containers whose compartments of one scope have different JSON

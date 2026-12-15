@@ -7,9 +7,9 @@ files:
   reach: diverge-sdk-rs/src/shared/permission/reach.rs
   permission_within: diverge-sdk-rs/src/shared/permission/within.rs
   agents_within: diverge-sdk-rs/src/shared/permission/agents/within.rs
-  standalone_tools_within: diverge-sdk-rs/src/shared/permission/standalone_tools/within.rs
-  connected_standalone_tools_within: diverge-sdk-rs/src/shared/permission/connected_standalone_tools/within.rs
-  dependency_tools_within: diverge-sdk-rs/src/shared/permission/dependency_tools/within.rs
+  tools_within: diverge-sdk-rs/src/shared/permission/tools/within.rs
+  tools_key: diverge-sdk-rs/src/shared/permission/tools/key.rs
+  tools_templates_permission: diverge-sdk-rs/src/shared/permission/tools_templates/permission.rs
   key: diverge-sdk-rs/src/shared/permission/agents/key.rs
   tags: diverge-sdk-rs/src/shared/permission/tags.rs
 ---
@@ -29,8 +29,12 @@ files:
 - **`permissions`.** An array of grants, in the order the program
   declared them; absent when empty. Each grant is an object of
   exactly one member named for a kind, whose value is a bare array of
-  making actions, an object of `actions` and `within`, or an object
-  of `actions`, `within` and `tags`. A `within` is exactly one of
+  making actions, an object of `actions` and `within`, an object
+  of `actions`, `within` and `tags`, or, for the kind
+  `tools_templates` alone, an object of `actions`, `within` and
+  `agents`, whose actions are `attach` and `detach`, whose `within`
+  is a `within` over tool templates and whose `agents` is a `within`
+  over agents. A `within` is exactly one of
   three forms. The first form is the string `any`, which reaches
   every record of the kind. The second form is an object of exactly
   one member, the kind's list, an array that names records one by
@@ -41,22 +45,28 @@ files:
   an object that has a list's member and a tags member does not
   decode. The list's member is `identities` for accounts, for
   identities, for providers, for the daemons through providers and
-  for images; `ids` for agent templates, for standalone tool
-  templates and for remote daemons; `agents` for agents; `tools` for
-  standalone tools, for connected standalone tools and for
-  dependency tools; `names` for roles; `compartments` for the
-  Postgres compartments; and `volumes` for volumes. An agent and a standalone tool are each
+  for images; `ids` for agent templates, for tool templates and for
+  remote daemons; `agents` for agents; `tools` for tools; `names` for
+  roles; `compartments` for the
+  Postgres compartments; and `volumes` for volumes. An agent is
   listed as an object of exactly two members, `template`, a string,
-  and `index`, an unsigned integer: the record of that index among
-  the records made from that template. Over agents, over agent
-  templates, over standalone tools, over standalone tool templates,
-  over connected standalone tools and over dependency tools,
+  and `index`, an unsigned integer: the agent of that index among
+  the agents made from that template. A tool is listed as an object
+  of exactly two members, `template`, a string, the id of its tool
+  template, and `owner`, exactly the string `template` or an object
+  of exactly one member, `agent`, an agent as a list states one.
+  Over agents, over agent
+  templates, over tools and over tool templates,
   a `within` may also be the string `attached`, in an object of
   `actions` and `within` and in an object of `actions`, `within` and
-  `tags` alike. Over agents, over standalone tools and over
-  dependency tools, it may also be the string `self`, in either
+  `tags` alike. Over agents and over tools, it may also be the
+  string `self`, in either
   object. Over agents alone, it may also be the string
-  `never_active`, in either object. The server relays the array as the
+  `never_active`, in either object. The kinds are `agents`,
+  `agents_templates`, `tools`, `tools_templates`, `providers`,
+  `providers_daemons`, `daemons`, `accounts`, `roles`, `volumes`,
+  `postgres`, `postgres_compartments`, `events`, `images` and
+  `identities`, and no other name is a kind. The server relays the array as the
   proxy sent it and reads none of it.
 - **Malformed.** A channel request whose payload does not decode as
   stated is answered by a channel response finish that no channel
@@ -100,22 +110,24 @@ and, for the grant over agents, by
 {{ agents_within }}
 ```
 
-and by `diverge-sdk-rs/src/shared/permission/standalone_tools/within.rs`:
+and, for the grant over tools, by
+`diverge-sdk-rs/src/shared/permission/tools/within.rs`:
 
 ```rust
-{{ standalone_tools_within }}
+{{ tools_within }}
 ```
 
-and by `diverge-sdk-rs/src/shared/permission/connected_standalone_tools/within.rs`:
+and by `diverge-sdk-rs/src/shared/permission/tools/key.rs`:
 
 ```rust
-{{ connected_standalone_tools_within }}
+{{ tools_key }}
 ```
 
-and by `diverge-sdk-rs/src/shared/permission/dependency_tools/within.rs`:
+and, for the grant over tool templates, by
+`diverge-sdk-rs/src/shared/permission/tools_templates/permission.rs`:
 
 ```rust
-{{ dependency_tools_within }}
+{{ tools_templates_permission }}
 ```
 
 and by `diverge-sdk-rs/src/shared/permission/agents/key.rs`:

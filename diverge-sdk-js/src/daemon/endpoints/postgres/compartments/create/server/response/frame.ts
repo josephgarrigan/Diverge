@@ -16,7 +16,7 @@ export const Frame = z.union([
   z.literal("created"),
   /** The compartment was on record already; nothing changed. Tag `1`. */
   z.literal("exists"),
-  /** What the compartment would be of is not there: no such agent, tool, dependency tool or template, or an image no template contains. Nothing was made. Tag `2`. */
+  /** What the compartment would be of is not there: no such agent, tool or template, or an image no template contains. Nothing was made. Tag `2`. */
   z.literal("not_found"),
   /** The account the request is served for holds no grant allowing it; nothing changed. Tag `3`. */
   z.literal("forbidden"),

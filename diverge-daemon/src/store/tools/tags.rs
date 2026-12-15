@@ -2,7 +2,7 @@
 
 use sqlx::PgConnection;
 
-use crate::store::{Error, ToolId};
+use crate::store::{ToolId, Error};
 
 /// Make the tool's tags exactly `tags`, which the caller has sorted
 /// and deduplicated with [`tags::with`](crate::store::tags::with) or

@@ -11,11 +11,9 @@ use super::Error;
 /// the daemon's directory, and the table the ids are of. The
 /// administrators' book is not among them: its folders are named by
 /// an identity's key, no table holds them, and none is ever removed.
-pub const BOOKS: [(&str, &str); 5] = [
+pub const BOOKS: [(&str, &str); 3] = [
     ("agents", "agents"),
-    ("tools", "tools"),
-    ("dependency_tools", "dependency_tools"),
-    ("connected_standalone_tools", "connected_standalone_tools"),
+    ("tool_logs", "tools"),
     ("accounts", "accounts"),
 ];
 

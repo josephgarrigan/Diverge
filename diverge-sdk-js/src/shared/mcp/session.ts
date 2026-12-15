@@ -12,8 +12,8 @@
 //    notifications request and the close.
 // 2. Two callers are one session when their `key`s are one: an agent
 //    by its template and its index, a client by its issuer, its
-//    subject and its scope, a tool by its kind, its template, its
-//    index or its owner, and its scope. The image and the name are not
+//    subject and its scope, a tool by its template, its owner and its
+//    scope — one connect scope, one session. The image and the name are not
 //    the session's, so an agent renamed keeps its session.
 // 3. Only the exchanges toward a tool container carry a session.
 // 4. A session ends when its caller's side closes it (`close_session`).
@@ -38,9 +38,9 @@ export interface Sessioned<R> {
 }
 
 /**
- * Rule 2: the session's identity. A connected tool's daemon is written
- * as the Rust writes it here, the record's 64-bit number in decimal and
- * not its base62 ID, so that a key made here is the daemon's own.
+ * Rule 2: the session's identity. A daemon is written as the Rust
+ * writes it here, the record's 64-bit number in decimal and not its
+ * base62 ID, so that a key made here is the daemon's own.
  */
 export function key(caller: Caller): string {
   switch (caller.kind) {
@@ -52,16 +52,17 @@ export function key(caller: Caller): string {
       return `public:${caller.scope}`;
     case "tool": {
       const { tool, scope } = caller;
-      switch (tool.kind) {
-        case "created":
-          return `tool:created:${tool.template}:${tool.index}:${scope}`;
-        case "connected":
-          return `tool:connected:${daemons_id.value(tool.daemon).toString()}:${tool.template}:${tool.index}:${scope}`;
-        case "dependency":
-          return tool.owner === "template"
-            ? `tool:dependency:${tool.template}:template:${scope}`
-            : `tool:dependency:${tool.template}:agent:${tool.owner.agent.template}:${tool.owner.agent.index}:${scope}`;
+      const { template, owner } = tool;
+      if (owner === "template") {
+        return `tool:${template}:template:${scope}`;
       }
+      if ("agent" in owner) {
+        return `tool:${template}:agent:${owner.agent.template}:${owner.agent.index}:${scope}`;
+      }
+      // Another daemon's tool calls no tool here, and is never a
+      // caller; its key is its own all the same.
+      const route = (owner.daemon.route ?? []).map((hop) => daemons_id.value(hop).toString()).join(".");
+      return `tool:${template}:daemon:${daemons_id.value(owner.daemon.daemon).toString()}:${route}:${scope}`;
     }
   }
 }

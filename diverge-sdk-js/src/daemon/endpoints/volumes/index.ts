@@ -6,7 +6,10 @@
 // is read, written, walked, resized and deleted at rest; one a
 // running container has, or a download, upload, transfer or FUSE
 // serve is on, is `held`. A delete is refused as `in_use` while any container names
-// it in its mounts. A volume carries no creator; its tags are the
+// it in its mounts. A tool names what its template names, and a
+// template that names the volume, an agent template or a tool
+// template, holds it from its create to its delete, whether or not
+// anything is made from it. A volume carries no creator; its tags are the
 // daemon's.
 
 export * as create from "./create/index.js";

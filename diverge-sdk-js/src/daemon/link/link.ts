@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 import { DaemonId } from "../endpoints/daemons/id.js";
+import type { Agent as ReferenceAgent } from "../reference/agent.js";
+import type { Remote } from "../reference/remote.js";
 import { Tab } from "./tab.js";
 import { FAMILY, has, Target } from "./target.js";
 import { LinkError } from "./error.js";
@@ -32,9 +34,9 @@ function write(part: string): string {
   return written;
 }
 
-/** Rule 5: the part a written one is, or `null` — empty, a byte written neither way, or no UTF-8 once read. */
-function read(written: string | undefined): string | null {
-  if (written === undefined) return null;
+/** Rule 5: the part a written one is: never empty, every byte unreserved or one of a `%` and two hexadecimal digits, and UTF-8 once read. Anything else is the `part` error. */
+function read(written: string): string {
+  const refused = () => new LinkError("part", written);
   const bytes: number[] = [];
   for (let at = 0; at < written.length; ) {
     const code = written.charCodeAt(at);
@@ -44,23 +46,24 @@ function read(written: string | undefined): string | null {
       continue;
     }
     const digits = written.slice(at + 1, at + 3);
-    if (written[at] !== "%" || !/^[0-9A-Fa-f]{2}$/.test(digits)) return null;
+    if (written[at] !== "%" || !/^[0-9A-Fa-f]{2}$/.test(digits)) throw refused();
     bytes.push(Number.parseInt(digits, 16));
     at += 3;
   }
-  if (bytes.length === 0) return null;
+  if (bytes.length === 0) throw refused();
   try {
     return decoder.decode(new Uint8Array(bytes));
   } catch {
-    return null;
+    throw refused();
   }
 }
 
-/** Rule 5: the index a written one is, or `null` — anything but decimal digits with no leading zero, or past what a number holds exactly. */
-function index(written: string | undefined): number | null {
-  if (written === undefined || !/^(0|[1-9][0-9]*)$/.test(written)) return null;
+/** Rule 5: the index a written one is: decimal digits alone, with no leading zero but for `0` itself, and no more than a number holds exactly. Anything else is the `index` error. */
+function index(written: string): number {
+  if (!/^(0|[1-9][0-9]*)$/.test(written)) throw new LinkError("index", written);
   const value = Number(written);
-  return Number.isSafeInteger(value) ? value : null;
+  if (!Number.isSafeInteger(value)) throw new LinkError("index", written);
+  return value;
 }
 
 /** The one spelling the link has. A link to a tab its kind has not is written all the same, and `parse` does not read it. */
@@ -71,15 +74,70 @@ export function format(link: Link): string {
       case "account":
         return [write(target.issuer), write(target.subject)];
       case "agent":
-      case "standalone_tool":
         return [write(target.template), String(target.index)];
-      case "connected_standalone_tool":
-        return [target.daemon, write(target.template), String(target.tool_index), String(target.index)];
-      case "dependency_tool":
+      case "tool":
         return target.agent ? [write(target.template), write(target.agent.template), String(target.agent.index)] : [write(target.template)];
+      case "remote_tool": {
+        const { daemon, route, agent } = target.remote;
+        // The way: the daemon, and after it each daemon the connect
+        // is relayed along, each led by a `.`.
+        const way = [daemon, ...(route ?? [])].join(".");
+        const owner = agent === undefined ? [] : "name" in agent ? [write(agent.name)] : [write(agent.template), String(agent.index)];
+        return [write(target.template), way, ...owner];
+      }
     }
   })();
   return `${PREFIX}${[FAMILY[target.type], ...named, tab].join("/")}`;
+}
+
+/**
+ * The target the family's parts name, read in the order the Rust
+ * reads them, so that a string wrong two ways is refused for the same
+ * one: a `LinkError` thrown for the first part that is not what it
+ * must be.
+ */
+function target(family: string, named: readonly string[]): Target {
+  const [first, second, third, fourth] = named as [string, string, string, string];
+  switch (family) {
+    case "accounts": {
+      if (named.length !== 2) throw new LinkError("parts", "accounts");
+      const issuer = read(first);
+      return { type: "account", issuer, subject: read(second) };
+    }
+    case "agents": {
+      if (named.length !== 2) throw new LinkError("parts", "agents");
+      const template = read(first);
+      return { type: "agent", template, index: index(second) };
+    }
+    case "tools": {
+      if (named.length === 1) return { type: "tool", template: read(first) };
+      if (named.length !== 3) throw new LinkError("parts", "tools");
+      const agent = read(second);
+      const at = index(third);
+      return { type: "tool", template: read(first), agent: { template: agent, index: at } };
+    }
+    case "remote-tools": {
+      let agent: ReferenceAgent | undefined;
+      if (named.length === 3) {
+        agent = { name: read(third) };
+      } else if (named.length === 4) {
+        const template = read(third);
+        agent = { template, index: index(fourth) };
+      } else if (named.length !== 2) {
+        throw new LinkError("parts", "remote-tools");
+      }
+      const hops = second.split(".").map((hop) => {
+        const id = DaemonId.safeParse(hop);
+        if (!id.success) throw new LinkError("daemon", second);
+        return id.data;
+      });
+      const [daemon, ...route] = hops as [DaemonId, ...DaemonId[]];
+      const remote: Remote = { daemon, ...(route.length === 0 ? {} : { route }), ...(agent === undefined ? {} : { agent }) };
+      return { type: "remote_tool", template: read(first), remote };
+    }
+    default:
+      throw new LinkError("family", family);
+  }
 }
 
 /** The link the string is, by the rules, or why it is none. */
@@ -90,65 +148,16 @@ export function parse(written: string): Parsed {
   const parts = rest.split("/");
   if (parts.length < 2) return no(new LinkError("family", rest));
   const family = parts[0] as string;
-  const named = parts.slice(1, -1);
-  const last = parts[parts.length - 1];
-  const shape = () => no(new LinkError("parts", family));
-  const part = (at: number) => read(named[at]);
-  // The first part that is not written as rule 5 writes one.
-  const badPart = () => no(new LinkError("part", named.find((written) => read(written) === null) ?? ""));
-  let target: Target;
-  switch (family) {
-    case "accounts": {
-      if (named.length !== 2) return shape();
-      const issuer = part(0);
-      const subject = part(1);
-      if (issuer === null || subject === null) return badPart();
-      target = { type: "account", issuer, subject };
-      break;
-    }
-    case "agents":
-    case "standalone-tools": {
-      if (named.length !== 2) return shape();
-      const template = part(0);
-      const at = index(named[1]);
-      if (template === null) return badPart();
-      if (at === null) return no(new LinkError("index", named[1]));
-      target = { type: family === "agents" ? "agent" : "standalone_tool", template, index: at };
-      break;
-    }
-    case "connected-standalone-tools": {
-      if (named.length !== 4) return shape();
-      const daemon = DaemonId.safeParse(named[0]);
-      const template = part(1);
-      const toolIndex = index(named[2]);
-      const at = index(named[3]);
-      if (!daemon.success) return no(new LinkError("daemon", named[0]));
-      if (template === null) return badPart();
-      if (toolIndex === null) return no(new LinkError("index", named[2]));
-      if (at === null) return no(new LinkError("index", named[3]));
-      target = { type: "connected_standalone_tool", daemon: daemon.data, template, tool_index: toolIndex, index: at };
-      break;
-    }
-    case "dependency-tools": {
-      if (named.length !== 1 && named.length !== 3) return shape();
-      const template = part(0);
-      if (template === null) return badPart();
-      if (named.length === 1) {
-        target = { type: "dependency_tool", template };
-        break;
-      }
-      const agent = part(1);
-      const at = index(named[2]);
-      if (agent === null) return badPart();
-      if (at === null) return no(new LinkError("index", named[2]));
-      target = { type: "dependency_tool", template, agent: { template: agent, index: at } };
-      break;
-    }
-    default:
-      return no(new LinkError("family", family));
+  const last = parts[parts.length - 1] as string;
+  let named: Target;
+  try {
+    named = target(family, parts.slice(1, -1));
+  } catch (error) {
+    if (error instanceof LinkError) return no(error);
+    throw error;
   }
   const tab = Tab.safeParse(last);
   if (!tab.success) return no(new LinkError("tab", last));
-  if (!has(target, tab.data)) return no(new LinkError("no_such_tab", family, tab.data));
-  return { ok: true, link: { target, tab: tab.data } };
+  if (!has(named, tab.data)) return no(new LinkError("no_such_tab", family, tab.data));
+  return { ok: true, link: { target: named, tab: tab.data } };
 }

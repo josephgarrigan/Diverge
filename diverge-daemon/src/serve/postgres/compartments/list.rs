@@ -54,9 +54,9 @@ async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, daemon: &Da
         Kind::Postgres,
         Kind::Agents,
         Kind::AgentsTemplates,
-        Kind::StandaloneTools,
-        Kind::StandaloneToolsTemplates,
-        Kind::DependencyTools,
+        Kind::Tools,
+        Kind::ToolsTemplates,
+        Kind::Tools,
     ];
     stream::listing(scope, daemon, &kinds, frame.count, &source, Frame::from).await
 }

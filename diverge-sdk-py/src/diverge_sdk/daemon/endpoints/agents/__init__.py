@@ -10,8 +10,9 @@ volumes. The daemon holds it under a name of the caller's choosing, one
 name, one agent, for as long as the agent exists.
 
 `templates` holds what agents are made from; `create` spawns an agent
-under a name from one; `delete` removes one by name; `edit` changes what
-one mounts; `message` sends one a message, and what one said and what
+under a name from one; `delete` removes one by name; `edit` changes
+one's name, its mounts and the tools its record lists; `message` sends
+one a message, and what one said and what
 was said to it is read by `logs`; `get` answers one as a list would;
 `list` lists them, narrowed, with their tags; `tag` and `untag` change
 one's tags; `filetree` watches one's container whole; `download` sends
@@ -20,8 +21,8 @@ files into it, and `transfer` copies out of it into another agent, a
 tool or a volume, the bytes never reaching the client; `exec` runs a
 command in it and `terminal` opens a shell; `connect` runs MCP exchanges
 as one, as its own container would. The MCP servers an agent calls are
-`standalone_tools`, attached to it by name, or to its template by the
-template's id.
+`tools`: those its program declares at its registration, and those its
+record lists.
 
 `memory_usage` and `disk_usage` ask how much memory, and how much of its
 own disk, one's container is using now: see `daemon.usage`."""

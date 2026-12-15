@@ -2,7 +2,7 @@
 //! agents kept for as long as they are.
 //!
 //! An eager tool is a tool whose image's `mode` is `eager`: a
-//! dependency tool — one row under its scope key, the agent or the
+//! tool — one row under its scope key, the agent or the
 //! template alone, made by the first registration that declares it
 //! there — or a tool on record. It is deployed, held and undeployed as
 //! every tool is, by the one set of holds
@@ -18,7 +18,7 @@
 //! and its run is its idle clock's like any other: undeployed
 //! `idle_seconds` after the last hold left it, deployed again by the
 //! next thing that uses it, and kept again by the next attach. A
-//! dependency tool's row goes with its agent's delete, or with the
+//! tool's row goes with its agent's delete, or with the
 //! delete of its template's compartment of the database; a tool on
 //! record's with the tool's delete; either stops its run.
 //!
@@ -27,7 +27,7 @@
 //! [`supervise`] task started, which says each start's [`Outcome`] on
 //! the state, or both let go; [`up`] waits for a kept tool's start;
 //! [`settle`] is what a start does when the program declared nothing,
-//! the agent detached from every dependency tool;
+//! the agent detached from every tool;
 //! [`tool`](crate::containers::deploy::tool) is one run of a
 //! dependency eager tool's container (a tool on record's is the one
 //! every tool has); [`retire`] is what a delete does to a tool's
@@ -51,7 +51,6 @@
 
 mod agent;
 mod boot;
-mod deleted;
 mod held;
 mod keep;
 mod outcome;
@@ -64,7 +63,6 @@ mod up;
 
 pub use agent::*;
 pub use boot::*;
-pub use deleted::*;
 pub use held::*;
 use keep::*;
 pub use outcome::*;

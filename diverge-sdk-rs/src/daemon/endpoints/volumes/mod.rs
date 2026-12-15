@@ -41,7 +41,10 @@
 //! provider it is pinned to, or a FUSE mount of a file or a directory
 //! in it — whether or not that container is running, since deleting it
 //! would break the container's next run; and while a download, an
-//! upload or a transfer is on it. The provider's own refusal of a
+//! upload or a transfer is on it. A tool names what its template
+//! names, and a template that names the volume, an agent template or
+//! a tool template, holds it from its create to its delete, whether
+//! or not anything is made from it. The provider's own refusal of a
 //! mounted volume is the same answer.
 //!
 //! # What a volume is not

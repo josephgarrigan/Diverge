@@ -22,8 +22,10 @@ class Frame(Inner):
     own is here: a provider where the template names none, mounts beside
     the template's, and the name the agent is held under from then on.
     The `Inner` is flattened in, so its members are this object's own. No
-    account: an agent container holds none. The dependencies its program
-    declares are deployed by the daemon when its container starts. What a
+    account: an agent container holds none. The tools its program
+    declares are deployed by the daemon when its container starts, and
+    the tools its record lists are given it by an `edit`: nothing of
+    either is named here. What a
     caller may not choose (the container's name, its ports, its
     entrypoint, its environment) is not here at all rather than here and
     ignored: the mounts are the caller's only provisioning channel.

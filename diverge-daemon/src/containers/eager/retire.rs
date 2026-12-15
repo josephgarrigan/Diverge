@@ -7,8 +7,7 @@ use crate::containers::lifecycle::End;
 use crate::containers::{ToolKey, stop};
 use crate::daemon::{Daemon, Kind};
 
-/// The tool is deleted — a tool on record, or a dependency tool whose
-/// row went: if it was an eager tool kept, it is kept no more, its
+/// The tool's row went: if it was an eager tool kept, it is kept no more, its
 /// supervisor stilled first so that nothing starts it again; its run,
 /// if one is up, is stopped and taken down, whatever held it; and its
 /// holds, which now hold nothing that could be served, are forgotten.
@@ -25,6 +24,5 @@ pub async fn retire(daemon: &Arc<Daemon>, key: ToolKey) {
     }
     daemon.live.holds(key).await.attached.send_replace(false);
     daemon.live.release_holds(key).await;
-    daemon.live.changed(Kind::DependencyTools);
-    daemon.live.changed(Kind::StandaloneTools);
+    daemon.live.changed(Kind::Tools);
 }

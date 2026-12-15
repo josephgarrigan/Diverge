@@ -20,30 +20,28 @@ U64 = Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)]
 
 
 class RequestIndex(Model):
-    """An agent's or a standalone tool's registration, the record named by
-    its `index`. See `Request`."""
+    """An agent's registration, the record named by its `index`. See
+    `Request`."""
 
     arguments: JsonValue
     """The arguments, as the image defines them."""
     template: str
     """The template the container was made from, by id: an agent's agent
-    template, a tool's tool template, or a dependency's dependency tool
-    template, each the lowercase hexadecimal SHA-256 of the template's
-    canonical bytes, as the caller that made the container names it."""
+    template, or a tool's tool template, each the lowercase hexadecimal
+    SHA-256 of the template's canonical bytes, as the caller that made
+    the container names it."""
     index: U64
     """Which record of that template the container is, flat beside
-    `template`: an agent's or a standalone tool's `index`. With the
-    template it is the record's own name."""
+    `template`: an agent's `index`. With the template it is the record's
+    own name."""
     image: Image
     """The image the container runs: its manifest digest, and the
     references under which its bytes may be fetched, absent when there
     are none; the `image` of the request that made the container,
     verbatim, as the provider carried it."""
     kind: Kind
-    """What kind of container it is: `agent`, `standalone_tool` or
-    `dependency_tool`, which the proxy knows from the begin it was given
-    and which record of the template the container is. With the members
-    before it, it is everything the container's compartments are named
+    """What kind of container it is: `agent` or `tool`, which the proxy
+    knows from the begin it was given. With the members before it, it is everything the container's compartments are named
     from, see `container_proxy.inside.role_name`."""
 
     @property
@@ -53,15 +51,15 @@ class RequestIndex(Model):
 
 
 class RequestOwner(Model):
-    """A dependency tool's registration, the record named by its `owner`.
-    See `Request`."""
+    """A tool's registration, the record named by its `owner`. See
+    `Request`."""
 
     arguments: JsonValue
     template: str
     owner: Owner
     """Which record of that template the container is, flat beside
-    `template`: a dependency tool's `owner`. An agent names its own
-    `instance` dependency tool by the dependency's template and the owner
+    `template`: a tool's `owner`. An agent names its own `instance` tool
+    by the tool's template and the owner
     `{"agent":{"template":...,"index":...}}` that its own two members
     make."""
     image: Image

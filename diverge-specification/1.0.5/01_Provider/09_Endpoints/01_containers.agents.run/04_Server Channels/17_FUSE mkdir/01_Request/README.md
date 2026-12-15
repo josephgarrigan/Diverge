@@ -1,0 +1,28 @@
+---
+summary: 'The payload of the channel request the server sends: the tag byte 16 and the ask.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/channel_request/frame.rs
+  target: diverge-sdk-rs/src/shared/containers/fuse/target.rs
+---
+
+```text
+[16][id_len: u16, big-endian][id …][path …]
+```
+
+- **The ask.** The bytes after the tag are the id of the mount, which
+  the server adds, and the ask as the
+  [Container Proxy Endpoints](../../../../../08_Container%20Proxy%20Endpoints/) layer
+  defines it, relayed verbatim: the path of the entry relative to the
+  root of the mount, and what the ask carries.
+
+The channel request is defined by `diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/channel_request/frame.rs`:
+
+```rust
+{{ frame }}
+```
+
+and by `diverge-sdk-rs/src/shared/containers/fuse/target.rs`:
+
+```rust
+{{ target }}
+```

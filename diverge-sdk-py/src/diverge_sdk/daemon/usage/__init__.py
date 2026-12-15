@@ -1,9 +1,9 @@
 """How much a deployed container is using: the daemon's one answer to a
 poll.
 
-Eight requests ask it (`memory_usage` and `disk_usage` of an agent, a
-standalone tool, a dependency tool and a connected standalone tool) and
-each is answered with one `Frame`. The rules, the same for all eight:
+Four requests ask it (`memory_usage` and `disk_usage` of an agent and of
+a tool) and each is answered with one `Frame`. The rules, the same for
+all four:
 
 1. **The container that runs now, and no other.** A thing with no
    container running is `not_deployed`: nothing is started for the
@@ -16,8 +16,8 @@ each is answered with one `Frame`. The rules, the same for all eight:
    the provider's capabilities and says `unsupported` of a count they do
    not hold out. One whose capabilities hold the count out and which
    answers that it does not is an `error`, never `unsupported`.
-5. **A connected standalone tool's container is another daemon's.** The
-   daemon asks that daemon and passes back what it answers.
+5. **Another daemon's tool has no container here.** A tool an agent
+   lists from another daemon runs there, and naming one is `not_found`.
 6. **The `usage` action** of the thing's kind of grant allows both
    questions."""
 

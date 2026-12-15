@@ -16,8 +16,8 @@ The rules:
    notifications request and the close).
 2. Two callers are one session when their `key`s are one: an agent by
    its template and its index, a client by its issuer, its subject and
-   its scope, a tool by its kind, its template, its index or its owner,
-   and its scope (one connect scope, one session). The image and the
+   its scope, a tool by its template, its owner and its scope (one
+   connect scope, one session). The image and the
    name are not the session's, so an agent renamed keeps its session.
 3. Only the exchanges toward a tool container carry a session. An agent
    container's own asks, which reach the daemon and not a tool, carry
@@ -38,10 +38,10 @@ from typing import Any, Generic, TypeVar
 from pydantic import ValidationError
 
 from diverge_sdk.daemon.endpoints.daemons.id import parse as daemon_id
+from diverge_sdk.daemon.key.owner import AgentVariant as OwnerAgent
 from diverge_sdk.wire.decode import DecodeError, json_of
 
 from .attestation.caller import CALLER, AgentVariant, Client, Public, ToolVariant
-from .attestation.tool import Connected, Created
 from .call_tool.request import request as call_tool
 from .close_session.request import request as close_session
 from .list_resources.request import request as list_resources
@@ -79,9 +79,8 @@ class Sessioned(Generic[R]):
 
 
 def key(caller: _Caller) -> str:
-    """Rule 2: the session's identity. A connected tool's daemon is
-    written as the 64-bit number its ID spells, in decimal, as the Rust
-    writes it."""
+    """Rule 2: the session's identity. A daemon's ID is written as the
+    64-bit number it spells, in decimal, as the Rust writes it."""
     if isinstance(caller, AgentVariant):
         return f"agent:{caller.template}:{caller.index}"
     if isinstance(caller, Client):
@@ -89,14 +88,16 @@ def key(caller: _Caller) -> str:
     if isinstance(caller, Public):
         return f"public:{caller.scope}"
     tool, scope = caller.tool, caller.scope
-    if isinstance(tool, Created):
-        return f"tool:created:{tool.template}:{tool.index}:{scope}"
-    if isinstance(tool, Connected):
-        return f"tool:connected:{daemon_id(tool.daemon)}:{tool.template}:{tool.index}:{scope}"
     owner = tool.owner
     if isinstance(owner, str):
-        return f"tool:dependency:{tool.template}:template:{scope}"
-    return f"tool:dependency:{tool.template}:agent:{owner.agent.template}:{owner.agent.index}:{scope}"
+        return f"tool:{tool.template}:template:{scope}"
+    if isinstance(owner, OwnerAgent):
+        return f"tool:{tool.template}:agent:{owner.agent.template}:{owner.agent.index}:{scope}"
+    # Another daemon's tool calls no tool here, and is never a caller;
+    # its key is its own all the same.
+    remote = owner.daemon
+    route = ".".join(str(daemon_id(hop)) for hop in remote.route)
+    return f"tool:{tool.template}:daemon:{daemon_id(remote.daemon)}:{route}:{scope}"
 
 
 @dataclass(frozen=True)

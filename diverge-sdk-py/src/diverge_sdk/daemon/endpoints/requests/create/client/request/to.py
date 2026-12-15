@@ -9,7 +9,6 @@ from pydantic import Field, TypeAdapter
 from diverge_sdk._model import Strict, is_empty
 from diverge_sdk.daemon.agent_log.identity import Identity
 from diverge_sdk.daemon.reference.agent import Agent
-from diverge_sdk.daemon.reference.dependency import Dependency
 from diverge_sdk.daemon.reference.tool import Tool
 
 __all__ = ["To", "TO", "Only", "OnlyVariant"]
@@ -22,10 +21,9 @@ class Only(Strict):
     1. **Any of them.** A party is addressed where any member names it:
        by itself, or by a tag it carries.
     2. **A kind's tags are that kind's.** `account_tags` name accounts
-       and nothing else, `agent_tags` agents, `standalone_tool_tags`
-       standalone tools, `dependency_tool_tags` dependency tools: a tag
-       an account and a tool both carry addresses each only through its
-       own member.
+       and nothing else, `agent_tags` agents, `tool_tags` tools: a tag an
+       account and a tool both carry addresses each only through its own
+       member.
     3. **A tag names every record that carries it**, those that come to
        carry it after the create included, for as long as the request is
        pending.
@@ -45,14 +43,11 @@ class Only(Strict):
     """Agents, each by its name, or its template and index."""
     agent_tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Every agent that carries any of these tags."""
-    standalone_tools: list[Tool] = Field(default_factory=list[Tool], exclude_if=is_empty)
-    """Standalone tools, each by its name, or its template and index."""
-    standalone_tool_tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
-    """Every standalone tool that carries any of these tags."""
-    dependency_tools: list[Dependency] = Field(default_factory=list[Dependency], exclude_if=is_empty)
-    """Dependency tools, each by its template and its owner."""
-    dependency_tool_tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
-    """Every dependency tool that carries any of these tags."""
+    tools: list[Tool] = Field(default_factory=list[Tool], exclude_if=is_empty)
+    """Tools, each by its template and its owner. Another daemon's tool
+    is asked nothing, and one named here is not addressed."""
+    tool_tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
+    """Every tool that carries any of these tags."""
 
 
 class OnlyVariant(Strict):

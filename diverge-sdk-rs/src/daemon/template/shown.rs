@@ -25,7 +25,7 @@ use crate::daemon::endpoints::agents::create::client::request::{FuseMount, Image
 #[derive(schemars::JsonSchema)]
 pub struct Shown<Type> {
     /// What the family says of itself, flat among the members: its
-    /// `type`, `agent` or `tool`.
+    /// `type`, `agent`.
     #[serde(flatten)]
     pub r#type: Type,
     /// The image: a digest and its references. See [`Image`].

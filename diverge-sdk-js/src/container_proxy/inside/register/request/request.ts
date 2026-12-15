@@ -21,11 +21,11 @@ import { Kind } from "../../../../daemon/endpoints/postgres/compartments/compart
  * provider deployed the container from and carries to the proxy on its
  * begin, and the proxy hands it on here.
  *
- * Which record it is sits flat beside `template`: an agent's or a
- * standalone tool's `index`, or a dependency tool's `owner`. With the
- * template it is the record's own name: an agent names its own
- * `instance` dependency tool by the dependency's template and the owner
- * `{"agent":{"template":…,"index":…}}` that these two members make.
+ * Which record it is sits flat beside `template`: an agent's `index`,
+ * or a tool's `owner`. With the template it is the record's own name:
+ * an agent names its own `instance` tool by the tool's template and
+ * the owner `{"agent":{"template":…,"index":…}}` that these two
+ * members make.
  */
 export const Request = z.intersection(
   z.intersection(
@@ -34,10 +34,9 @@ export const Request = z.intersection(
       arguments: z.json(),
       /**
        * The template the container was made from, by id: an agent's agent
-       * template, a tool's tool template, or a dependency's dependency
-       * tool template — each the lowercase hexadecimal SHA-256 of the
-       * template's canonical bytes, as the caller that made the container
-       * names it.
+       * template, or a tool's tool template — each the lowercase
+       * hexadecimal SHA-256 of the template's canonical bytes, as the
+       * caller that made the container names it.
        */
       template: z.string(),
     }),
@@ -51,11 +50,10 @@ export const Request = z.intersection(
      */
     image: Image,
     /**
-     * What kind of container it is: `agent`, `standalone_tool` or
-     * `dependency_tool`, which the proxy knows from the begin it was
-     * given and which record of the template the container is. With
-     * the members before it, it is everything the container's
-     * compartments are named from, see `roleName`.
+     * What kind of container it is: `agent` or `tool`, which the
+     * proxy knows from the begin it was given. With the members
+     * before it, it is everything the container's compartments are
+     * named from, see `roleName`.
      */
     kind: Kind,
   }),

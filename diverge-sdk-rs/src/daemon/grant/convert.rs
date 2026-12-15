@@ -1,6 +1,6 @@
 //! A container's declared grants, as grants of the daemon's.
 
-use super::{Grant, accounts, agents, agents_templates, connected_standalone_tools, daemons, dependency_tools, identities, images, postgres_compartments, providers, providers_daemons, roles, standalone_tools, standalone_tools_templates, volumes};
+use super::{Grant, accounts, agents, agents_templates, daemons, identities, images, postgres_compartments, providers, providers_daemons, roles, tools, tools_templates, volumes};
 use crate::shared::permission::{self, Tags, Within};
 
 /// A container's grants — a tool's or an agent's — as its program
@@ -11,14 +11,15 @@ use crate::shared::permission::{self, Tags, Within};
 /// from them, since no grant of the daemon's own can say it, the
 /// actions held within `attached`, kind by kind, ordinary and
 /// tagging, which the daemon
-/// judges by what is attached to the container: see [`Attached`];
+/// judges by what has the container, or what it has: see [`Attached`];
 /// and the actions held within `self`, which it judges by which
 /// record the container is of: see [`Own`].
 /// `never_active` is a daemon grant of its own, its filter
 /// `{"active": "never"}`. Nothing is widened: a filter naming records
 /// reaches those records and nothing else, a filter of tags alone
-/// what the tags test reaches and nothing else, `attached` what is
-/// attached to the container and nothing else, and `never_active` the
+/// what the tags test reaches and nothing else, `attached` the agents
+/// that have the tool, or the tools the agent has, and nothing else,
+/// and `never_active` the
 /// agents that have never run and nothing else.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Converted {
@@ -28,6 +29,9 @@ pub struct Converted {
     pub attached: Attached,
     /// The actions held within `self`, kind by kind.
     pub own: Own,
+    /// The attach grants one of whose reaches is a word no grant of
+    /// the daemon's own can say: see [`Attaching`].
+    pub attaching: Vec<Attaching>,
 }
 
 /// The actions a container's declaration holds within `self`, one
@@ -35,10 +39,9 @@ pub struct Converted {
 ///
 /// 1. **The container's own record.** The word reaches the one record
 ///    the container is of: an agent's container its agent, a
-///    standalone tool's its tool, a dependency tool's its tool.
+///    tool's its tool.
 /// 2. **Nothing of another kind.** An agent that declares `self` over
-///    a tool kind, and a tool that declares it over agents or over the
-///    other tool kind, holds actions that reach nothing: the lists are
+///    tools, and a tool that declares it over agents, holds actions that reach nothing: the lists are
 ///    kept as declared, and which record the container is of is the
 ///    daemon's to know.
 /// 3. **Tagging the same way**, kept with the tags it may touch: see
@@ -47,64 +50,93 @@ pub struct Converted {
 pub struct Own {
     /// Over agents.
     pub agents: Vec<agents::Over>,
-    /// Over standalone tools.
-    pub standalone_tools: Vec<standalone_tools::Over>,
-    /// Over dependency tools.
-    pub dependency_tools: Vec<dependency_tools::Over>,
+    /// Over tools.
+    pub tools: Vec<tools::Over>,
     /// Tagging agents.
     pub agents_tagging: Vec<Tagged>,
-    /// Tagging standalone tools.
-    pub standalone_tools_tagging: Vec<Tagged>,
-    /// Tagging dependency tools.
-    pub dependency_tools_tagging: Vec<Tagged>,
+    /// Tagging tools.
+    pub tools_tagging: Vec<Tagged>,
 }
 
 /// The actions a container's declaration holds within `attached`, one
 /// list for each kind the word is of. The rules:
 ///
-/// 1. **The other side of an attachment.** The word reaches the
-///    records attached to the container that holds the grant: a
-///    tool's attached agents; an agent's attached standalone tools,
-///    connected tools and dependency tools.
-/// 4. **The templates of what is attached.** Over agent templates,
-///    the word reaches the template of every agent attached to the
-///    tool, and every template the tool is attached to; over
-///    standalone tool templates, the template of every standalone
-///    tool attached to the agent. On its own side it reaches nothing,
-///    as rule 2 states.
+/// 1. **The other side.** The word reaches the
+///    records on the other side from the container that holds the
+///    grant: for a
+///    tool, the agents that have it, declared or listed; for an
+///    agent, the tools it has, either way, another daemon's among
+///    them.
 /// 2. **Nothing on its own side.** A tool that declares `attached`
-///    over a tool kind, and an agent that declares it over agents,
+///    over tools, and an agent that declares it over agents,
 ///    holds actions that reach nothing: the lists are kept as
-///    declared, and what is attached is the daemon's to read.
+///    declared, and who has what is the daemon's to read.
 /// 3. **Tagging the same way.** A tagging grant within `attached`
 ///    reaches what an ordinary one does, and is kept with the tags it
 ///    may touch: see [`Tagged`].
+/// 4. **The templates of the other side.** Over agent templates,
+///    the word reaches the template of every agent that has the
+///    tool; over tool templates, the template of every tool of this
+///    daemon the agent has. On its own side it reaches nothing,
+///    as rule 2 states.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Attached {
     /// Over agents.
     pub agents: Vec<agents::Over>,
     /// Over agent templates.
     pub agents_templates: Vec<agents_templates::Over>,
-    /// Over standalone tools.
-    pub standalone_tools: Vec<standalone_tools::Over>,
-    /// Over standalone tool templates.
-    pub standalone_tools_templates: Vec<standalone_tools_templates::Over>,
-    /// Over connected tools.
-    pub connected_standalone_tools: Vec<connected_standalone_tools::Over>,
-    /// Over dependency tools.
-    pub dependency_tools: Vec<dependency_tools::Over>,
+    /// Over tool templates.
+    pub tools_templates: Vec<tools_templates::Over>,
+    /// Over tools.
+    pub tools: Vec<tools::Over>,
     /// Tagging agents.
     pub agents_tagging: Vec<Tagged>,
     /// Tagging agent templates.
     pub agents_templates_tagging: Vec<Tagged>,
-    /// Tagging standalone tools.
-    pub standalone_tools_tagging: Vec<Tagged>,
-    /// Tagging standalone tool templates.
-    pub standalone_tools_templates_tagging: Vec<Tagged>,
-    /// Tagging connected tools.
-    pub connected_standalone_tools_tagging: Vec<Tagged>,
-    /// Tagging dependency tools.
-    pub dependency_tools_tagging: Vec<Tagged>,
+    /// Tagging tool templates.
+    pub tools_templates_tagging: Vec<Tagged>,
+    /// Tagging tools.
+    pub tools_tagging: Vec<Tagged>,
+}
+
+/// One attach grant a container's declaration holds, one of whose two
+/// reaches is a word no grant of the daemon's own can say: the
+/// actions, the tool templates they reach, and the agents they reach.
+/// An attach grant both of whose reaches a daemon grant can say is
+/// one of the [`Converted::grants`], and is not kept here. The rule is
+/// a daemon attach grant's: it allows giving an agent a tool, or
+/// taking one, only where it reaches both the template and the agent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Attaching {
+    /// `attach`, `detach`, or both.
+    pub actions: Vec<tools_templates::Attach>,
+    /// The tool templates it reaches.
+    pub templates: AttachingTemplates,
+    /// The agents it reaches.
+    pub agents: AttachingAgents,
+}
+
+/// The tool templates an [`Attaching`] reaches.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AttachingTemplates {
+    /// `attached`: the template of every tool the container has, where
+    /// it is an agent's; none where it is a tool's.
+    Attached,
+    /// What a daemon grant says: every one, or the filter's.
+    Within(Within<crate::daemon::endpoints::tools::templates::list::client::request::Filter>),
+}
+
+/// The agents an [`Attaching`] reaches.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AttachingAgents {
+    /// `attached`: the agents that have the tool, where the container
+    /// is a tool's; none where it is an agent's.
+    Attached,
+    /// `self`: the agent the container is of; none where it is a
+    /// tool's.
+    Itself,
+    /// What a daemon grant says: every one, or the filter's.
+    Within(Within<crate::daemon::endpoints::agents::list::client::request::Filter>),
 }
 
 /// One tagging grant held within a reach no daemon grant can say:
@@ -135,7 +167,7 @@ impl From<Vec<permission::Grant>> for Converted {
     fn from(grants: Vec<permission::Grant>) -> Self {
         let mut converted = Converted::default();
         for grant in grants {
-            if let Some(grant) = daemon_grant(grant, &mut converted.attached, &mut converted.own) {
+            if let Some(grant) = daemon_grant(grant, &mut converted.attached, &mut converted.own, &mut converted.attaching) {
                 converted.grants.push(grant);
             }
         }
@@ -147,7 +179,7 @@ impl From<Vec<permission::Grant>> for Converted {
 /// `attached` or within `self`, which no daemon grant can say —
 /// `None`, the actions it holds added to `attached` or to `own` to be
 /// judged apart.
-fn daemon_grant(grant: permission::Grant, attached: &mut Attached, own: &mut Own) -> Option<Grant> {
+fn daemon_grant(grant: permission::Grant, attached: &mut Attached, own: &mut Own, attaching: &mut Vec<Attaching>) -> Option<Grant> {
     Some(match grant {
         permission::Grant::Agents(permission) => Grant::Agents(match permission {
             permission::agents::Permission::Make(makes) => agents::Permission::Make(makes),
@@ -213,93 +245,54 @@ fn daemon_grant(grant: permission::Grant, attached: &mut Attached, own: &mut Own
                 agents_templates::Permission::Tags { actions, within, tags }
             }
         }),
-        permission::Grant::StandaloneTools(permission) => Grant::StandaloneTools(match permission {
-            permission::standalone_tools::Permission::Make(makes) => standalone_tools::Permission::Make(makes),
-            permission::standalone_tools::Permission::Over { actions, within } => {
+        permission::Grant::ToolsTemplates(permission) => Grant::ToolsTemplates(match permission {
+            permission::tools_templates::Permission::Make(makes) => tools_templates::Permission::Make(makes),
+            permission::tools_templates::Permission::Over { actions, within } => {
                 let within = match within {
-                    permission::standalone_tools::Within::Any => Within::Any,
-                    permission::standalone_tools::Within::Attached => {
-                        attached.standalone_tools.extend(actions);
+                    permission::tools_templates::Within::Any => Within::Any,
+                    permission::tools_templates::Within::Attached => {
+                        attached.tools_templates.extend(actions);
                         return None;
                     }
-                    permission::standalone_tools::Within::Itself => {
-                        own.standalone_tools.extend(actions);
-                        return None;
-                    }
-                    permission::standalone_tools::Within::Tools(tools) => standalone_tools_within(permission::Reach::Listed(permission::standalone_tools::Listed { tools })),
-                    permission::standalone_tools::Within::Only(tags) => standalone_tools_within(permission::Reach::Tags(tags)),
+                    permission::tools_templates::Within::Listed(listed) => tools_templates_within(permission::Reach::Listed(listed)),
+                    permission::tools_templates::Within::Only(tags) => tools_templates_within(permission::Reach::Tags(tags)),
                 };
-                standalone_tools::Permission::Over { actions, within }
+                tools_templates::Permission::Over { actions, within }
             }
-            permission::standalone_tools::Permission::Tags { actions, within, tags } => {
-                let within = match within {
-                    permission::standalone_tools::Within::Any => Within::Any,
-                    permission::standalone_tools::Within::Attached => {
-                        attached.standalone_tools_tagging.push(Tagged { actions, tags });
-                        return None;
-                    }
-                    permission::standalone_tools::Within::Itself => {
-                        own.standalone_tools_tagging.push(Tagged { actions, tags });
-                        return None;
-                    }
-                    permission::standalone_tools::Within::Tools(tools) => standalone_tools_within(permission::Reach::Listed(permission::standalone_tools::Listed { tools })),
-                    permission::standalone_tools::Within::Only(only) => standalone_tools_within(permission::Reach::Tags(only)),
+            permission::tools_templates::Permission::Attach { actions, within, agents } => {
+                let templates = match within {
+                    permission::tools_templates::Within::Any => AttachingTemplates::Within(Within::Any),
+                    permission::tools_templates::Within::Attached => AttachingTemplates::Attached,
+                    permission::tools_templates::Within::Listed(listed) => AttachingTemplates::Within(tools_templates_within(permission::Reach::Listed(listed))),
+                    permission::tools_templates::Within::Only(tags) => AttachingTemplates::Within(tools_templates_within(permission::Reach::Tags(tags))),
                 };
-                standalone_tools::Permission::Tags { actions, within, tags }
+                let agents = match agents {
+                    permission::agents::Within::Any => AttachingAgents::Within(Within::Any),
+                    permission::agents::Within::Attached => AttachingAgents::Attached,
+                    permission::agents::Within::Itself => AttachingAgents::Itself,
+                    permission::agents::Within::Agents(agents) => AttachingAgents::Within(agents_within(permission::Reach::Listed(permission::agents::Listed { agents }))),
+                    permission::agents::Within::NeverActive => AttachingAgents::Within(Within::Only(never_active())),
+                    permission::agents::Within::Only(tags) => AttachingAgents::Within(agents_within(permission::Reach::Tags(tags))),
+                };
+                match (templates, agents) {
+                    (AttachingTemplates::Within(within), AttachingAgents::Within(agents)) => tools_templates::Permission::Attach { actions, within, agents },
+                    (templates, agents) => {
+                        attaching.push(Attaching { actions, templates, agents });
+                        return None;
+                    }
+                }
             }
-        }),
-        permission::Grant::StandaloneToolsTemplates(permission) => Grant::StandaloneToolsTemplates(match permission {
-            permission::standalone_tools_templates::Permission::Make(makes) => standalone_tools_templates::Permission::Make(makes),
-            permission::standalone_tools_templates::Permission::Over { actions, within } => {
+            permission::tools_templates::Permission::Tags { actions, within, tags } => {
                 let within = match within {
-                    permission::standalone_tools_templates::Within::Any => Within::Any,
-                    permission::standalone_tools_templates::Within::Attached => {
-                        attached.standalone_tools_templates.extend(actions);
+                    permission::tools_templates::Within::Any => Within::Any,
+                    permission::tools_templates::Within::Attached => {
+                        attached.tools_templates_tagging.push(Tagged { actions, tags });
                         return None;
                     }
-                    permission::standalone_tools_templates::Within::Listed(listed) => standalone_tools_templates_within(permission::Reach::Listed(listed)),
-                    permission::standalone_tools_templates::Within::Only(tags) => standalone_tools_templates_within(permission::Reach::Tags(tags)),
+                    permission::tools_templates::Within::Listed(listed) => tools_templates_within(permission::Reach::Listed(listed)),
+                    permission::tools_templates::Within::Only(only) => tools_templates_within(permission::Reach::Tags(only)),
                 };
-                standalone_tools_templates::Permission::Over { actions, within }
-            }
-            permission::standalone_tools_templates::Permission::Tags { actions, within, tags } => {
-                let within = match within {
-                    permission::standalone_tools_templates::Within::Any => Within::Any,
-                    permission::standalone_tools_templates::Within::Attached => {
-                        attached.standalone_tools_templates_tagging.push(Tagged { actions, tags });
-                        return None;
-                    }
-                    permission::standalone_tools_templates::Within::Listed(listed) => standalone_tools_templates_within(permission::Reach::Listed(listed)),
-                    permission::standalone_tools_templates::Within::Only(only) => standalone_tools_templates_within(permission::Reach::Tags(only)),
-                };
-                standalone_tools_templates::Permission::Tags { actions, within, tags }
-            }
-        }),
-        permission::Grant::ConnectedStandaloneTools(permission) => Grant::ConnectedStandaloneTools(match permission {
-            permission::connected_standalone_tools::Permission::Make(makes) => connected_standalone_tools::Permission::Make(makes),
-            permission::connected_standalone_tools::Permission::Over { actions, within } => {
-                let within = match within {
-                    permission::connected_standalone_tools::Within::Any => Within::Any,
-                    permission::connected_standalone_tools::Within::Attached => {
-                        attached.connected_standalone_tools.extend(actions);
-                        return None;
-                    }
-                    permission::connected_standalone_tools::Within::Tools(tools) => connected_standalone_tools_within(permission::Reach::Listed(permission::connected_standalone_tools::Listed { tools })),
-                    permission::connected_standalone_tools::Within::Only(tags) => connected_standalone_tools_within(permission::Reach::Tags(tags)),
-                };
-                connected_standalone_tools::Permission::Over { actions, within }
-            }
-            permission::connected_standalone_tools::Permission::Tags { actions, within, tags } => {
-                let within = match within {
-                    permission::connected_standalone_tools::Within::Any => Within::Any,
-                    permission::connected_standalone_tools::Within::Attached => {
-                        attached.connected_standalone_tools_tagging.push(Tagged { actions, tags });
-                        return None;
-                    }
-                    permission::connected_standalone_tools::Within::Tools(tools) => connected_standalone_tools_within(permission::Reach::Listed(permission::connected_standalone_tools::Listed { tools })),
-                    permission::connected_standalone_tools::Within::Only(only) => connected_standalone_tools_within(permission::Reach::Tags(only)),
-                };
-                connected_standalone_tools::Permission::Tags { actions, within, tags }
+                tools_templates::Permission::Tags { actions, within, tags }
             }
         }),
         permission::Grant::PostgresCompartments(permission) => Grant::PostgresCompartments(match permission {
@@ -313,38 +306,38 @@ fn daemon_grant(grant: permission::Grant, attached: &mut Attached, own: &mut Own
                 tags,
             },
         }),
-        permission::Grant::DependencyTools(permission) => Grant::DependencyTools(match permission {
-            permission::dependency_tools::Permission::Over { actions, within } => {
+        permission::Grant::Tools(permission) => Grant::Tools(match permission {
+            permission::tools::Permission::Over { actions, within } => {
                 let within = match within {
-                    permission::dependency_tools::Within::Any => Within::Any,
-                    permission::dependency_tools::Within::Attached => {
-                        attached.dependency_tools.extend(actions);
+                    permission::tools::Within::Any => Within::Any,
+                    permission::tools::Within::Attached => {
+                        attached.tools.extend(actions);
                         return None;
                     }
-                    permission::dependency_tools::Within::Itself => {
-                        own.dependency_tools.extend(actions);
+                    permission::tools::Within::Itself => {
+                        own.tools.extend(actions);
                         return None;
                     }
-                    permission::dependency_tools::Within::Tools(tools) => dependency_tools_within(permission::Reach::Listed(permission::dependency_tools::Listed { tools })),
-                    permission::dependency_tools::Within::Only(tags) => dependency_tools_within(permission::Reach::Tags(tags)),
+                    permission::tools::Within::Tools(tools) => tools_within(permission::Reach::Listed(permission::tools::Listed { tools })),
+                    permission::tools::Within::Only(tags) => tools_within(permission::Reach::Tags(tags)),
                 };
-                dependency_tools::Permission::Over { actions, within }
+                tools::Permission::Over { actions, within }
             }
-            permission::dependency_tools::Permission::Tags { actions, within, tags } => {
+            permission::tools::Permission::Tags { actions, within, tags } => {
                 let within = match within {
-                    permission::dependency_tools::Within::Any => Within::Any,
-                    permission::dependency_tools::Within::Attached => {
-                        attached.dependency_tools_tagging.push(Tagged { actions, tags });
+                    permission::tools::Within::Any => Within::Any,
+                    permission::tools::Within::Attached => {
+                        attached.tools_tagging.push(Tagged { actions, tags });
                         return None;
                     }
-                    permission::dependency_tools::Within::Itself => {
-                        own.dependency_tools_tagging.push(Tagged { actions, tags });
+                    permission::tools::Within::Itself => {
+                        own.tools_tagging.push(Tagged { actions, tags });
                         return None;
                     }
-                    permission::dependency_tools::Within::Tools(tools) => dependency_tools_within(permission::Reach::Listed(permission::dependency_tools::Listed { tools })),
-                    permission::dependency_tools::Within::Only(only) => dependency_tools_within(permission::Reach::Tags(only)),
+                    permission::tools::Within::Tools(tools) => tools_within(permission::Reach::Listed(permission::tools::Listed { tools })),
+                    permission::tools::Within::Only(only) => tools_within(permission::Reach::Tags(only)),
                 };
-                dependency_tools::Permission::Tags { actions, within, tags }
+                tools::Permission::Tags { actions, within, tags }
             }
         }),
         permission::Grant::Providers(permission) => Grant::Providers(match permission {
@@ -499,29 +492,14 @@ fn agents_templates_within(within: permission::Reach<permission::agents_template
     )
 }
 
-fn standalone_tools_within(within: permission::Reach<permission::standalone_tools::Listed>) -> Within<crate::daemon::endpoints::standalone_tools::list::client::request::Filter> {
+fn tools_templates_within(within: permission::Reach<permission::tools_templates::Listed>) -> Within<crate::daemon::endpoints::tools::templates::list::client::request::Filter> {
     reach(
         within,
-        |listed| crate::daemon::endpoints::standalone_tools::list::client::request::Filter {
-            tools: listed.tools,
-            ..Default::default()
-        },
-        |tags| crate::daemon::endpoints::standalone_tools::list::client::request::Filter {
-            all_tags: tags.all_tags,
-            any_tags: tags.any_tags,
-            ..Default::default()
-        },
-    )
-}
-
-fn standalone_tools_templates_within(within: permission::Reach<permission::standalone_tools_templates::Listed>) -> Within<crate::daemon::endpoints::standalone_tools::templates::list::client::request::Filter> {
-    reach(
-        within,
-        |listed| crate::daemon::endpoints::standalone_tools::templates::list::client::request::Filter {
+        |listed| crate::daemon::endpoints::tools::templates::list::client::request::Filter {
             ids: listed.ids,
             ..Default::default()
         },
-        |tags| crate::daemon::endpoints::standalone_tools::templates::list::client::request::Filter {
+        |tags| crate::daemon::endpoints::tools::templates::list::client::request::Filter {
             all_tags: tags.all_tags,
             any_tags: tags.any_tags,
             ..Default::default()
@@ -529,29 +507,14 @@ fn standalone_tools_templates_within(within: permission::Reach<permission::stand
     )
 }
 
-fn connected_standalone_tools_within(within: permission::Reach<permission::connected_standalone_tools::Listed>) -> Within<crate::daemon::endpoints::connected_standalone_tools::list::client::request::Filter> {
+fn tools_within(within: permission::Reach<permission::tools::Listed>) -> Within<crate::daemon::endpoints::tools::list::client::request::Filter> {
     reach(
         within,
-        |listed| crate::daemon::endpoints::connected_standalone_tools::list::client::request::Filter {
+        |listed| crate::daemon::endpoints::tools::list::client::request::Filter {
             tools: listed.tools,
             ..Default::default()
         },
-        |tags| crate::daemon::endpoints::connected_standalone_tools::list::client::request::Filter {
-            all_tags: tags.all_tags,
-            any_tags: tags.any_tags,
-            ..Default::default()
-        },
-    )
-}
-
-fn dependency_tools_within(within: permission::Reach<permission::dependency_tools::Listed>) -> Within<crate::daemon::endpoints::dependency_tools::list::client::request::Filter> {
-    reach(
-        within,
-        |listed| crate::daemon::endpoints::dependency_tools::list::client::request::Filter {
-            tools: listed.tools,
-            ..Default::default()
-        },
-        |tags| crate::daemon::endpoints::dependency_tools::list::client::request::Filter {
+        |tags| crate::daemon::endpoints::tools::list::client::request::Filter {
             all_tags: tags.all_tags,
             any_tags: tags.any_tags,
             ..Default::default()

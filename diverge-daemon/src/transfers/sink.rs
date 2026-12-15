@@ -10,7 +10,7 @@ use diverge_sdk::daemon::lifecycle::Cause;
 
 use crate::containers::{self, Opened, StartError};
 use crate::daemon::Daemon;
-use crate::store::{agents, tools};
+use crate::store::agents;
 use crate::volumes;
 
 /// The destination as something that takes files.
@@ -34,8 +34,7 @@ pub enum Sink {
 }
 
 impl Sink {
-    /// The destination resolved: its agent or tool — standalone or
-    /// dependency — found and started, or joined, for the operation,
+    /// The destination resolved: its agent or tool found and started, or joined, for the operation,
     /// deployed by the transfer where it was down, its volume found on
     /// its provider; `NoDestination` for one that is none.
     pub async fn resolve(daemon: &Arc<Daemon>, destination: Destination) -> Result<Sink, Fail> {
@@ -62,31 +61,14 @@ impl Sink {
             Destination::Tool { tool, path } => {
                 let record = {
                     let mut conn = daemon.store.acquire().await.map_err(|error| Fail::Error(error.to_string()))?;
-                    tools::by_reference(&mut conn, &tool, false)
+                    crate::store::tools::by_reference(&mut conn, &tool, false)
                         .await
                         .map_err(|error| Fail::Error(error.to_string()))?
                 };
                 let Some(record) = record else {
                     return Err(Fail::NoDestination);
                 };
-                let run = containers::use_tool(daemon, &record, Cause::Transfer).await.map_err(|error| Fail::Error(error.to_string()))?;
-                let using = run.file_use();
-                Ok(Sink::Opened {
-                    opened: Opened::Tool(run, Some(using)),
-                    path,
-                })
-            }
-            Destination::Dependency { dependency, path } => {
-                let record = {
-                    let mut conn = daemon.store.acquire().await.map_err(|error| Fail::Error(error.to_string()))?;
-                    crate::store::dependency_tools::by_reference(&mut conn, &dependency, false)
-                        .await
-                        .map_err(|error| Fail::Error(error.to_string()))?
-                };
-                let Some(record) = record else {
-                    return Err(Fail::NoDestination);
-                };
-                let run = match containers::use_dependency(daemon, record.id, Cause::Transfer).await {
+                let run = match containers::use_tool(daemon, record.id, Cause::Transfer).await {
                     Ok(run) => run,
                     Err(StartError::Gone) => return Err(Fail::NoDestination),
                     Err(error) => return Err(Fail::Error(error.to_string())),

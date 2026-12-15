@@ -108,8 +108,14 @@ pub async fn run(
         }
     }
     let request: request::Frame = body(Some(&serde_json::Value::Object(request).to_string()))?;
+    // A sign-in is approved by an account of this host's, or waited
+    // for by a command of this host's left behind: a run with no
+    // root, put as a library, has neither.
+    let Some(root) = target.root() else {
+        return Err(Error::Unsupported("an identity is signed in by a command of the host's own, which approves it or waits for it, and this run has no host"));
+    };
     // Rule 0.
-    if let Some(ours) = ours::ours(target.root, &request.issuer, &request.subject).await.map_err(Error::Ours)? {
+    if let Some(ours) = ours::ours(root, &request.issuer, &request.subject).await.map_err(Error::Ours)? {
         let handle = target.dial().await?;
         let (mut answers, _cancel) = execute::execute(&handle, &request).await.map_err(shape::exchange::open)?;
         while let Some(item) = answers.next().await {

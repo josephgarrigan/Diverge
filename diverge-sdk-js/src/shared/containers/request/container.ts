@@ -36,8 +36,7 @@ const tail = {
  * caller may CHOOSE, the same for every kind of container; what it may
  * not — the container's name, its ports, its entrypoint, its
  * environment — is not here at all. `Which` is flat beside `template`:
- * `index` for an agent's or a standalone tool's, `owner` for a
- * dependency tool's. A parsed value's members come out in the Rust's
+ * `index` for an agent's, `owner` for a tool's. A parsed value's members come out in the Rust's
  * order, `Which` right after `template`; JSON objects compare equal in
  * any order, and nothing hashes a container, so the order is the
  * Rust's for likeness alone.

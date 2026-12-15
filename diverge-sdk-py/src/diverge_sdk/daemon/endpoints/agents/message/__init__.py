@@ -16,9 +16,10 @@ before anything after it starts: see `shared.containers.enqueue`.
 A message is what makes an agent active. The rules:
 
 1. **A message deploys the agent** if its container is down, and with
-   it every tool the agent is served: the dependency tools its program
-   declares, the standalone tools attached to it or to its template,
-   and the connected tools, all started together and all waited for.
+   it every tool the agent is served: the tools its program declares
+   and the tools its record lists, of either scope, lazy or eager,
+   another daemon's among them. All are started together and all are
+   waited for.
 2. **A tool that cannot be deployed fails the message.** The agent's
    start fails, naming the tool, and every message waiting on it is
    answered with that error.

@@ -5,7 +5,7 @@ import { agoElement } from "./ago";
 import { type Card, answer, callCard } from "./card";
 import { jsonBlock } from "./json";
 import { audioElement, contentElement, imageElement, resourceElement, textElement } from "./media";
-import { sender, toolName } from "./sender";
+import { sender } from "./sender";
 
 type Item = daemon.agent_log.ItemWrapper;
 type Creator = daemon.creator.Creator;
@@ -39,7 +39,7 @@ type Open = { role: string; blocks: HTMLElement };
  *    - reasoning and refusals are text blocks of their own kinds:
  *      reasoning a closed disclosure, a refusal drawn red;
  *    - a tool call is one card per call id, closed until opened: its
- *      tool name (`toolName`) and a mark — pending, done, or failed —
+ *      tool name, as the agent called it, and a mark — pending, done, or failed —
  *      over its arguments, the fragments added together and shown as
  *      JSON once they parse, and its response beneath them.
  * 3. A tool response goes into its call's card, matched by id, its
@@ -270,7 +270,7 @@ export class Fold {
       this.mark(known.args);
       return;
     }
-    const card = callCard(toolName(name, this.images));
+    const card = callCard(name);
     const body = card.args;
     const block: Growing = {
       buffer: args,

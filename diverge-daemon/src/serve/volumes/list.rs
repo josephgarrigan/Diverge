@@ -56,7 +56,7 @@ async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, daemon: &Da
     stream::listing(
         scope,
         daemon,
-        &[Kind::Volumes, Kind::Providers, Kind::Agents, Kind::StandaloneTools],
+        &[Kind::Volumes, Kind::Providers, Kind::Agents, Kind::Tools],
         frame.count,
         &source,
         Frame::from,

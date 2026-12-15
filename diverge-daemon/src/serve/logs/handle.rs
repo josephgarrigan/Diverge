@@ -12,10 +12,9 @@ use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
 use super::{Failure, Span, send};
 use crate::commands::{AdminKey, Commander};
-use crate::containers::ToolKey;
 use crate::daemon::{Daemon, Log};
 use crate::judge::{self, Standing, Who};
-use crate::serve::{agents, connected_standalone_tools, dependency_tools, reply, standalone_tools};
+use crate::serve::{agents, reply, tools};
 use crate::store;
 
 /// Send what the filter yields, watch if asked, and finish the scope.
@@ -77,69 +76,44 @@ async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, daemon: &Da
             let keep = |item: &agent_log::ItemWrapper| crate::logs::matches(types, from, to, agent_log::ItemType::of(&item.item).name(), item.created);
             send(scope, daemon, agent.id, latest, &span, keep, |item| Frame::Item(Entry::Agent(item)), Frame::Watch, is_cancel).await?;
         }
-        Subject::StandaloneTool(reference) => {
-            if !judge::standalone_tools::holds(&standing, grant::standalone_tools::Over::Logs) {
+        Subject::Tool(reference) => {
+            if !judge::tools::holds(&standing, grant::tools::Over::Logs) {
                 reply::reply(scope, &Frame::Forbidden).await;
                 return Ok(());
             }
-            let Some(tool) = standalone_tools::resolve(&mut conn, reference, false).await? else {
-                reply::reply(scope, &Frame::Error(reply::failure(&"the tool named is none the daemon has"))).await;
-                return Ok(());
+            // Another daemon's tool, which an agent here lists, has a
+            // log here too: what this daemon routed into it.
+            let key = if let diverge_sdk::daemon::reference::Owner::Daemon(place) = &reference.owner {
+                let Some(tool) = store::tools::remote_by_place(&mut conn, &reference.template, place).await? else {
+                    reply::reply(scope, &Frame::Error(reply::failure(&"the tool named is none the daemon has"))).await;
+                    return Ok(());
+                };
+                let loaded = tools::load_remote(&mut conn, daemon, &tool).await?;
+                if !judge::tools::over(&standing, grant::tools::Over::Logs, &loaded.facts(&tool)) {
+                    reply::reply(scope, &Frame::Forbidden).await;
+                    return Ok(());
+                }
+                tool.id
+            } else {
+                let Some((tool, _)) = tools::resolve(&mut conn, daemon, reference, false).await? else {
+                    reply::reply(scope, &Frame::Error(reply::failure(&"the tool named is none the daemon has"))).await;
+                    return Ok(());
+                };
+                let Some(loaded) = tools::load(&mut conn, daemon, &tool).await? else {
+                    reply::reply(scope, &Frame::Error(reply::failure(&"the tool named is none the daemon has"))).await;
+                    return Ok(());
+                };
+                if !judge::tools::over(&standing, grant::tools::Over::Logs, &loaded.facts(&tool)) {
+                    reply::reply(scope, &Frame::Forbidden).await;
+                    return Ok(());
+                }
+                tool.id
             };
-            if !standalone_tools::reaches(&mut conn, daemon, &standing, grant::standalone_tools::Over::Logs, &tool).await? {
-                reply::reply(scope, &Frame::Forbidden).await;
-                return Ok(());
-            }
             drop(conn);
             scope.allowed().await;
-            let key = ToolKey::Record(tool.id);
             let latest = daemon.live.tool_log(&daemon.store, key).await.latest.subscribe();
             let keep = |item: &tool_log::ItemWrapper| crate::logs::matches(types, from, to, tool_log::ItemType::of(&item.item).name(), item.created);
-            send(scope, daemon, key, latest, &span, keep, |item| Frame::Item(Entry::StandaloneTool(item)), Frame::Watch, is_cancel).await?;
-        }
-        Subject::ConnectedStandaloneTool(reference) => {
-            if !judge::connected_standalone_tools::holds(&standing, grant::connected_standalone_tools::Over::Logs) {
-                reply::reply(scope, &Frame::Forbidden).await;
-                return Ok(());
-            }
-            let Some(tool) = connected_standalone_tools::resolve(&mut conn, reference, false).await? else {
-                reply::reply(scope, &Frame::Error(reply::failure(&"the connected tool named is none the daemon has"))).await;
-                return Ok(());
-            };
-            if !connected_standalone_tools::reaches(&mut conn, daemon, &standing, grant::connected_standalone_tools::Over::Logs, &tool).await? {
-                reply::reply(scope, &Frame::Forbidden).await;
-                return Ok(());
-            }
-            drop(conn);
-            scope.allowed().await;
-            let key = ToolKey::Connected(tool.id);
-            let latest = daemon.live.tool_log(&daemon.store, key).await.latest.subscribe();
-            let keep = |item: &tool_log::ItemWrapper| crate::logs::matches(types, from, to, tool_log::ItemType::of(&item.item).name(), item.created);
-            send(scope, daemon, key, latest, &span, keep, |item| Frame::Item(Entry::ConnectedStandaloneTool(item)), Frame::Watch, is_cancel).await?;
-        }
-        Subject::DependencyTool(reference) => {
-            if !judge::dependency_tools::holds(&standing, grant::dependency_tools::Over::Logs) {
-                reply::reply(scope, &Frame::Forbidden).await;
-                return Ok(());
-            }
-            let Some((tool, _)) = dependency_tools::resolve(&mut conn, daemon, reference, false).await? else {
-                reply::reply(scope, &Frame::Error(reply::failure(&"the dependency tool named is none the daemon has"))).await;
-                return Ok(());
-            };
-            let Some(loaded) = dependency_tools::load(&mut conn, daemon, &tool).await? else {
-                reply::reply(scope, &Frame::Error(reply::failure(&"the dependency tool named is none the daemon has"))).await;
-                return Ok(());
-            };
-            if !judge::dependency_tools::over(&standing, grant::dependency_tools::Over::Logs, &loaded.facts(&tool)) {
-                reply::reply(scope, &Frame::Forbidden).await;
-                return Ok(());
-            }
-            drop(conn);
-            scope.allowed().await;
-            let key = ToolKey::Dependency(tool.id);
-            let latest = daemon.live.tool_log(&daemon.store, key).await.latest.subscribe();
-            let keep = |item: &tool_log::ItemWrapper| crate::logs::matches(types, from, to, tool_log::ItemType::of(&item.item).name(), item.created);
-            send(scope, daemon, key, latest, &span, keep, |item| Frame::Item(Entry::DependencyTool(item)), Frame::Watch, is_cancel).await?;
+            send(scope, daemon, key, latest, &span, keep, |item| Frame::Item(Entry::Tool(item)), Frame::Watch, is_cancel).await?;
         }
         Subject::Account(identity) => {
             if !judge::accounts::holds(&standing, grant::accounts::Over::Logs) {

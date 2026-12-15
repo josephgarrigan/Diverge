@@ -1,5 +1,5 @@
-// What an agent or a tool is made from, less its name and what its
-// create adds.
+// What an agent is made from, less its name and what its create
+// adds.
 
 import { z } from "zod";
 import { sha256 } from "../../shared/canonical/index.js";
@@ -45,12 +45,14 @@ export function shown<T extends z.ZodRawShape>(type: z.ZodObject<T>) {
 }
 
 /**
- * Everything an agent or a tool is made from that is the same for
- * every one made from it, with `type` — what the family says of
- * itself — flat among the members: the generic of the Rust, as a
- * function of the type schema. An agent template is
- * `{"type":"agent",…}` and a tool template `{"type":"tool",…}`,
- * neither decoding as the other.
+ * Everything an agent is made from that is the same for every one
+ * made from it, with `type` — what the family says of itself — flat
+ * among the members: the generic of the Rust, as a function of the
+ * type schema. `AgentType` is `"type":"agent"` and nothing beside it,
+ * so an agent template is `{"type":"agent",…}`. A tool template is
+ * not this shape: it is a `shared.containers.dependencies.Template`,
+ * which carries no `type`, so the two hash apart however alike the
+ * rest.
  */
 export function template<T extends z.ZodRawShape>(type: z.ZodObject<T>) {
   return z.object({ ...type.shape, ...members });
@@ -62,8 +64,6 @@ export interface Template {
   readonly provider?: Provider | undefined;
   readonly fuse_file_mounts?: readonly FuseMount[] | undefined;
   readonly fuse_directory_mounts?: readonly FuseMount[] | undefined;
-  /** A tool template's alone: what it exposes. */
-  readonly expose?: readonly unknown[] | undefined;
   readonly [member: string]: unknown;
 }
 
@@ -91,17 +91,16 @@ export function hashedProvider(provider: Provider | undefined): Provider | undef
  * The template as its id hashes it: the same, with the image's
  * references absent, and every member the daemon leaves out when
  * empty left out — the provider's `volume_mounts`, either list of
- * FUSE mounts, a tool template's `expose`, a FUSE mount's `route` — so that an empty list and an
+ * FUSE mounts, a FUSE mount's `route` — so that an empty list and an
  * absent one are one template. A template that names no provider and
  * no mount hashes as it did before those members were.
  */
 export function hashed<T extends Template>(template: T): T {
-  const { provider, fuse_file_mounts, fuse_directory_mounts, expose, ...rest } = template;
+  const { provider, fuse_file_mounts, fuse_directory_mounts, ...rest } = template;
   const named = {
     provider: hashedProvider(provider),
     fuse_file_mounts: hashedMounts(fuse_file_mounts),
     fuse_directory_mounts: hashedMounts(fuse_directory_mounts),
-    expose: expose === undefined || expose.length === 0 ? undefined : expose,
   };
   const present = Object.fromEntries(Object.entries(named).filter(([, value]) => value !== undefined));
   return { ...rest, ...present, image: hashedImage(template.image) } as T;

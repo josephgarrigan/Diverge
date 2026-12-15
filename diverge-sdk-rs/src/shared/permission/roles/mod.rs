@@ -1,6 +1,6 @@
 //! Grants over roles.
 //!
-//! What a dependency tool template may ask over roles, in the
+//! What a container's program may ask over roles, in the
 //! shapes [`permission`](crate::shared::permission) states: [`Make`],
 //! the actions that bring one into being; [`Over`], the actions over
 //! those that exist, reaching all, those listed, or by tags; and [`Permission`], one grant's

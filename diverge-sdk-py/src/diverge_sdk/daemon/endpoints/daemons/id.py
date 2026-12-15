@@ -70,7 +70,8 @@ def _checked(text: str) -> str:
 
 DaemonId = Annotated[str, AfterValidator(_checked)]
 """A remote daemon's record, by the hash of what it reaches and as
-whom: the one way every relay, every connected tool, every key,
+whom: the one way every relay, every agent's listing of another
+daemon's tool, every key,
 reference and attestation, and every list filter and grant names a
 record. On the wire a base62 string, `0-9A-Za-z`, the shortest form,
 one to eleven characters, of a 64-bit value: the first eight bytes,

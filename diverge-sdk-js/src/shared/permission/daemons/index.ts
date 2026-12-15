@@ -2,7 +2,8 @@
 //
 // In the shapes `permission` states: `Make`, the action that records one;
 // `Over`, the actions over the records — reading, changing, deleting,
-// holding a connected tool on one and relaying to one — reaching all, those listed, or by
+// and using the daemon one reaches, to relay to it or to have an agent
+// list a tool of its — reaching all, those listed, or by
 // tags; and `Permission`, one grant's worth of either, or of tagging.
 
 export * from "./listed.js";

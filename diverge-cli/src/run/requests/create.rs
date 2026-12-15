@@ -15,8 +15,8 @@ pub struct Arguments {
     /// What the request carries, as a JSON object: see
     /// [`request::Frame`] — `request`, content blocks as a chat
     /// message's are, which every listener is sent as they are; and `to`, whom it is made of: the
-    /// string `all`, or `{"only": {…}}` naming accounts, standalone
-    /// tools and dependency tools, each by itself or by a tag; `relay`
+    /// string `all`, or `{"only": {…}}` naming accounts, agents
+    /// and tools, each by itself or by a tag; `relay`
     /// among its members has another daemon serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,

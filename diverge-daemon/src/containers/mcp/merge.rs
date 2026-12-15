@@ -21,14 +21,11 @@ use rmcp::model::{
 use tokio::sync::Mutex;
 use tokio::task::AbortHandle;
 
-use super::{Entry, Outbox, Push, Served, exposed, split};
+use super::{Outbox, Push, Served, exposed, split};
 use crate::containers::lifecycle::{Answer, Ask, End};
 use crate::containers::start::Starting;
 use crate::containers::{AskError, Key, ToolKey, ToolRun, events, tool_log, tools};
 use crate::daemon::Daemon;
-use crate::store::DependencyToolId;
-use crate::store::connected_standalone_tools::ConnectedTool;
-use crate::store::tools::Tool;
 
 /// The notifications a container hears: every served tool's, and the
 /// merged lists' changes, read off an [`Outbox`].
@@ -56,26 +53,9 @@ pub struct Context {
     pub cause: Cause,
 }
 
-/// What a served entry comes to, read under the served lock and acted
-/// on after it.
-enum Next {
-    /// An attached tool, whose run is the live set's to find.
-    Attached(Tool),
-    /// An attached connected tool, whose connect is the live set's to
-    /// find.
-    Connected(ConnectedTool),
-    /// A dependency tool, of whichever mode and scope, whose run is
-    /// the live set's to find.
-    Dependency(DependencyToolId),
-    /// Nothing is served under the key.
-    Missing,
-}
-
 /// The served tool's run, as the live set holds it now, deployed now
-/// if it holds none: an attached tool's — a standalone tool's run or a
-/// connected tool's connect — or a dependency tool's, as
-/// [`use_dependency`](tools::use_dependency) deploys one. What deploys
-/// it is the context's cause. One case waits first: a dependency
+/// if it holds none, as [`use_tool`](tools::use_tool) deploys one.
+/// What deploys it is the context's cause. One case waits first: a
 /// tool asked for by an agent whose own run is not live yet — its
 /// container's exchange, come before its start is over. The rules:
 ///
@@ -84,46 +64,38 @@ enum Next {
 ///    no exchange of the container's, each of which is answered in a
 ///    task of its own, so the wait ends.
 /// 2. A start that left the agent's run live: the exchange goes on as
-///    any other, and finds the tool the registration deployed, or
+///    any other, and finds the tool the start deployed, or
 ///    deploys it.
 /// 3. A start that left none: the exchange is answered that the
 ///    agent's container did not start. Nothing is started for it — a
 ///    container that is gone asks for nothing.
+///
+/// The run found, the tool is named by it where it has no prefix yet:
+/// rule 2 of [`Served`].
 pub async fn running(context: &Context, key: ToolKey) -> Result<Arc<ToolRun>, String> {
-    let next = {
-        let served = context.served.lock().await;
-        match served.entry(key) {
-            Some(Entry::Attached { tool }) => Next::Attached(tool.clone()),
-            Some(Entry::Connected { tool }) => Next::Connected(tool.clone()),
-            Some(Entry::Own { id, .. }) | Some(Entry::Eager { id, .. }) | Some(Entry::Shared { id, .. }) => Next::Dependency(*id),
-            None => Next::Missing,
-        }
-    };
-    if matches!(next, Next::Missing) {
+    if context.served.lock().await.entry(key).is_none() {
         return Err("no tool is served under that prefix".to_string());
     }
     if let Some(run) = context.daemon.live.tool_run(key).await {
+        context.served.lock().await.name(key, &run.name);
         return Ok(run);
     }
-    let run = match next {
-        Next::Missing => return Err("no tool is served under that prefix".to_string()),
-        Next::Dependency(id) => {
-            if let Key::Agent(agent) = context.user
-                && context.daemon.live.agent_run(agent).await.is_none()
-            {
-                // Rule 1.
-                drop(Starting::hold(&context.daemon, Key::Agent(agent)).await);
-                // Rule 3.
-                if context.daemon.live.agent_run(agent).await.is_none() {
-                    return Err("the tool is not up: its agent's container did not start".to_string());
-                }
-            }
-            tools::use_dependency(&context.daemon, id, context.cause).await.map_err(|error| error.to_string())?
+    if let Key::Agent(agent) = context.user
+        && context.daemon.live.agent_run(agent).await.is_none()
+    {
+        // Rule 1.
+        drop(Starting::hold(&context.daemon, Key::Agent(agent)).await);
+        // Rule 3.
+        if context.daemon.live.agent_run(agent).await.is_none() {
+            return Err("the tool is not up: its agent's container did not start".to_string());
         }
-        Next::Attached(tool) => tools::use_tool(&context.daemon, &tool, context.cause).await.map_err(|error| error.to_string())?,
-        Next::Connected(tool) => tools::use_connected(&context.daemon, &tool, context.cause).await.map_err(|error| error.to_string())?,
-    };
-    context.served.lock().await.started();
+    }
+    let run = tools::use_tool(&context.daemon, key, context.cause).await.map_err(|error| error.to_string())?;
+    {
+        let mut served = context.served.lock().await;
+        served.started();
+        served.name(key, &run.name);
+    }
     Ok(run)
 }
 
@@ -210,8 +182,11 @@ pub async fn list_resources(context: &Context, _: Option<PaginatedRequestParams>
 
 /// The call, to the tool its prefix names, by the name that tool
 /// knows: in flight into the tool from the ask to the answer, which
-/// holds the tool's run up — a detach meanwhile serves the tool no
-/// more from that instant, and this call is answered still. On the
+/// holds the tool's run up. It is counted as the agent's in the tool
+/// from before the tool's run is looked for until it is answered —
+/// rule 4 of [`Served`] — entered under the same lock that finds the
+/// tool by its prefix, so that the tool cannot be taken from the
+/// agent between the two; a tool being taken is no tool to call. On the
 /// graph once it reaches the run: one event from the container
 /// to the tool, however the tool answers. On the tool's log, an
 /// agent's call is kept once its tool's run is found — never before,
@@ -225,7 +200,11 @@ pub async fn call_tool(context: &Context, mut params: CallToolRequestParams) -> 
     let Some((prefix, name)) = split(&params.name) else {
         return Err(ErrorData::invalid_params(format!("no served tool is named {}", params.name), None));
     };
-    let Some(key) = context.served.lock().await.owner(prefix) else {
+    let entered = {
+        let served = context.served.lock().await;
+        served.owner(prefix).and_then(|key| served.enter(key).map(|asking| (key, asking)))
+    };
+    let Some((key, asking)) = entered else {
         return Err(ErrorData::invalid_params(format!("no served tool is named {}", params.name), None));
     };
     let Some(caller) = context.caller.clone() else {
@@ -237,8 +216,13 @@ pub async fn call_tool(context: &Context, mut params: CallToolRequestParams) -> 
     params.name = name.into();
     let daemon = Arc::clone(&context.daemon);
     let sender = context.sender.clone();
-    tokio::spawn(async move { asked_call(daemon, sender, caller, run, call, params).await })
-        .await
+    // The count is the ask's, held by its task: a caller gone midway
+    // leaves the ask running, and the tool the agent's until it ends.
+    tokio::spawn(async move {
+        let _asking = asking;
+        asked_call(daemon, sender, caller, run, call, params).await
+    })
+    .await
         .unwrap_or_else(|error| Err(ErrorData::internal_error(error.to_string(), None)))
 }
 
@@ -284,7 +268,8 @@ async fn routed_call(daemon: &Arc<Daemon>, sender: &Creator, caller: &attestatio
 /// kept as it is asked, and its answer — the result, or why that tool
 /// had none — as it comes, as [`tool_log`] states; a read the run went
 /// down under is answered there by the run's `undeployed`. Each ask
-/// runs in a task of its own, as a call's does. A tool container's
+/// runs in a task of its own, as a call's does, and is counted as the
+/// agent's in that tool as a call is. A tool container's
 /// own read keeps nothing.
 pub async fn read_resource(context: &Context, mut params: ReadResourceRequestParams) -> Result<ReadResourceResult, ErrorData> {
     let Some(caller) = context.caller.clone() else {
@@ -294,6 +279,9 @@ pub async fn read_resource(context: &Context, mut params: ReadResourceRequestPar
     let keys = context.served.lock().await.keys();
     let mut last = None;
     for key in keys {
+        let Some(asking) = context.served.lock().await.enter(key) else {
+            continue;
+        };
         let Ok(run) = running(context, key).await else {
             continue;
         };
@@ -301,8 +289,11 @@ pub async fn read_resource(context: &Context, mut params: ReadResourceRequestPar
         let sender = context.sender.clone();
         let asker = caller.clone();
         let asked = params.clone();
-        let read = tokio::spawn(async move { asked_read(daemon, sender, asker, run, asked).await })
-            .await
+        let read = tokio::spawn(async move {
+            let _asking = asking;
+            asked_read(daemon, sender, asker, run, asked).await
+        })
+        .await
             .unwrap_or_else(|error| Err(AskError::Other(error.to_string())));
         match read {
             Ok(result) => return Ok(result),

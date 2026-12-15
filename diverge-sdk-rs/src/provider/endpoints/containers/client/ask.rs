@@ -40,7 +40,7 @@ pub enum Ask {
     Registration {
         /// The run's id, told before the id response.
         id: String,
-        /// The dependency tool templates, in the order declared;
+        /// The tool templates declared, in the order declared;
         /// empty for a tool container.
         dependencies: Vec<Template>,
         /// The grants the program holds over the caller, in the order

@@ -15,7 +15,7 @@ use crate::store::daemons::Record;
 /// not ended; else one opened now. The rules:
 ///
 /// 1. **One per record.** A record's connection is kept by its ID and
-///    reused by every relay and every connected tool naming it, so each
+///    reused by every relay and every remote tool naming it, so each
 ///    account of ours on a remote keeps its own.
 /// 2. **Found by the listings.** Listings is touched — held, its listings
 ///    opened where they are not and waited on until whole — and the

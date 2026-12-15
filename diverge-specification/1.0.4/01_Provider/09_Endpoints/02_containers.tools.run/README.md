@@ -99,9 +99,10 @@ about the client, which may open any channel at any time.
    server stops the container, and the failure is the run's error.
    The server opens no second connection to a container.
 5. **The server registers the container.** The `Begun` the proxy
-   answers carries the permissions the container's program declared,
+   answers carries the name the container's MCP server gives itself
+   and the permissions the container's program declared,
    and no dependencies: a tool container
-   declares none. The server mints the id of step 8 first and enters
+   declares none. The server keeps the name for the id of step 8. The server mints the id of step 8 first and enters
    the container among those it runs, so that a
    [containers.fuse_serve](../03_containers.fuse_serve/) naming the id is
    answered from now on. When the list of permissions is not empty, the
@@ -135,7 +136,9 @@ about the client, which may open any channel at any time.
 8. **The server sends the id.** The id is a string the server chose
    in step 5, unique among the containers it is running, and not
    derivable from the request, from the identity of the connection,
-   or from any other id. The server sends it as exactly one response.
+   or from any other id. The server sends it as exactly one response,
+   which carries, beside the id and the source of the image, the name
+   the proxy's `Begun` stated in step 5, verbatim.
    From that moment the container is running for the client, and a
    [containers.fuse_serve](../03_containers.fuse_serve/) request of the
    client's naming the id finds it. After the id, the server sends

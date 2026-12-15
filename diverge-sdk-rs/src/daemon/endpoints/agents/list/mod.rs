@@ -6,12 +6,13 @@
 //! tags, all or any, by when it was created — one response each, oldest
 //! created first, then the word that the list is whole, and keeps the
 //! scope open: each agent added, changed or removed, as the records,
-//! the attachments and the runs change, until the client cancels, the
+//! the tools the agents have and the runs change, until the client cancels, the
 //! one channel it opens on the scope. Each is what the agent is called,
 //! what template it was made from and its number among the agents ever
 //! made from it, who made it, whether it is active now, when its
 //! activity last changed and where it ran, how long its log is, which
-//! tools are attached to it, and its tags. The log's length is as of
+//! tools its record lists and its program declares, and its tags. The
+//! log's length is as of
 //! the agent's last change of state — a run starting or ending, a loop
 //! beginning or ending — and not of its last line: a line appended
 //! changes nothing here, and a caller that wants the log as it grows

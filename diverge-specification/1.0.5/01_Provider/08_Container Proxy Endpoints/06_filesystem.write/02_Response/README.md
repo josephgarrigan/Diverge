@@ -1,0 +1,29 @@
+---
+summary: 'The server sends exactly one response, Written or an error, once the content channel has finished, and the finish.'
+files:
+  server_response_frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/filesystem/write/server/response/frame.rs
+  write_path_response_frame: diverge-sdk-rs/src/shared/containers/write_path/response/frame.rs
+---
+
+```text
+[0]                  written: the file is at the path
+[1][error JSON …]    not written, and nothing partial is
+```
+
+- **The sequence.** Exactly one response, followed by the response
+  finish. The response is sent only once the content channel has
+  finished, or the write has failed.
+- **A finish with nothing.** A response finish that no response
+  precedes states that the server could not read the request.
+
+The response is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/filesystem/write/server/response/frame.rs`:
+
+```rust
+{{ server_response_frame }}
+```
+
+and by `diverge-sdk-rs/src/shared/containers/write_path/response/frame.rs`:
+
+```rust
+{{ write_path_response_frame }}
+```

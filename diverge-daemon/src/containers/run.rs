@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use diverge_sdk::daemon::creator::Creator;
-use diverge_sdk::daemon::endpoints::standalone_tools::connect::client::execute::{End as ConnectEnd, ExecuteHandle as ConnectHandle};
+use diverge_sdk::daemon::endpoints::tools::connect::client::execute::{End as ConnectEnd, ExecuteHandle as ConnectHandle};
 use diverge_sdk::daemon::agent_log::Identity;
 use diverge_sdk::daemon::reference;
 use diverge_sdk::provider::endpoints::containers::agents::run::client::execute::ExecuteHandle as AgentHandle;
@@ -30,7 +30,6 @@ use super::mcp::{Context, Served};
 use super::{ConnectionId, Frames, Guard, Holding, Holds, Inflight, Key, ToolKey, Use};
 use crate::content::Pieces;
 use crate::daemon::Daemon;
-use crate::store::dependency_tools::DependencyTool;
 use crate::store::AgentId;
 
 /// A running agent: the scope held on its provider, whether a loop
@@ -67,7 +66,7 @@ pub struct AgentRun {
     /// The uses in progress on it — a filetree watch, a download, an
     /// upload, a transfer, a command, a terminal,
     /// an `agents connect` scope open on it,
-    /// and a dependency tool of its own that mounts its files, for as
+    /// and a tool of its own that mounts its files, for as
     /// long as that tool's run is up — each holding the run up for its
     /// length, as `inflight` does, but no work: they make it neither
     /// active nor busy. What the idle clock waits on, beside
@@ -374,15 +373,15 @@ impl AgentRun {
 pub enum ToolHandle {
     /// A created tool's container, run by the daemon.
     Run(ToolContainerHandle),
-    /// A connected tool, served by another daemon over the daemon
+    /// A remote tool, served by another daemon over the daemon
     /// connection: its MCP exchanges, and nothing else.
     Connected(ConnectHandle),
 }
 
-/// The one sentence every file operation on a connected tool answers
-/// with: a connected tool's container is another daemon's, and its
+/// The one sentence every file operation on a remote tool answers
+/// with: a remote tool's container is another daemon's, and its
 /// files are there.
-pub const CONNECTED_FILES: &str = "a connected tool is another daemon's: its files are there";
+pub const CONNECTED_FILES: &str = "the tool is another daemon's: its files are there";
 
 impl ToolHandle {
     /// The tool's MCP tools, on `session`'s MCP session. A connected
@@ -434,7 +433,7 @@ impl ToolHandle {
     ///
     /// 1. A created tool's session is closed in its container's proxy,
     ///    which answers `Closed` for a session not open as well.
-    /// 2. A connected tool's session is the far daemon's, which closes
+    /// 2. A remote tool's session is the far daemon's, which closes
     ///    it when this daemon's connect scope ends: nothing is sent,
     ///    and the answer is `Ok`.
     /// 3. The run's scope ending before the answer is
@@ -449,7 +448,7 @@ impl ToolHandle {
 
     /// One more file or directory the daemon serves, mounted into the
     /// running container at `container_path` under `id`: the
-    /// provider's one answer, waited for. A connected tool's container
+    /// provider's one answer, waited for. A remote tool's container
     /// is another daemon's: [`CONNECTED_FILES`].
     pub async fn fuse_mount(&self, container_path: Vec<String>, id: String, kind: Kind) -> Result<fuse_mount::response::Frame, String> {
         match self {
@@ -458,7 +457,7 @@ impl ToolHandle {
         }
     }
 
-    /// The container's tree, watched. A connected tool's is on the
+    /// The container's tree, watched. A remote tool's is on the
     /// other daemon: [`CONNECTED_FILES`].
     pub async fn filetree(&self) -> Result<Frames, String> {
         match self {
@@ -475,7 +474,7 @@ impl ToolHandle {
     }
 
     /// One command run in the container, its stream; as
-    /// [`Opened::exec`](super::Opened::exec). A connected tool's runs on
+    /// [`Opened::exec`](super::Opened::exec). A remote tool's runs on
     /// the other daemon: [`CONNECTED_FILES`].
     pub async fn exec(&self, command: diverge_sdk::shared::containers::exec::request::Request) -> Result<super::ExecFrames, String> {
         match self {
@@ -490,7 +489,7 @@ impl ToolHandle {
 
     /// A terminal started in the container; as
     /// [`Opened::terminal_open`](super::Opened::terminal_open). A
-    /// connected tool's is on the other daemon: [`CONNECTED_FILES`].
+    /// remote tool's is on the other daemon: [`CONNECTED_FILES`].
     pub async fn terminal_open(&self, size: diverge_sdk::shared::containers::terminal::open::Open) -> Result<u32, String> {
         match self {
             ToolHandle::Run(handle) => handle.terminal_open(size).await.map_err(|error| error.to_string()),
@@ -536,7 +535,7 @@ impl ToolHandle {
     }
 
     /// How much memory the container is using, as its provider
-    /// answers. A connected tool's container is the other daemon's,
+    /// answers. A remote tool's container is the other daemon's,
     /// which is asked by a request of its own and never through this.
     pub async fn memory_usage(&self) -> Result<diverge_sdk::shared::containers::usage::response::Frame, String> {
         match self {
@@ -556,7 +555,7 @@ impl ToolHandle {
 
     /// One HTTP request through `door` to the program — its frontend
     /// or its API; as [`Opened::door`](super::Opened::door). A
-    /// connected tool's is on the other daemon: [`CONNECTED_FILES`].
+    /// remote tool's is on the other daemon: [`CONNECTED_FILES`].
     pub async fn door<S>(&self, door: super::Door, head: diverge_sdk::shared::containers::frontend::request::Head, body: S) -> Result<(super::DoorFrames, u32), String>
     where
         S: Stream<Item = Result<Bytes, std::convert::Infallible>> + Send + 'static,
@@ -583,7 +582,7 @@ impl ToolHandle {
         }
     }
 
-    /// One file read out of the container. A connected tool's is on
+    /// One file read out of the container. A remote tool's is on
     /// the other daemon: [`CONNECTED_FILES`].
     pub async fn read(&self, path: Vec<String>) -> Result<Pieces, String> {
         match self {
@@ -596,7 +595,7 @@ impl ToolHandle {
     }
 
     /// One file written into the container, replaced whole. A
-    /// connected tool's is on the other daemon: [`CONNECTED_FILES`].
+    /// remote tool's is on the other daemon: [`CONNECTED_FILES`].
     pub async fn write<S, E>(&self, path: Vec<String>, content: S) -> Result<(), String>
     where
         S: Stream<Item = Result<Bytes, E>> + Send + 'static,
@@ -609,7 +608,7 @@ impl ToolHandle {
     }
 
     /// One file copied into the container under `id` on the same
-    /// provider. A connected tool's is on the other daemon:
+    /// provider. A remote tool's is on the other daemon:
     /// [`CONNECTED_FILES`].
     pub async fn transfer(&self, path: Vec<String>, id: String, destination: Vec<String>) -> Result<(), String> {
         match self {
@@ -722,10 +721,10 @@ impl std::fmt::Display for AskError {
 
 /// A running tool: the scope held on it, what holds it up — see
 /// [`idle_tool`](super::idle_tool), which states every hold — and
-/// what it mounts: a record's container, a connected tool's
-/// connection, or a dependency tool's container.
+/// what it mounts: a tool's container, or the connect this daemon
+/// holds on a remote tool.
 pub struct ToolRun {
-    /// The record, or the dependency tool's row.
+    /// The tool's row.
     pub id: ToolKey,
     /// The tool as the daemon attests it under `_meta`, on everything
     /// its server answers: created, connected or dependency, each with
@@ -734,6 +733,14 @@ pub struct ToolRun {
     pub attestation: attestation::Tool,
     /// The tool as a sender and a maker.
     pub sender: Creator,
+    /// The name its MCP server gives itself, folded: its
+    /// `serverInfo.name` as its run's id told it — a remote tool's
+    /// as the other daemon's connect told it — through
+    /// [`fold`](diverge_sdk::shared::mcp::prefix::fold). What an agent
+    /// it is served to has its tools named under: see
+    /// [`prefix`](super::mcp::prefix). Never empty on a run that is
+    /// live: a start whose server's name folds to nothing is undone.
+    pub name: String,
     /// The provider it runs on, or the daemon connection to its daemon
     /// goes through.
     pub provider: Identity,
@@ -742,7 +749,7 @@ pub struct ToolRun {
     /// The scope.
     pub handle: ToolHandle,
     /// Whether the tool is an eager tool: a tool on record whose template's
-    /// mode is, or a dependency tool whose template is. An eager tool is
+    /// mode is, or a tool whose template is. An eager tool is
     /// held, beside everything that holds any tool, by its
     /// attachments, and started again while they hold it.
     pub eager: bool,
@@ -791,12 +798,9 @@ pub struct ToolRun {
     /// Taken for the length of one edit of the record while it runs:
     /// two editors adding mounts are served one after the other.
     pub edits: Mutex<()>,
-    /// The tasks that are the run's: the pump — a connected tool's
+    /// The tasks that are the run's: the pump — a remote tool's
     /// waiter — and the idle clock.
     pub tasks: Mutex<Vec<AbortHandle>>,
-    /// What it is as a dependency tool, when it is one: the row, as
-    /// it was when this run started.
-    pub dependency: Option<DependencyTool>,
     /// The callers' MCP sessions the tool has been asked on, by
     /// [`key`](diverge_sdk::shared::mcp::session::key), each with the
     /// reader that keeps its notifications on the tool's log from its
@@ -843,7 +847,7 @@ impl ToolRun {
 
     /// Attest `meta` as this tool's: the daemon's own word on
     /// everything the tool answers — every result, resource, tool and
-    /// notification — whichever daemon runs it. A connected tool's
+    /// notification — whichever daemon runs it. A remote tool's
     /// answers arrive stamped by the daemon that runs it, and that
     /// stamp is replaced, not trusted.
     pub fn attest(&self, meta: &mut MetaObject) {

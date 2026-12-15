@@ -6,8 +6,7 @@ use sqlx::PgConnection;
 
 use crate::containers::effective::Effective;
 use crate::store::agents::Agent;
-use crate::store::tools::Tool;
-use crate::store::{self, agents, agents_templates, dependency_tools, tools, tools_templates};
+use crate::store::{self, agents, agents_templates, tools, tools_templates};
 
 /// Whether a live template of either family names the volume in its
 /// own provider's volume mounts or in a FUSE mount of its own. Such a
@@ -21,7 +20,7 @@ pub async fn templated(conn: &mut PgConnection, volume: &reference::Volume) -> R
         }
     }
     for record in tools_templates::all(conn).await? {
-        if named(Effective::of(&record.template, None, &[], &[], &[])) {
+        if named(Effective::of_dependency(&record.template)) {
             return Ok(true);
         }
     }
@@ -30,20 +29,17 @@ pub async fn templated(conn: &mut PgConnection, volume: &reference::Volume) -> R
 
 /// The agents and the tools that name the volume in the mounts in
 /// effect for them, running or not, as keys: the agents, oldest
-/// record first; then the standalone tools, oldest first; then the
-/// dependency tools. The rules:
+/// record first; then the tools, oldest first. The rules:
 ///
-/// 1. **An agent or a standalone tool** names what its template names
+/// 1. **An agent** names what its template names
 ///    and what it names of its own, as [`Effective`] puts them
 ///    together. A template alone is no mounter: only a record made
 ///    from it mounts anything, and [`templated`] is what says a
 ///    template holds a volume. A record whose template is not live is
 ///    not counted; no template is deleted while a record names it.
-/// 2. **A dependency tool** names what its template names, and is
-///    counted only while some agent's latest registration declares
-///    it: while it has an attachment. One no agent declares any more
-///    keeps its record and mounts nothing here, so its volumes are
-///    free to delete.
+/// 2. **A tool** names what its template names, and is counted for
+///    as long as it is on record: a tool nothing has is removed, and
+///    names nothing. Another daemon's tool mounts nothing here.
 pub async fn mounters(conn: &mut PgConnection, volume: &reference::Volume) -> Result<(Vec<key::Agent>, Vec<key::Tool>), store::Error> {
     // Rule 1.
     let agent_templates = agents_templates::all(conn).await?;
@@ -58,24 +54,10 @@ pub async fn mounters(conn: &mut PgConnection, volume: &reference::Volume) -> Re
         })
         .map(Agent::key)
         .collect();
-    let tool_templates = tools_templates::all(conn).await?;
-    let mut tools: Vec<key::Tool> = tools::all(conn)
-        .await?
-        .iter()
-        .filter(|tool| {
-            tool_templates
-                .iter()
-                .find(|template| template.id == tool.template)
-                .is_some_and(|template| Effective::of_tool(&template.template, tool).volumes().contains(volume))
-        })
-        .map(Tool::key)
-        .collect();
-    // Rule 2.
-    let attachments = dependency_tools::attachments::all(conn).await?;
-    for tool in dependency_tools::all(conn).await? {
-        if !attachments.iter().any(|attachment| attachment.tool == tool.id) {
-            continue;
-        }
+    // Rule 2: every tool of this daemon's on record, by its
+    // template's mounts.
+    let mut tools: Vec<key::Tool> = Vec::new();
+    for tool in tools::all(conn).await? {
         if !Effective::of_dependency(&tool.declared).volumes().contains(volume) {
             continue;
         }

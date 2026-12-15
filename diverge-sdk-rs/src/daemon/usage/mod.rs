@@ -1,13 +1,11 @@
 //! How much a deployed container is using: the daemon's one answer to
 //! a poll.
 //!
-//! Eight requests ask it — `memory_usage` and `disk_usage` of an
-//! [agent](crate::daemon::endpoints::agents), a
-//! [standalone tool](crate::daemon::endpoints::standalone_tools), a
-//! [dependency tool](crate::daemon::endpoints::dependency_tools) and a
-//! [connected standalone tool](crate::daemon::endpoints::connected_standalone_tools)
+//! Four requests ask it — `memory_usage` and `disk_usage` of an
+//! [agent](crate::daemon::endpoints::agents) and of a
+//! [tool](crate::daemon::endpoints::tools)
 //! — and each is answered with one [`Frame`]. The rules, the same for
-//! all eight:
+//! all four:
 //!
 //! 1. **The container that runs now, and no other.** The daemon asks
 //!    the provider of the container the thing is deployed in. A thing
@@ -26,9 +24,9 @@
 //!    out. A provider whose capabilities hold the count out and which
 //!    answers that it does not is an [`Error`](Frame::Error), never
 //!    `Unsupported`.
-//! 5. **A connected standalone tool's container is another daemon's.**
-//!    The daemon asks that daemon, as a standalone tool of its own
-//!    there, and passes back what it answers.
+//! 5. **Another daemon's tool has no container here.** A tool an
+//!    agent lists from another daemon runs there, and naming one is
+//!    [`NotFound`](Frame::NotFound).
 //! 6. **The `usage` action** of the thing's kind of grant allows both
 //!    questions.
 

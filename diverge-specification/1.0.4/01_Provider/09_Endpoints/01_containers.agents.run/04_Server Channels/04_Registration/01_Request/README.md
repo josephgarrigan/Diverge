@@ -1,5 +1,5 @@
 ---
-summary: 'The payload of the channel request the server sends: the tag byte 3 and the ask, the run’s id, the dependency tool templates and the permissions as JSON.'
+summary: 'The payload of the channel request the server sends: the tag byte 3 and the ask, the run’s id, the tool templates the program declared as its dependencies and the permissions as JSON.'
 files:
   frame: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/channel_request/frame.rs
   request: diverge-sdk-rs/src/shared/containers/registration/request/request.rs
@@ -22,7 +22,7 @@ files:
   entered the container among those it runs when it sends this, so a
   [containers.fuse_serve](../../../../03_containers.fuse_serve/) naming the id is
   answered while the channel is open.
-- **`dependencies`.** An array of dependency tool templates, in the
+- **`dependencies`.** An array of tool templates, in the
   order the program declared them; absent when empty. Each is an
   object of exactly four members, and six further that may be
   absent: `image`, an object of `digest` and `references` as the
@@ -86,13 +86,15 @@ files:
   client deploys is the client's to decide, and the client's refusal
   is the registration's [error](../02_Response/).
 - **The id of a template.** A template has no name. The client names
-  a dependency by the template's id: the lowercase hexadecimal
+  a tool template by its id: the lowercase hexadecimal
   SHA-256 of the template as compact JSON with absent members
   omitted, the image's `references` absent too, the keys of every
   object sorted bytewise at every depth, the `arguments` and every
   object inside them included, and the provider, every mount and
   every exposure included. One image under different names is one
-  template. Two templates with one id are one dependency.
+  template. Two templates with one id are one template, and a
+  template that a program declares has the id of the same template
+  made by any other means.
 - **Malformed.** A channel request whose payload does not decode as
   stated is answered by a channel response finish that no channel
   response precedes, and the server does nothing else for it.

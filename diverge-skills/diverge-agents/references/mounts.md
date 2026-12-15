@@ -1,11 +1,13 @@
 # Agent mounts: the provider, volume mounts, FUSE mounts
 
-Agents and standalone tools work the same way here. Volumes themselves (create, list, modes, resize) are in
-`diverge-storage`.
+This is about agents. A tool has no create and no edit: its provider and mounts come from its **tool
+template** alone, with the same template members described here (`provider`, `fuse_file_mounts`,
+`fuse_directory_mounts`), and are part of the template's id. Volumes themselves (create, list, modes,
+resize) are in `diverge-storage`.
 
 ## Where a provider and mounts are named
 
-| | on the template | on the agent or tool (create, edit) |
+| | on the template | on the agent (create, edit) |
 |---|---|---|
 | provider | `provider.identity`, optional | `provider`, an identity; **only when the template names none** |
 | volume mounts | `provider.volume_mounts` | `volume_mounts`, on whichever provider is in effect |

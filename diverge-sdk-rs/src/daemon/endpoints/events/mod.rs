@@ -6,10 +6,11 @@
 //! tool, and an MCP resource read into a tool. The event does not say
 //! which seam it passed: the receiver's kind implies it, a message
 //! for an agent and a call or a read for a tool. Either end is a
-//! [`Party`] — an account over an endpoint, an agent, a standalone
-//! tool or a dependency tool — named by what never changes and never
-//! by its name; a tool connected from another daemon stands as the
-//! party that connected it. The graph says that the exchange happened
+//! [`Party`] — an account over an endpoint, an agent or a tool —
+//! named by what never changes and never
+//! by its name; a tool another daemon runs, which an agent lists, is
+//! no party, and stands as the party that first listed it. The graph
+//! says that the exchange happened
 //! and how often, never what it carried: no message body, no
 //! arguments, no result, and no time.
 //!
@@ -24,8 +25,8 @@
 //! # Removed with its parties
 //!
 //! An edge is removed when either of its parties is deleted, and at
-//! no other time: an account, an agent, a standalone tool or a
-//! dependency tool deleted takes every edge it is an end of, whatever
+//! no other time: an account, an agent or a tool
+//! deleted takes every edge it is an end of, whatever
 //! deleted it — its own delete, or the delete of what it went with.
 //! An administrator is no account and is never deleted, so its edges
 //! stay.

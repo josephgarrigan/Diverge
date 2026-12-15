@@ -1,4 +1,5 @@
-"""Every agent template, the templates of the agents attached to the tool that asks, the templates listed, or only these."""
+"""Every agent template, the templates of the agents that have the tool
+that asks, the templates listed, or only these."""
 
 from __future__ import annotations
 
@@ -13,17 +14,39 @@ from .listed import Listed
 __all__ = ["Within", "WITHIN"]
 
 Within = Annotated[Literal["any", "attached"] | Listed | Tags, Field(union_mode="left_to_right")]
-"""How far a grant over agent templates reaches. Flat on the wire: the
-string `"any"`, every one; the string `"attached"`; the object
-`{"ids":[...]}`, exactly the templates listed; or the tags object as it
-is, a test. A string that is neither word does not decode.
+"""How far a grant over agent templates reaches: every agent template
+there is, the templates of the agents that have the tool holding the
+grant, the templates listed, or only those the `Tags` let through. Flat
+on the wire: the string `"any"`, the string `"attached"`, the object
+`{"ids":[...]}`, or the tags object as it is. No word is an object, and
+neither object decodes as the other, so the four shapes never collide; a
+string that is neither word does not decode.
 
-`"attached"` names nothing and reaches the templates of the agents
-attached to the tool that asks: held by a tool, the template of every
-agent attached to it, and every agent template a standalone tool is
-attached to; held by an agent, nothing. Every action and tagging may be
-held within it. There is no `self` over templates: a container's own
-template is not attached to it.
+# `attached` is the templates of the agents that have the tool
+
+A word no grant of the daemon's own has: it names nothing and reaches
+the agent templates on the other side from the container that holds the
+grant. The rules:
+
+1. **The template of every agent that has the tool.** Held by a tool's
+   container, it reaches the template each agent that has the tool was
+   made from, whether or not that agent is active, judged at every
+   request. The agents that have a tool are those `agents.Within`
+   states: those whose latest registration declared its template, and
+   those whose record lists it.
+2. **Held by an agent's container**, it reaches nothing: agents have
+   tools, and no agent has an agent. The tool templates have the same
+   word the other way: see `tools_templates.Within`.
+3. **Every action, and tagging.** It is a reach as any is: of an `Over`
+   grant and of a tagging grant alike.
+4. **No template of its own.** A container's own template is not
+   reached by the word, and there is no `self` over templates.
+
+# `{"ids":[...]}` is exactly the templates listed
+
+The kind's own `Listed`: each a template by its id. It reaches those
+templates and no other, whatever their tags; one that does not exist, or
+no longer does, is reached by nothing. An empty list reaches nothing.
 
 The shapes are tried in order, as serde tries them: a word, then the
 list (the kind's own `Listed`), then the tags. The list requires its one

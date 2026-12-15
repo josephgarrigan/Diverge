@@ -24,8 +24,7 @@ pub enum To {
 /// 1. **Any of them.** A party is addressed where any member names
 ///    it: by itself, or by a tag it carries.
 /// 2. **A kind's tags are that kind's.** `account_tags` name accounts
-///    and nothing else, `agent_tags` agents, `standalone_tool_tags`
-///    standalone tools, `dependency_tool_tags` dependency tools: a tag
+///    and nothing else, `agent_tags` agents, `tool_tags` tools: a tag
 ///    an account and a tool both carry addresses each only through its
 ///    own member.
 /// 3. **A tag names every record that carries it**, those that come to
@@ -54,16 +53,11 @@ pub struct Only {
     /// Every agent that carries any of these tags.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agent_tags: Vec<String>,
-    /// Standalone tools, each by its name, or its template and index.
+    /// Tools, each by its template and its owner. Another daemon's
+    /// tool is asked nothing, and one named here is not addressed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub standalone_tools: Vec<reference::Tool>,
-    /// Every standalone tool that carries any of these tags.
+    pub tools: Vec<reference::Tool>,
+    /// Every tool that carries any of these tags.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub standalone_tool_tags: Vec<String>,
-    /// Dependency tools, each by its template and its owner.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dependency_tools: Vec<reference::Dependency>,
-    /// Every dependency tool that carries any of these tags.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dependency_tool_tags: Vec<String>,
+    pub tool_tags: Vec<String>,
 }

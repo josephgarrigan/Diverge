@@ -1,0 +1,81 @@
+"""What a client's request frame carries for an upload."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import Field, TypeAdapter
+
+from diverge_sdk._model import Model, is_none
+from diverge_sdk.daemon import reference
+from diverge_sdk.shared.relay import Relay
+from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.encode import json, tagged
+
+__all__ = ["Frame", "FRAME", "File", "Directory", "TAG", "encode", "decode"]
+
+
+class File(Model):
+    """One file. The daemon opens one content channel for it."""
+
+    kind: Literal["file"] = "file"
+    """The tag: `"file"`."""
+    tool: reference.Tool
+    """The tool: by its template and whose it is. See
+    `reference.Tool`."""
+    path: list[str]
+    """The file's destination, as components from the container's root;
+    at least one, each a name: not empty, not `.` or `..`, holding no
+    `/` and no NUL. Replaced whole, every parent made."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another daemon, as one of the accounts this daemon holds
+    on it: see `Relay`. Absent, served here."""
+
+
+class Directory(Model):
+    """One directory of files. The daemon opens one content channel per
+    path, and each file lands at the destination joined with its
+    path."""
+
+    kind: Literal["directory"] = "directory"
+    """The tag: `"directory"`."""
+    tool: reference.Tool
+    """The tool: by its template and whose it is. See
+    `reference.Tool`."""
+    path: list[str]
+    """The directory's destination, as components from the container's
+    root; empty, the root itself. Each a name, as a file's."""
+    files: list[str]
+    """The paths of its files, from the directory's root, `/`-separated,
+    no component empty, `.` or `..`, no path twice, and at least one."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another daemon, as one of the accounts this daemon holds
+    on it: see `Relay`. Absent, served here."""
+
+
+Frame = Annotated[File | Directory, Field(discriminator="kind")]
+"""Ask the daemon to put files into a tool's container: one file at a
+path, or a directory of files at a path. JSON-tagged by `kind`, snake
+case: `"file"` or `"directory"`."""
+
+FRAME: TypeAdapter[File | Directory] = TypeAdapter(Frame)
+
+
+TAG = 96
+"""This frame's tag among the scope-opening requests: one byte at the
+front of the payload, which is what tells a reader which request it
+holds. See the table in `daemon.endpoints` for the whole allocation."""
+
+
+def encode(frame: Frame) -> bytes:
+    """The tag, then the frame as JSON, as every request of the daemon's
+    is."""
+    return tagged(TAG, json(frame, FRAME))
+
+
+def decode(data: bytes) -> Frame:
+    """The frame out of its payload: the tag checked, then the JSON."""
+    tag, rest = split_tag(data)
+    if tag != TAG:
+        raise DecodeError("unexpected_tag", tag)
+    return parse(FRAME, rest)

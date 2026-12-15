@@ -28,7 +28,7 @@ of exactly five members.
 | `template` | a string of exactly 64 characters, each a digit or a letter of `a` to `f` | the id of the template the container was made from |
 | `index`, or `owner` | as [Which record](#which-record) states | which record of that template the container is |
 | `image` | a JSON object, as [The image](#the-image) states | the image the container runs |
-| `kind` | exactly one of the strings `agent`, `standalone_tool` and `dependency_tool` | the kind of the container |
+| `kind` | exactly the string `agent` or exactly the string `tool` | the kind of the container |
 
 - **`arguments`.** The value is the `arguments` of the request that
   made the container, as the caller sent them. The proxy does not
@@ -38,17 +38,15 @@ of exactly five members.
   program is asked for no schema.
 - **`template`.** The value is the lowercase hexadecimal SHA-256 of
   the canonical bytes of the template: an agent template for an agent
-  container, a tool template for a tool container a caller made by
-  its own choice, and a
-  [dependency template](../02_Dependencies/#the-id) for a tool
-  container that an agent's program declared.
+  container, and a [tool template](../02_Dependencies/#the-id) for a
+  tool container. The template of a tool container is one template,
+  whether an agent's program declared it or a caller made it by a
+  request.
 - **`kind`.** The value is the string `agent` in the registration of
-  an agent container. In the registration of a tool container, it is
-  the string `standalone_tool` where the registration carries
-  `index`, and the string `dependency_tool` where the registration
-  carries `owner`. The proxy fills it from the begin it was given and
-  from which record of the template the container is; the provider's
-  server does not send it.
+  an agent container, and the string `tool` in the registration of a
+  tool container. No other string is a `kind`. The proxy fills the
+  member from the begin it was given. The provider's server does not
+  send it.
 - **What names the compartments.** The `template`, the `index` or
   the `owner`, the `kind` and the `digest` of the `image` are what the
   name of each of the container's compartments is computed from, as
@@ -65,23 +63,27 @@ Exactly one of the members `index` and `owner` is present, beside
 `template`.
 
 - **`index`.** An unsigned whole number. It is present in the
-  registration of an agent container and in the registration of a
-  tool container a caller made by its own choice. It is the number of
-  the record among all the records the caller made from the template.
-- **`owner`.** It is present in the registration of a tool container
-  that an agent's program declared as a
-  [dependency](../02_Dependencies/). Its value is one of exactly two
-  forms.
-  - The string `template`: the container serves every agent whose
-    program declares the template. The image's `scope` is `template`.
+  registration of every agent container, and in the registration of
+  no tool container. It is the number of the agent among all the
+  agents the caller made from the template.
+- **`owner`.** It is present in the registration of every tool
+  container, and in the registration of no agent container. Its value
+  is one of exactly two forms.
+  - The string `template`: the tool is no one agent's, and the
+    container serves every agent that has the tool. The image's
+    `scope` is `template`.
   - The object `{"agent":{"template":<id>,"index":<number>}}`: the
-    container serves the one agent named, by the id of that agent's
-    template and that agent's `index`. The image's `scope` is
-    `instance`.
-- **The record's own name.** The `template` and the `index`, or the
-  `template` and the `owner`, together name the record the container
-  is of. A program names itself by them in whatever it asks of the
-  daemon.
+    tool is the one agent's that the object names, by the id of that
+    agent's template and that agent's `index`. The object `agent` has
+    the member `name` besides, a string, where that agent has a name.
+    The image's `scope` is `instance`.
+- **A tool has no index.** No registration of a tool container
+  carries `index`. A tool is named by its template and its owner, as
+  [Dependencies](../02_Dependencies/#the-id) states.
+- **The record's own name.** The `template` and the `index` of an
+  agent, and the `template` and the `owner` of a tool, together name
+  the record the container is of. A program names itself by them in
+  whatever it asks of the daemon.
 
 ### The image
 
@@ -105,7 +107,7 @@ range `200` to `299` and a body that is exactly one JSON object.
 
 | Member | Value | Absent |
 |--------|-------|--------|
-| `dependencies` | an array of dependency templates, as [Dependencies](../02_Dependencies/) defines one | the program declares no dependency |
+| `dependencies` | an array of tool templates, as [Dependencies](../02_Dependencies/) defines one | the program declares no dependency |
 | `permissions` | an array of grants, as [Permissions](../03_Permissions/) defines one | the program holds no permission |
 
 - **Both are optional.** The object `{}` is a complete answer: the
@@ -154,6 +156,14 @@ range `200` to `299` and a body that is exactly one JSON object.
   dependency the program declared before the container is held out
   as running. A dependency the caller cannot deploy ends the
   container.
+- **A tool's server is asked its name.** When a tool's program has
+  answered its registration, the proxy sends the program's MCP server
+  exactly one `initialize`, as
+  [MCP Server](../../07_Tool/01_MCP%20Server/#the-name) states. A
+  tool's program serves the Model Context Protocol at `/mcp` by the
+  time it answers its registration. A server that does not answer
+  that `initialize`, or that answers it with no name, is a container
+  that does not begin.
 - **The program may ask at once.** From the moment it has answered,
   the program may open connections to the [proxy](../../05_Proxy/).
 - **What the program asks early waits.** A connection the program

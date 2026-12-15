@@ -1,5 +1,5 @@
 //! The ids that are hashes: a template's — the daemon's own, and a
-//! dependency tool template an agent declared — and an identity's,
+//! tool template an agent declared — and an identity's,
 //! where something is kept by an identity that has no row.
 
 use diverge_sdk::shared::Identity;

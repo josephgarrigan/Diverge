@@ -6,10 +6,10 @@ use diverge_sdk::daemon::client::stream::StreamError;
 use futures_util::{Stream, StreamExt as _};
 use serde::Serialize;
 use std::future::Future;
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::io::AsyncReadExt as _;
 
 use super::exchange;
-use crate::run::Error;
+use crate::run::{Emitter, Error};
 
 /// What one answer of a frontend request says, whichever family's it is.
 pub enum Said {
@@ -37,7 +37,7 @@ const READ: usize = 64 * 1024;
 ///    stderr.
 /// 3. This command exits `0` when the answer was a response that ended
 ///    whole, and `1` otherwise.
-pub async fn frontend<F, E, S, B, BF, N, NF>(mut answers: S, body: B, end: N, said: fn(&F) -> Said) -> Result<(), Error>
+pub async fn frontend<F, E, S, B, BF, N, NF>(mut answers: S, body: B, end: N, emitter: &mut Emitter, said: fn(&F) -> Said) -> Result<(), Error>
 where
     F: Serialize,
     E: std::fmt::Display,
@@ -48,8 +48,8 @@ where
     NF: Future<Output = ()> + Send,
 {
     // Rule 1.
+    let mut input = emitter.input();
     let feeding = tokio::spawn(async move {
-        let mut input = tokio::io::stdin();
         let mut buffer = vec![0u8; READ];
         loop {
             match input.read(&mut buffer).await {
@@ -66,8 +66,6 @@ where
         }
     });
     let mut code = 1;
-    let mut stdout = tokio::io::stdout();
-    let mut stderr = tokio::io::stderr();
     let ended = async {
         while let Some(item) = answers.next().await {
             let answer = item.map_err(exchange::stream)?;
@@ -75,16 +73,16 @@ where
             match said(&answer) {
                 Said::Head => {
                     let line = serde_json::to_string(&answer).unwrap_or_default();
-                    stderr.write_all(format!("{line}\n").as_bytes()).await.map_err(|error| Error::Exchange(error.to_string()))?;
+                    emitter.raw_err(format!("{line}\n").as_bytes()).await.map_err(|error| Error::Exchange(error.to_string()))?;
                     code = 0;
                 }
                 Said::Body(bytes) => {
-                    stdout.write_all(&bytes).await.map_err(|error| Error::Exchange(error.to_string()))?;
-                    stdout.flush().await.map_err(|error| Error::Exchange(error.to_string()))?;
+                    emitter.raw_out(&bytes).await.map_err(|error| Error::Exchange(error.to_string()))?;
+                    emitter.raw_flush().await.map_err(|error| Error::Exchange(error.to_string()))?;
                 }
                 Said::Refused => {
                     let line = serde_json::to_string(&answer).unwrap_or_default();
-                    stderr.write_all(format!("{line}\n").as_bytes()).await.map_err(|error| Error::Exchange(error.to_string()))?;
+                    emitter.raw_err(format!("{line}\n").as_bytes()).await.map_err(|error| Error::Exchange(error.to_string()))?;
                     code = 1;
                 }
             }
@@ -94,8 +92,8 @@ where
     .await;
     feeding.abort();
     ended?;
-    // Rule 3.
-    let _ = stdout.flush().await;
-    let _ = stderr.flush().await;
-    std::process::exit(code);
+    // Rule 3: the streams flushed, and the exit: the process's own,
+    // here and now, or the code kept. See [`Emitter::exit`].
+    emitter.exit(code).await;
+    Ok(())
 }

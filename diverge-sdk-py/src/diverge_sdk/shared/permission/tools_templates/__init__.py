@@ -1,0 +1,17 @@
+"""Grants over tool templates.
+
+What a container's program may ask over tool templates, in the shapes
+`permission` states: `Make`, the actions that bring one into being;
+`Over`, the actions over those that exist, reaching all, the templates
+of the tools the agent has, those listed, or by tags; `Attach`, the
+actions that give an agent the tool made from one, and take it, reaching
+the templates and the agents both; and `Permission`, one grant's worth
+of any of them, or of tagging. The daemon's grants over tool templates
+are made of the same `Make`, `Over` and `Attach`."""
+
+from .attach import *  # noqa: F403
+from .listed import *  # noqa: F403
+from .make import *  # noqa: F403
+from .over import *  # noqa: F403
+from .within import *  # noqa: F403
+from .permission import *  # noqa: F403

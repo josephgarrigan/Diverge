@@ -6,7 +6,7 @@ use std::fmt;
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
 
-use super::{accounts, agents, connected_standalone_tools, daemons, dependency_tools, events, identities, images, info, logs, postgres, providers, requests, roles, standalone_tools, volumes};
+use super::{accounts, agents, daemons, events, identities, images, info, logs, postgres, providers, requests, roles, tools, volumes};
 
 /// The payload of a
 /// [`Request`](crate::wire::frame::client::ClientFrame::Request).
@@ -56,36 +56,18 @@ pub enum ClientRequest<'a> {
     AgentsTemplatesTag(agents::templates::tag::client::request::Frame),
     /// Tag `14`. Take tags off a template.
     AgentsTemplatesUntag(agents::templates::untag::client::request::Frame),
-    /// Tag `15`. Create a tool under a name.
-    StandaloneToolsCreate(standalone_tools::create::client::request::Frame),
-    /// Tag `16`. Get one tool.
-    StandaloneToolsGet(standalone_tools::get::client::request::Frame),
-    /// Tag `17`. Change a tool.
-    StandaloneToolsEdit(standalone_tools::edit::client::request::Frame),
-    /// Tag `19`. Attach a tool to one agent.
-    StandaloneToolsAttachAgentInstance(standalone_tools::attach_agent_instance::client::request::Frame),
-    /// Tag `20`. Detach a tool from one agent.
-    StandaloneToolsDetachAgentInstance(standalone_tools::detach_agent_instance::client::request::Frame),
-    /// Tag `21`. Delete a tool.
-    StandaloneToolsDelete(standalone_tools::delete::client::request::Frame),
-    /// Tag `22`. List the caller's tools, narrowed, and keep the list.
-    StandaloneToolsList(standalone_tools::list::client::request::Frame),
-    /// Tag `23`. Put tags on a tool.
-    StandaloneToolsTag(standalone_tools::tag::client::request::Frame),
-    /// Tag `24`. Take tags off a tool.
-    StandaloneToolsUntag(standalone_tools::untag::client::request::Frame),
     /// Tag `25`. Make a tool template.
-    StandaloneToolsTemplatesCreate(standalone_tools::templates::create::client::request::Frame),
+    ToolsTemplatesCreate(tools::templates::create::client::request::Frame),
     /// Tag `26`. Get one tool template by id.
-    StandaloneToolsTemplatesGet(standalone_tools::templates::get::client::request::Frame),
+    ToolsTemplatesGet(tools::templates::get::client::request::Frame),
     /// Tag `27`. List the caller's tool templates, narrowed, and keep the list.
-    StandaloneToolsTemplatesList(standalone_tools::templates::list::client::request::Frame),
+    ToolsTemplatesList(tools::templates::list::client::request::Frame),
     /// Tag `28`. Delete a tool template by id.
-    StandaloneToolsTemplatesDelete(standalone_tools::templates::delete::client::request::Frame),
+    ToolsTemplatesDelete(tools::templates::delete::client::request::Frame),
     /// Tag `29`. Put tags on a tool template.
-    StandaloneToolsTemplatesTag(standalone_tools::templates::tag::client::request::Frame),
+    ToolsTemplatesTag(tools::templates::tag::client::request::Frame),
     /// Tag `30`. Take tags off a tool template.
-    StandaloneToolsTemplatesUntag(standalone_tools::templates::untag::client::request::Frame),
+    ToolsTemplatesUntag(tools::templates::untag::client::request::Frame),
     /// Tag `32`. Get one provider.
     ProvidersGet(providers::get::client::request::Frame),
     /// Tag `33`. List the providers, narrowed.
@@ -124,12 +106,6 @@ pub enum ClientRequest<'a> {
     AgentsUpload(agents::upload::client::request::Frame),
     /// Tag `61`. Copy files out of an agent's container elsewhere.
     AgentsTransfer(agents::transfer::client::request::Frame),
-    /// Tag `62`. Send the client files out of a tool's container.
-    StandaloneToolsDownload(standalone_tools::download::client::request::Frame),
-    /// Tag `63`. Put files into a tool's container.
-    StandaloneToolsUpload(standalone_tools::upload::client::request::Frame),
-    /// Tag `64`. Copy files out of a tool's container elsewhere.
-    StandaloneToolsTransfer(standalone_tools::transfer::client::request::Frame),
     /// Tag `65`. Create a volume on a provider.
     VolumesCreate(volumes::create::client::request::Frame),
     /// Tag `66`. Get one volume.
@@ -154,44 +130,36 @@ pub enum ClientRequest<'a> {
     VolumesTransfer(volumes::transfer::client::request::Frame),
     /// Tag `76`. Watch an agent's container whole.
     AgentsFiletree(agents::filetree::client::request::Frame),
-    /// Tag `77`. Watch a tool's container whole.
-    StandaloneToolsFiletree(standalone_tools::filetree::client::request::Frame),
     /// Tag `78`. See a volume's tree, once.
     VolumesFiletree(volumes::filetree::client::request::Frame),
     /// Tag `79`. Read which database the daemon serves.
     PostgresGet(postgres::get::client::request::Frame),
     /// Tag `80`. List the container connections open through the database.
     PostgresList(postgres::list::client::request::Frame),
-    /// Tag `81`. Serve a tool to another daemon.
-    StandaloneToolsConnect(standalone_tools::connect::client::request::Frame),
+    /// Tag `81`. Connect to a tool, as a client or as another daemon.
+    ToolsConnect(tools::connect::client::request::Frame),
     /// Tag `83`. Get one daemon.
     DaemonsGet(daemons::get::client::request::Frame),
     /// Tag `84`. List the remote daemons, narrowed.
     DaemonsList(daemons::list::client::request::Frame),
-    /// Tag `89`. List the caller's dependency templates, narrowed.
-    DependencyToolsList(dependency_tools::list::client::request::Frame),
-    /// Tag `90`. Get one dependency template.
-    DependencyToolsGet(dependency_tools::get::client::request::Frame),
-    /// Tag `92`. Put tags on a dependency template.
-    DependencyToolsTag(dependency_tools::tag::client::request::Frame),
-    /// Tag `93`. Take tags off a dependency template.
-    DependencyToolsUntag(dependency_tools::untag::client::request::Frame),
-    /// Tag `94`. Watch a running dependency tool's container whole.
-    DependencyToolsFiletree(dependency_tools::filetree::client::request::Frame),
-    /// Tag `95`. Download out of a running dependency tool's
+    /// Tag `89`. List the daemon's tools, narrowed.
+    ToolsList(tools::list::client::request::Frame),
+    /// Tag `90`. Get one tool.
+    ToolsGet(tools::get::client::request::Frame),
+    /// Tag `92`. Put tags on a tool.
+    ToolsTag(tools::tag::client::request::Frame),
+    /// Tag `93`. Take tags off a tool.
+    ToolsUntag(tools::untag::client::request::Frame),
+    /// Tag `94`. Watch a running tool's container whole.
+    ToolsFiletree(tools::filetree::client::request::Frame),
+    /// Tag `95`. Download out of a running tool's
     /// container.
-    DependencyToolsDownload(dependency_tools::download::client::request::Frame),
-    /// Tag `96`. Upload into a running dependency tool's container.
-    DependencyToolsUpload(dependency_tools::upload::client::request::Frame),
-    /// Tag `97`. Transfer out of a running dependency tool's
+    ToolsDownload(tools::download::client::request::Frame),
+    /// Tag `96`. Upload into a running tool's container.
+    ToolsUpload(tools::upload::client::request::Frame),
+    /// Tag `97`. Transfer out of a running tool's
     /// container.
-    DependencyToolsTransfer(dependency_tools::transfer::client::request::Frame),
-    /// Tag `101`. Attach a tool to every agent of a template.
-    StandaloneToolsAttachAgentTemplate(standalone_tools::attach_agent_template::client::request::Frame),
-    /// Tag `102`. Detach a tool from every agent of a template.
-    StandaloneToolsDetachAgentTemplate(standalone_tools::detach_agent_template::client::request::Frame),
-    /// Something this version cannot read, kept as it arrived.
-    ///
+    ToolsTransfer(tools::transfer::client::request::Frame),
     /// Tag `109`. List the events, narrowed, and keep the list.
     EventsList(events::list::client::request::Frame),
     /// Tag `111`. Say what the daemon is: its version.
@@ -200,20 +168,14 @@ pub enum ClientRequest<'a> {
     Logs(logs::client::request::Frame),
     /// Tag `115`. Run one command in an agent's container, its output streamed.
     AgentsExec(agents::exec::client::request::Frame),
-    /// Tag `116`. Run one command in a standalone tool's container, its output streamed.
-    StandaloneToolsExec(standalone_tools::exec::client::request::Frame),
-    /// Tag `117`. Run one command in a dependency tool's container, its output streamed.
-    DependencyToolsExec(dependency_tools::exec::client::request::Frame),
+    /// Tag `117`. Run one command in a tool's container, its output streamed.
+    ToolsExec(tools::exec::client::request::Frame),
     /// Tag `118`. An interactive shell in an agent's container, on a terminal.
     AgentsTerminal(agents::terminal::client::request::Frame),
-    /// Tag `119`. An interactive shell in a standalone tool's container, on a terminal.
-    StandaloneToolsTerminal(standalone_tools::terminal::client::request::Frame),
-    /// Tag `120`. An interactive shell in a dependency tool's container, on a terminal.
-    DependencyToolsTerminal(dependency_tools::terminal::client::request::Frame),
-    /// Tag `121`. One HTTP request to a standalone tool's frontend.
-    StandaloneToolsFrontend(standalone_tools::frontend::client::request::Frame),
-    /// Tag `122`. One HTTP request to a dependency tool's frontend.
-    DependencyToolsFrontend(dependency_tools::frontend::client::request::Frame),
+    /// Tag `120`. An interactive shell in a tool's container, on a terminal.
+    ToolsTerminal(tools::terminal::client::request::Frame),
+    /// Tag `122`. One HTTP request to a tool's frontend.
+    ToolsFrontend(tools::frontend::client::request::Frame),
     /// Tag `124`. MCP exchanges as an agent's own.
     AgentsConnect(agents::connect::client::request::Frame),
     /// Tag `125`. Every identity announced on the connected
@@ -285,28 +247,6 @@ pub enum ClientRequest<'a> {
     /// Tag `167`. Make one image of one or more, in the daemon's Store
     /// on a provider.
     ImagesMerge(images::merge::client::request::Frame),
-    /// Tag `146`. Hold another daemon's standalone tool under a name.
-    ConnectedStandaloneToolsCreate(connected_standalone_tools::create::client::request::Frame),
-    /// Tag `147`. Get one connected tool.
-    ConnectedStandaloneToolsGet(connected_standalone_tools::get::client::request::Frame),
-    /// Tag `148`. List the caller's connected tools, narrowed, and keep the list.
-    ConnectedStandaloneToolsList(connected_standalone_tools::list::client::request::Frame),
-    /// Tag `149`. Change a connected tool's name.
-    ConnectedStandaloneToolsEdit(connected_standalone_tools::edit::client::request::Frame),
-    /// Tag `150`. Delete a connected tool.
-    ConnectedStandaloneToolsDelete(connected_standalone_tools::delete::client::request::Frame),
-    /// Tag `151`. Put tags on a connected tool.
-    ConnectedStandaloneToolsTag(connected_standalone_tools::tag::client::request::Frame),
-    /// Tag `152`. Take tags off a connected tool.
-    ConnectedStandaloneToolsUntag(connected_standalone_tools::untag::client::request::Frame),
-    /// Tag `153`. Attach a connected tool to one agent.
-    ConnectedStandaloneToolsAttachAgentInstance(connected_standalone_tools::attach_agent_instance::client::request::Frame),
-    /// Tag `154`. Detach a connected tool from one agent.
-    ConnectedStandaloneToolsDetachAgentInstance(connected_standalone_tools::detach_agent_instance::client::request::Frame),
-    /// Tag `155`. Attach a connected tool to every agent of a template.
-    ConnectedStandaloneToolsAttachAgentTemplate(connected_standalone_tools::attach_agent_template::client::request::Frame),
-    /// Tag `156`. Detach a connected tool from every agent of a template.
-    ConnectedStandaloneToolsDetachAgentTemplate(connected_standalone_tools::detach_agent_template::client::request::Frame),
     /// Tag `168`. List the database's compartments, narrowed.
     PostgresCompartmentsList(postgres::compartments::list::client::request::Frame),
     /// Tag `169`. Get one compartment.
@@ -325,22 +265,12 @@ pub enum ClientRequest<'a> {
     AgentsMemoryUsage(agents::memory_usage::client::request::Frame),
     /// Tag `178`. How much of its own disk an agent's container is using.
     AgentsDiskUsage(agents::disk_usage::client::request::Frame),
-    /// Tag `179`. How much memory a standalone tool's container is using.
-    StandaloneToolsMemoryUsage(standalone_tools::memory_usage::client::request::Frame),
-    /// Tag `180`. How much of its own disk a standalone tool's container is using.
-    StandaloneToolsDiskUsage(standalone_tools::disk_usage::client::request::Frame),
-    /// Tag `181`. How much memory a dependency tool's container is using.
-    DependencyToolsMemoryUsage(dependency_tools::memory_usage::client::request::Frame),
-    /// Tag `182`. How much of its own disk a dependency tool's container is using.
-    DependencyToolsDiskUsage(dependency_tools::disk_usage::client::request::Frame),
-    /// Tag `183`. How much memory a connected standalone tool's container is using.
-    ConnectedStandaloneToolsMemoryUsage(connected_standalone_tools::memory_usage::client::request::Frame),
-    /// Tag `184`. How much of its own disk a connected standalone tool's container is using.
-    ConnectedStandaloneToolsDiskUsage(connected_standalone_tools::disk_usage::client::request::Frame),
-    /// Tag `173`. One HTTP request to a standalone tool's API.
-    StandaloneToolsApi(standalone_tools::api::client::request::Frame),
-    /// Tag `174`. One HTTP request to a dependency tool's API.
-    DependencyToolsApi(dependency_tools::api::client::request::Frame),
+    /// Tag `181`. How much memory a tool's container is using.
+    ToolsMemoryUsage(tools::memory_usage::client::request::Frame),
+    /// Tag `182`. How much of its own disk a tool's container is using.
+    ToolsDiskUsage(tools::disk_usage::client::request::Frame),
+    /// Tag `174`. One HTTP request to a tool's API.
+    ToolsApi(tools::api::client::request::Frame),
     /// No tag of its own. It is not a request a client sends — it is
     /// what a request BECOMES when the daemon cannot make one of the
     /// others out of it, so it carries the payload verbatim and
@@ -373,21 +303,12 @@ impl Encode for ClientRequest<'_> {
             ClientRequest::AgentsTemplatesDelete(frame) => frame.encode(out),
             ClientRequest::AgentsTemplatesTag(frame) => frame.encode(out),
             ClientRequest::AgentsTemplatesUntag(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsCreate(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsGet(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsEdit(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsAttachAgentInstance(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsDetachAgentInstance(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsDelete(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsList(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsTag(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsUntag(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsTemplatesCreate(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsTemplatesGet(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsTemplatesList(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsTemplatesDelete(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsTemplatesTag(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsTemplatesUntag(frame) => frame.encode(out),
+            ClientRequest::ToolsTemplatesCreate(frame) => frame.encode(out),
+            ClientRequest::ToolsTemplatesGet(frame) => frame.encode(out),
+            ClientRequest::ToolsTemplatesList(frame) => frame.encode(out),
+            ClientRequest::ToolsTemplatesDelete(frame) => frame.encode(out),
+            ClientRequest::ToolsTemplatesTag(frame) => frame.encode(out),
+            ClientRequest::ToolsTemplatesUntag(frame) => frame.encode(out),
             ClientRequest::ProvidersGet(frame) => frame.encode(out),
             ClientRequest::ProvidersList(frame) => frame.encode(out),
             ClientRequest::AccountsCreate(frame) => frame.encode(out),
@@ -407,9 +328,6 @@ impl Encode for ClientRequest<'_> {
             ClientRequest::AgentsDownload(frame) => frame.encode(out),
             ClientRequest::AgentsUpload(frame) => frame.encode(out),
             ClientRequest::AgentsTransfer(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsDownload(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsUpload(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsTransfer(frame) => frame.encode(out),
             ClientRequest::VolumesCreate(frame) => frame.encode(out),
             ClientRequest::VolumesGet(frame) => frame.encode(out),
             ClientRequest::VolumesList(frame) => frame.encode(out),
@@ -422,34 +340,28 @@ impl Encode for ClientRequest<'_> {
             ClientRequest::VolumesUpload(frame) => frame.encode(out),
             ClientRequest::VolumesTransfer(frame) => frame.encode(out),
             ClientRequest::AgentsFiletree(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsFiletree(frame) => frame.encode(out),
             ClientRequest::VolumesFiletree(frame) => frame.encode(out),
             ClientRequest::PostgresGet(frame) => frame.encode(out),
             ClientRequest::PostgresList(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsConnect(frame) => frame.encode(out),
+            ClientRequest::ToolsConnect(frame) => frame.encode(out),
             ClientRequest::DaemonsGet(frame) => frame.encode(out),
             ClientRequest::DaemonsList(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsAttachAgentTemplate(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsDetachAgentTemplate(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsList(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsGet(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsTag(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsUntag(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsFiletree(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsDownload(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsUpload(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsTransfer(frame) => frame.encode(out),
+            ClientRequest::ToolsList(frame) => frame.encode(out),
+            ClientRequest::ToolsGet(frame) => frame.encode(out),
+            ClientRequest::ToolsTag(frame) => frame.encode(out),
+            ClientRequest::ToolsUntag(frame) => frame.encode(out),
+            ClientRequest::ToolsFiletree(frame) => frame.encode(out),
+            ClientRequest::ToolsDownload(frame) => frame.encode(out),
+            ClientRequest::ToolsUpload(frame) => frame.encode(out),
+            ClientRequest::ToolsTransfer(frame) => frame.encode(out),
             ClientRequest::EventsList(frame) => frame.encode(out),
             ClientRequest::Info(frame) => frame.encode(out),
             ClientRequest::Logs(frame) => frame.encode(out),
             ClientRequest::AgentsExec(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsExec(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsExec(frame) => frame.encode(out),
+            ClientRequest::ToolsExec(frame) => frame.encode(out),
             ClientRequest::AgentsTerminal(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsTerminal(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsTerminal(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsFrontend(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsFrontend(frame) => frame.encode(out),
+            ClientRequest::ToolsTerminal(frame) => frame.encode(out),
+            ClientRequest::ToolsFrontend(frame) => frame.encode(out),
             ClientRequest::AgentsConnect(frame) => frame.encode(out),
             ClientRequest::ProvidersDaemonsList(frame) => frame.encode(out),
             ClientRequest::IdentitiesList(frame) => frame.encode(out),
@@ -482,17 +394,6 @@ impl Encode for ClientRequest<'_> {
             ClientRequest::RequestsListen(frame) => frame.encode(out),
             ClientRequest::RequestsCreate(frame) => frame.encode(out),
             ClientRequest::ImagesMerge(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsCreate(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsGet(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsList(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsEdit(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsDelete(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsTag(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsUntag(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsAttachAgentInstance(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsDetachAgentInstance(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsAttachAgentTemplate(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsDetachAgentTemplate(frame) => frame.encode(out),
             ClientRequest::IdentitiesLogin(frame) => frame.encode(out),
             ClientRequest::PostgresCompartmentsList(frame) => frame.encode(out),
             ClientRequest::PostgresCompartmentsGet(frame) => frame.encode(out),
@@ -503,14 +404,9 @@ impl Encode for ClientRequest<'_> {
             ClientRequest::PostgresCompartmentsConnect(frame) => frame.encode(out),
             ClientRequest::AgentsMemoryUsage(frame) => frame.encode(out),
             ClientRequest::AgentsDiskUsage(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsMemoryUsage(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsDiskUsage(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsMemoryUsage(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsDiskUsage(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsMemoryUsage(frame) => frame.encode(out),
-            ClientRequest::ConnectedStandaloneToolsDiskUsage(frame) => frame.encode(out),
-            ClientRequest::StandaloneToolsApi(frame) => frame.encode(out),
-            ClientRequest::DependencyToolsApi(frame) => frame.encode(out),
+            ClientRequest::ToolsMemoryUsage(frame) => frame.encode(out),
+            ClientRequest::ToolsDiskUsage(frame) => frame.encode(out),
+            ClientRequest::ToolsApi(frame) => frame.encode(out),
             ClientRequest::Invalid(bytes) => {
                 out.extend_from_slice(bytes);
                 Ok(())
@@ -577,50 +473,23 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
             14 => agents::templates::untag::client::request::Frame::decode(bytes)
                 .map(ClientRequest::AgentsTemplatesUntag)
                 .ok(),
-            15 => standalone_tools::create::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsCreate)
+            25 => tools::templates::create::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsTemplatesCreate)
                 .ok(),
-            16 => standalone_tools::get::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsGet)
+            26 => tools::templates::get::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsTemplatesGet)
                 .ok(),
-            17 => standalone_tools::edit::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsEdit)
+            27 => tools::templates::list::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsTemplatesList)
                 .ok(),
-            19 => standalone_tools::attach_agent_instance::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsAttachAgentInstance)
+            28 => tools::templates::delete::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsTemplatesDelete)
                 .ok(),
-            20 => standalone_tools::detach_agent_instance::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsDetachAgentInstance)
+            29 => tools::templates::tag::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsTemplatesTag)
                 .ok(),
-            21 => standalone_tools::delete::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsDelete)
-                .ok(),
-            22 => standalone_tools::list::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsList)
-                .ok(),
-            23 => standalone_tools::tag::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsTag)
-                .ok(),
-            24 => standalone_tools::untag::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsUntag)
-                .ok(),
-            25 => standalone_tools::templates::create::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsTemplatesCreate)
-                .ok(),
-            26 => standalone_tools::templates::get::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsTemplatesGet)
-                .ok(),
-            27 => standalone_tools::templates::list::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsTemplatesList)
-                .ok(),
-            28 => standalone_tools::templates::delete::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsTemplatesDelete)
-                .ok(),
-            29 => standalone_tools::templates::tag::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsTemplatesTag)
-                .ok(),
-            30 => standalone_tools::templates::untag::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsTemplatesUntag)
+            30 => tools::templates::untag::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsTemplatesUntag)
                 .ok(),
             32 => providers::get::client::request::Frame::decode(bytes)
                 .map(ClientRequest::ProvidersGet)
@@ -679,15 +548,6 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
             61 => agents::transfer::client::request::Frame::decode(bytes)
                 .map(ClientRequest::AgentsTransfer)
                 .ok(),
-            62 => standalone_tools::download::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsDownload)
-                .ok(),
-            63 => standalone_tools::upload::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsUpload)
-                .ok(),
-            64 => standalone_tools::transfer::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsTransfer)
-                .ok(),
             65 => volumes::create::client::request::Frame::decode(bytes)
                 .map(ClientRequest::VolumesCreate)
                 .ok(),
@@ -724,9 +584,6 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
             76 => agents::filetree::client::request::Frame::decode(bytes)
                 .map(ClientRequest::AgentsFiletree)
                 .ok(),
-            77 => standalone_tools::filetree::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsFiletree)
-                .ok(),
             78 => volumes::filetree::client::request::Frame::decode(bytes)
                 .map(ClientRequest::VolumesFiletree)
                 .ok(),
@@ -736,8 +593,8 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
             80 => postgres::list::client::request::Frame::decode(bytes)
                 .map(ClientRequest::PostgresList)
                 .ok(),
-            81 => standalone_tools::connect::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsConnect)
+            81 => tools::connect::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsConnect)
                 .ok(),
             83 => daemons::get::client::request::Frame::decode(bytes)
                 .map(ClientRequest::DaemonsGet)
@@ -745,35 +602,29 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
             84 => daemons::list::client::request::Frame::decode(bytes)
                 .map(ClientRequest::DaemonsList)
                 .ok(),
-            89 => dependency_tools::list::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsList)
+            89 => tools::list::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsList)
                 .ok(),
-            90 => dependency_tools::get::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsGet)
+            90 => tools::get::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsGet)
                 .ok(),
-            92 => dependency_tools::tag::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsTag)
+            92 => tools::tag::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsTag)
                 .ok(),
-            93 => dependency_tools::untag::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsUntag)
+            93 => tools::untag::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsUntag)
                 .ok(),
-            94 => dependency_tools::filetree::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsFiletree)
+            94 => tools::filetree::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsFiletree)
                 .ok(),
-            95 => dependency_tools::download::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsDownload)
+            95 => tools::download::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsDownload)
                 .ok(),
-            96 => dependency_tools::upload::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsUpload)
+            96 => tools::upload::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsUpload)
                 .ok(),
-            97 => dependency_tools::transfer::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsTransfer)
-                .ok(),
-            101 => standalone_tools::attach_agent_template::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsAttachAgentTemplate)
-                .ok(),
-            102 => standalone_tools::detach_agent_template::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsDetachAgentTemplate)
+            97 => tools::transfer::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsTransfer)
                 .ok(),
             109 => events::list::client::request::Frame::decode(bytes)
                 .map(ClientRequest::EventsList)
@@ -787,26 +638,17 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
             115 => agents::exec::client::request::Frame::decode(bytes)
                 .map(ClientRequest::AgentsExec)
                 .ok(),
-            116 => standalone_tools::exec::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsExec)
-                .ok(),
-            117 => dependency_tools::exec::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsExec)
+            117 => tools::exec::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsExec)
                 .ok(),
             118 => agents::terminal::client::request::Frame::decode(bytes)
                 .map(ClientRequest::AgentsTerminal)
                 .ok(),
-            119 => standalone_tools::terminal::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsTerminal)
+            120 => tools::terminal::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsTerminal)
                 .ok(),
-            120 => dependency_tools::terminal::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsTerminal)
-                .ok(),
-            121 => standalone_tools::frontend::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsFrontend)
-                .ok(),
-            122 => dependency_tools::frontend::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsFrontend)
+            122 => tools::frontend::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsFrontend)
                 .ok(),
             124 => agents::connect::client::request::Frame::decode(bytes)
                 .map(ClientRequest::AgentsConnect)
@@ -904,39 +746,6 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
             167 => images::merge::client::request::Frame::decode(bytes)
                 .map(ClientRequest::ImagesMerge)
                 .ok(),
-            146 => connected_standalone_tools::create::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsCreate)
-                .ok(),
-            147 => connected_standalone_tools::get::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsGet)
-                .ok(),
-            148 => connected_standalone_tools::list::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsList)
-                .ok(),
-            149 => connected_standalone_tools::edit::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsEdit)
-                .ok(),
-            150 => connected_standalone_tools::delete::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsDelete)
-                .ok(),
-            151 => connected_standalone_tools::tag::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsTag)
-                .ok(),
-            152 => connected_standalone_tools::untag::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsUntag)
-                .ok(),
-            153 => connected_standalone_tools::attach_agent_instance::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsAttachAgentInstance)
-                .ok(),
-            154 => connected_standalone_tools::detach_agent_instance::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsDetachAgentInstance)
-                .ok(),
-            155 => connected_standalone_tools::attach_agent_template::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsAttachAgentTemplate)
-                .ok(),
-            156 => connected_standalone_tools::detach_agent_template::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsDetachAgentTemplate)
-                .ok(),
             128 => identities::login::client::request::Frame::decode(bytes)
                 .map(ClientRequest::IdentitiesLogin)
                 .ok(),
@@ -967,29 +776,14 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
             178 => agents::disk_usage::client::request::Frame::decode(bytes)
                 .map(ClientRequest::AgentsDiskUsage)
                 .ok(),
-            179 => standalone_tools::memory_usage::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsMemoryUsage)
+            181 => tools::memory_usage::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsMemoryUsage)
                 .ok(),
-            180 => standalone_tools::disk_usage::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsDiskUsage)
+            182 => tools::disk_usage::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsDiskUsage)
                 .ok(),
-            181 => dependency_tools::memory_usage::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsMemoryUsage)
-                .ok(),
-            182 => dependency_tools::disk_usage::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsDiskUsage)
-                .ok(),
-            183 => connected_standalone_tools::memory_usage::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsMemoryUsage)
-                .ok(),
-            184 => connected_standalone_tools::disk_usage::client::request::Frame::decode(bytes)
-                .map(ClientRequest::ConnectedStandaloneToolsDiskUsage)
-                .ok(),
-            173 => standalone_tools::api::client::request::Frame::decode(bytes)
-                .map(ClientRequest::StandaloneToolsApi)
-                .ok(),
-            174 => dependency_tools::api::client::request::Frame::decode(bytes)
-                .map(ClientRequest::DependencyToolsApi)
+            174 => tools::api::client::request::Frame::decode(bytes)
+                .map(ClientRequest::ToolsApi)
                 .ok(),
             _ => None,
         };
@@ -1014,21 +808,12 @@ impl fmt::Display for ClientRequest<'_> {
             ClientRequest::AgentsTemplatesDelete(_) => f.write_str("agents templates delete"),
             ClientRequest::AgentsTemplatesTag(_) => f.write_str("agents templates tag"),
             ClientRequest::AgentsTemplatesUntag(_) => f.write_str("agents templates untag"),
-            ClientRequest::StandaloneToolsCreate(_) => f.write_str("standalone tools create"),
-            ClientRequest::StandaloneToolsGet(_) => f.write_str("standalone tools get"),
-            ClientRequest::StandaloneToolsEdit(_) => f.write_str("standalone tools edit"),
-            ClientRequest::StandaloneToolsAttachAgentInstance(_) => f.write_str("standalone tools attach agent instance"),
-            ClientRequest::StandaloneToolsDetachAgentInstance(_) => f.write_str("standalone tools detach agent instance"),
-            ClientRequest::StandaloneToolsDelete(_) => f.write_str("standalone tools delete"),
-            ClientRequest::StandaloneToolsList(_) => f.write_str("standalone tools list"),
-            ClientRequest::StandaloneToolsTag(_) => f.write_str("standalone tools tag"),
-            ClientRequest::StandaloneToolsUntag(_) => f.write_str("standalone tools untag"),
-            ClientRequest::StandaloneToolsTemplatesCreate(_) => f.write_str("standalone tools templates create"),
-            ClientRequest::StandaloneToolsTemplatesGet(_) => f.write_str("standalone tools templates get"),
-            ClientRequest::StandaloneToolsTemplatesList(_) => f.write_str("standalone tools templates list"),
-            ClientRequest::StandaloneToolsTemplatesDelete(_) => f.write_str("standalone tools templates delete"),
-            ClientRequest::StandaloneToolsTemplatesTag(_) => f.write_str("standalone tools templates tag"),
-            ClientRequest::StandaloneToolsTemplatesUntag(_) => f.write_str("standalone tools templates untag"),
+            ClientRequest::ToolsTemplatesCreate(_) => f.write_str("tools templates create"),
+            ClientRequest::ToolsTemplatesGet(_) => f.write_str("tools templates get"),
+            ClientRequest::ToolsTemplatesList(_) => f.write_str("tools templates list"),
+            ClientRequest::ToolsTemplatesDelete(_) => f.write_str("tools templates delete"),
+            ClientRequest::ToolsTemplatesTag(_) => f.write_str("tools templates tag"),
+            ClientRequest::ToolsTemplatesUntag(_) => f.write_str("tools templates untag"),
             ClientRequest::ProvidersGet(_) => f.write_str("providers get"),
             ClientRequest::ProvidersList(_) => f.write_str("providers list"),
             ClientRequest::AccountsCreate(_) => f.write_str("accounts create"),
@@ -1048,9 +833,6 @@ impl fmt::Display for ClientRequest<'_> {
             ClientRequest::AgentsDownload(_) => f.write_str("agents download"),
             ClientRequest::AgentsUpload(_) => f.write_str("agents upload"),
             ClientRequest::AgentsTransfer(_) => f.write_str("agents transfer"),
-            ClientRequest::StandaloneToolsDownload(_) => f.write_str("standalone tools download"),
-            ClientRequest::StandaloneToolsUpload(_) => f.write_str("standalone tools upload"),
-            ClientRequest::StandaloneToolsTransfer(_) => f.write_str("standalone tools transfer"),
             ClientRequest::VolumesCreate(_) => f.write_str("volumes create"),
             ClientRequest::VolumesGet(_) => f.write_str("volumes get"),
             ClientRequest::VolumesList(_) => f.write_str("volumes list"),
@@ -1063,34 +845,28 @@ impl fmt::Display for ClientRequest<'_> {
             ClientRequest::VolumesUpload(_) => f.write_str("volumes upload"),
             ClientRequest::VolumesTransfer(_) => f.write_str("volumes transfer"),
             ClientRequest::AgentsFiletree(_) => f.write_str("agents filetree"),
-            ClientRequest::StandaloneToolsFiletree(_) => f.write_str("standalone tools filetree"),
             ClientRequest::VolumesFiletree(_) => f.write_str("volumes filetree"),
             ClientRequest::PostgresGet(_) => f.write_str("postgres get"),
             ClientRequest::PostgresList(_) => f.write_str("postgres list"),
-            ClientRequest::StandaloneToolsConnect(_) => f.write_str("standalone tools connect"),
+            ClientRequest::ToolsConnect(_) => f.write_str("tools connect"),
             ClientRequest::DaemonsGet(_) => f.write_str("daemons get"),
             ClientRequest::DaemonsList(_) => f.write_str("daemons list"),
-            ClientRequest::StandaloneToolsAttachAgentTemplate(_) => f.write_str("standalone tools attach agent template"),
-            ClientRequest::StandaloneToolsDetachAgentTemplate(_) => f.write_str("standalone tools detach agent template"),
-            ClientRequest::DependencyToolsList(_) => f.write_str("dependency tools list"),
-            ClientRequest::DependencyToolsGet(_) => f.write_str("dependency tools get"),
-            ClientRequest::DependencyToolsTag(_) => f.write_str("dependency tools tag"),
-            ClientRequest::DependencyToolsUntag(_) => f.write_str("dependency tools untag"),
-            ClientRequest::DependencyToolsFiletree(_) => f.write_str("dependency tools filetree"),
-            ClientRequest::DependencyToolsDownload(_) => f.write_str("dependency tools download"),
-            ClientRequest::DependencyToolsUpload(_) => f.write_str("dependency tools upload"),
-            ClientRequest::DependencyToolsTransfer(_) => f.write_str("dependency tools transfer"),
+            ClientRequest::ToolsList(_) => f.write_str("tools list"),
+            ClientRequest::ToolsGet(_) => f.write_str("tools get"),
+            ClientRequest::ToolsTag(_) => f.write_str("tools tag"),
+            ClientRequest::ToolsUntag(_) => f.write_str("tools untag"),
+            ClientRequest::ToolsFiletree(_) => f.write_str("tools filetree"),
+            ClientRequest::ToolsDownload(_) => f.write_str("tools download"),
+            ClientRequest::ToolsUpload(_) => f.write_str("tools upload"),
+            ClientRequest::ToolsTransfer(_) => f.write_str("tools transfer"),
             ClientRequest::EventsList(_) => f.write_str("events list"),
             ClientRequest::Info(_) => f.write_str("info"),
             ClientRequest::Logs(_) => f.write_str("logs"),
             ClientRequest::AgentsExec(_) => f.write_str("agents exec"),
-            ClientRequest::StandaloneToolsExec(_) => f.write_str("standalone tools exec"),
-            ClientRequest::DependencyToolsExec(_) => f.write_str("dependency tools exec"),
+            ClientRequest::ToolsExec(_) => f.write_str("tools exec"),
             ClientRequest::AgentsTerminal(_) => f.write_str("agents terminal"),
-            ClientRequest::StandaloneToolsTerminal(_) => f.write_str("standalone tools terminal"),
-            ClientRequest::DependencyToolsTerminal(_) => f.write_str("dependency tools terminal"),
-            ClientRequest::StandaloneToolsFrontend(_) => f.write_str("standalone tools frontend"),
-            ClientRequest::DependencyToolsFrontend(_) => f.write_str("dependency tools frontend"),
+            ClientRequest::ToolsTerminal(_) => f.write_str("tools terminal"),
+            ClientRequest::ToolsFrontend(_) => f.write_str("tools frontend"),
             ClientRequest::AgentsConnect(_) => f.write_str("agents connect"),
             ClientRequest::ProvidersDaemonsList(_) => f.write_str("providers daemons list"),
             ClientRequest::IdentitiesList(_) => f.write_str("identities list"),
@@ -1123,17 +899,6 @@ impl fmt::Display for ClientRequest<'_> {
             ClientRequest::RequestsListen(_) => f.write_str("requests listen"),
             ClientRequest::RequestsCreate(_) => f.write_str("requests create"),
             ClientRequest::ImagesMerge(_) => f.write_str("images merge"),
-            ClientRequest::ConnectedStandaloneToolsCreate(_) => f.write_str("connected standalone tools create"),
-            ClientRequest::ConnectedStandaloneToolsGet(_) => f.write_str("connected standalone tools get"),
-            ClientRequest::ConnectedStandaloneToolsList(_) => f.write_str("connected standalone tools list"),
-            ClientRequest::ConnectedStandaloneToolsEdit(_) => f.write_str("connected standalone tools edit"),
-            ClientRequest::ConnectedStandaloneToolsDelete(_) => f.write_str("connected standalone tools delete"),
-            ClientRequest::ConnectedStandaloneToolsTag(_) => f.write_str("connected standalone tools tag"),
-            ClientRequest::ConnectedStandaloneToolsUntag(_) => f.write_str("connected standalone tools untag"),
-            ClientRequest::ConnectedStandaloneToolsAttachAgentInstance(_) => f.write_str("connected standalone tools attach agent instance"),
-            ClientRequest::ConnectedStandaloneToolsDetachAgentInstance(_) => f.write_str("connected standalone tools detach agent instance"),
-            ClientRequest::ConnectedStandaloneToolsAttachAgentTemplate(_) => f.write_str("connected standalone tools attach agent template"),
-            ClientRequest::ConnectedStandaloneToolsDetachAgentTemplate(_) => f.write_str("connected standalone tools detach agent template"),
             ClientRequest::IdentitiesLogin(_) => f.write_str("identities login"),
             ClientRequest::PostgresCompartmentsList(_) => f.write_str("postgres compartments list"),
             ClientRequest::PostgresCompartmentsGet(_) => f.write_str("postgres compartments get"),
@@ -1144,14 +909,9 @@ impl fmt::Display for ClientRequest<'_> {
             ClientRequest::PostgresCompartmentsConnect(_) => f.write_str("postgres compartments connect"),
             ClientRequest::AgentsMemoryUsage(_) => f.write_str("agents memory usage"),
             ClientRequest::AgentsDiskUsage(_) => f.write_str("agents disk usage"),
-            ClientRequest::StandaloneToolsMemoryUsage(_) => f.write_str("standalone tools memory usage"),
-            ClientRequest::StandaloneToolsDiskUsage(_) => f.write_str("standalone tools disk usage"),
-            ClientRequest::DependencyToolsMemoryUsage(_) => f.write_str("dependency tools memory usage"),
-            ClientRequest::DependencyToolsDiskUsage(_) => f.write_str("dependency tools disk usage"),
-            ClientRequest::ConnectedStandaloneToolsMemoryUsage(_) => f.write_str("connected standalone tools memory usage"),
-            ClientRequest::ConnectedStandaloneToolsDiskUsage(_) => f.write_str("connected standalone tools disk usage"),
-            ClientRequest::StandaloneToolsApi(_) => f.write_str("standalone tools api"),
-            ClientRequest::DependencyToolsApi(_) => f.write_str("dependency tools api"),
+            ClientRequest::ToolsMemoryUsage(_) => f.write_str("tools memory usage"),
+            ClientRequest::ToolsDiskUsage(_) => f.write_str("tools disk usage"),
+            ClientRequest::ToolsApi(_) => f.write_str("tools api"),
             ClientRequest::Invalid(_) => f.write_str("an invalid request"),
         }
     }
@@ -1159,7 +919,7 @@ impl fmt::Display for ClientRequest<'_> {
 
 /// The tag of the request `path` names: the request's name as a
 /// client writes it on a command line, the family and the endpoint
-/// joined by `/` — `agents/create`, `standalone_tools/templates/list`,
+/// joined by `/` — `agents/create`, `tools/templates/list`,
 /// `daemons/add` — which is the module path of the
 /// endpoint, slashed. `None` for a name that is no request.
 pub fn tag(path: &str) -> Option<u8> {
@@ -1178,21 +938,12 @@ pub fn tag(path: &str) -> Option<u8> {
         "agents/templates/delete" => Some(12),
         "agents/templates/tag" => Some(13),
         "agents/templates/untag" => Some(14),
-        "standalone_tools/create" => Some(15),
-        "standalone_tools/get" => Some(16),
-        "standalone_tools/edit" => Some(17),
-        "standalone_tools/attach_agent_instance" => Some(19),
-        "standalone_tools/detach_agent_instance" => Some(20),
-        "standalone_tools/delete" => Some(21),
-        "standalone_tools/list" => Some(22),
-        "standalone_tools/tag" => Some(23),
-        "standalone_tools/untag" => Some(24),
-        "standalone_tools/templates/create" => Some(25),
-        "standalone_tools/templates/get" => Some(26),
-        "standalone_tools/templates/list" => Some(27),
-        "standalone_tools/templates/delete" => Some(28),
-        "standalone_tools/templates/tag" => Some(29),
-        "standalone_tools/templates/untag" => Some(30),
+        "tools/templates/create" => Some(25),
+        "tools/templates/get" => Some(26),
+        "tools/templates/list" => Some(27),
+        "tools/templates/delete" => Some(28),
+        "tools/templates/tag" => Some(29),
+        "tools/templates/untag" => Some(30),
         "providers/get" => Some(32),
         "providers/list" => Some(33),
         "accounts/create" => Some(45),
@@ -1212,9 +963,6 @@ pub fn tag(path: &str) -> Option<u8> {
         "agents/download" => Some(59),
         "agents/upload" => Some(60),
         "agents/transfer" => Some(61),
-        "standalone_tools/download" => Some(62),
-        "standalone_tools/upload" => Some(63),
-        "standalone_tools/transfer" => Some(64),
         "volumes/create" => Some(65),
         "volumes/get" => Some(66),
         "volumes/list" => Some(67),
@@ -1227,34 +975,28 @@ pub fn tag(path: &str) -> Option<u8> {
         "volumes/upload" => Some(74),
         "volumes/transfer" => Some(75),
         "agents/filetree" => Some(76),
-        "standalone_tools/filetree" => Some(77),
         "volumes/filetree" => Some(78),
         "postgres/get" => Some(79),
         "postgres/list" => Some(80),
-        "standalone_tools/connect" => Some(81),
+        "tools/connect" => Some(81),
         "daemons/get" => Some(83),
         "daemons/list" => Some(84),
-        "dependency_tools/list" => Some(89),
-        "dependency_tools/get" => Some(90),
-        "dependency_tools/tag" => Some(92),
-        "dependency_tools/untag" => Some(93),
-        "dependency_tools/filetree" => Some(94),
-        "dependency_tools/download" => Some(95),
-        "dependency_tools/upload" => Some(96),
-        "dependency_tools/transfer" => Some(97),
-        "standalone_tools/attach_agent_template" => Some(101),
-        "standalone_tools/detach_agent_template" => Some(102),
+        "tools/list" => Some(89),
+        "tools/get" => Some(90),
+        "tools/tag" => Some(92),
+        "tools/untag" => Some(93),
+        "tools/filetree" => Some(94),
+        "tools/download" => Some(95),
+        "tools/upload" => Some(96),
+        "tools/transfer" => Some(97),
         "events/list" => Some(109),
         "info" => Some(111),
         "logs" => Some(114),
         "agents/exec" => Some(115),
-        "standalone_tools/exec" => Some(116),
-        "dependency_tools/exec" => Some(117),
+        "tools/exec" => Some(117),
         "agents/terminal" => Some(118),
-        "standalone_tools/terminal" => Some(119),
-        "dependency_tools/terminal" => Some(120),
-        "standalone_tools/frontend" => Some(121),
-        "dependency_tools/frontend" => Some(122),
+        "tools/terminal" => Some(120),
+        "tools/frontend" => Some(122),
         "agents/connect" => Some(124),
         "providers/daemons/list" => Some(125),
         "identities/list" => Some(126),
@@ -1287,35 +1029,19 @@ pub fn tag(path: &str) -> Option<u8> {
         "requests/listen" => Some(165),
         "requests/create" => Some(166),
         "images/merge" => Some(167),
-        "connected_standalone_tools/create" => Some(146),
-        "connected_standalone_tools/get" => Some(147),
-        "connected_standalone_tools/list" => Some(148),
-        "connected_standalone_tools/edit" => Some(149),
-        "connected_standalone_tools/delete" => Some(150),
-        "connected_standalone_tools/tag" => Some(151),
-        "connected_standalone_tools/untag" => Some(152),
-        "connected_standalone_tools/attach_agent_instance" => Some(153),
-        "connected_standalone_tools/detach_agent_instance" => Some(154),
-        "connected_standalone_tools/attach_agent_template" => Some(155),
-        "connected_standalone_tools/detach_agent_template" => Some(156),
         "identities/login" => Some(128),
         "postgres/compartments/list" => Some(168),
         "postgres/compartments/get" => Some(169),
         "postgres/compartments/tag" => Some(170),
         "postgres/compartments/untag" => Some(171),
         "postgres/compartments/delete" => Some(172),
-        "standalone_tools/api" => Some(173),
-        "dependency_tools/api" => Some(174),
+        "tools/api" => Some(174),
         "postgres/compartments/create" => Some(175),
         "postgres/compartments/connect" => Some(176),
         "agents/memory_usage" => Some(177),
         "agents/disk_usage" => Some(178),
-        "standalone_tools/memory_usage" => Some(179),
-        "standalone_tools/disk_usage" => Some(180),
-        "dependency_tools/memory_usage" => Some(181),
-        "dependency_tools/disk_usage" => Some(182),
-        "connected_standalone_tools/memory_usage" => Some(183),
-        "connected_standalone_tools/disk_usage" => Some(184),
+        "tools/memory_usage" => Some(181),
+        "tools/disk_usage" => Some(182),
         _ => None,
     }
 }
@@ -1339,21 +1065,12 @@ impl ClientRequest<'_> {
             ClientRequest::AgentsTemplatesDelete(_) => "agents/templates/delete",
             ClientRequest::AgentsTemplatesTag(_) => "agents/templates/tag",
             ClientRequest::AgentsTemplatesUntag(_) => "agents/templates/untag",
-            ClientRequest::StandaloneToolsCreate(_) => "standalone_tools/create",
-            ClientRequest::StandaloneToolsGet(_) => "standalone_tools/get",
-            ClientRequest::StandaloneToolsEdit(_) => "standalone_tools/edit",
-            ClientRequest::StandaloneToolsAttachAgentInstance(_) => "standalone_tools/attach_agent_instance",
-            ClientRequest::StandaloneToolsDetachAgentInstance(_) => "standalone_tools/detach_agent_instance",
-            ClientRequest::StandaloneToolsDelete(_) => "standalone_tools/delete",
-            ClientRequest::StandaloneToolsList(_) => "standalone_tools/list",
-            ClientRequest::StandaloneToolsTag(_) => "standalone_tools/tag",
-            ClientRequest::StandaloneToolsUntag(_) => "standalone_tools/untag",
-            ClientRequest::StandaloneToolsTemplatesCreate(_) => "standalone_tools/templates/create",
-            ClientRequest::StandaloneToolsTemplatesGet(_) => "standalone_tools/templates/get",
-            ClientRequest::StandaloneToolsTemplatesList(_) => "standalone_tools/templates/list",
-            ClientRequest::StandaloneToolsTemplatesDelete(_) => "standalone_tools/templates/delete",
-            ClientRequest::StandaloneToolsTemplatesTag(_) => "standalone_tools/templates/tag",
-            ClientRequest::StandaloneToolsTemplatesUntag(_) => "standalone_tools/templates/untag",
+            ClientRequest::ToolsTemplatesCreate(_) => "tools/templates/create",
+            ClientRequest::ToolsTemplatesGet(_) => "tools/templates/get",
+            ClientRequest::ToolsTemplatesList(_) => "tools/templates/list",
+            ClientRequest::ToolsTemplatesDelete(_) => "tools/templates/delete",
+            ClientRequest::ToolsTemplatesTag(_) => "tools/templates/tag",
+            ClientRequest::ToolsTemplatesUntag(_) => "tools/templates/untag",
             ClientRequest::ProvidersGet(_) => "providers/get",
             ClientRequest::ProvidersList(_) => "providers/list",
             ClientRequest::AccountsCreate(_) => "accounts/create",
@@ -1373,9 +1090,6 @@ impl ClientRequest<'_> {
             ClientRequest::AgentsDownload(_) => "agents/download",
             ClientRequest::AgentsUpload(_) => "agents/upload",
             ClientRequest::AgentsTransfer(_) => "agents/transfer",
-            ClientRequest::StandaloneToolsDownload(_) => "standalone_tools/download",
-            ClientRequest::StandaloneToolsUpload(_) => "standalone_tools/upload",
-            ClientRequest::StandaloneToolsTransfer(_) => "standalone_tools/transfer",
             ClientRequest::VolumesCreate(_) => "volumes/create",
             ClientRequest::VolumesGet(_) => "volumes/get",
             ClientRequest::VolumesList(_) => "volumes/list",
@@ -1388,34 +1102,28 @@ impl ClientRequest<'_> {
             ClientRequest::VolumesUpload(_) => "volumes/upload",
             ClientRequest::VolumesTransfer(_) => "volumes/transfer",
             ClientRequest::AgentsFiletree(_) => "agents/filetree",
-            ClientRequest::StandaloneToolsFiletree(_) => "standalone_tools/filetree",
             ClientRequest::VolumesFiletree(_) => "volumes/filetree",
             ClientRequest::PostgresGet(_) => "postgres/get",
             ClientRequest::PostgresList(_) => "postgres/list",
-            ClientRequest::StandaloneToolsConnect(_) => "standalone_tools/connect",
+            ClientRequest::ToolsConnect(_) => "tools/connect",
             ClientRequest::DaemonsGet(_) => "daemons/get",
             ClientRequest::DaemonsList(_) => "daemons/list",
-            ClientRequest::StandaloneToolsAttachAgentTemplate(_) => "standalone_tools/attach_agent_template",
-            ClientRequest::StandaloneToolsDetachAgentTemplate(_) => "standalone_tools/detach_agent_template",
-            ClientRequest::DependencyToolsList(_) => "dependency_tools/list",
-            ClientRequest::DependencyToolsGet(_) => "dependency_tools/get",
-            ClientRequest::DependencyToolsTag(_) => "dependency_tools/tag",
-            ClientRequest::DependencyToolsUntag(_) => "dependency_tools/untag",
-            ClientRequest::DependencyToolsFiletree(_) => "dependency_tools/filetree",
-            ClientRequest::DependencyToolsDownload(_) => "dependency_tools/download",
-            ClientRequest::DependencyToolsUpload(_) => "dependency_tools/upload",
-            ClientRequest::DependencyToolsTransfer(_) => "dependency_tools/transfer",
+            ClientRequest::ToolsList(_) => "tools/list",
+            ClientRequest::ToolsGet(_) => "tools/get",
+            ClientRequest::ToolsTag(_) => "tools/tag",
+            ClientRequest::ToolsUntag(_) => "tools/untag",
+            ClientRequest::ToolsFiletree(_) => "tools/filetree",
+            ClientRequest::ToolsDownload(_) => "tools/download",
+            ClientRequest::ToolsUpload(_) => "tools/upload",
+            ClientRequest::ToolsTransfer(_) => "tools/transfer",
             ClientRequest::EventsList(_) => "events/list",
             ClientRequest::Info(_) => "info",
             ClientRequest::Logs(_) => "logs",
             ClientRequest::AgentsExec(_) => "agents/exec",
-            ClientRequest::StandaloneToolsExec(_) => "standalone_tools/exec",
-            ClientRequest::DependencyToolsExec(_) => "dependency_tools/exec",
+            ClientRequest::ToolsExec(_) => "tools/exec",
             ClientRequest::AgentsTerminal(_) => "agents/terminal",
-            ClientRequest::StandaloneToolsTerminal(_) => "standalone_tools/terminal",
-            ClientRequest::DependencyToolsTerminal(_) => "dependency_tools/terminal",
-            ClientRequest::StandaloneToolsFrontend(_) => "standalone_tools/frontend",
-            ClientRequest::DependencyToolsFrontend(_) => "dependency_tools/frontend",
+            ClientRequest::ToolsTerminal(_) => "tools/terminal",
+            ClientRequest::ToolsFrontend(_) => "tools/frontend",
             ClientRequest::AgentsConnect(_) => "agents/connect",
             ClientRequest::ProvidersDaemonsList(_) => "providers/daemons/list",
             ClientRequest::IdentitiesList(_) => "identities/list",
@@ -1448,17 +1156,6 @@ impl ClientRequest<'_> {
             ClientRequest::RequestsListen(_) => "requests/listen",
             ClientRequest::RequestsCreate(_) => "requests/create",
             ClientRequest::ImagesMerge(_) => "images/merge",
-            ClientRequest::ConnectedStandaloneToolsCreate(_) => "connected_standalone_tools/create",
-            ClientRequest::ConnectedStandaloneToolsGet(_) => "connected_standalone_tools/get",
-            ClientRequest::ConnectedStandaloneToolsList(_) => "connected_standalone_tools/list",
-            ClientRequest::ConnectedStandaloneToolsEdit(_) => "connected_standalone_tools/edit",
-            ClientRequest::ConnectedStandaloneToolsDelete(_) => "connected_standalone_tools/delete",
-            ClientRequest::ConnectedStandaloneToolsTag(_) => "connected_standalone_tools/tag",
-            ClientRequest::ConnectedStandaloneToolsUntag(_) => "connected_standalone_tools/untag",
-            ClientRequest::ConnectedStandaloneToolsAttachAgentInstance(_) => "connected_standalone_tools/attach_agent_instance",
-            ClientRequest::ConnectedStandaloneToolsDetachAgentInstance(_) => "connected_standalone_tools/detach_agent_instance",
-            ClientRequest::ConnectedStandaloneToolsAttachAgentTemplate(_) => "connected_standalone_tools/attach_agent_template",
-            ClientRequest::ConnectedStandaloneToolsDetachAgentTemplate(_) => "connected_standalone_tools/detach_agent_template",
             ClientRequest::IdentitiesLogin(_) => "identities/login",
             ClientRequest::PostgresCompartmentsList(_) => "postgres/compartments/list",
             ClientRequest::PostgresCompartmentsGet(_) => "postgres/compartments/get",
@@ -1469,14 +1166,9 @@ impl ClientRequest<'_> {
             ClientRequest::PostgresCompartmentsConnect(_) => "postgres/compartments/connect",
             ClientRequest::AgentsMemoryUsage(_) => "agents/memory_usage",
             ClientRequest::AgentsDiskUsage(_) => "agents/disk_usage",
-            ClientRequest::StandaloneToolsMemoryUsage(_) => "standalone_tools/memory_usage",
-            ClientRequest::StandaloneToolsDiskUsage(_) => "standalone_tools/disk_usage",
-            ClientRequest::DependencyToolsMemoryUsage(_) => "dependency_tools/memory_usage",
-            ClientRequest::DependencyToolsDiskUsage(_) => "dependency_tools/disk_usage",
-            ClientRequest::ConnectedStandaloneToolsMemoryUsage(_) => "connected_standalone_tools/memory_usage",
-            ClientRequest::ConnectedStandaloneToolsDiskUsage(_) => "connected_standalone_tools/disk_usage",
-            ClientRequest::StandaloneToolsApi(_) => "standalone_tools/api",
-            ClientRequest::DependencyToolsApi(_) => "dependency_tools/api",
+            ClientRequest::ToolsMemoryUsage(_) => "tools/memory_usage",
+            ClientRequest::ToolsDiskUsage(_) => "tools/disk_usage",
+            ClientRequest::ToolsApi(_) => "tools/api",
             ClientRequest::Invalid(_) => "",
         }
     }
@@ -1504,37 +1196,30 @@ pub fn cancels(payload: &[u8]) -> crate::wire::cancel::Cancels {
         3 => agents::message::client::channel_request::CANCELS,
         5 => agents::list::client::channel_request::CANCELS,
         11 => agents::templates::list::client::channel_request::CANCELS,
-        22 => standalone_tools::list::client::channel_request::CANCELS,
-        27 => standalone_tools::templates::list::client::channel_request::CANCELS,
+        27 => tools::templates::list::client::channel_request::CANCELS,
         33 => providers::list::client::channel_request::CANCELS,
         47 => accounts::list::client::channel_request::CANCELS,
         54 => roles::list::client::channel_request::CANCELS,
         59 => agents::download::client::channel_request::CANCELS,
         60 => agents::upload::client::channel_request::CANCELS,
-        62 => standalone_tools::download::client::channel_request::CANCELS,
-        63 => standalone_tools::upload::client::channel_request::CANCELS,
         67 => volumes::list::client::channel_request::CANCELS,
         73 => volumes::download::client::channel_request::CANCELS,
         74 => volumes::upload::client::channel_request::CANCELS,
         76 => agents::filetree::client::channel_request::CANCELS,
-        77 => standalone_tools::filetree::client::channel_request::CANCELS,
         80 => postgres::list::client::channel_request::CANCELS,
-        81 => standalone_tools::connect::client::channel_request::CANCELS,
+        81 => tools::connect::client::channel_request::CANCELS,
         84 => daemons::list::client::channel_request::CANCELS,
-        89 => dependency_tools::list::client::channel_request::CANCELS,
-        94 => dependency_tools::filetree::client::channel_request::CANCELS,
-        95 => dependency_tools::download::client::channel_request::CANCELS,
-        96 => dependency_tools::upload::client::channel_request::CANCELS,
+        89 => tools::list::client::channel_request::CANCELS,
+        94 => tools::filetree::client::channel_request::CANCELS,
+        95 => tools::download::client::channel_request::CANCELS,
+        96 => tools::upload::client::channel_request::CANCELS,
         109 => events::list::client::channel_request::CANCELS,
         114 => logs::client::channel_request::CANCELS,
         115 => agents::exec::client::channel_request::CANCELS,
-        116 => standalone_tools::exec::client::channel_request::CANCELS,
-        117 => dependency_tools::exec::client::channel_request::CANCELS,
+        117 => tools::exec::client::channel_request::CANCELS,
         118 => agents::terminal::client::channel_request::CANCELS,
-        119 => standalone_tools::terminal::client::channel_request::CANCELS,
-        120 => dependency_tools::terminal::client::channel_request::CANCELS,
-        121 => standalone_tools::frontend::client::channel_request::CANCELS,
-        122 => dependency_tools::frontend::client::channel_request::CANCELS,
+        120 => tools::terminal::client::channel_request::CANCELS,
+        122 => tools::frontend::client::channel_request::CANCELS,
         124 => agents::connect::client::channel_request::CANCELS,
         125 => providers::daemons::list::client::channel_request::CANCELS,
         143 => providers::daemons::listen::client::channel_request::CANCELS,
@@ -1548,17 +1233,14 @@ pub fn cancels(payload: &[u8]) -> crate::wire::cancel::Cancels {
         165 => requests::listen::client::channel_request::CANCELS,
         166 => requests::create::client::channel_request::CANCELS,
         167 => images::merge::client::channel_request::CANCELS,
-        148 => connected_standalone_tools::list::client::channel_request::CANCELS,
         128 => identities::login::client::channel_request::CANCELS,
         168 => postgres::compartments::list::client::channel_request::CANCELS,
         176 => postgres::compartments::connect::client::channel_request::CANCELS,
-        173 => standalone_tools::api::client::channel_request::CANCELS,
-        174 => dependency_tools::api::client::channel_request::CANCELS,
+        174 => tools::api::client::channel_request::CANCELS,
         61 => agents::transfer::client::channel_request::CANCELS,
-        64 => standalone_tools::transfer::client::channel_request::CANCELS,
         75 => volumes::transfer::client::channel_request::CANCELS,
         78 => volumes::filetree::client::channel_request::CANCELS,
-        97 => dependency_tools::transfer::client::channel_request::CANCELS,
+        97 => tools::transfer::client::channel_request::CANCELS,
         _ => crate::wire::cancel::Cancels::NONE,
     }
 }

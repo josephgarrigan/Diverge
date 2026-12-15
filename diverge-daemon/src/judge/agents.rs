@@ -92,7 +92,7 @@ pub fn tagging(standing: &Standing, action: Tagging, agent: &Agent, state: Agent
 }
 
 /// Whether a grant's `within` reaches the agent.
-fn reaches(within: &Within<Filter>, agent: &Agent, state: AgentState) -> bool {
+pub(super) fn reaches(within: &Within<Filter>, agent: &Agent, state: AgentState) -> bool {
     match within {
         Within::Any => true,
         Within::Only(filter) => filter::agents::test(filter, agent, state),

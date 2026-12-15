@@ -36,7 +36,7 @@ pub async fn lost_agent(run: Arc<AgentRun>) {
 }
 
 /// Wait for the tool's run to lose a mount's serve, and end it then:
-/// the rules of [`lost_agent`], for a standalone tool's container. Its
+/// the rules of [`lost_agent`], for a tool's container. Its
 /// pump hears the end and takes the run down.
 pub async fn lost_tool(run: Arc<ToolRun>) {
     let mut lost = run.mounts.lost();

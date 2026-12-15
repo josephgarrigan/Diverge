@@ -1,5 +1,5 @@
 ---
-summary: 'Every tool’s program is an MCP server over Streamable HTTP at /mcp on its own port; the proxy is its only client and opens one session for each caller, whose initialize states that caller under the _meta member diverge.network; four exchanges reach the server, and what the server sends on a session reaches that session’s caller alone.'
+summary: 'Every tool’s program is an MCP server over Streamable HTTP at /mcp on its own port; the proxy is its only client, asks the server its name with exactly one initialize of no caller when the program has registered, and opens one session for each caller, whose initialize states that caller under the _meta member diverge.network; four exchanges reach the server, and what the server sends on a session reaches that session’s caller alone.'
 files:
   tool: diverge-sdk-rs/src/container_proxy/inside/tool/mod.rs
   session: diverge-sdk-rs/src/shared/mcp/session.rs
@@ -9,13 +9,16 @@ files:
   agent: diverge-sdk-rs/src/shared/mcp/attestation/agent.rs
   attested_tool: diverge-sdk-rs/src/shared/mcp/attestation/tool.rs
   request: diverge-sdk-rs/src/shared/mcp/attestation/request.rs
+  prefix: diverge-sdk-rs/src/shared/mcp/prefix.rs
+  registered: diverge-sdk-rs/src/container_proxy/outside/endpoints/tools/begin/server/response/registered.rs
 ---
 
 Every tool's program is a server of the
 [Model Context Protocol](https://modelcontextprotocol.io/specification/2025-11-25).
 The proxy is its client. This section states where the server is,
-the sessions the proxy opens to it, the exchanges that reach it, how
-each states its caller, and what the server may send.
+the name it gives itself, the sessions the proxy opens to it, the
+exchanges that reach it, how each states its caller, and what the
+server may send.
 
 ## The server
 
@@ -24,12 +27,60 @@ each states its caller, and what the server may send.
   [port](../../04_Program/#the-address) it listens on.
 - **After the registration.** The proxy opens no session before the
   program has accepted its [registration](../../04_Program/01_Registration/).
+- **Serving by the registration's answer.** The program serves the
+  Model Context Protocol at `/mcp` by the time it answers its
+  registration. The proxy sends the server its first `initialize` as
+  soon as the registration is answered, as [The name](#the-name)
+  states, and does not wait for the server.
 - **The server is the program's.** Which tools and which resources
   the server has, what each does, and what the program makes of its
   arguments, are the program's own. This part prescribes none of
   them.
 - **The proxy is the only client.** Every session of the server is
   one the proxy opened.
+
+## The name
+
+The server names itself. The name is the member `name` of the
+`serverInfo` of the server's answer to `initialize`.
+
+- **Asked once, of no caller.** When the program has answered its
+  registration, and before the proxy tells the provider's server that
+  the container has begun, the proxy opens exactly one session to the
+  server. The `initialize` of that session carries nothing under
+  `_meta`, and states no caller. The proxy reads the `name` of the
+  `serverInfo` of the answer and closes the session. The proxy sends
+  no exchange on that session.
+- **No caller's session.** That session is the session of no caller.
+  The session of each caller is opened at that caller's first
+  exchange, as [The sessions](#the-sessions) states.
+- **The server is serving at that moment.** A connection to the server that
+  fails, and an `initialize` that the server does not answer or
+  answers with an error, are each the refusal of the container: the
+  container does not begin, and the provider's server is answered
+  with the error, in the words of the failure. The proxy sends that
+  `initialize` exactly once, and does not send it again.
+- **The name is required.** An answer that carries no `serverInfo`,
+  and a `name` that folds to the empty string, are each the refusal
+  of the container, and the container does not begin. No other name
+  stands in for the server's own: not the name of the image, not the
+  id of the template, and not a name the caller chooses.
+- **The fold.** A name is folded in exactly four steps. Every ASCII
+  letter is made lowercase. Every character that is not one of the
+  characters `a` to `z` and `0` to `9` is replaced by the character
+  `-`. Every run of the character `-` is made exactly one `-`. Every
+  `-` at the beginning and at the end is removed. The name
+  `Task Board (v2)` folds to `task-board-v2`.
+- **Carried as the server said it.** The proxy does not fold the
+  name. It carries the name, as the server gave it, to the provider's
+  server in its `Begun`, and the provider's server carries it to the
+  caller in the id of the run. The caller folds it.
+- **Not asked again.** The name is read once for a container. A
+  server that names itself otherwise later in the life of the
+  container is not asked again.
+- **What the name is.** The name, folded, is the prefix under which a
+  caller merges the server's tools into the list of an agent, as
+  [MCP](../../05_Proxy/01_MCP/#the-names) states.
 
 ## The sessions
 
@@ -50,7 +101,7 @@ each states its caller, and what the server may send.
 |---------------------|------------------|
 | `agent` | its `template` and its `index` |
 | `client` | the `issuer` and the `subject` of its `identity`, and its `scope` |
-| `tool` | the `kind` of its `tool`, that tool's `template`, that tool's `index` or `owner`, and its `scope` |
+| `tool` | the `template` and the `owner` of its `tool`, and its `scope` |
 
 - **A name and an image are not the session's.** An agent that is
   given another name keeps its session.
@@ -185,6 +236,18 @@ A tool as a caller is defined by `diverge-sdk-rs/src/shared/mcp/attestation/tool
 
 ```rust
 {{ attested_tool }}
+```
+
+The fold of a name is defined by `diverge-sdk-rs/src/shared/mcp/prefix.rs`:
+
+```rust
+{{ prefix }}
+```
+
+The name as the proxy carries it is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/tools/begin/server/response/registered.rs`:
+
+```rust
+{{ registered }}
 ```
 
 How a program reads the caller is defined by `diverge-sdk-rs/src/shared/mcp/attestation/request.rs`:

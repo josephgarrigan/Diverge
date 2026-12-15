@@ -18,7 +18,7 @@
 //! 2. `request` is the request's body as sent, `relay` and all, with
 //!    every value a credential could be in replaced: the `arguments`
 //!    of the template an `agents/templates/create` or a
-//!    `standalone_tools/templates/create` makes.
+//!    `tools/templates/create` makes.
 //! 3. `allowed` is `false` exactly when the daemon answered the request
 //!    with its `Forbidden`; a request let through that then failed — not
 //!    found, an error — was allowed. What the request came to is not

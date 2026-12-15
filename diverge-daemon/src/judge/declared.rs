@@ -6,8 +6,8 @@ use std::sync::Arc;
 use diverge_sdk::daemon::creator::Creator;
 use diverge_sdk::daemon::grant::{self, Converted, Grant};
 
-use crate::containers::{Key, ToolKey};
-use crate::store::{AgentId, DependencyToolId, ToolId};
+use crate::containers::Key;
+use crate::store::{AgentId, ToolId};
 
 /// What a container's program declared at its registration, fixed for
 /// the run: the creator its requests make things as, the daemon's
@@ -25,6 +25,9 @@ pub struct Fixed {
     pub attached: grant::Attached,
     /// The actions it holds within `self`, kind by kind.
     pub own: grant::Own,
+    /// The attach grants one of whose reaches is `attached` or `self`:
+    /// see [`grant::Attaching`].
+    pub attaching: Vec<grant::Attaching>,
 }
 
 impl Fixed {
@@ -35,29 +38,7 @@ impl Fixed {
             grants: converted.grants,
             attached: converted.attached,
             own: converted.own,
-        }
-    }
-}
-
-/// Which tool a run is, by its row: a standalone tool or a dependency
-/// tool, whose attached agents are read differently.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToolRef {
-    /// A standalone tool: attached to agents directly, and to every
-    /// agent of the agent templates it is attached to.
-    Standalone(ToolId),
-    /// A dependency tool: attached to the agents whose registration
-    /// declared its template, and still does.
-    Dependency(DependencyToolId),
-}
-
-impl ToolRef {
-    /// The tool's run's key: what its run, its log and its holds are
-    /// kept under.
-    pub fn key(self) -> ToolKey {
-        match self {
-            ToolRef::Standalone(id) => ToolKey::Record(id),
-            ToolRef::Dependency(id) => ToolKey::Dependency(id),
+            attaching: converted.attaching,
         }
     }
 }
@@ -70,9 +51,8 @@ impl ToolRef {
 pub enum Container {
     /// An agent's container: attached to the tools it is served.
     Agent(AgentId),
-    /// A tool's container, standalone or dependency: attached to
-    /// agents.
-    Tool(ToolRef),
+    /// A tool's container: attached to the agents that have it.
+    Tool(ToolId),
 }
 
 impl Container {
@@ -80,7 +60,7 @@ impl Container {
     pub fn key(self) -> Key {
         match self {
             Container::Agent(id) => Key::Agent(id),
-            Container::Tool(tool) => Key::Tool(tool.key()),
+            Container::Tool(tool) => Key::Tool(tool),
         }
     }
 }

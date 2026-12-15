@@ -68,17 +68,9 @@ pub async fn working(daemon: &Daemon, key: ToolKey, busy: bool) {
     daemon.live.set_busy(key, busy).await;
     if let Ok(mut conn) = daemon.store.acquire().await {
         let now = chrono::Utc::now();
-        let _ = match key {
-            ToolKey::Record(id) => crate::store::tools::set_active(&mut conn, id, now).await,
-            ToolKey::Connected(id) => crate::store::connected_standalone_tools::set_active(&mut conn, id, now).await,
-            ToolKey::Dependency(id) => crate::store::dependency_tools::set_active(&mut conn, id, now).await,
-        };
+        let _ = crate::store::tools::set_active(&mut conn, key, now).await;
     }
-    daemon.live.changed(match key {
-        ToolKey::Record(_) => crate::daemon::Kind::StandaloneTools,
-        ToolKey::Connected(_) => crate::daemon::Kind::ConnectedStandaloneTools,
-        ToolKey::Dependency(_) => crate::daemon::Kind::DependencyTools,
-    });
+    daemon.live.changed(crate::daemon::Kind::Tools);
 }
 
 /// Rules 3 and 4: keep `item` — a notification, an error, a command.
@@ -105,7 +97,7 @@ pub fn words(error: &str) -> diverge_sdk::shared::error::Error {
 /// stream ends — the reader kept in the run's `sessions` under the
 /// session's key, so the session's end ([`end_session`]), its agent's
 /// deletion ([`forget_agent`]) and the run's end each end it. A
-/// connected tool's sessions are the far daemon's, which keeps what it
+/// remote tool's sessions are the far daemon's, which keeps what it
 /// sends; nothing is read here.
 pub async fn session(daemon: &Arc<Daemon>, run: &Arc<ToolRun>, caller: &Caller) {
     if let ToolHandle::Connected(_) = run.handle {
@@ -153,7 +145,7 @@ pub async fn end_session(run: &ToolRun, caller: &Caller) -> bool {
 ///
 /// 1. The close is sent through the run's handle
 ///    ([`ToolHandle::close_session`]): to a created tool's container
-///    proxy, and to nothing for a connected tool, whose session the
+///    proxy, and to nothing for a remote tool, whose session the
 ///    far daemon closes.
 /// 2. Nothing waits for it: the task ends with the answer, or with the
 ///    run's scope, which ends the channel under it, so a proxy that

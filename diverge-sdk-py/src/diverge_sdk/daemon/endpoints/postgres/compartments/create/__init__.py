@@ -11,10 +11,9 @@ would: its record, its role and its database. The rules, in order:
 2. A compartment on record already is `Exists`, or `Forbidden` where
    the grants do not reach it; nothing changes.
 3. `NotFound` where what the compartment would be of is not there: an
-   `instance`'s agent, tool or dependency tool; a `template`'s
-   template — an agent's or a tool's that is not deleted, a dependency
-   template's body; an `image` no template there is contains. What it
-   is of is also what states its kind.
+   `instance`'s agent or tool; a `template`'s template — an agent's or
+   a tool's that is not deleted; an `image` no template there is
+   contains. What it is of is also what states its kind.
 4. `Forbidden` where the grants do not reach it, judged as the
    compartment it would be: with no tag, since it has none yet. A
    grant that reaches by tag alone reaches no compartment unmade.

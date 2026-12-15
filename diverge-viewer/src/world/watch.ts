@@ -3,7 +3,7 @@
 
 import { daemon, shared } from "@diverge/sdk";
 import { handle } from "../lib/wire";
-import { type Live, accountKey, accountLive, activeLive, agentKey, connectedKey, daemonKey, daemonLive, dependencyKey, providerKey, providerLive, toolKey } from "./model";
+import { type Live, accountKey, accountLive, activeLive, agentKey, daemonKey, daemonLive, providerKey, providerLive, toolKey } from "./model";
 
 /** One volume, as the volumes list states it. */
 export type Volume = daemon.endpoints.volumes.list.server.response.Volume;
@@ -111,8 +111,7 @@ function tell<T, F>(spec: Spec<T, F>, told: Told, k: Keeper): void {
 }
 
 /**
- * Watch the accounts, agents, standalone tools, connected standalone
- * tools, dependency tools, providers and daemons,
+ * Watch the accounts, agents, tools, providers and daemons,
  * telling each entity's state as it changes; and the volumes, telling
  * `volume` each one listed, added or changed, and each one removed
  * (`gone`).
@@ -123,10 +122,8 @@ export function watch(told: Told, volume: (item: Volume, gone: boolean) => void)
   const deployed = (x: { deployed: boolean }) => x.deployed;
   tell({ open: () => e.accounts.list.client.execute(handle, {}), change: e.accounts.list.server.response.change, key: accountKey, live: accountLive, deployed: (a) => a.connected }, told, k);
   tell({ open: () => e.agents.list.client.execute(handle, {}), change: e.agents.list.server.response.change, key: agentKey, live: activeLive, deployed }, told, k);
-  tell({ open: () => e.standalone_tools.list.client.execute(handle, {}), change: e.standalone_tools.list.server.response.change, key: toolKey, live: activeLive, deployed }, told, k);
-  // A connected tool is deployed while the daemon holds the other daemon's connect on it.
-  tell({ open: () => e.connected_standalone_tools.list.client.execute(handle, {}), change: e.connected_standalone_tools.list.server.response.change, key: connectedKey, live: activeLive, deployed }, told, k);
-  tell({ open: () => e.dependency_tools.list.client.execute(handle, { arguments: false }), change: e.dependency_tools.list.server.response.change, key: dependencyKey, live: activeLive, deployed }, told, k);
+  // Another daemon's tool is deployed while the daemon holds that daemon's connect on it.
+  tell({ open: () => e.tools.list.client.execute(handle, { arguments: false }), change: e.tools.list.server.response.change, key: toolKey, live: activeLive, deployed }, told, k);
   // A provider is lit while the daemon holds a connection it uses: `connected`, and nothing else.
   tell({ open: () => e.providers.list.client.execute(handle, {}), change: e.providers.list.server.response.change, key: providerKey, live: providerLive, deployed: (p) => providerLive(p).on }, told, k);
   // A daemon is lit while the daemon holds a connection to it.

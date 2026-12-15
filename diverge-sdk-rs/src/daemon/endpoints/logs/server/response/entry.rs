@@ -15,12 +15,8 @@ use crate::daemon::{agent_log, command_log, tool_log};
 pub enum Entry {
     /// An agent's.
     Agent(agent_log::ItemWrapper),
-    /// A standalone tool's.
-    StandaloneTool(tool_log::ItemWrapper),
-    /// A connected tool's.
-    ConnectedStandaloneTool(tool_log::ItemWrapper),
-    /// A dependency tool's.
-    DependencyTool(tool_log::ItemWrapper),
+    /// A tool's.
+    Tool(tool_log::ItemWrapper),
     /// An account's.
     Account(command_log::ItemWrapper),
     /// An administrator's.

@@ -11,8 +11,8 @@ the tool.
 
 Lists (`tools/list` and `resources/list`) are neither kept nor counted
 in flight. `ItemWrapper` is one entry, `Item` what it holds, and
-`ItemType` the kinds by name. It is read by `logs`, the subject a
-standalone tool or a dependency tool."""
+`ItemType` the kinds by name. It is read by `logs`, the subject a tool:
+one of this daemon's, or another daemon's that an agent lists."""
 
 from .call import *  # noqa: F403
 from .call_error import *  # noqa: F403

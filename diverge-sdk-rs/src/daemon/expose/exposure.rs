@@ -7,8 +7,7 @@ use crate::daemon::agent_log::Identity;
 
 /// What one [`Expose`](super::Expose) of a tool came to: the door,
 /// the provider and the path it has, and either its URL or why it has
-/// none. A tool's exposures are its template's, in order, and then
-/// its own.
+/// none. A tool's exposures are its template's, in order.
 ///
 /// ```json
 /// {"door":"frontend","provider":{…},"path":"3f9c…","url":"https://…/3f9c…"}

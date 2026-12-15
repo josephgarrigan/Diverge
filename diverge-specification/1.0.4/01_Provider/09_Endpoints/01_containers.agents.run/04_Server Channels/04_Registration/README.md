@@ -1,12 +1,12 @@
 ---
-summary: 'Tag 3: the server asks the client to register the container, carrying the run’s id and the dependency tool templates and the permissions the program declared, verbatim; the client answers with exactly one channel response, deployed or an error, and the channel response finish; the server sends the id only after a deploy, and anything but a deploy is the run’s error.'
+summary: 'Tag 3: the server asks the client to register the container, carrying the run’s id and the tool templates and the permissions the program declared, verbatim; the client answers with exactly one channel response, deployed or an error, and the channel response finish; the server sends the id only after a deploy, and anything but a deploy is the run’s error.'
 ---
 
 The server opens this channel when the `Begun` the proxy answered its
 begin with carries one or more dependencies or one or more
 permissions: the dependencies are
 the tool containers the container's program declared when it was
-registered, each as a dependency tool template, and the permissions are
+registered, each as a tool template, and the permissions are
 the grants it declared. The client's answer decides whether
 the run goes on. What the client does with a template or with a
 permission is not prescribed.

@@ -36,8 +36,8 @@ pub struct Filter {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kinds: Vec<Kind>,
     /// Of any one of these templates, by id: a `template`
-    /// compartment's own, an agent's or a tool's `instance`'s, a
-    /// dependency tool's `instance`'s dependency template. Absent when
+    /// compartment's own, an agent's `instance`'s agent template, a
+    /// tool's `instance`'s tool template. Absent when
     /// empty, and then any.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub templates: Vec<String>,

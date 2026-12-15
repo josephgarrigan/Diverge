@@ -13,7 +13,7 @@ driven over its API. Hermes is multi-provider; the `provider` argument picks the
 | `system_prompt` | no | applied per request |
 | `effort` | no | `"none"`, `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"`, `"ultra"`. Absent is the provider's default; `"none"` is reasoning explicitly disabled |
 | `toolsets` | no | Hermes's local capabilities, one member each (below). Absent is everything off |
-| `dependencies` | no | dependency tool templates; see [agent-loop-images.md](agent-loop-images.md) |
+| `dependencies` | no | tool templates the agent declares; see [agent-loop-images.md](agent-loop-images.md) |
 
 There is no temperature and no thinking-token budget. Skills are not an argument: they arrive as
 mounts under `/root/.hermes/external-skills/`, one directory per skill holding its `SKILL.md`.
@@ -98,7 +98,7 @@ toolset is on when its object is present.
 | `homeassistant` | `{"url":"…","token":"…"}` (both required) | `token` |
 | `spotify` | `{"client_id":"…","oauth":{…}}` (both required) | `oauth`: the login document (refreshes) |
 
-The caller's MCP tools (attached tools and dependencies) are always wired in and are not switches.
+The caller's MCP tools (the tools the agent has, declared or listed) are always wired in and are not switches.
 Sub-agent delegation, cron, clarify and the Discord toolsets are off by design and cannot be turned
 on.
 

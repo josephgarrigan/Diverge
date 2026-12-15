@@ -40,7 +40,12 @@ name: Release
 #     its .sha256, holding the CLI, the daemon, the provider, the
 #     Postgres supervisor, the viewer and the container proxy
 #     (package-diverge.sh).
-#   • diverge-sdk on crates.io.
+#   • diverge-sdk on crates.io, and after it the three crates that
+#     depend on it there: diverge-daemon and diverge-provider, and then
+#     diverge-cli, which depends on both. Each names the others by this
+#     release's version exactly (version.sh keeps them so), and a
+#     program that puts the daemon's requests as a library imports
+#     diverge-cli from there.
 #   • @diverge/sdk on npm.
 #   • diverge-sdk on PyPI, by trusted publishing: this workflow is the
 #     project's trusted publisher there, and no token is stored.
@@ -51,15 +56,24 @@ name: Release
 #          ├─ proxy-x86_64 ───┘
 #          ├─ create-release ─┬─ binaries (aarch64: linux, macos, windows)
 #          ├─ proxy-aarch64 ──┘
-#          ├─ sdk-rust
+#          ├─ sdk-rust ─┬─ crate-daemon ───┬─ crate-cli
+#          │            └─ crate-provider ─┘
 #          ├─ sdk-javascript
 #          └─ sdk-python
 #
 #   The container proxy runs inside Linux containers whatever the host,
 #   so it is built once per architecture, on Linux, and each platform of
 #   that architecture takes it from there. The two architectures share no
-#   job, so a shortage of one's runners does not hold the other. The two
+#   job, so a shortage of one's runners does not hold the other. The
 #   SDKs depend on nothing here and on each other not at all.
+#
+#   The crates are published in the order they depend on each other: a
+#   crate is published only once what it depends on is there, since
+#   crates.io takes none whose dependencies it does not have, and
+#   `cargo publish` builds the crate as it will be fetched, against the
+#   crates already published. A crate whose publishing fails holds back
+#   the ones after it, and nothing else. A run that is repeated
+#   publishes what is missing.
 #
 # THE POSTGRES INSIDE
 #
@@ -495,6 +509,79 @@ jobs:
             exit 0
           fi
           cargo publish --locked -p diverge-sdk
+
+  crate-daemon:
+    name: Crate · daemon (crates.io)
+    needs: [check, sdk-rust]
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Publish diverge-daemon
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          # After the SDK, which this depends on at exactly this version:
+          # `cargo publish` waits for a crate to be in the index before it
+          # ends, so the SDK is there by now.
+          if curl -fsS "https://index.crates.io/di/ve/diverge-daemon" 2>/dev/null | grep -q "\"vers\":\"$VERSION\""; then
+            echo "diverge-daemon $VERSION is on crates.io already: skipped"
+            exit 0
+          fi
+          cargo publish --locked -p diverge-daemon
+
+  crate-provider:
+    name: Crate · provider (crates.io)
+    needs: [check, sdk-rust]
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Publish diverge-provider
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          # After the SDK, as the daemon is, and beside it: neither
+          # depends on the other.
+          if curl -fsS "https://index.crates.io/di/ve/diverge-provider" 2>/dev/null | grep -q "\"vers\":\"$VERSION\""; then
+            echo "diverge-provider $VERSION is on crates.io already: skipped"
+            exit 0
+          fi
+          cargo publish --locked -p diverge-provider
+
+  crate-cli:
+    name: Crate · cli (crates.io)
+    needs: [check, crate-daemon, crate-provider]
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Publish diverge-cli
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Last: it depends on the SDK, the daemon and the provider, each
+          # at exactly this version.
+          if curl -fsS "https://index.crates.io/di/ve/diverge-cli" 2>/dev/null | grep -q "\"vers\":\"$VERSION\""; then
+            echo "diverge-cli $VERSION is on crates.io already: skipped"
+            exit 0
+          fi
+          cargo publish --locked -p diverge-cli
 
   sdk-javascript:
     name: SDK · javascript (npm)

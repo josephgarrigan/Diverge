@@ -21,7 +21,7 @@ enabled. The rules:
    `disable` stops the dial, refuses a dial in, closes the connection,
    and takes down every run on it, each run's log keeping the reason.
 4. **A delete stops nothing.** `delete` forgets only a disabled
-   provider that no agent or tool is pinned to or mounts the volumes
+   provider that no agent, tool or template is pinned to or mounts the volumes
    of; its volumes' tags go with it.
 5. **Three scopes, per record.** While a provider is connected, the
    daemon holds open on it exactly what its record says, each

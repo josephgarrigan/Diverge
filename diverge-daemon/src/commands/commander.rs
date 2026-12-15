@@ -32,7 +32,7 @@ impl Commander {
             Who::Account(id) => Some(Commander::Account(*id)),
             Who::Admin(identity) => hash::identity_key(identity).ok().map(|key| Commander::Admin(AdminKey(key))),
             Who::Container(declared) => Some(match declared.container {
-                Container::Tool(tool) => Commander::Tool(tool.key()),
+                Container::Tool(tool) => Commander::Tool(tool),
                 Container::Agent(agent) => Commander::Agent(agent),
             }),
         }

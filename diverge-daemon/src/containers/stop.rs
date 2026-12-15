@@ -7,9 +7,9 @@ use diverge_sdk::daemon::lifecycle::Reason;
 use futures_util::future;
 
 use super::lifecycle::{self, End};
-use super::{AgentRun, ToolHandle, ToolKey, ToolRun, eager, tool_log};
+use super::{AgentRun, ToolHandle, ToolRun, eager, tool_log};
 use crate::daemon::{Daemon, Kind};
-use crate::store::{AgentId, DependencyToolId, agents, connected_standalone_tools as connected_records, tools as tool_records};
+use crate::store::{AgentId, ToolId, agents};
 
 /// Stop the agent's run, if one is up, as asked: the container is told
 /// to stop, and the pump hears the end.
@@ -37,7 +37,7 @@ pub fn end_tool(daemon: Arc<Daemon>, run: Arc<ToolRun>) {
 /// tasks ended — never the task this runs in: see [`end_agent`] — the
 /// log told it went down, with the reason the run's [`End`] gives and
 /// whether it was working, before anything else; its hold on every
-/// tool it was served let go; the dependency tools of its own that
+/// tool it was served let go; the tools of its own that
 /// mount its files stopped as the agent ended — all at once, every
 /// container told at the same time — since what they mount is gone;
 /// every other tool it was served left to its own holds and its idle
@@ -98,15 +98,15 @@ async fn down_agent(daemon: &Daemon, run: Arc<AgentRun>) {
     run.ended.send_replace(true);
 }
 
-/// Of the dependency tools `own`, an agent's own, every one whose run
+/// Of the tools `own`, an agent's own, every one whose run
 /// is up and mounts its agent's files stopped at once, ending as `end`
 /// says — its agent's end, or a deploy's undoing — since the
 /// container it mounts from is going. One that mounts nothing is left
 /// to its own holds and its idle clock.
-pub async fn stop_mounted(daemon: &Daemon, own: &[DependencyToolId], end: End) {
+pub async fn stop_mounted(daemon: &Daemon, own: &[ToolId], end: End) {
     let mut mounted = Vec::new();
     for id in own {
-        if let Some(run) = daemon.live.tool_run(ToolKey::Dependency(*id)).await
+        if let Some(run) = daemon.live.tool_run(*id).await
             && run.agent.lock().await.is_some()
         {
             mounted.push(run);
@@ -115,7 +115,7 @@ pub async fn stop_mounted(daemon: &Daemon, own: &[DependencyToolId], end: End) {
     stop_dependencies(daemon, mounted, end).await;
 }
 
-/// Every one of the dependency tools' runs stopped at once, ending as
+/// Every one of the tools' runs stopped at once, ending as
 /// `end` says: each told to stop, each waited for, each taken down.
 pub async fn stop_dependencies(daemon: &Daemon, dependencies: Vec<Arc<ToolRun>>, end: End) {
     future::join_all(dependencies.iter().map(|run| async move {
@@ -178,30 +178,12 @@ async fn down_tool(daemon: &Daemon, run: Arc<ToolRun>) {
     run.ended.send_replace(true);
     run.mounts.stop().await;
     drop(run.agent.lock().await.take());
-    if let ToolKey::Dependency(id) = run.id
-        && let Ok(mut conn) = daemon.store.acquire().await
-    {
-        let _ = crate::store::dependency_tools::set_deployed(&mut conn, id, Utc::now()).await;
-    }
-    match (run.id, &run.dependency) {
-        (ToolKey::Record(id), _) => {
-            if let Ok(mut conn) = daemon.store.acquire().await {
-                let _ = tool_records::set_deployed(&mut conn, id, &run.provider, Utc::now()).await;
-            }
-        }
-        (ToolKey::Connected(id), _) => {
-            if let Ok(mut conn) = daemon.store.acquire().await {
-                let _ = connected_records::set_deployed(&mut conn, id, Utc::now()).await;
-            }
-        }
-        // A dependency tool's was kept above.
-        (ToolKey::Dependency(_), _) => {}
+    if let Ok(mut conn) = daemon.store.acquire().await {
+        let _ = crate::store::tools::set_deployed(&mut conn, run.id, Utc::now()).await;
     }
     daemon.live.release_holds(run.id).await;
-    daemon.live.changed(Kind::DependencyTools);
-    daemon.live.changed(Kind::StandaloneTools);
-    daemon.live.changed(Kind::ConnectedStandaloneTools);
-    // A connected tool ran on another daemon's provider: nothing of
+    daemon.live.changed(Kind::Tools);
+    // A remote tool ran on another daemon's provider: nothing of
     // this daemon's was reserved there, and nothing is freed.
     if let ToolHandle::Run(_) = run.handle {
         daemon.live.nudge_capacity(&run.provider);

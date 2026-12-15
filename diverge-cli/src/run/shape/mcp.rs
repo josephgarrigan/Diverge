@@ -2,10 +2,10 @@
 
 use std::fmt::Display;
 
-use diverge_sdk::daemon::endpoints::standalone_tools::connect::client::execute::{
+use diverge_sdk::daemon::endpoints::tools::connect::client::execute::{
     self, ExecuteError, ExecuteHandle,
 };
-use diverge_sdk::daemon::endpoints::standalone_tools::connect::client::request;
+use diverge_sdk::daemon::endpoints::tools::connect::client::request;
 use diverge_sdk::daemon::endpoints::agents::connect::client::{execute as agent_execute, request as agent_request};
 use diverge_sdk::wire::client::handle::Handle;
 use serde::Serialize;

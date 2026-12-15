@@ -1,8 +1,8 @@
 //! How much a deployed container is using, asked of its provider.
 //!
-//! What the eight usage requests share — `memory_usage` and
-//! `disk_usage` of an agent, a standalone tool, a dependency tool and
-//! a connected standalone tool: which of the two counts is asked, and
+//! What the four usage requests share — `memory_usage` and
+//! `disk_usage` of an agent and of a tool: which of the two counts is
+//! asked, and
 //! the provider's answer made the daemon's. The rules are
 //! [`usage`](diverge_sdk::daemon::usage)'s, and what is here keeps
 //! four of them:

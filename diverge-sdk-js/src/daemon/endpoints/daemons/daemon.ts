@@ -10,7 +10,8 @@ import type { Keyed } from "../../../shared/listing/keyed.js";
 
 /**
  * One remote daemon this daemon reaches: a record of one account of ours
- * there. The ID is how relays and connected tools name it: the hash of
+ * there. The ID is how a relay, and an agent's listing of a tool the
+ * remote runs, name it: the hash of
  * `daemon`, `identity` and the routes, none of which ever changes; only
  * the description and the tags do. `daemon` is the remote, by the identity it answers as, and several records may
  * name the same remote; `identity` is ours, presented to it, at the

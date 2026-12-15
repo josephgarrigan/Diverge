@@ -43,8 +43,7 @@ use crate::volumes::Mirror;
 /// tasks keeping the ones it dials connected; which remote daemons it
 /// holds a connection to through them; which providers hold which image,
 /// and the pull scope held on each; every agent's log as
-/// it is appended and watched; which agents and tools run — a tool
-/// on record, or a dependency tool — and what is
+/// it is appended and watched; which agents and tools run, and what is
 /// live for each; and every agent's outbox, the messages admitted for
 /// it and not yet sent. Behind async mutexes, held for a lookup and never
 /// across anything that waits on the outside.
@@ -122,7 +121,7 @@ pub struct Live {
     command_logs: Mutex<HashMap<Commander, Arc<Log>>>,
     /// The agents running now.
     agents: Mutex<HashMap<AgentId, Arc<AgentRun>>>,
-    /// The tools running now, or joined: records and dependency tools.
+    /// The tools running now, or joined: records and tools.
     tools: Mutex<HashMap<ToolKey, Arc<ToolRun>>>,
     /// Every eager tool kept now, run or no run, by its tool — a
     /// record whose image's mode is an eager tool, or a dependency
@@ -945,7 +944,7 @@ impl Live {
         self.tools.lock().await.get(&run.id).is_some_and(|live| Arc::ptr_eq(live, run))
     }
 
-    /// Every tool running now, records and dependency tools.
+    /// Every tool running now, records and tools.
     pub async fn tool_runs(&self) -> Vec<Arc<ToolRun>> {
         self.tools.lock().await.values().cloned().collect()
     }
@@ -995,6 +994,21 @@ impl Live {
     /// left.
     pub async fn hold_agent(&self, key: ToolKey) -> Guard {
         self.holds.lock().await.entry(key).or_default().agents.enter()
+    }
+
+    /// One connect scope is open on the tool from now on, until the
+    /// guard is dropped: counted in under the lock the entry is
+    /// forgotten under, as an agent's hold is. What keeps the tool's
+    /// row while nothing else has it: see
+    /// [`reap`](crate::containers::reap).
+    pub async fn connect_tool(&self, key: ToolKey) -> Guard {
+        self.holds.lock().await.entry(key).or_default().connected.enter()
+    }
+
+    /// Whether a connect scope is open on the tool now. No entry is
+    /// made for the asking.
+    pub async fn tool_connected(&self, key: ToolKey) -> bool {
+        self.holds.lock().await.get(&key).is_some_and(|entry| entry.connected.is_busy())
     }
 
     /// Forget the tool's holds if they hold nothing: no agent counted,
@@ -1349,9 +1363,7 @@ async fn on_record(store: &Store, key: Key) -> bool {
     };
     let found = match key {
         Key::Agent(id) => store::agents::by_id(&mut conn, id, false).await.map(|row| row.is_some()),
-        Key::Tool(ToolKey::Record(id)) => store::tools::by_id(&mut conn, id, false).await.map(|row| row.is_some()),
-        Key::Tool(ToolKey::Connected(id)) => store::connected_standalone_tools::by_id(&mut conn, id, false).await.map(|row| row.is_some()),
-        Key::Tool(ToolKey::Dependency(id)) => store::dependency_tools::by_id(&mut conn, id, false).await.map(|row| row.is_some()),
+        Key::Tool(id) => store::tools::where_is(&mut conn, id).await.map(|row| row.is_some()),
     };
     found.unwrap_or(true)
 }

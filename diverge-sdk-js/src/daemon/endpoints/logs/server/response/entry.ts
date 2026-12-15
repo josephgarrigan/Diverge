@@ -11,11 +11,13 @@ import { ItemWrapper as CommandItem } from "../../../../command_log/item_wrapper
  * is of the kind its subject named.
  */
 export const Entry = z.union([
+  /** An agent's. */
   z.strictObject({ agent: AgentItem }),
-  z.strictObject({ standalone_tool: ToolItem }),
-  z.strictObject({ connected_standalone_tool: ToolItem }),
-  z.strictObject({ dependency_tool: ToolItem }),
+  /** A tool's. */
+  z.strictObject({ tool: ToolItem }),
+  /** An account's. */
   z.strictObject({ account: CommandItem }),
+  /** An administrator's. */
   z.strictObject({ admin: CommandItem }),
 ]);
 export type Entry = z.infer<typeof Entry>;

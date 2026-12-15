@@ -12,23 +12,39 @@
 // 2. A link names no daemon. It is read against the daemon it was
 //    shown from: a link in a log, against the daemon the log is of; a
 //    link in a request, against the daemon the request came from.
-// 3. A thing is named once and for all, never by its name:
+// 3. A thing is named once and for all, never by its name: an agent
+//    by its template and its index, as its list item carries them,
+//    and a tool by its template and whose it is. An agent on another
+//    daemon is the one exception: it is named as the listing of that
+//    daemon's tool names it, which may be by name. The forms, each a
+//    `Target`:
 //
 //    diverge://accounts/<issuer>/<subject>/<tab>
+//      an account
 //    diverge://agents/<template>/<index>/<tab>
-//    diverge://standalone-tools/<template>/<index>/<tab>
-//    diverge://connected-standalone-tools/<daemon>/<template>/<tool index>/<index>/<tab>
-//    diverge://dependency-tools/<template>/<tab>
-//    diverge://dependency-tools/<template>/<agent template>/<agent index>/<tab>
-//
-//    A dependency tool whose scope is `template` is its template
-//    alone; one whose scope is `instance` has the agent it is for
-//    after it.
-// 4. The tab is `logs`, `filesystem`, `console` or `frontend`. An
-//    account has `logs` alone; an agent `logs`, `filesystem` and
-//    `console`; a standalone tool and a dependency tool all four; a
-//    connected tool `logs` alone. A link to a tab its kind has not is
-//    no link.
+//      an agent
+//    diverge://tools/<template>/<tab>
+//      a tool that is nobody's in particular, its image's scope
+//      `template`
+//    diverge://tools/<template>/<agent template>/<agent index>/<tab>
+//      a tool whose image's scope is `instance`, by the agent it is
+//      for
+//    diverge://remote-tools/<template>/<way>/<tab>
+//      another daemon's tool, nobody's in particular there: `<way>`
+//      is the daemon, by the ID of this daemon's record of it, and
+//      after it each daemon the connect is relayed along, each led by
+//      a `.`
+//    diverge://remote-tools/<template>/<way>/<agent name>/<tab>
+//      another daemon's tool, by the agent it is for there, named by
+//      name
+//    diverge://remote-tools/<template>/<way>/<agent template>/<agent index>/<tab>
+//      another daemon's tool, by the agent it is for there, named by
+//      template and index
+// 4. The tab is one of four, a `Tab`: `logs`, `filesystem`, `console`,
+//    `frontend`. Which a thing has is its kind's: an account `logs`
+//    alone; an agent `logs`, `filesystem` and `console`; a tool all
+//    four; another daemon's tool `logs` alone, its container being
+//    that daemon's. A link to a tab its kind has not is no link.
 // 5. A part is written percent-encoded: every byte of its UTF-8 but
 //    letters, digits, `-`, `.`, `_` and `~` is `%` and two
 //    hexadecimal digits, upper case. An index is in decimal, with no

@@ -8,7 +8,7 @@ that template it is, and the image it runs, which the provider supplies)
 before anything else it asks of the program: an agent's first loop, a
 tool server's first exchange. A `2xx` is the arguments held for the
 container's life, and its body is the `response.Response` JSON: the
-dependency tool templates the program depends on, and the permissions it
+tool templates the program depends on, and the permissions it
 holds over the daemon. The proxy carries both to the provider, and the
 provider has the caller deploy the dependencies and hold the program to
 the permissions before the container's id goes out. A non-`2xx` is the

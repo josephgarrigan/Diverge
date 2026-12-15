@@ -15,17 +15,9 @@ pub struct RoleId(pub i64);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AgentId(pub i64);
 
-/// A tool's row id, likewise.
+/// A tool's row id. Never on the wire — a tool is named there by its
+/// template and whose it is. One id for every tool, this daemon's and
+/// another daemon's alike: what a tool's run, its log, its holds and
+/// its exposures are kept by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ToolId(pub i64);
-
-/// A dependency tool's row id. Never on the wire — a dependency tool
-/// is named there by its template and whose it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct DependencyToolId(pub i64);
-
-/// A connected standalone tool's row id. Never on the wire — a
-/// connected tool is named there by its name, or by the daemon it is
-/// on, the tool there and its index.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ConnectedToolId(pub i64);

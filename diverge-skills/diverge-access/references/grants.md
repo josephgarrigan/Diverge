@@ -5,6 +5,7 @@ A grant is `{"<kind>": <permission>}`. The permission's shapes:
 - **Make**: `["<make action>", …]`
 - **Over**: `{"actions":["<over action>", …], "within": "any" | <filter>}`
 - **Tagging**: `{"actions":["tag"|"untag", …], "within": "any" | <filter>, "tags": "any" | ["<tag>", …]}`
+- **Attach** (`tools_templates` only): `{"actions":["attach"|"detach", …], "within": "any" | <tool template filter>, "agents": "any" | <agent filter>}`
 - **The one thing** (`postgres`, `events`, `images`): `["<action>", …]`
 
 An administrator (an identity in the daemon's `admins` setting) is allowed everything and needs no grant.
@@ -37,20 +38,20 @@ What names one exact record, per kind. The same in a role's grant and in a tool'
 | `accounts` | `identities` | `{"issuer":…,"subject":…}` |
 | `agents` | `agents` | `{"template":"<agent template id>","index":<n>}` |
 | `agents_templates` | `ids` | the template's id |
-| `standalone_tools` | `tools` | `{"template":"<tool template id>","index":<n>}` |
-| `standalone_tools_templates` | `ids` | the template's id |
-| `connected_standalone_tools` | `tools` | `{"daemon":"<daemon id>","tool":<the tool as that daemon names it>,"index":<n>}` |
-| `dependency_tools` | `tools` | `{"template":"<dependency template id>","owner":<owner>}`; owner is `{"agent":{"template":…,"index":…}}` or `"template"` |
-| `postgres_compartments` | `compartments` | a compartment as the daemon answers it: `{"instance":…}`, `{"template":{"kind":…,"template":…}}` or `{"image":{"digest":…}}`, an agent or a tool in it by template and index |
+| `tools` | `tools` | `{"template":"<tool template id>","owner":<owner>}`; owner is `{"agent":{"template":…,"index":…}}` or `"template"` |
+| `tools_templates` | `ids` | the template's id |
+| `postgres_compartments` | `compartments` | a compartment as the daemon answers it: `{"instance":{"agent":{…}}}`, `{"instance":{"tool":{"template":…,"owner":…}}}`, `{"template":{"kind":"agent"\|"tool","template":…}}` or `{"image":{"digest":…}}`, an agent in it by template and index |
 | `daemons` | `ids` | the remote daemon's id |
 | `identities` | `identities` | `{"issuer":…,"subject":…}` |
 | `roles` | `names` | the role's name |
 | `volumes` | `volumes` | `{"provider":{"issuer":…,"subject":…},"name":"<name>"}` |
 | `providers`, `providers_daemons`, `images` | `identities` | the provider, `{"issuer":…,"subject":…}` |
 
-- `template`, `index`, a daemon's id and a tool's `tool` are what each record's list item shows.
+- `template`, `index`, a daemon's id and a tool's `id` and `owner` are what each record's list item shows.
+- A tool another daemon runs cannot be named in a `tools` list: its owner is the other daemon. Reach it by
+  `"any"` or by `owners`.
 - In a role's grant these also count as naming records, and so are never written with tags or with each other:
-  `names` (agents, standalone tools, connected tools, volumes) and `subjects` (identities). A name can be given
+  `names` (agents, volumes) and `subjects` (identities). A name can be given
   to another record later; the members in the table cannot.
 - An empty list reaches nothing.
 
@@ -61,7 +62,7 @@ What names one exact record, per kind. The same in a role's grant and in a tool'
 | Make | `create` | `agents create` |
 | Over | `get` | `agents get` |
 | Over | `list` | `agents list` (sends what the grant reaches) |
-| Over | `edit` | `agents edit`; also needed over the agent when a standalone or connected tool is attached to / detached from that one agent |
+| Over | `edit` | `agents edit` of the agent's name, provider or mounts. **Not** needed for a patch that changes only the agent's `tools`: that is judged by an attach grant over `tools_templates` alone |
 | Over | `delete` | `agents delete` |
 | Over | `message` | `agents message` (a chat message and a structured decision alike) |
 | Over | `logs` | `logs` with `of.type` = `agent` |
@@ -76,7 +77,7 @@ What names one exact record, per kind. The same in a role's grant and in a tool'
 | Tagging | `tag`, `untag` | `agents tag`, `agents untag` |
 
 `within` members: `agents` (exact), `names`, `templates`, `creators`, `active` (`true`/`false`, or `"ever"`/`"never"`),
-`deployed`, `dependency_tool_templates`, `all_tags`, `any_tags`, `created_from`, `created_to`.
+`deployed`, `tool_templates` (has a tool of any of these tool templates, declared or listed), `all_tags`, `any_tags`, `created_from`, `created_to`.
 
 ## agents_templates
 
@@ -85,79 +86,96 @@ What names one exact record, per kind. The same in a role's grant and in a tool'
 | Make | `create` | `agents templates create` |
 | Over | `get`, `list`, `delete` | the `agents templates` request of the same name |
 | Over | `arguments` | a `get` or `list` whose body says `"arguments": true` being answered with the template's arguments; held beside `get` / `list`, never instead |
-| Over | `attach` | naming the template in `attach-agent-template` / `detach-agent-template` of a standalone or connected tool (beside the tool's own `attach`/`detach`) |
 | Tagging | `tag`, `untag` | `agents templates tag` / `untag` |
 
 `within`: `ids`, `creators`, `in_use`, `all_tags`, `any_tags`, `created_from`, `created_to`.
 
-## standalone_tools
+## tools
+
+No making shape: nothing makes a tool but an agent having it (its image declares the tool's template, or its
+record lists it). There is no `create`, `edit` or `delete` action.
 
 | Shape | Action | Allows |
 |---|---|---|
-| Make | `create` | `standalone-tools create` |
-| Over | `get`, `list`, `edit`, `delete` | the request of the same name |
-| Over | `attach` | `attach-agent-instance` (plus `edit` over the agent), `attach-agent-template` (plus `attach` over the template) |
-| Over | `detach` | `detach-agent-instance`, `detach-agent-template` (same second grants) |
+| Over | `get`, `list` | `tools get` / `list` |
+| Over | `arguments` | a `get` or `list` whose body says `"arguments": true` being answered with the template's arguments; held beside `get` / `list`, never instead |
 | Over | `download`, `upload`, `transfer`, `filetree` | the file requests; `upload` also covers a transfer landing in the tool |
-| Over | `exec` | `standalone-tools exec` and `terminal` |
-| Over | `usage` | `standalone-tools memory-usage` and `disk-usage`, **including when another daemon that holds the tool as a connected tool asks** |
-| Over | `frontend` | `standalone-tools frontend` |
-| Over | `api` | `standalone-tools api` |
-| Over | `connect` | `standalone-tools connect …`: serving the tool's MCP exchanges to a client, **including another daemon that holds it as a connected tool** |
-| Over | `logs` | `logs` with `of.type` = `standalone_tool` |
-| Over | `request` | being asked by `requests create`: a request reaches the record (named by itself, by a tag, or through `"all"`) only where this grant reaches it |
-| Tagging | `tag`, `untag` | `standalone-tools tag` / `untag` |
+| Over | `exec` | `tools exec` and `terminal` |
+| Over | `usage` | `tools memory-usage` and `disk-usage` |
+| Over | `frontend` | `tools frontend` |
+| Over | `api` | `tools api` |
+| Over | `connect` | `tools connect …`: serving the tool's MCP exchanges to a client, **including another daemon whose agent lists this tool** |
+| Over | `logs` | `logs` with `of.type` = `tool` |
+| Over | `request` | being asked by `requests create`: a request reaches the tool (named by itself, by a tag, or through `"all"`) only where this grant reaches it |
+| Tagging | `tag`, `untag` | `tools tag` / `untag` |
 
-`within`: `tools` (exact), `names`, `templates`, `creators`, `modes`, `active`, `deployed`, `attached_agent_instances`,
-`attached_agent_templates`, `all_tags`, `any_tags`, `created_from`, `created_to`.
+`within`: `tools` (exact), `ids` (of these templates), `owners`, `creators`, `modes`, `scopes`, `declared`, `listed`,
+`agents`, `in_use`, `all_tags`, `any_tags`, `created_from`, `created_to`.
 
-## standalone_tools_templates
+A tool another daemon runs, which an agent here lists, is a tool here too: `get`, `list` and `logs` reach it
+(it carries no tags, so reach it by `"any"` or `owners`). None of the other actions does anything for it
+here; its container is the other daemon's.
+
+## tools_templates
 
 | Shape | Action | Allows |
 |---|---|---|
-| Make | `create` | `standalone-tools templates create` |
+| Make | `create` | `tools templates create` (plus `mount` over each volume the template names) |
 | Over | `get`, `list`, `delete` | the request of the same name |
 | Over | `arguments` | a `get` or `list` whose body says `"arguments": true` being answered with the template's arguments; held beside `get` / `list`, never instead |
-| Tagging | `tag`, `untag` | `standalone-tools templates tag` / `untag` |
+| Attach | `attach` | an `agents edit` that **adds** an entry to the agent's `tools` |
+| Attach | `detach` | an `agents edit` that **removes** an entry from the agent's `tools` |
+| Tagging | `tag`, `untag` | `tools templates tag` / `untag` |
 
 `within`: `ids`, `creators`, `in_use`, `all_tags`, `any_tags`, `created_from`, `created_to`.
 
-## connected_standalone_tools
+### The attach grant
 
-Another daemon's standalone tool, held here under a name.
+```json
+{"tools_templates":{"actions":["attach","detach"],"within":<tool template filter>,"agents":<agent filter>}}
+```
 
-| Shape | Action | Allows |
-|---|---|---|
-| Make | `create` | `connected-standalone-tools create` (plus `relay` over the `daemons` record it names) |
-| Over | `get`, `list`, `edit`, `delete` | the request of the same name |
-| Over | `attach` | `attach-agent-instance` (plus `edit` over the agent), `attach-agent-template` (plus `attach` over the template) |
-| Over | `detach` | `detach-agent-instance`, `detach-agent-template` |
-| Over | `logs` | `logs` with `of.type` = `connected_standalone_tool` |
-| Over | `usage` | `connected-standalone-tools memory-usage` and `disk-usage`; the owning daemon then judges this daemon's account by its own `usage` over `standalone_tools` |
-| Tagging | `tag`, `untag` | `connected-standalone-tools tag` / `untag` |
+It is the grant for giving agents tools and taking them. It has **two reaches**: `within` over tool
+templates (`"any"` or the `tools_templates` filter above) and `agents` over agents (`"any"` or the `agents`
+filter above).
 
-`within`: `tools` (exact), `names`, `daemons` (record IDs), `creators`, `active`, `deployed`, `attached_agent_instances`,
-`attached_agent_templates`, `all_tags`, `any_tags`, `created_from`, `created_to`.
+- **One grant must reach both.** A change is allowed only where one grant holds the action, reaches the
+  tool's template and reaches the agent. Grants add up everywhere else, but never across this pair: one
+  grant reaching the template and another reaching the agent allow nothing together.
+- **It is the whole permission.** No `edit` over the agent and no other grant over the template is asked for
+  a change to `tools`. A patch that also changes the agent's name, provider or mounts needs `edit` over the
+  agent for that part.
+- Each entry of a patch is judged by itself: one refused is reported in `partly_edited` with reason
+  `"forbidden"`, and the others are made.
+- A replaced entry needs both `detach` (for the old value) and `attach` (for the new).
 
-## dependency_tools
+One template on any agent:
 
-No making shape: a dependency tool is made by an agent's registration, never by a request.
+```json
+{"tools_templates":{"actions":["attach","detach"],"within":{"ids":["<tool template id>"]},"agents":"any"}}
+```
 
-| Shape | Action | Allows |
-|---|---|---|
-| Over | `get`, `list` | `dependency-tools get` / `list` |
-| Over | `arguments` | a `get` or `list` whose body says `"arguments": true` being answered with the declared template's arguments; held beside `get` / `list`, never instead |
-| Over | `download`, `upload`, `transfer`, `filetree` | the file requests on a running tool |
-| Over | `exec` | `dependency-tools exec` and `terminal` |
-| Over | `usage` | `dependency-tools memory-usage` and `disk-usage` |
-| Over | `frontend` | `dependency-tools frontend` |
-| Over | `api` | `dependency-tools api` |
-| Over | `logs` | `logs` with `of.type` = `dependency_tool` |
-| Over | `request` | being asked by `requests create`: a request reaches the record (named by itself, by a tag, or through `"all"`) only where this grant reaches it |
-| Tagging | `tag`, `untag` | `dependency-tools tag` / `untag` |
+Any template on one agent:
 
-`within`: `tools` (exact), `ids` (of these templates), `owners`, `creators`, `modes`, `scopes`, `depended`, `agents`, `in_use`, `all_tags`,
-`any_tags`, `created_from`, `created_to`.
+```json
+{"tools_templates":{"actions":["attach","detach"],"within":"any","agents":{"names":["echo"]}}}
+{"tools_templates":{"actions":["attach","detach"],"within":"any","agents":{"agents":[{"template":"<agent template id>","index":1}]}}}
+```
+
+Tag to tag (any template tagged `approved`, on any agent tagged `crew`):
+
+```json
+{"tools_templates":{"actions":["attach","detach"],"within":{"all_tags":["approved"]},"agents":{"all_tags":["crew"]}}}
+```
+
+**Another daemon's tool** has no template on this daemon, so nothing here can test its tags, creator or
+dates. An attach grant reaches it only where `within` is `"any"`, or is a filter that names its template's
+id in `ids` **and nothing else**. Adding one also needs `relay` over the daemon's record:
+
+```json
+{"tools_templates":{"actions":["attach","detach"],"within":{"ids":["<tool template id>"]},"agents":"any"}}
+{"daemons":{"actions":["relay"],"within":{"ids":["<daemon record id>"]}}}
+```
 
 ## providers
 
@@ -193,8 +211,8 @@ Examples: `{"providers_daemons":{"actions":["list","listen","message"],"within":
 ## images
 
 The daemon's Stores: the images it owns on each provider. Over shape only; `within` is `"any"` or a provider
-reach (identities, tags, or both: see `providers` above). **A bare array, `{"images":["build"]}`, no longer
-decodes.**
+reach (identities, tags, or both: see `providers` above). **A bare array, `{"images":["build"]}`, does not
+decode.**
 
 | Action | Allows |
 |---|---|
@@ -221,7 +239,7 @@ Remote daemons' records.
 |---|---|---|
 | Make | `add` | `daemons add` |
 | Over | `get`, `list`, `edit`, `delete` | the request of the same name |
-| Over | `relay` | **using** the remote daemon, whatever the use: any request whose `relay` starts with the record's ID; naming the record as `daemon` in `connected-standalone-tools create`; naming it as `daemon` in a container's FUSE mount; `images read`, which asks only the remote daemons the grant reaches |
+| Over | `relay` | **using** the remote daemon, whatever the use: any request whose `relay` starts with the record's ID; an `agents edit` that adds a tool on it to an agent's `tools` (beside the attach grant); naming it as `daemon` in a container's FUSE mount; `images read`, which asks only the remote daemons the grant reaches |
 | Tagging | `tag`, `untag` | `daemons tag` / `untag` |
 
 `relay` is the one permission to use a remote daemon. There is no `connect` or `read` over daemons: a role
@@ -293,7 +311,7 @@ connection opened to it, a container's or a `connect`'s, or early by a `create`.
 | Shape | Action | Allows |
 |---|---|---|
 | Over | `get`, `list` | `postgres compartments get` / `list` |
-| Over | `delete` | `postgres compartments delete`. Deleting a dependency template's compartment also removes that template's tools; this one grant covers it |
+| Over | `delete` | `postgres compartments delete`. Only an `image` compartment is ever deleted this way: an `instance` compartment goes with its agent or its tool, and a `template` compartment with its template |
 | Over | `create` | `postgres compartments create`: making one before any connection has. A compartment not made yet has no tags, so `within` by tag reaches none |
 | Over | `connect` | `postgres compartments connect`: a Postgres connection into one, every statement its owner may run over everything it holds |
 | Tagging | `tag`, `untag` | `postgres compartments tag` / `untag` |
@@ -323,10 +341,8 @@ The identities signed in on the daemon's host.
 {"name":"observer","grants":[
  {"agents":{"actions":["get","list","logs"],"within":"any"}},
  {"agents_templates":{"actions":["get","list"],"within":"any"}},
- {"standalone_tools":{"actions":["get","list","logs"],"within":"any"}},
- {"standalone_tools_templates":{"actions":["get","list"],"within":"any"}},
- {"connected_standalone_tools":{"actions":["get","list","logs"],"within":"any"}},
- {"dependency_tools":{"actions":["get","list","logs"],"within":"any"}},
+ {"tools":{"actions":["get","list","logs"],"within":"any"}},
+ {"tools_templates":{"actions":["get","list"],"within":"any"}},
  {"providers":{"actions":["get","list","read"],"within":"any"}},
  {"providers_daemons":{"actions":["list"],"within":"any"}},
  {"daemons":{"actions":["get","list"],"within":"any"}},
@@ -351,39 +367,51 @@ else: `"any"`, the kind's naming member from the table (`{"ids":[…]}`, `{"volu
   records (the agents to message, the daemon to relay to, the volume to read) declares those, so the same
   image declares one list here and another there.
 
-Six kinds have one word more, `"attached"`, in the `within` of an Over grant and of a tagging grant alike.
-It reaches the records on the other side of an attachment from the container that holds the grant, and
-nothing on its own side:
+Four kinds have one word more, `"attached"`, in the `within` of an Over grant and of a tagging grant alike.
+It reaches the records on the other side from the container that holds the grant, and nothing on its own
+side. An agent **has** a tool when its image declares the tool's template or its record lists it:
 
-| the requester | `"attached"` over `agents` | `"attached"` over `standalone_tools`, `connected_standalone_tools`, `dependency_tools` |
+| the requester | `"attached"` over `agents` | `"attached"` over `tools` |
 |---|---|---|
-| a tool | the agents attached to it (for a dependency tool, the agents whose latest registration declared it) | nothing |
-| an agent | nothing | the tools served to it: its dependency tools, and the standalone and connected tools attached to it or to its template |
+| a tool | the agents that have it, declared or listed (for a tool an agent owns, that one agent) | nothing |
+| an agent | nothing | the tools it has, declared or listed, another daemon's among them |
 
 The two template kinds take the word too, and it reaches the templates of those same records:
 
-| the requester | `"attached"` over `agents_templates` | `"attached"` over `standalone_tools_templates` |
+| the requester | `"attached"` over `agents_templates` | `"attached"` over `tools_templates` |
 |---|---|---|
-| a tool | the template of every agent attached to it, and every agent template a standalone tool is attached to | nothing |
-| an agent | nothing | the template of every standalone tool attached to it or to its template |
+| a tool | the agent template of every agent that has it | nothing |
+| an agent | nothing | the tool template of every tool it has that this daemon runs |
 
-- A connected tool's template is on the other daemon, and a dependency tool's template is no record of
-  this kind: `"attached"` over `standalone_tools_templates` reaches neither.
+- Another daemon's tool has no template here: `"attached"` over `tools_templates` does not reach it.
 - There is no `"self"` over templates: a container's own template is not attached to it.
 - It is judged at every request, whether or not what it reaches is running.
 - An action held only within `"attached"` is held at all only while something of that kind is attached: a
-  tool with no attached agent that lists agents on such a grant alone is answered `"forbidden"`.
+  tool no agent has that lists agents on such a grant alone is answered `"forbidden"`.
 - Over agents alone there is one word besides, `"never_active"`: agents that have never run.
 - A tagging grant within `"attached"` still names the tags it may touch. A tool that tags only its own
   agents, and only with two tags:
   `{"agents":{"actions":["tag","untag"],"within":"attached","tags":["at:hall","at:lab"]}}`.
 
-Three kinds have a third word, `"self"`: the container's own record. An agent's container holding a grant
-over `agents` within `"self"` reaches that agent; a standalone tool's over `standalone_tools`, that tool; a
-dependency tool's over `dependency_tools`, that tool. Held by any other container it reaches nothing. It is
-separate from `"attached"`, which never includes the container itself. Like `"attached"`, it works in Over
-grants and in tagging grants. A tool that may read its own record, for instance to learn its public URL:
-`{"standalone_tools":{"actions":["get"],"within":"self"}}`.
+Two kinds have a third word, `"self"`: the container's own record. An agent's container holding a grant
+over `agents` within `"self"` reaches that agent; a tool's over `tools`, that tool. Held by any other
+container it reaches nothing. It is separate from `"attached"`, which never includes the container itself.
+Like `"attached"`, it works in Over grants and in tagging grants. A tool that may read its own record, for
+instance to learn its public URL: `{"tools":{"actions":["get"],"within":"self"}}`.
+
+**The attach grant, declared by a container.** A container's image may declare the attach grant too. Its
+`within` takes what `tools_templates` takes here (`"any"`, `"attached"`, `{"ids":[…]}`, tags) and its
+`agents` takes what `agents` takes here (`"any"`, `"attached"`, `"self"`, `"never_active"`,
+`{"agents":[…]}`, tags), with the same rule: one grant must reach both.
+
+```json
+{"tools_templates":{"actions":["attach","detach"],"within":"any","agents":"self"}}
+{"tools_templates":{"actions":["attach"],"within":{"ids":["<tool template id>"]},"agents":"attached"}}
+```
+
+The first is an agent that may give itself any tool and take any tool from itself. The second is a tool
+that may give one named template to the agents that have it. `"attached"` as the `within` reaches no tool
+of another daemon.
 
 None of these words is valid in a role's grant. A container may use every request its grants reach,
-`frontend`, `api` and `standalone-tools connect` included. See `diverge-tools`, `diverge-agents` and `diverge-images`.
+`frontend`, `api` and `tools connect` included. See `diverge-tools`, `diverge-agents` and `diverge-images`.

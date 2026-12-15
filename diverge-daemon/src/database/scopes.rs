@@ -14,10 +14,10 @@ use tokio::sync::Mutex;
 
 use diverge_sdk::daemon::endpoints::postgres::compartments::Kind as Of;
 
-use super::{Target, dependency_template, kind_of, lock_key, member_of, provision, reached, role_of};
-use crate::containers::{Key, ToolKey};
+use super::{Target, kind_of, lock_key, member_of, provision, reached, role_of, tool_template};
+use crate::containers::Key;
 use crate::daemon::{Daemon, Kind};
-use crate::store::{self, DependencyToolId, Store, dependencies, dependency_tools, postgres_compartments};
+use crate::store::{self, Store, ToolId, postgres_compartments, tools};
 
 /// One role, live — a compartment's own, or one of the compartment's
 /// roles: its name, the password the daemon minted for this daemon's
@@ -97,7 +97,7 @@ impl Refusal {
 /// not this daemon life: what the container reaches looked up, the
 /// compartment the database names taken — or refused, where the
 /// container has none — and made, by [`provisioned`], with the
-/// container's own row looked for where it is a dependency tool's.
+/// container's own row looked for where it is a tool's.
 /// Only the compartment named is made: the container's other two are
 /// left as they are, made or not.
 pub async fn scope(daemon: &Daemon, key: Key, wanted: inside::Scope, seen: u64) -> Result<(Arc<Scope>, u64, Compartment), Refusal> {
@@ -111,13 +111,13 @@ pub async fn scope(daemon: &Daemon, key: Key, wanted: inside::Scope, seen: u64) 
     };
     let Some(compartment) = reached.of(wanted).cloned() else {
         return Err(Refusal::Absent(format!(
-            "database \"{}\" does not exist: a dependency tool whose image's scope is `template` runs for no one agent, and has `template` and `image` alone",
+            "database \"{}\" does not exist: a tool whose image's scope is `template` runs for no one agent, and has `template` and `image` alone",
             wanted.name()
         )));
     };
     let tool = match key {
-        Key::Tool(ToolKey::Dependency(id)) => Some(id),
-        _ => None,
+        Key::Tool(id) => Some(id),
+        Key::Agent(_) => None,
     };
     let (scope, generation) = provisioned(daemon, &compartment, reached.kind, Making { tool, of: false }, seen).await?;
     Ok((scope, generation, compartment))
@@ -126,9 +126,9 @@ pub async fn scope(daemon: &Daemon, key: Key, wanted: inside::Scope, seen: u64) 
 /// What a making looks for, under its lock, before it makes.
 #[derive(Debug, Clone, Copy)]
 pub struct Making {
-    /// The dependency tool whose container asks, whose row must be
+    /// The tool whose container asks, whose row must be
     /// there: rule 2 of [`provisioned`]. None for any other asker.
-    pub tool: Option<DependencyToolId>,
+    pub tool: Option<ToolId>,
     /// Whether what the compartment is of must be there: rule 3. Set
     /// for a compartment made from outside its container, which no
     /// container's record vouches for.
@@ -142,15 +142,15 @@ pub struct Making {
 /// whoever asks: a container's first connection, a client's, or a
 /// create. The rules:
 ///
-/// 1. **A dependency template's body is locked first**, for the
+/// 1. **A tool template's lock is taken first**, for the
 ///    transaction, where the compartment is that template's
 ///    `template` or a tool of its `instance`
-///    ([`dependency_template`]): a removal of the template's tools for
-///    having nothing to keep them — see
-///    [`delete_unkept`](dependency_tools::delete_unkept) — holds the
-///    same lock, so a tool is either gone before the compartment is
-///    made, or kept by it.
-/// 2. **A dependency tool's container makes one only while its row is
+///    ([`tool_template`]): a removal of the template's tools for
+///    having nothing that has them — see
+///    [`reap`](crate::containers::reap) — and the template's own
+///    delete hold the same lock, so a tool's compartment is never made
+///    after its row is gone, nor a template's after the template.
+/// 2. **A tool's container makes one only while its row is
 ///    there** (`making.tool`): gone, the making is refused.
 /// 3. **One made from outside its container is made only while what
 ///    it is of is there** (`making.of`), looked for again here, under
@@ -234,12 +234,12 @@ async fn make(conn: &mut PgConnection, compartment: &Compartment, kind: Of, maki
         let mut tx = sqlx::Connection::begin(&mut *conn).await.map_err(|error| failed(error.into()))?;
         provision::capable(&mut tx).await.map_err(failed)?.map_err(Refusal::Failed)?;
         // Rule 1.
-        if let Some(template) = dependency_template(compartment) {
-            dependencies::lock(&mut tx, template).await.map_err(failed)?;
+        if let Some(template) = tool_template(compartment) {
+            tools::lock(&mut tx, template).await.map_err(failed)?;
         }
         // Rule 2.
         if let Some(id) = making.tool {
-            if dependency_tools::by_id(&mut tx, id, false).await.map_err(failed)?.is_none() {
+            if tools::by_id(&mut tx, id, false).await.map_err(failed)?.is_none() {
                 return Err(Refusal::Failed("the container's record is gone".to_string()));
             }
         }

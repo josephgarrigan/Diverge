@@ -25,7 +25,8 @@ import { skipEmpty } from "../../../../../../wire/encode.js";
  * daemon's `volumes.fuse_serve` of the volume, as the account its
  * record names, and whether that account is served it is that
  * daemon's to judge. A serve refused is the start's error. The record
- * is not deleted while the agent or the tool that names it exists.
+ * is not deleted while the agent or the template that names it
+ * exists.
  *
  * A serve that ends before the run does — the volume's provider
  * gone, or the connection to the volume's daemon gone, at any hop —

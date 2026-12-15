@@ -49,8 +49,9 @@ saying which (`0` deleted, `1` not_found, `2` active, `3` forbidden,
 
 `not_found` and `active` are ANSWERS: the daemon looked, and either
 no agent of the caller's is the one named, or one is and it is
-active (a loop running in it, an exchange in flight for it, or a
-dependency tool it owns asked a call or a read still unanswered), and
+active (a loop running in it, an exchange in flight for it, or a tool
+that would go with it, one it owns or one nothing else has, asked a call
+or a read still unanswered), and
 in either case nothing was deleted and nothing is retried: the caller
 has the wrong name, or waits for the loop to end and asks again. An
 `error` is the absence of an answer: the daemon could not delete the

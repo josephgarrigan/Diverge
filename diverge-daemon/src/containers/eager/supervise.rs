@@ -11,7 +11,7 @@ use super::{Outcome, State};
 use crate::containers::lifecycle::End;
 use crate::containers::{ToolKey, ToolRun, stop};
 use crate::daemon::Daemon;
-use crate::store::{DependencyToolId, ToolId, dependency_tools, tools};
+use crate::store::tools;
 
 /// How long a supervisor waits after a start that failed before it
 /// tries again: long enough not to hammer a provider that is down,
@@ -54,12 +54,7 @@ pub async fn supervise(daemon: Arc<Daemon>, key: ToolKey, state: Arc<State>, out
             }
             continue;
         }
-        let started = match key {
-            ToolKey::Record(id) => record(&daemon, id, cause).await,
-            // A connected tool is never an eager tool here: nothing to keep.
-            ToolKey::Connected(_) => Started::Gone,
-            ToolKey::Dependency(id) => dependency(&daemon, id, cause).await,
-        };
+        let started = start(&daemon, key, cause).await;
         match started {
             // Rule 5.
             Started::Gone => return,
@@ -91,26 +86,10 @@ enum Started {
     Failed(String),
 }
 
-/// One start of a tool on record's container.
-async fn record(daemon: &Arc<Daemon>, id: ToolId, cause: Cause) -> Started {
+/// One start of an eager tool's container.
+async fn start(daemon: &Arc<Daemon>, id: ToolKey, cause: Cause) -> Started {
     let tool = match daemon.store.acquire().await {
         Ok(mut conn) => tools::by_id(&mut conn, id, false).await,
-        Err(error) => Err(error),
-    };
-    match tool {
-        Ok(Some(tool)) => match crate::containers::start::tool(daemon, &tool, cause).await {
-            Ok(run) => Started::Run(run),
-            Err(error) => Started::Failed(error.to_string()),
-        },
-        Ok(None) => Started::Gone,
-        Err(error) => Started::Failed(error.to_string()),
-    }
-}
-
-/// One start of a dependency eager tool's container.
-async fn dependency(daemon: &Arc<Daemon>, id: DependencyToolId, cause: Cause) -> Started {
-    let tool = match daemon.store.acquire().await {
-        Ok(mut conn) => dependency_tools::by_id(&mut conn, id, false).await,
         Err(error) => Err(error),
     };
     match tool {
@@ -118,6 +97,8 @@ async fn dependency(daemon: &Arc<Daemon>, id: DependencyToolId, cause: Cause) ->
             Ok(run) => Started::Run(run),
             Err(error) => Started::Failed(error.to_string()),
         },
+        // Another daemon's tool is no row this reads, and never an
+        // eager tool here: nothing to keep.
         Ok(None) => Started::Gone,
         Err(error) => Started::Failed(error.to_string()),
     }

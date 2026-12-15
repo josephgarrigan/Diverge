@@ -1,19 +1,23 @@
 # The example tools
 
 Seven images under `diverge-examples/` in the repository. Six are tools; `human` is an agent image listed here because
-it is used with them. Each image's `/.diverge/DIVERGE.md` states its type, its name, its one-line description, its arguments schema, the memory and disk it needs, for a tool its `mode` (and for a dependency tool its `scope`), and for a tool whether it serves
+it is used with them. Each image's `/.diverge/DIVERGE.md` states its type, its name, its one-line description, its arguments schema, the memory and disk it needs, for a tool its `mode` and its `scope`, and for a tool whether it serves
 a frontend or an API; read it from a running daemon with `diverge run images read --info` (`diverge-images`), which is also
 where you get the digest to put in a template. All take `arguments: {}` (any member is refused). Each tool image states `"memory":268435456,"disk":268435456`.
 
-Every one is a tool image (`"type":"tool"`) and can be used either way. `memory`, `taskboard`, `courier` and
-`alarm` are written to be dependencies: an agent's program declares them. `chat` is written to be a
-standalone tool: it is made from a tool template.
+Every one is a tool image (`"type":"tool"`), and an agent can come to have any of them either way: its
+image declares the tool's template, or its record lists it (`agents edit`). The image's `mode` and `scope`
+apply the same either way. In the examples below `memory`, `taskboard`, `courier` and `alarm` are declared
+by the agent's image, and `chat` is listed on an agent by hand.
+
+Each tool's MCP server names itself after the example (`memory`, `taskboard`, `courier`, `alarm`, `chat`,
+`human-desk`), so an agent sees its tools as `memory_remember`, `chat_send_message`, and so on.
 
 In every example below `<digest>` is the image's digest in the provider's store, and the `references` entry
 must name a registry the provider lists (for locally built images that is typically `docker.io` with the
 local repository name; nothing is pulled when the provider already holds the digest).
 
-## memory — a notebook (dependency, lazy, instance)
+## memory — a notebook (lazy, instance)
 
 | MCP tool | parameters | does |
 |---|---|---|
@@ -24,7 +28,9 @@ local repository name; nothing is pulled when the provider already holds the dig
 - Permissions: none. The notes are in the tool's `instance` database, which it reaches through its
   container's proxy, not through the daemon.
 - The tool records no owner. Its document says `"mode":"lazy","scope":"instance"` and it keeps its notes
-  in `instance`, which is the declaring agent's own and persists between the agent's runs.
+  in `instance`, which is that agent's tool's own and persists between the agent's runs for as long as the
+  agent has the tool. **Take the tool from the agent, or change its template's arguments, and the notes are
+  deleted with the tool.**
 
 Declare it in an agent template (python agent-loop image shown; `openrouter`, `cc` and the others take the
 same `dependencies` member):
@@ -43,11 +49,11 @@ diverge run agents templates create '{
   }
 }'
 # → {"created":"<agent template id>"}; then agents create, agents message
-diverge run agents connect list-tools '{"agent":{"name":"echo"}}'      # <8 hex>_remember, <8 hex>_recall, <8 hex>_forget
-diverge run dependency-tools list '{"arguments":false,"owners":[{"agent":{"name":"echo"}}]}'
+diverge run agents connect list-tools '{"agent":{"name":"echo"}}'      # memory_remember, memory_recall, memory_forget
+diverge run tools list '{"arguments":false,"owners":[{"agent":{"name":"echo"}}]}'
 ```
 
-## taskboard — a shared board (dependency, eager, template)
+## taskboard — a shared board (eager, template)
 
 | MCP tool | parameters | does |
 |---|---|---|
@@ -62,11 +68,12 @@ diverge run dependency-tools list '{"arguments":false,"owners":[{"agent":{"name"
 
 - Permissions: none. Pull only: nothing is sent to an agent when the board changes.
 - Callers are recorded as the daemon attests them. Only agents may use it.
-- Its document says `"mode":"eager","scope":"template"`: one container for every agent that declares it.
-  The board is in the tool's `template` database, so every agent that declares the byte-identical
-  template works from one board, and a different declaration is a different board.
+- Its document says `"mode":"eager","scope":"template"`: one container for every agent that has it.
+  The board is in the tool's `template` database, so every agent that has the byte-identical
+  template works from one board, and a different template is a different board. The board stays while the
+  tool template exists, even when no agent has the tool for a while.
 
-## courier — an inbox between agents (dependency, eager, template)
+## courier — an inbox between agents (eager, template)
 
 | MCP tool | parameters | does |
 |---|---|---|
@@ -88,16 +95,16 @@ diverge run dependency-tools list '{"arguments":false,"owners":[{"agent":{"name"
   ]
   ```
 
-  `attached` is every agent whose last registration declared this courier; `never_active` is every agent
+  `attached` is every agent that has this courier, declared or listed; `never_active` is every agent
   that has never run, so one can be written to before its first start. An agent that has run and does not
-  declare the courier is unreachable, and an agent whose image never declares it can be written to but can
-  never read its mail.
-- Its document says `"mode":"eager","scope":"template"`. Declare it in **every** participating agent's template, with the
-  byte-identical template: the dependency template's id is what the mail is kept under, so any difference
+  have the courier is unreachable, and an agent that never has it can be written to but can never read its
+  mail.
+- Its document says `"mode":"eager","scope":"template"`. Give it to **every** participating agent with the
+  byte-identical template: the tool template's id is what the mail is kept under, so any difference
   (arguments, `extra_memory`, `extra_disk`, digest) is a separate mail system.
 - Only agents may use it.
 
-## alarm — wake me later (dependency, eager, template)
+## alarm — wake me later (eager, template)
 
 | MCP tool | parameters | does |
 |---|---|---|
@@ -114,29 +121,29 @@ diverge run dependency-tools list '{"arguments":false,"owners":[{"agent":{"name"
   when it returns; missed repeats of a cron alarm are skipped.
 - Only agents may use it.
 
-## chat — a person talks to agents (standalone tool, eager, frontend)
+## chat — a person talks to an agent (eager, instance, frontend)
 
 | MCP tool | parameters | does |
 |---|---|---|
 | `read_messages` | `include_read` (default false) | the person's messages to the calling agent, oldest first; unread ones are marked read |
 | `send_message` | `text` | sends the person a message, shown in every open page |
 
-- The person writes in the tool's frontend (one tab per attached agent). On each message the tool messages
-  the agent exactly `<chat>\nYou have a new message\n</chat>`; the agent then calls `read_messages`.
+- The person writes in the tool's frontend. On each message the tool messages the agent exactly
+  `<chat>\nYou have a new message\n</chat>`; the agent then calls `read_messages`.
 - Its `DIVERGE.md` declares `"type": "tool"`, `"mode": "eager"`, `"scope": "instance"` and `"frontend": true`.
-- Permissions it declares: `get`, `list` and `message` over the agents attached to it, `get` over agent
-  templates, `read` over providers and `relay` over remote daemons.
+  `scope: "instance"` means each agent that has it gets a chat tool of its own, owned by that agent.
+- Permissions it declares: `get`, `list` and `message` over the agents that have it (`"attached"`), `get` over
+  agent templates, `read` over providers and `relay` over remote daemons.
 
 ```bash
-TPL="$(diverge run standalone-tools templates create --jq '.created // .exists' '{
-  "type": "tool",
+TPL="$(diverge run tools templates create --jq '.created // .exists' '{
   "image": {"digest": "<chat digest>", "references": [{"registry": "docker.io", "name": "diverge-local/chat"}]},
   "extra_memory": 0, "extra_disk": 0, "arguments": {}
 }' | tr -d '"')"
-diverge run standalone-tools create "{\"template\":\"$TPL\",\"name\":\"chat\"}"
-diverge run standalone-tools attach-agent-instance '{"tool":{"name":"chat"},"agent":{"name":"echo"}}'
-diverge run standalone-tools get '{"tool":{"name":"chat"}}'            # deployed: true once the eager tool is up
-diverge run standalone-tools frontend '{"tool":{"name":"chat"},"method":"GET","path":"/frontend/","headers":[]}' </dev/null
+diverge run agents edit "{\"agent\":{\"name\":\"echo\"},\"patch\":[{\"op\":\"add\",\"path\":\"/tools/$TPL\",\"value\":{}}]}"   # "edited"
+T="\"tool\":{\"template\":\"$TPL\",\"owner\":{\"agent\":{\"name\":\"echo\"}}}"
+diverge run tools get "{$T,\"arguments\":false}"                         # deployed: true once the eager tool is up
+diverge run tools frontend "{$T,\"method\":\"GET\",\"path\":\"/frontend/\",\"headers\":[]}" </dev/null
 diverge run agents connect list-tools '{"agent":{"name":"echo"}}'      # chat_read_messages, chat_send_message
 ```
 
@@ -146,42 +153,42 @@ leaf is one HTTP request at a time and is enough to check that the page is serve
 Taking it down again:
 
 ```bash
-diverge run standalone-tools detach-agent-instance '{"tool":{"name":"chat"},"agent":{"name":"echo"}}'
-diverge run standalone-tools delete '{"tool":{"name":"chat"}}'
-diverge run standalone-tools templates delete "{\"id\":\"$TPL\"}"
+diverge run agents edit "{\"agent\":{\"name\":\"echo\"},\"patch\":[{\"op\":\"remove\",\"path\":\"/tools/$TPL\"}]}"   # the tool is deleted: nothing has it
+diverge run tools templates delete "{\"id\":\"$TPL\"}"
 ```
 
-## human and human-desk — an agent with no model (agent image, and its dependency tool)
+## human and human-desk — an agent with no model (agent image, and the tool it declares)
 
 `human` is not a tool. It is an agent image whose "model" is a person, and it has no page of its own, since
-an agent has no frontend. It declares one dependency tool, `human-desk` (`"mode": "eager"`,
-`"scope": "instance"`, `"frontend": true`, `"api": true`), and the grant `api` over its attached dependency
-tools.
+an agent has no frontend. It declares one tool, `human-desk` (`"mode": "eager"`, `"scope": "instance"`,
+`"frontend": true`, `"api": true`), and the grant `api` over the tools attached to it.
 
 - A message waits at the desk until someone answers there: writing the agent's replies, calling its
-  attached tools by hand, and ending the turn. Nothing times out.
+  tools by hand, and ending the turn. Nothing times out.
 - The agent reaches the desk over `api`; the person reaches it over `frontend`.
-- Make `human` like any agent (`agents templates create` with `arguments: {"desk": <the human-desk image>}`, `agents create`) and attach
-  the tools the person should be able to call. The desk is made by the agent's registration.
-- Open the desk's frontend, not the agent's: the viewer's frontend tab on the dependency tool, or
+- Make `human` like any agent (`agents templates create` with `arguments: {"desk": <the human-desk image>}`, `agents create`) and give
+  it the tools the person should be able to call (`agents edit`, as for `chat` above). The desk is made by
+  the agent's registration.
+- Open the desk's frontend, not the agent's: the viewer's frontend tab on the tool, or
 
 ```bash
-diverge run dependency-tools frontend '{"dependency":{"template":"<desk template id>","owner":{"agent":{"name":"me"}}},"method":"GET","path":"/frontend/","headers":[]}' </dev/null
+diverge run tools frontend '{"tool":{"template":"<desk template id>","owner":{"agent":{"name":"me"}}},"method":"GET","path":"/frontend/","headers":[]}' </dev/null
 ```
 
   The desk's template id is the agent's `dependencies` entry on `agents get`.
 
 It is the
 quickest way to exercise a tool exactly as an agent would without a model: so is
-`diverge run agents connect call-tool` against any agent the tool is attached to.
+`diverge run agents connect call-tool` against any agent that has the tool.
 
 ## Which shape for which need
 
 | need | use |
 |---|---|
-| private state for one agent that survives its restarts | a dependency tool image that says `lazy`, `scope: "instance"`, keeping its state in its `instance` database (memory) |
-| state shared by every agent that declares the same dependency template | any dependency tool image keeping its state in its `template` database (taskboard, courier); `scope: "template"` if one container should serve them all |
+| private state for one agent that survives its restarts | a tool image that says `lazy`, `scope: "instance"`, keeping its state in its `instance` database (memory). It lasts while the agent has the tool |
+| state shared by every agent that has the same tool template | any tool image keeping its state in its `template` database (taskboard, courier); `scope: "template"` if one container should serve them all. It lasts while the tool template exists |
 | state shared by every tool of an image, whatever its arguments | its `image` database |
-| something that must keep running between agent runs | an image that says `eager`, dependency or standalone (alarm, chat) |
-| a tool you pick per agent at runtime, or that has a page for people | a standalone tool, attached (chat) |
-| a tool that lives on another daemon | a connected standalone tool (`diverge-daemons`) |
+| something that must keep running between agent runs | an image that says `eager` (alarm, chat) |
+| a tool an agent always needs | have the agent's image declare it |
+| a tool you pick per agent at runtime, or add and take while the agent runs | list it on the agent with `agents edit` (chat) |
+| a tool that lives on another daemon | list it on the agent with a `{"daemon":…}` value (main file, and `diverge-daemons`) |

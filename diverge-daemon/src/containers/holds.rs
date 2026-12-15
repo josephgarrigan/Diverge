@@ -19,11 +19,18 @@ use super::Inflight;
 ///    message on its way, or active: entered when an agent comes to
 ///    hold its tools, left when it holds them no more and at its
 ///    run's end — see [`Holding`](super::Holding).
-/// 3. **`attached`** is whether any agent is attached to the tool,
-///    running or not, said only of an eager tool — see
+/// 3. **`attached`** is whether any agent has the tool, declared or
+///    listed, running or not, said only of an eager tool — see
 ///    [`eager::held`](super::eager::held). A lazy tool's is never
 ///    `true`.
-/// 4. **Forgotten when it holds nothing.** An entry leaves the live
+/// 4. **`connected`** counts the connect scopes open on the tool —
+///    a client's or another daemon's — each entered before the tool is
+///    started for it, under the tool's template's lock, and left when
+///    the scope ends. It is counted here and not on the run, since it
+///    is what keeps the tool's row while nothing else has it: see
+///    [`reap`](super::reap). A run's own count of its connect scopes
+///    is its idle clock's, and is beside this.
+/// 5. **Forgotten when it holds nothing.** An entry leaves the live
 ///    set once nothing is counted in it, nothing is attached, no run
 ///    is live or starting under its key and no eager tool is kept
 ///    under it — see
@@ -39,17 +46,19 @@ pub struct Holds {
     pub agents: Arc<Inflight>,
     /// Whether any agent is attached to an eager tool: rule 3.
     pub attached: watch::Sender<bool>,
+    /// The connect scopes open on the tool: rule 4.
+    pub connected: Arc<Inflight>,
 }
 
 impl Holds {
     /// Nothing held.
     pub fn new() -> Self {
-        Holds { agents: Arc::new(Inflight::new()), attached: watch::channel(false).0 }
+        Holds { agents: Arc::new(Inflight::new()), attached: watch::channel(false).0, connected: Arc::new(Inflight::new()) }
     }
 
     /// Whether anything is held here now.
     pub fn any(&self) -> bool {
-        self.agents.is_busy() || *self.attached.borrow()
+        self.agents.is_busy() || *self.attached.borrow() || self.connected.is_busy()
     }
 }
 

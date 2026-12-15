@@ -11,7 +11,8 @@ use crate::shared::listing::Keyed;
 /// One remote daemon this daemon reaches: a record of one account of
 /// ours there. The rules:
 ///
-/// 1. **The ID** is how a relay and a connected tool name it: the hash
+/// 1. **The ID** is how a relay, and an agent's listing of a tool the
+///    remote runs, name it: the hash
 ///    of `daemon`, `identity` and `routes` — see [`DaemonId::of`] — so
 ///    none of the three ever changes. Only the description and the tags
 ///    do.

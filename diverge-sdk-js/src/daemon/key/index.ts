@@ -1,13 +1,14 @@
-// What an agent or a tool is, once and for all, with its name
-// beside: how one list item points at another.
+// What an agent or a tool is, once and for all: how one list item
+// points at another.
 //
 // A name is optional and may be given again once its holder is
-// deleted, so nothing that has to keep pointing at an agent or a
-// tool points by name. An `Agent` is its template and its index; a
-// `Tool` on record is its template and its index, a connected one
-// its daemon, its tool there and its index, and a dependency tool
-// the template it runs from and its `Owner`; each carries its name
-// beside, when it has one.
+// deleted, so nothing that has to keep pointing at an agent points by
+// name. An `Agent` is its template and its index, with its name
+// beside, when it has one, for a reader. A `Tool` is its template
+// and its `Owner` — the agent, nobody in particular, or another
+// daemon — and has no name. The agents list names an agent's tools
+// this way and the tools list a tool's agents, and a `creator` names
+// a maker the same way.
 
 export * from "./agent.js";
 export * from "./owner.js";

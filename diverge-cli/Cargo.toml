@@ -1,13 +1,18 @@
 [package]
 name = "diverge-cli"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2024"
 authors = ["Diverge <admin@diverge.network>"]
 description = "The Diverge CLI — the daemon's client as a program: its daemons and accounts from one `cli.yaml`, every request of the daemon's wire from the command line"
 license = "MIT"
 repository = "https://github.com/divergenetwork/Diverge"
 homepage = "https://diverge.network"
-publish = false
+# Published to crates.io with every release, last: after the SDK, the
+# daemon and the provider, which it depends on there. A program that
+# puts the daemon's requests as a library imports it from there, with
+# `default-features = false`: see `src/run/mod.rs`.
+publish = true
+exclude = ["install.sh"]
 
 [lib]
 path = "src/lib.rs"
@@ -15,29 +20,51 @@ path = "src/lib.rs"
 [[bin]]
 name = "diverge"
 path = "src/main.rs"
+# The binary is the host's: it is not built without the host's parts.
+required-features = ["host"]
+
+[features]
+default = ["host"]
+# Everything that is the host's own: the root and its documents, the
+# identities, the settings of the daemon and the provider, starting
+# and stopping them, the update, and the requests that use this
+# machine's files and terminal. Without it the crate is `run` alone, a
+# library: see `src/run/mod.rs`.
+host = [
+    "diverge-sdk/identities",
+    "dep:diverge-daemon",
+    "dep:diverge-provider",
+    "dep:webbrowser",
+    "dep:serde_yaml_ng",
+    "dep:indexmap",
+    "dep:reqwest",
+    "dep:flate2",
+    "dep:tar",
+    "dep:zip",
+]
 
 [dependencies]
-# Path-only: this crate rides the workspace and is never published, so
-# the SDK is named by where it lives rather than by a version pin
-# version.sh would have to chase.
-diverge-sdk = { path = "../diverge-sdk-rs", features = ["identities"] }
+# By its path in the workspace, and by its version on crates.io, where
+# this crate is published: the version is this crate's own, always,
+# and version.sh keeps it so.
+diverge-sdk = { path = "../diverge-sdk-rs", version = "=1.0.4" }
 # The daemon's and the provider's documents as Rust, so an edit of
 # `daemon.yaml` or `provider.yaml` is refused by the type its program
-# reads it with; path-only, as the SDK is.
-diverge-daemon = { path = "../diverge-daemon" }
-diverge-provider = { path = "../diverge-provider" }
+# reads it with; by path and by version, as the SDK is.
+diverge-daemon = { path = "../diverge-daemon", version = "=1.0.4", optional = true }
+diverge-provider = { path = "../diverge-provider", version = "=1.0.4", optional = true }
 # The browser an `identity.diverge.network accounts login` opens at
 # the provider's page.
-webbrowser = "=1.2.7"
+webbrowser = { version = "=1.2.7", optional = true }
 # The arguments: the one parser every command hangs off, derived.
 clap = { version = "4.6.8", features = ["derive"] }
 # The document `cli.yaml` is, as Rust.
 serde = { version = "1.0.229", features = ["derive"] }
 # The YAML it is written in.
-serde_yaml_ng = "0.10.0"
+serde_yaml_ng = { version = "0.10.0", optional = true }
 # The daemons and the accounts, by name, in the order the document
 # gives them.
-indexmap = { version = "2.14.2", features = ["serde"] }
+indexmap = { version = "2.14.2", features = ["serde"], optional = true }
 # Where in the document a value was wrong, in a parse error.
 serde_path_to_error = "0.1.20"
 # What a document and a daemon's answer are on the CLI's side: JSON,
@@ -60,12 +87,12 @@ futures-util = { version = "0.3.34", default-features = false, features = ["std"
 bytes = "1.12.2"
 # `update`: the releases asked, and an archive downloaded, over
 # HTTPS.
-reqwest = { version = "0.13.5", default-features = false, features = ["charset", "http2", "rustls", "json"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["charset", "http2", "rustls", "json"], optional = true }
 # `update`: a release's archive unpacked — a gzipped tar, or a zip
 # on Windows.
-flate2 = "1.1.11"
-tar = "0.4.46"
-zip = { version = "9.7.0", default-features = false, features = ["deflate"] }
+flate2 = { version = "1.1.11", optional = true }
+tar = { version = "0.4.46", optional = true }
+zip = { version = "9.7.0", default-features = false, features = ["deflate"], optional = true }
 # The MCP request and result types of the one exchange a connect
 # run puts; `schemars`: the result's schema, for `response-schema`.
 rmcp = { version = "3.11.0", default-features = false, features = ["schemars"] }

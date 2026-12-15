@@ -6,8 +6,8 @@
 // every family is made of: who made a thing, `creator`; how one list
 // item points at another, `key`; how a request names a record,
 // `reference`; what a role allows, `grant`; how a record is edited,
-// `patch`; what a container is made from, `template`, and what its
-// create adds, `create`; where a transfer lands, `transfer`; what a
+// `patch`; what an agent is made from, `template`, and what its
+// create names, `create`; where a transfer lands, `transfer`; what a
 // download sends, `download`; how a program points a reader at one tab
 // of one of these, `link`.
 

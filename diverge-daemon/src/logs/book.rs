@@ -96,18 +96,22 @@ impl Book for AgentId {
     }
 }
 
-/// A tool's log: `<dir>/tools/<id>/` for a tool on record,
-/// `<dir>/connected_standalone_tools/<id>/` for a connected tool,
-/// `<dir>/dependency_tools/<id>/` for a dependency tool.
+/// A tool's log: `<dir>/tool_logs/<id>/`, this daemon's tool or
+/// another daemon's alike. The rules of the name:
+///
+/// 1. **It is no folder a 1.0.3 daemon made.** That daemon kept tool
+///    logs in three books — `tools`, `dependency_tools` and
+///    `connected_standalone_tools` — by the ids of three tables this
+///    daemon has none of. A tool here is a row of one table, numbered
+///    from one again, so a log kept under an old book's name would be
+///    read as the log of whichever new tool came to have its number.
+/// 2. **The three old books are left as they are**: read by nothing,
+///    and removed by nothing.
 impl Book for ToolKey {
     type Entry = tool_log::ItemWrapper;
 
     fn dir(self, root: &Path) -> PathBuf {
-        match self {
-            ToolKey::Record(id) => root.join("tools").join(id.0.to_string()),
-            ToolKey::Connected(id) => root.join("connected_standalone_tools").join(id.0.to_string()),
-            ToolKey::Dependency(id) => root.join("dependency_tools").join(id.0.to_string()),
-        }
+        root.join("tool_logs").join(self.0.to_string())
     }
 }
 
