@@ -1,0 +1,70 @@
+# The Antigravity tool image: hosts Google Antigravity App + `agy` CLI
+# on a virtual Xvnc + Openbox + noVNC desktop with unlocked D-Bus keyring,
+# browser OAuth link handoff, and exposed per-agent Diverge MCP proxy.
+#
+# Build from the WORKSPACE ROOT:
+#
+#     podman build -f diverge-tools/antigravity/Containerfile .
+
+FROM docker.io/library/rust:1.98.0@sha256:271849e998ffce5776454bbf98c5dc21baafc854ff8e566197908d3aca9a81e8 AS build
+
+WORKDIR /build
+
+COPY diverge-sdk-rs diverge-sdk-rs
+COPY diverge-tools/antigravity diverge-tools/antigravity
+COPY Cargo.lock diverge-tools/antigravity/Cargo.lock
+
+RUN cargo build --release \
+    --manifest-path diverge-tools/antigravity/Cargo.toml
+
+FROM docker.io/library/debian:trixie-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        tar \
+        tigervnc-standalone-server \
+        openbox \
+        x11-utils \
+        dbus-x11 \
+        gnome-keyring \
+        xdg-utils \
+        fonts-liberation \
+        fonts-noto-color-emoji \
+        novnc \
+        libnss3-tools \
+        libsecret-1-0 \
+        libxss1 \
+        libnotify4 \
+        libasound2t64 \
+        libgtk-3-0t64 \
+        libatspi2.0-0t64 \
+        libnss3 \
+        libxtst6 \
+        libgbm1 \
+        libxkbcommon0 \
+        libdrm2 \
+        libuuid1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --chmod=755 diverge-tools/antigravity/desktop/tool-browser /usr/local/bin/tool-browser
+COPY diverge-tools/antigravity/desktop/tool-browser.desktop /usr/share/applications/tool-browser.desktop
+COPY diverge-tools/antigravity/desktop/menu.xml /root/.config/openbox/menu.xml
+
+RUN sed 's|^<applications>$|<applications>\n  <application type="normal"><decor>no</decor><maximized>yes</maximized></application>|' \
+        /etc/xdg/openbox/rc.xml > /root/.config/openbox/rc.xml \
+    && grep -q '<decor>no</decor><maximized>yes</maximized></application>' /root/.config/openbox/rc.xml
+
+ENV DISPLAY=:1 \
+    HOME=/root \
+    AGY_CLI_DISABLE_AUTO_UPDATE=true \
+    PATH="/root/.local/bin:${PATH}"
+
+COPY --from=build \
+    /build/diverge-tools/antigravity/target/release/diverge-tool-antigravity \
+    /usr/local/bin/diverge-tool-antigravity
+
+COPY diverge-tools/antigravity/.diverge /.diverge
+
+ENTRYPOINT ["/usr/local/bin/diverge-tool-antigravity"]

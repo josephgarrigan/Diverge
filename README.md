@@ -29,7 +29,7 @@ Each archive contains every program for one platform. Each link below resolves t
 | **macOS** | [download](https://releases.diverge.network/latest/macos/x86_64) | [download](https://releases.diverge.network/latest/macos/aarch64) |
 | **Windows** | [download](https://releases.diverge.network/latest/windows/x86_64) | [download](https://releases.diverge.network/latest/windows/aarch64) |
 
-**Skills.** The skills are the instructions by which a superintelligence agent operates Diverge on the operator's behalf. They are distributed as one archive: [download](https://releases.diverge.network/latest/skills). The archive contains one folder for each skill and is extracted into the skills directory of the agent that is to use them.
+**Skills & Antigravity plugin.** The skills are the instructions by which a superintelligence agent operates Diverge on the operator's behalf. They are distributed as one archive: [download](https://releases.diverge.network/latest/skills). The archive contains one folder for each skill and is extracted into the skills directory of the agent that is to use them. For Google Antigravity, the repository also includes the `diverge-antigravity-plugin` bundle (`diverge-antigravity-plugin-<version>.zip` on each release, or packaged locally with `./package-antigravity-plugin.sh`).
 
 Every released version is listed at [releases.diverge.network](https://releases.diverge.network).
 
@@ -77,6 +77,7 @@ After installation, the command `diverge update <skills directory>` replaces the
 - **Implementation of a provider:** [protocol.diverge.network](https://protocol.diverge.network), which is the specification of the protocol by which a daemon communicates with a provider.
 - **Development of an agent or a tool:** [diverge-skills/diverge-development/SKILL.md](diverge-skills/diverge-development/SKILL.md), which states what the program in an image answers, how the image is built and tested, and how it is published and released.
 - **Development against the system:** the software development kits, [`diverge-sdk`](https://crates.io/crates/diverge-sdk) for Rust and [`@diverge/sdk`](https://www.npmjs.com/package/@diverge/sdk) for TypeScript.
+- **Google Antigravity integration:** [`diverge-agents/agy`](diverge-agents/agy/HARNESS.md) runs the `agy` CLI inside an agent container with Postgres-backed OAuth persistence, [`diverge-tools/antigravity`](diverge-tools/antigravity) + [`diverge-agents/antigravity`](diverge-agents/antigravity) connect the Google Antigravity App desktop with a noVNC frontend and exposed MCP endpoint, and [`diverge-antigravity-plugin`](diverge-antigravity-plugin/README.md) packages Diverge's skills and rules as an Antigravity plugin.
 
 ## Examples
 
@@ -101,10 +102,11 @@ Each of the following is a repository of its own, which builds and publishes ima
 | `diverge-cli` | The `diverge` command-line program. |
 | `diverge-viewer` | The desktop application. |
 | `diverge-sdk-rs`, `diverge-sdk-js` | The software development kits. |
-| `diverge-agents` | The agent images: `cc`, `codex`, `hermes`, `lone` and `openrouter`. |
-| `diverge-tools` | The tool images: `identity-diverge-network`, `spatial`, `announcer`, `steward`. |
+| `diverge-agents` | The agent images: `agy`, `antigravity`, `cc`, `codex`, `hermes`, `lone` and `openrouter`. |
+| `diverge-tools` | The tool images: `antigravity`, `identity-diverge-network`, `spatial`, `announcer`, `steward`. |
 | `diverge-examples` | Example images: one agent that a person answers as, and tools for chat, for mail between agents, for memory, for a task board and for alarms. |
 | `diverge-skills` | The skills. |
+| `diverge-antigravity-plugin` | The Antigravity plugin (`plugin.json`, `README.md`, `rules/AGENTS.md`), packaged with all `diverge-skills/`. |
 
 ## License
 

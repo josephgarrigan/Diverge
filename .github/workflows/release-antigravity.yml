@@ -1,0 +1,87 @@
+name: Release Antigravity Images
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag or branch to build (defaults to repository default branch)"
+        required: false
+        type: string
+      diverge_version:
+        description: "Optional version override passed to version.sh before building"
+        required: false
+        type: string
+      registry:
+        description: "Target OCI registry"
+        required: false
+        default: "registry.diverge.network"
+        type: string
+
+jobs:
+  build-and-publish:
+    name: Build & Publish Antigravity Images
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Apply optional diverge_version override
+        if: inputs.diverge_version != ''
+        env:
+          VERSION: ${{ inputs.diverge_version }}
+        run: |
+          set -euo pipefail
+          bash version.sh "$VERSION"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to registry
+        if: ${{ secrets.DIVERGE_REGISTRY_TOKEN != '' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ inputs.registry }}
+          username: ${{ secrets.DIVERGE_REGISTRY_USER || 'diverge' }}
+          password: ${{ secrets.DIVERGE_REGISTRY_TOKEN }}
+
+      - name: Build and push diverge/agy
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: diverge-agents/agy/Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ inputs.registry }}/diverge/agy:latest
+            ${{ inputs.registry }}/diverge/agy:${{ inputs.diverge_version || github.sha }}
+
+      - name: Build and push diverge/antigravity-tool
+        id: tool
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: diverge-tools/antigravity/Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ inputs.registry }}/diverge/antigravity-tool:latest
+            ${{ inputs.registry }}/diverge/antigravity-tool:${{ inputs.diverge_version || github.sha }}
+
+      - name: Build and push diverge/antigravity
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: diverge-agents/antigravity/Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            TOOL_IMAGE_DIGEST=${{ steps.tool.outputs.digest }}
+          tags: |
+            ${{ inputs.registry }}/diverge/antigravity:latest
+            ${{ inputs.registry }}/diverge/antigravity:${{ inputs.diverge_version || github.sha }}

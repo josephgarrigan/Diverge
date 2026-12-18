@@ -1,0 +1,14 @@
+{
+  "name": "diverge",
+  "displayName": "Diverge",
+  "version": "1.0.5",
+  "description": "Operate Diverge daemons, providers, containers, skills, the agy CLI harness, and the Antigravity App connector.",
+  "author": "Diverge",
+  "homepage": "https://diverge.network",
+  "repository": "https://github.com/divergenetwork/Diverge",
+  "suggestedPrompts": [
+    "Load the diverge skill and check the status of my daemon, provider, and running agents.",
+    "Help me set up a Diverge agent using the agy CLI harness with my Google account.",
+    "Help me connect my Google Antigravity App desktop to Diverge using the antigravity agent and tool."
+  ]
+}

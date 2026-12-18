@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antigravity</title>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; background: #16181c; color: #d8dbe0; font: 14px/1.4 system-ui, sans-serif; }
+  #screen { position: fixed; inset: 0; }
+  #note {
+    position: fixed; left: 50%; top: 12px; transform: translateX(-50%);
+    max-width: calc(100% - 32px); box-sizing: border-box;
+    padding: 6px 12px; border-radius: 6px;
+    background: #2a2d33; border: 1px solid #3a3e46;
+    overflow-wrap: anywhere;
+  }
+  #note[hidden] { display: none; }
+  #setup {
+    position: fixed; right: 16px; top: 16px;
+    width: 360px; max-width: calc(100% - 32px); max-height: calc(100% - 32px);
+    box-sizing: border-box; display: flex; flex-direction: column;
+    border-radius: 6px;
+    background: #2a2d33; border: 1px solid #5b8def;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  }
+  #setup[hidden] { display: none; }
+  #setup h2 {
+    flex: 0 0 auto; margin: 0; padding: 10px 12px 6px; font-size: 14px;
+    cursor: move; user-select: none; touch-action: none;
+  }
+  #setup .body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 12px 10px; }
+  #setup p { margin: 0 0 8px; color: #9aa0aa; font-size: 12px; }
+  .agent { margin-top: 10px; padding-top: 10px; border-top: 1px solid #3a3e46; }
+  .agent .name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .agent .name span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .agent button {
+    font: inherit; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+    background: #5b8def; color: #0d1016; border: 1px solid #5b8def; font-weight: 600; white-space: nowrap;
+  }
+  .agent pre {
+    margin: 8px 0 0; padding: 8px; border-radius: 4px; max-height: 9em; overflow: auto;
+    background: #16181c; border: 1px solid #3a3e46;
+    font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+  }
+  #links {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+    width: max-content; max-width: calc(100% - 32px); box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  #links:empty { display: none; }
+  .link {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 10px 12px; border-radius: 6px;
+    background: #2a2d33; border: 1px solid #5b8def;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  }
+  .link .what { flex: 1 1 16em; min-width: 0; overflow-wrap: anywhere; }
+  .link .where { color: #9aa0aa; font-size: 12px; }
+  .link a, .link button {
+    font: inherit; padding: 6px 12px; border-radius: 4px; cursor: pointer;
+    text-decoration: none; white-space: nowrap;
+  }
+  .link a { background: #5b8def; color: #0d1016; border: 1px solid #5b8def; font-weight: 600; }
+  .link button { background: transparent; color: #d8dbe0; border: 1px solid #3a3e46; }
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<div id="note" role="status">Starting…</div>
+<div id="links" aria-live="polite"></div>
+<div id="setup" hidden>
+  <h2 title="Drag to move">Diverge Agents</h2>
+  <div class="body">
+    <p>Sign in to Google Antigravity on the desktop. Diverge MCP servers are synced to <code>~/.gemini/config/mcp_config.json</code>; copy an agent instruction below if needed.</p>
+    <div id="agents"></div>
+  </div>
+</div>
+<script type="module">
+import RFB from "./novnc/core/rfb.js";
+
+const screen = document.getElementById("screen");
+const note = document.getElementById("note");
+const links = document.getElementById("links");
+const setupPanel = document.getElementById("setup");
+const agentsEl = document.getElementById("agents");
+const shown = new Map();
+let lastSetupJson = "";
+let rfb = null;
+let connected = false;
+
+function say(status) {
+  if (!status || !status.display) return "Starting desktop…";
+  if (status.state === "installing") return status.detail || "Installing Antigravity…";
+  if (status.state === "restarting") return "Restarting Antigravity…";
+  if (status.state === "failed") return status.detail || "Desktop failed.";
+  if (!status.signed_in) return "Sign in to Antigravity on the desktop to continue.";
+  return "";
+}
+
+function connect() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const url = proto + "//" + location.host + location.pathname.replace(/\/$/, "") + "/vnc";
+  rfb = new RFB(screen, url);
+  rfb.scaleViewport = true;
+  rfb.resizeSession = true;
+  rfb.addEventListener("connect", () => { connected = true; });
+  rfb.addEventListener("disconnect", () => { connected = false; rfb = null; });
+  rfb.addEventListener("clipboard", (e) => { out(e.detail.text); });
+}
+
+function end(id) {
+  const row = shown.get(id);
+  if (row) row.remove();
+  shown.delete(id);
+  fetch("links/" + id, { method: "POST" }).catch(() => {});
+}
+
+function offer(held) {
+  const ids = new Set(held.map((l) => l.id));
+  for (const [id, row] of shown) {
+    if (!ids.has(id)) { row.remove(); shown.delete(id); }
+  }
+  for (const link of held) {
+    if (shown.has(link.id)) continue;
+    let host = link.url;
+    try { host = new URL(link.url).host; } catch (_) {}
+    const row = document.createElement("div");
+    row.className = "link";
+    const what = document.createElement("div");
+    what.className = "what";
+    what.textContent = "Antigravity wants to open a page in your browser.";
+    const where = document.createElement("div");
+    where.className = "where";
+    where.textContent = host;
+    what.append(where);
+    const open = document.createElement("a");
+    open.href = link.url;
+    open.target = "_blank";
+    open.rel = "noopener noreferrer";
+    open.textContent = "Open in your browser";
+    open.addEventListener("click", () => end(link.id));
+    const dismiss = document.createElement("button");
+    dismiss.textContent = "Dismiss";
+    dismiss.addEventListener("click", () => end(link.id));
+    row.append(what, open, dismiss);
+    links.append(row);
+    shown.set(link.id, row);
+  }
+}
+
+function instruct(list) {
+  const json = JSON.stringify(list);
+  if (json === lastSetupJson) return;
+  lastSetupJson = json;
+  agentsEl.innerHTML = "";
+  setupPanel.hidden = list.length === 0;
+  for (const item of list) {
+    const box = document.createElement("div");
+    box.className = "agent";
+    const header = document.createElement("div");
+    header.className = "name";
+    const title = document.createElement("span");
+    title.textContent = item.agent_name + (item.conversation_id ? " (" + item.conversation_id.slice(0, 8) + ")" : "");
+    const copy = document.createElement("button");
+    copy.textContent = "Copy";
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(item.instruction);
+        copy.textContent = "Copied";
+        setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+      } catch (_) {}
+    });
+    header.append(title, copy);
+    const pre = document.createElement("pre");
+    pre.textContent = item.instruction;
+    box.append(header, pre);
+    agentsEl.append(box);
+  }
+}
+
+const CONTROL = 0xffe3, META = 0xffe7, SUPER = 0xffeb;
+let owed = null, pasting = null;
+const swallowed = new Set();
+
+async function out(text) {
+  if (typeof text !== "string") return;
+  try { await navigator.clipboard.writeText(text); owed = null; }
+  catch (_) { owed = text; }
+}
+function into(text) {
+  if (rfb && connected && typeof text === "string" && text !== "") rfb.clipboardPasteFrom(text);
+}
+function press(letter, own) {
+  if (!rfb || !connected) return;
+  const key = letter.charCodeAt(0);
+  if (own) {
+    rfb.sendKey(SUPER, null, false);
+    rfb.sendKey(META, null, false);
+    rfb.sendKey(CONTROL, null, true);
+  }
+  rfb.sendKey(key, null, true);
+  rfb.sendKey(key, null, false);
+  if (own) rfb.sendKey(CONTROL, null, false);
+}
+function paste(text) {
+  const own = pasting ? pasting.own : true;
+  if (pasting) clearTimeout(pasting.timer);
+  pasting = null;
+  into(text);
+  press("v", own);
+}
+window.addEventListener("focus", async () => {
+  try {
+    const allowed = await navigator.permissions.query({ name: "clipboard-read" });
+    if (allowed.state === "granted") into(await navigator.clipboard.readText());
+  } catch (_) {}
+  if (window.parent !== window) window.parent.postMessage({ diverge: "clipboard?" }, "*");
+});
+window.addEventListener("message", (event) => {
+  if (window.parent === window || event.source !== window.parent) return;
+  const said = event.data;
+  if (said && typeof said === "object" && said.diverge === "clipboard" && typeof said.text === "string") into(said.text);
+});
+window.addEventListener("keydown", (event) => {
+  if (owed !== null) out(owed);
+  if (!rfb || !connected || event.altKey) return;
+  const key = (event.key || "").toLowerCase();
+  const control = event.ctrlKey && !event.metaKey;
+  const command = event.metaKey && !event.ctrlKey;
+  if (key === "v" && (control || command)) {
+    event.stopImmediatePropagation();
+    swallowed.add(event.code);
+    if (event.repeat || pasting) return;
+    pasting = {
+      own: command,
+      timer: setTimeout(async () => {
+        let text = "";
+        try { text = await navigator.clipboard.readText(); } catch (_) {}
+        if (pasting) paste(text);
+      }, 300),
+    };
+  } else if (command && (key === "c" || key === "x" || key === "a")) {
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    swallowed.add(event.code);
+    if (!event.repeat) press(key, true);
+  }
+}, true);
+window.addEventListener("keyup", (event) => {
+  if (swallowed.delete(event.code)) event.stopImmediatePropagation();
+}, true);
+window.addEventListener("pointerdown", () => { if (owed !== null) out(owed); }, true);
+document.addEventListener("paste", (event) => {
+  if (!rfb || !connected) return;
+  event.preventDefault();
+  paste(event.clipboardData ? event.clipboardData.getData("text/plain") : "");
+});
+
+async function poll() {
+  try {
+    const status = await (await fetch("status")).json();
+    if (status.display && !rfb) connect();
+    const text = say(status);
+    note.textContent = text;
+    note.hidden = text === "";
+    offer(Array.isArray(status.links) ? status.links : []);
+    instruct(Array.isArray(status.setup) ? status.setup : []);
+  } catch (_) {
+    note.textContent = "The tool is not answering.";
+    note.hidden = false;
+  }
+  setTimeout(poll, 2000);
+}
+poll();
+</script>
+</body>
+</html>
