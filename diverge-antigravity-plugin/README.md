@@ -11,7 +11,7 @@ This plugin bundles Diverge's operating skills and guidance rules for Google Ant
 
 1. **Inside a Diverge agent container (`diverge-agents/agy`)**:
    - First-class `agy` CLI agentic-loop harness alongside `cc` and `codex`.
-   - Supports Google Account OAuth persisted in the agent's Postgres database (via `POST /register` setup flow and `--harness-login` / `agy auth`), as well as `GeminiApiKey` and `Adc`.
+   - Supports Google Account OAuth (base64 `.gemini/` / `.local/share/keyrings/` files persisted across runs in the agent's `instance` Postgres database), as well as `GeminiApiKey` and `Adc`.
    - See [diverge-agents/agy/HARNESS.md](../diverge-agents/agy/HARNESS.md) for arguments and login details.
 
 2. **Connected from the Google Antigravity App (`diverge-agents/antigravity` + `diverge-tools/antigravity`)**:

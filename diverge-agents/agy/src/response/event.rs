@@ -52,8 +52,6 @@ pub struct StepUpdate {
     #[serde(default)]
     pub duration_seconds: Option<f64>,
     #[serde(default)]
-    pub usage: Option<Usage>,
-    #[serde(default)]
     pub tool_info: Option<ToolInfo>,
     #[serde(default)]
     pub subagent_info: Option<Value>,
@@ -95,21 +93,4 @@ pub struct ResultPayload {
     pub duration_seconds: Option<f64>,
     #[serde(default)]
     pub num_turns: u64,
-    #[serde(default)]
-    pub usage: Option<Usage>,
-}
-
-/// Cumulative token usage reported by `agy`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-pub struct Usage {
-    #[serde(default)]
-    pub input_tokens: u64,
-    #[serde(default)]
-    pub output_tokens: u64,
-    #[serde(default)]
-    pub thinking_tokens: u64,
-    #[serde(default)]
-    pub cache_read_tokens: u64,
-    #[serde(default)]
-    pub total_tokens: u64,
 }

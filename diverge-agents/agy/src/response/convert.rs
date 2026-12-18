@@ -10,47 +10,24 @@ use rmcp::model::{CallToolResult, ContentBlock, TextContent};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{ResultPayload, StepUpdate, StreamEvent, Usage};
+use super::{StepUpdate, StreamEvent};
 
 /// Stateful converter for a single `agy` process run.
 #[derive(Debug, Default)]
 pub struct Converter {
     /// Open tool calls keyed by `step_index`, mapped to minted UUID v4 call IDs.
     open_calls: BTreeMap<u64, String>,
-    /// Cumulative usage baseline across turns in `--input-format stream-json`.
-    pub baseline: Usage,
 }
 
 impl Converter {
-    /// Computes the per-turn delta against cumulative `baseline` and updates it.
-    pub fn record_usage_delta(&mut self, cumulative: Usage) -> Usage {
-        let delta = if cumulative.total_tokens < self.baseline.total_tokens {
-            cumulative
-        } else {
-            Usage {
-                input_tokens: cumulative.input_tokens.saturating_sub(self.baseline.input_tokens),
-                output_tokens: cumulative.output_tokens.saturating_sub(self.baseline.output_tokens),
-                thinking_tokens: cumulative
-                    .thinking_tokens
-                    .saturating_sub(self.baseline.thinking_tokens),
-                cache_read_tokens: cumulative
-                    .cache_read_tokens
-                    .saturating_sub(self.baseline.cache_read_tokens),
-                total_tokens: cumulative.total_tokens.saturating_sub(self.baseline.total_tokens),
-            }
-        };
-        self.baseline = cumulative;
-        delta
-    }
-
     /// Converts one parsed [`StreamEvent`] into Diverge chunks appended to `chunks`.
-    /// Note: non-`SUCCESS` [`ResultPayload`] errors are surfaced by the caller via
-    /// the stream error relay (`FATALITY IS FINALITY`) as well as usage tracking.
+    /// Note: non-`SUCCESS` [`ResultPayload`](super::ResultPayload) errors are surfaced
+    /// by the caller via the stream error relay (`FATALITY IS FINALITY`).
     pub fn convert(&mut self, event: StreamEvent, chunks: &mut Vec<AgenticLoopChunk>) {
         match event {
             StreamEvent::Init { .. } => {}
             StreamEvent::StepUpdate { step_update } => self.convert_step(step_update, chunks),
-            StreamEvent::Result { result } => self.convert_result(result),
+            StreamEvent::Result { .. } => {}
         }
     }
 
@@ -119,12 +96,6 @@ impl Converter {
                     inner: result,
                 }));
             }
-        }
-    }
-
-    fn convert_result(&mut self, result: ResultPayload) {
-        if let Some(usage) = result.usage {
-            let _ = self.record_usage_delta(usage);
         }
     }
 }
@@ -226,32 +197,5 @@ mod tests {
             }
             other => panic!("expected error tool response, got {other:?}"),
         }
-        assert_eq!(converter.baseline.total_tokens, 120);
-    }
-
-    #[test]
-    fn cumulative_usage_computes_per_turn_delta() {
-        let mut converter = Converter::default();
-        let first = converter.record_usage_delta(Usage {
-            input_tokens: 100,
-            output_tokens: 10,
-            thinking_tokens: 2,
-            cache_read_tokens: 50,
-            total_tokens: 110,
-        });
-        assert_eq!(first.total_tokens, 110);
-
-        let second = converter.record_usage_delta(Usage {
-            input_tokens: 140,
-            output_tokens: 25,
-            thinking_tokens: 5,
-            cache_read_tokens: 120,
-            total_tokens: 165,
-        });
-        assert_eq!(second.input_tokens, 40);
-        assert_eq!(second.output_tokens, 15);
-        assert_eq!(second.thinking_tokens, 3);
-        assert_eq!(second.cache_read_tokens, 70);
-        assert_eq!(second.total_tokens, 55);
     }
 }

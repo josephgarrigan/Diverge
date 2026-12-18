@@ -142,7 +142,7 @@ async fn up() -> Result<(), String> {
         Ok(inst) => inst.clone(),
         Err(why) => {
             set_status("failed", Some(why.clone()));
-            return Err(why.clone());
+            return Err(why);
         }
     };
     eprintln!(

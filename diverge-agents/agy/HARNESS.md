@@ -6,9 +6,9 @@ Operating rules and design decisions for `diverge-agents/agy`
 
 ## 1. CLI installation & auto-update suppression
 
-- `agy` is installed lazily at container startup via
-  `https://antigravity.google/cli/install.sh` (`--skip-path --skip-aliases`)
-  into `/root/.local/bin/agy`, memoized in a `OnceCell`.
+- `agy` is installed lazily at container startup from the pinned `1.6.0`
+  release archive with SHA-512 verification into `/root/.local/bin/agy`, caching
+  only successful installations so transient network failures can retry cleanly.
 - `AGY_CLI_DISABLE_AUTO_UPDATE=true` is set in both `Containerfile` and child
   process env so the CLI never spawns background self-updaters or trips
   `update.lock`.
@@ -31,10 +31,8 @@ Operating rules and design decisions for `diverge-agents/agy`
     graceful exit (`0`) without racing late `/enqueue` requests.
 - Tool calls in `step_update` (`step_type == "tool"`) mint UUID v4 call IDs
   keyed by `step_index`, stripping `diverge/` or `mcp__diverge__` prefixes on
-  Diverge MCP tools.
-- Cumulative token `usage` reported on `ResultPayload` is tracked as per-turn
-  deltas in `Converter::record_usage_delta` (`diverge-sdk` `1.0.5` removed
-  `UsageChunk` from `AgenticLoopChunk`).
+  Diverge MCP tools. (`diverge-sdk` `1.0.5` removed `UsageChunk` from
+  `AgenticLoopChunk`, so `result.usage` is ignored cleanly.)
 
 ## 3. Authentication & OAuth refresh persistence
 

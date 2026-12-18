@@ -35,7 +35,7 @@ pub async fn spawn(
     claim: Claim,
 ) -> io::Result<impl Stream<Item = Result<AgenticLoopChunk, error::Error>> + Send> {
     if let Err(error) = install::installed().await {
-        return Err(io::Error::other(error.clone()));
+        return Err(io::Error::other(error));
     }
 
     let mut args = vec![

@@ -35,8 +35,7 @@ count=0
 for folder in "$skills"/*/; do
     name="$(basename "$folder")"
     [[ -f "$folder/SKILL.md" ]] || { echo "error: $name holds no SKILL.md" >&2; exit 1; }
-    mkdir -p "$stage/skills/$name"
-    cp "$folder/SKILL.md" "$stage/skills/$name/SKILL.md"
+    cp -R "${folder%/}" "$stage/skills/$name"
     count=$((count + 1))
 done
 [[ $count -gt 0 ]] || { echo "error: no skills in $skills" >&2; exit 1; }
@@ -48,8 +47,27 @@ rm -f "$out/$archive"
 
 if command -v zip >/dev/null 2>&1; then
     (cd "$stage" && zip -r -q -X "$out/$archive" plugin.json README.md rules skills)
-else
+elif [[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* || "$(uname -s)" == CYGWIN* ]] \
+    && [[ -x "${SYSTEMROOT:-C:\\Windows}/System32/tar.exe" ]]; then
+    # Git Bash on Windows has no `zip`; Windows' own tar is bsdtar, and
+    # writes a zip by the name's extension.
     (cd "$stage" && "${SYSTEMROOT:-C:\\Windows}/System32/tar.exe" -a -c -f "$out/$archive" plugin.json README.md rules skills)
+elif command -v python3 >/dev/null 2>&1; then
+    python3 - "$stage" "$out/$archive" <<'PY'
+import os
+import sys
+import zipfile
+
+stage, out_zip = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+    for root, _, files in os.walk(stage):
+        for file_name in sorted(files):
+            full = os.path.join(root, file_name)
+            zf.write(full, os.path.relpath(full, stage))
+PY
+else
+    echo "error: zip (or python3) is required to pack $archive" >&2
+    exit 1
 fi
 
 if command -v sha256sum >/dev/null 2>&1; then

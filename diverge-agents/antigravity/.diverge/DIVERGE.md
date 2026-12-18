@@ -31,7 +31,7 @@
         }
       },
       "tool_image": {
-        "description": "Optional `diverge-tool-antigravity` image override (digest + references)\nfor custom or local builds. Absent uses the built-in default image.",
+        "description": "Optional `diverge-tool-antigravity` image override (digest + references)\nfor custom or local builds. Absent uses the image's compiled-in\n`TOOL_IMAGE_DIGEST` default, or is refused (`400`) if the image was built without one.",
         "anyOf": [
           {
             "$ref": "#/$defs/Image"

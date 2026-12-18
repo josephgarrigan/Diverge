@@ -17,7 +17,7 @@ COPY Cargo.lock diverge-tools/antigravity/Cargo.lock
 RUN cargo build --release \
     --manifest-path diverge-tools/antigravity/Cargo.toml
 
-FROM docker.io/library/debian:trixie-slim
+FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -46,6 +46,15 @@ RUN apt-get update \
         libxkbcommon0 \
         libdrm2 \
         libuuid1 \
+        libatk1.0-0 \
+        libatk-bridge2.0-0 \
+        libcups2 \
+        libxcomposite1 \
+        libxdamage1 \
+        libxfixes3 \
+        libxrandr2 \
+        libpango-1.0-0 \
+        libcairo2 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --chmod=755 diverge-tools/antigravity/desktop/tool-browser /usr/local/bin/tool-browser

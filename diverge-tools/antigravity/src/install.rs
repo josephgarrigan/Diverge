@@ -1,8 +1,19 @@
 //! Runtime installation and Postgres caching of Antigravity App and `agy` CLI.
+//!
+//! - `agy` CLI is pinned to release `1.6.0` with upstream SHA-512 checksums from
+//!   `antigravity-cli-auto-updater`'s manifest.
+//! - Antigravity desktop (`2.42.0`) is pinned by release URL and SHA-256
+//!   (upstream `getting-started.md` publishes direct tarballs without an official
+//!   checksum manifest, so checksums below are pinned from the verified upstream
+//!   `2.42.0-6194469217894400` release artifacts).
+//! - Both installers cache only successful installs so transient startup errors
+//!   retry cleanly without restarting the container.
 
+use std::future::Future;
 use std::path::Path;
 
 use futures_util::StreamExt as _;
+use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncWriteExt as _;
 use tokio::process::Command;
 use tokio::sync::OnceCell;
@@ -12,12 +23,36 @@ use crate::{cache, caller};
 pub const APP_DIR: &str = "/opt/antigravity";
 pub const AGY_BIN: &str = "/root/.local/bin/agy";
 
-const GETTING_STARTED_URL: &str = "https://antigravity.google/docs/getting-started.md";
-const CLI_INSTALL_URL: &str = "https://antigravity.google/cli/install.sh";
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PinnedArtifact {
+    pub version: &'static str,
+    pub url: &'static str,
+    pub hash: &'static str,
+}
 
-const FALLBACK_VERSION: &str = "2.41.2";
-const FALLBACK_X64_URL: &str = "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/linux-x64/Antigravity.tar.gz";
-const FALLBACK_ARM_URL: &str = "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/linux-arm/Antigravity.tar.gz";
+const CLI_X64: PinnedArtifact = PinnedArtifact {
+    version: "1.6.0",
+    url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-6289397793030144/linux-x64/cli_linux_x64.tar.gz",
+    hash: "213ec4765c6d34a570a65755ab67ffb3f64888be7481e2359873aaaa828a99bda23e8b982375a560d05026b52fa12a4750e791b129b78659a35a4fc0669ca843",
+};
+
+const CLI_ARM64: PinnedArtifact = PinnedArtifact {
+    version: "1.6.0",
+    url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-6289397793030144/linux-arm/cli_linux_arm64.tar.gz",
+    hash: "ca6f71b519e4d00c010dc15895c49eddf51cd7701cd2a8c2629b2fa29d5e5f383600988d18f240531cf4318561315e2f133e51cb92d6e7b28043a152de8a4564",
+};
+
+const APP_X64: PinnedArtifact = PinnedArtifact {
+    version: "2.42.0",
+    url: "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.42.0-6194469217894400/linux-x64/Antigravity.tar.gz",
+    hash: "3d676365baf5620584ddd81e14f25b62d6886f8dd75305ec06d2827cbf8987b2",
+};
+
+const APP_ARM64: PinnedArtifact = PinnedArtifact {
+    version: "2.42.0",
+    url: "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.42.0-6194469217894400/linux-arm/Antigravity.tar.gz",
+    hash: "0c1208bbbdaec55b5df080f0964d0ad9175d13e3d70def82fe4858d549d89175",
+};
 
 const ARCHIVE_PATH: &str = "/tmp/antigravity.tar.gz";
 
@@ -45,10 +80,19 @@ pub struct Installed {
     pub source: Source,
 }
 
-static INSTALLED: OnceCell<Result<Installed, String>> = OnceCell::const_new();
+static INSTALLED: OnceCell<Installed> = OnceCell::const_new();
+static CLI_INSTALLED: OnceCell<()> = OnceCell::const_new();
 
-pub async fn installed() -> &'static Result<Installed, String> {
-    INSTALLED.get_or_init(ensure_installed).await
+pub async fn installed() -> Result<&'static Installed, String> {
+    retry_once(&INSTALLED, ensure_installed).await
+}
+
+async fn retry_once<T, F, Fut>(cell: &OnceCell<T>, init: F) -> Result<&T, String>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<T, String>>,
+{
+    cell.get_or_try_init(init).await
 }
 
 pub fn platform_key() -> &'static str {
@@ -58,19 +102,33 @@ pub fn platform_key() -> &'static str {
     }
 }
 
+pub fn pinned_cli() -> &'static PinnedArtifact {
+    match std::env::consts::ARCH {
+        "aarch64" => &CLI_ARM64,
+        _ => &CLI_X64,
+    }
+}
+
+pub fn pinned_app(platform: &str) -> &'static PinnedArtifact {
+    match platform {
+        "linux-arm" => &APP_ARM64,
+        _ => &APP_X64,
+    }
+}
+
 async fn ensure_installed() -> Result<Installed, String> {
-    install_cli().await?;
+    retry_once(&CLI_INSTALLED, install_cli).await?;
+
+    let platform = platform_key();
+    let app = pinned_app(platform);
 
     if let Some(bin) = find_app_binary().await {
         return Ok(Installed {
-            version: FALLBACK_VERSION.to_string(),
+            version: app.version.to_string(),
             binary: bin,
             source: Source::Preinstalled,
         });
     }
-
-    let platform = platform_key();
-    let (version, url) = resolve_download(platform).await;
 
     let cached = if caller::by_hand() {
         None
@@ -79,7 +137,7 @@ async fn ensure_installed() -> Result<Installed, String> {
     };
 
     if let Some(entry) = cached
-        && entry.version == version
+        && entry.version == app.version
         && entry.package == "antigravity-app"
     {
         if cache::restore(platform, &entry, ARCHIVE_PATH).await.is_ok()
@@ -97,10 +155,10 @@ async fn ensure_installed() -> Result<Installed, String> {
         let _ = tokio::fs::remove_file(ARCHIVE_PATH).await;
     }
 
-    download_file(&url, ARCHIVE_PATH).await?;
+    download_and_verify(app.url, ARCHIVE_PATH, app.hash).await?;
     extract_archive(ARCHIVE_PATH).await?;
     if !caller::by_hand() {
-        let _ = cache::keep(platform, &version, "antigravity-app", ARCHIVE_PATH).await;
+        let _ = cache::keep(platform, app.version, "antigravity-app", ARCHIVE_PATH).await;
     }
     let _ = tokio::fs::remove_file(ARCHIVE_PATH).await;
 
@@ -109,7 +167,7 @@ async fn ensure_installed() -> Result<Installed, String> {
         .ok_or_else(|| "Antigravity binary was not found after extracting archive".to_string())?;
 
     Ok(Installed {
-        version,
+        version: app.version.to_string(),
         binary: bin,
         source: Source::Downloaded,
     })
@@ -122,7 +180,19 @@ async fn install_cli() -> Result<(), String> {
     {
         return Ok(());
     }
-    let script = format!("curl -fsSL {CLI_INSTALL_URL} | bash -s -- --skip-path --skip-aliases");
+    let cli = pinned_cli();
+    let script = format!(
+        "set -euo pipefail; \
+         tmp=\"$(mktemp -d)\"; trap 'rm -rf \"$tmp\"' EXIT; \
+         curl -fsSL '{url}' -o \"$tmp/agy.tar.gz\"; \
+         printf '%s  %s\\n' '{sha512}' \"$tmp/agy.tar.gz\" | sha512sum -c -; \
+         tar -xzf \"$tmp/agy.tar.gz\" -C \"$tmp\" antigravity; \
+         mkdir -p \"$(dirname '{bin}')\"; \
+         install -m 0755 \"$tmp/antigravity\" '{bin}'",
+        url = cli.url,
+        sha512 = cli.hash,
+        bin = AGY_BIN,
+    );
     let output = Command::new("bash")
         .arg("-c")
         .arg(script)
@@ -142,46 +212,7 @@ async fn install_cli() -> Result<(), String> {
     }
 }
 
-async fn resolve_download(platform: &str) -> (String, String) {
-    let fallback_url = if platform == "linux-arm" {
-        FALLBACK_ARM_URL
-    } else {
-        FALLBACK_X64_URL
-    };
-
-    let Ok(client) = reqwest::Client::builder().build() else {
-        return (FALLBACK_VERSION.to_string(), fallback_url.to_string());
-    };
-    let Ok(resp) = client.get(GETTING_STARTED_URL).send().await else {
-        return (FALLBACK_VERSION.to_string(), fallback_url.to_string());
-    };
-    let Ok(body) = resp.text().await else {
-        return (FALLBACK_VERSION.to_string(), fallback_url.to_string());
-    };
-
-    if let Some((ver, url)) = parse_linux_tarball(&body, platform) {
-        (ver, url)
-    } else {
-        (FALLBACK_VERSION.to_string(), fallback_url.to_string())
-    }
-}
-
-pub fn parse_linux_tarball(markdown: &str, platform: &str) -> Option<(String, String)> {
-    let needle = format!("/{platform}/Antigravity.tar.gz");
-    let prefix = "https://storage.googleapis.com/antigravity-public/antigravity-hub/";
-    let end_idx = markdown.find(&needle)? + needle.len();
-    let start_idx = markdown[..end_idx].rfind(prefix)?;
-    let url = markdown[start_idx..end_idx].to_string();
-    let rest = &url[prefix.len()..];
-    let folder = rest.split('/').next()?;
-    let version = folder.split('-').next()?.to_string();
-    if version.is_empty() {
-        return None;
-    }
-    Some((version, url))
-}
-
-async fn download_file(url: &str, dest: &str) -> Result<(), String> {
+async fn download_and_verify(url: &str, dest: &str, expected_sha256: &str) -> Result<(), String> {
     let client = reqwest::Client::builder()
         .build()
         .map_err(|error| error.to_string())?;
@@ -196,9 +227,11 @@ async fn download_file(url: &str, dest: &str) -> Result<(), String> {
     let mut file = tokio::fs::File::create(dest)
         .await
         .map_err(|error| format!("failed creating {dest}: {error}"))?;
+    let mut hasher = Sha256::new();
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let bytes = chunk.map_err(|error| format!("download stream failed: {error}"))?;
+        hasher.update(&bytes);
         file.write_all(&bytes)
             .await
             .map_err(|error| format!("failed writing {dest}: {error}"))?;
@@ -206,6 +239,19 @@ async fn download_file(url: &str, dest: &str) -> Result<(), String> {
     file.flush()
         .await
         .map_err(|error| format!("failed flushing {dest}: {error}"))?;
+
+    let digest = hasher.finalize();
+    let mut actual_sha256 = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(actual_sha256, "{byte:02x}");
+    }
+    if actual_sha256 != expected_sha256 {
+        let _ = tokio::fs::remove_file(dest).await;
+        return Err(format!(
+            "Antigravity archive checksum mismatch: expected {expected_sha256}, got {actual_sha256}"
+        ));
+    }
     Ok(())
 }
 
@@ -231,6 +277,7 @@ async fn extract_archive(archive: &str) -> Result<(), String> {
 
 async fn find_app_binary() -> Option<String> {
     for candidate in [
+        "/opt/antigravity/antigravity-app",
         "/opt/antigravity/Antigravity",
         "/opt/antigravity/antigravity",
         "/opt/antigravity/bin/antigravity",
@@ -247,13 +294,49 @@ async fn find_app_binary() -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use super::*;
 
     #[test]
-    fn parses_linux_tarball_from_getting_started() {
-        let md = "Download [Linux](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/linux-x64/Antigravity.tar.gz)";
-        let got = parse_linux_tarball(md, "linux-x64").unwrap();
-        assert_eq!(got.0, "2.41.2");
-        assert!(got.1.ends_with("/linux-x64/Antigravity.tar.gz"));
+    fn pinned_artifacts_have_valid_checksums() {
+        for cli in [&CLI_X64, &CLI_ARM64] {
+            assert_eq!(cli.version, "1.6.0");
+            assert_eq!(cli.hash.len(), 128);
+            assert!(cli.hash.chars().all(|c| c.is_ascii_hexdigit()));
+        }
+        for app in [pinned_app("linux-x64"), pinned_app("linux-arm")] {
+            assert_eq!(app.version, "2.42.0");
+            assert_eq!(app.hash.len(), 64);
+            assert!(app.hash.chars().all(|c| c.is_ascii_hexdigit()));
+        }
+    }
+
+    #[tokio::test]
+    async fn retries_install_after_transient_error() {
+        let cell = OnceCell::const_new();
+        let attempts = AtomicUsize::new(0);
+
+        let err = retry_once(&cell, || async {
+            attempts.fetch_add(1, Ordering::SeqCst);
+            Err::<(), String>("network timeout".to_string())
+        })
+        .await;
+        assert!(err.is_err());
+
+        let ok = retry_once(&cell, || async {
+            attempts.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        })
+        .await;
+        assert!(ok.is_ok());
+
+        let cached = retry_once(&cell, || async {
+            attempts.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        })
+        .await;
+        assert!(cached.is_ok());
+        assert_eq!(attempts.load(Ordering::SeqCst), 2);
     }
 }

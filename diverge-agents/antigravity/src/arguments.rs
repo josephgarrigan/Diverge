@@ -24,7 +24,8 @@ pub struct Arguments {
     /// frontend or decide pending approvals.
     pub requests: Vec<Request>,
     /// Optional `diverge-tool-antigravity` image override (digest + references)
-    /// for custom or local builds. Absent uses the built-in default image.
+    /// for custom or local builds. Absent uses the image's compiled-in
+    /// `TOOL_IMAGE_DIGEST` default, or is refused (`400`) if the image was built without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_image: Option<Image>,
 }

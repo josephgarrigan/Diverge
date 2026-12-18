@@ -1,7 +1,10 @@
 //! Attested agent-only API beneath `/api`: `/api/ping`, `/api/watch`, `/api/enqueue`.
 
+use std::collections::HashMap;
 use std::convert::Infallible;
+use std::future::Future;
 use std::process::Stdio;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use axum::Json;
@@ -27,6 +30,27 @@ pub const ENQUEUE: &str = "/api/enqueue";
 
 const LEAST_TIMEOUT: u64 = 10;
 const LOOK: Duration = Duration::from_secs(1);
+
+static TURN_LOCKS: Mutex<Option<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = Mutex::new(None);
+
+fn turn_lock(template: &str) -> Arc<tokio::sync::Mutex<()>> {
+    let mut guard = TURN_LOCKS.lock().unwrap_or_else(|p| p.into_inner());
+    let map = guard.get_or_insert_with(HashMap::new);
+    Arc::clone(
+        map.entry(template.to_string())
+            .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(()))),
+    )
+}
+
+async fn serialize_turn<F, Fut, T>(template: &str, f: F) -> T
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = T>,
+{
+    let lock = turn_lock(template);
+    let _guard = lock.lock().await;
+    f().await
+}
 
 #[derive(Debug, Deserialize)]
 pub struct Watching {
@@ -278,7 +302,7 @@ pub async fn enqueue(
     };
 
     let _hold = watch::Hold::new(&template);
-    let _turn_guard = watch::TurnGuard::new(&template);
+    let turn_guard = watch::TurnGuard::new(&template);
     agents::sync_mcp_config().await;
 
     let combined_prompt = message_texts
@@ -298,40 +322,54 @@ pub async fn enqueue(
         );
     }
 
-    // Spawn `agy -p <prompt> --output-format stream-json --dangerously-skip-permissions`
-    // in the background so `POST /api/enqueue` returns promptly while items stream
-    // onto `watch`.
+    // Serialize turns per agent template in FIFO order so overlapping
+    // `/api/enqueue` requests never run concurrent `agy` subprocesses on the
+    // same conversation, and later queued turns pick up the `conversation_id`
+    // saved by the preceding turn.
     let template_owned = template.clone();
-    let conv_id = record.conversation_id.clone();
-    let workspace_path = record.workspace_path.clone();
+    let fallback_conv_id = record.conversation_id.clone();
+    let fallback_workspace_path = record.workspace_path.clone();
     let bus_owned = bus.to_string();
     tokio::spawn(async move {
-        let _turn = watch::TurnGuard::new(&template_owned);
-        feed::set_cli_active(&template_owned, true);
-        if let Err(err) = run_agy_turn(
-            &template_owned,
-            conv_id,
-            workspace_path.as_deref(),
-            &combined_prompt,
-            &bus_owned,
-        )
-        .await
-        {
-            watch::emit(
+        let _turn = turn_guard;
+        serialize_turn(&template_owned, || async {
+            feed::set_cli_active(&template_owned, true);
+            let latest = store::by_template(&template_owned).await.ok().flatten();
+            let conv_id = latest
+                .as_ref()
+                .and_then(|rec| rec.conversation_id.clone())
+                .or(fallback_conv_id);
+            let workspace_path = latest
+                .as_ref()
+                .and_then(|rec| rec.workspace_path.clone())
+                .or(fallback_workspace_path);
+
+            if let Err(err) = run_agy_turn(
                 &template_owned,
-                Item::Error {
-                    at: item::now(),
-                    kind: "agy".to_string(),
-                    message: err,
-                },
-            );
-        }
-        if let Ok(Some(rec)) = store::by_template(&template_owned).await
-            && let Some(id) = rec.conversation_id.as_deref()
-        {
-            feed::sync_offset_to_eof(&template_owned, id).await;
-        }
-        feed::set_cli_active(&template_owned, false);
+                conv_id,
+                workspace_path.as_deref(),
+                &combined_prompt,
+                &bus_owned,
+            )
+            .await
+            {
+                watch::emit(
+                    &template_owned,
+                    Item::Error {
+                        at: item::now(),
+                        kind: "agy".to_string(),
+                        message: err,
+                    },
+                );
+            }
+            if let Ok(Some(rec)) = store::by_template(&template_owned).await
+                && let Some(id) = rec.conversation_id.as_deref()
+            {
+                feed::sync_offset_to_eof(&template_owned, id).await;
+            }
+            feed::set_cli_active(&template_owned, false);
+        })
+        .await;
         state::look();
     });
 
@@ -482,4 +520,67 @@ fn render_text_blocks(content: &[ContentBlock]) -> Result<String, String> {
         }
     }
     Ok(parts.join("\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use tokio::sync::Barrier;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn enqueued_turns_for_same_template_run_strictly_sequentially() {
+        let template = "seq-test-agent";
+        let active = Arc::new(AtomicUsize::new(0));
+        let max_active = Arc::new(AtomicUsize::new(0));
+        let order = Arc::new(Mutex::new(Vec::new()));
+
+        let mut handles = Vec::new();
+        for step in 0..4 {
+            let active = Arc::clone(&active);
+            let max_active = Arc::clone(&max_active);
+            let order = Arc::clone(&order);
+            handles.push(tokio::spawn(async move {
+                serialize_turn(template, || async move {
+                    let now = active.fetch_add(1, Ordering::SeqCst) + 1;
+                    max_active.fetch_max(now, Ordering::SeqCst);
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    order.lock().unwrap().push(step);
+                    active.fetch_sub(1, Ordering::SeqCst);
+                })
+                .await;
+            }));
+            // Yield briefly so spawn queue registers tasks deterministically.
+            tokio::task::yield_now().await;
+        }
+
+        for h in handles {
+            h.await.expect("task joins");
+        }
+        assert_eq!(max_active.load(Ordering::SeqCst), 1);
+        assert_eq!(order.lock().unwrap().len(), 4);
+    }
+
+    #[tokio::test]
+    async fn different_templates_do_not_block_each_other() {
+        let barrier = Arc::new(Barrier::new(2));
+        let b1 = Arc::clone(&barrier);
+        let b2 = Arc::clone(&barrier);
+
+        let t1 = tokio::spawn(serialize_turn("tpl-alpha", move || async move {
+            b1.wait().await;
+        }));
+        let t2 = tokio::spawn(serialize_turn("tpl-beta", move || async move {
+            b2.wait().await;
+        }));
+
+        tokio::time::timeout(Duration::from_secs(2), async {
+            t1.await.unwrap();
+            t2.await.unwrap();
+        })
+        .await
+        .expect("distinct templates should run concurrently without deadlock");
+    }
 }
