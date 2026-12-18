@@ -83,31 +83,31 @@ jobs:
       - name: Verify agy CLI pinned install and status check inside diverge/agy
         run: |
           set -euo pipefail
-          docker run --rm --entrypoint bash diverge/agy:ci -lc '
-            set -euo pipefail
-            tmp="$(mktemp -d)"
-            curl -fsSL "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-6289397793030144/linux-x64/cli_linux_x64.tar.gz" -o "$tmp/agy.tar.gz"
-            echo "213ec4765c6d34a570a65755ab67ffb3f64888be7481e2359873aaaa828a99bda23e8b982375a560d05026b52fa12a4750e791b129b78659a35a4fc0669ca843  $tmp/agy.tar.gz" | sha512sum -c -
-            tar -xzf "$tmp/agy.tar.gz" -C "$tmp" antigravity
-            mkdir -p /root/.local/bin
-            install -m 0755 "$tmp/antigravity" /root/.local/bin/agy
-            /root/.local/bin/agy --version
-            set +e
-            dbus-run-session -- /root/.local/bin/agy login --status
-            rc=$?
-            set -e
-            echo "agy login --status exited with code $rc"
-            test "$rc" -ne 0
-            echo "checking brain/transcript references in agy binary:"
-            python3 -c '
-            import pathlib, re
-            data = pathlib.Path("/root/.local/bin/agy").read_bytes()
-            for pat in (rb"transcript\.jsonl", rb"\.system_generated[^\x00]{0,60}", rb"brain/[^\x00]{0,60}"):
-                hits = sorted(set(m.decode("utf-8", "ignore") for m in re.findall(pat, data)))
-                for h in hits[:10]:
-                    print(h)
-            '
-          '
+          docker run --rm -i --entrypoint bash diverge/agy:ci <<'EOF'
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          curl -fsSL "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-6289397793030144/linux-x64/cli_linux_x64.tar.gz" -o "$tmp/agy.tar.gz"
+          echo "213ec4765c6d34a570a65755ab67ffb3f64888be7481e2359873aaaa828a99bda23e8b982375a560d05026b52fa12a4750e791b129b78659a35a4fc0669ca843  $tmp/agy.tar.gz" | sha512sum -c -
+          tar -xzf "$tmp/agy.tar.gz" -C "$tmp" antigravity
+          mkdir -p /root/.local/bin
+          install -m 0755 "$tmp/antigravity" /root/.local/bin/agy
+          /root/.local/bin/agy --version
+          set +e
+          dbus-run-session -- /root/.local/bin/agy login --status
+          rc=$?
+          set -e
+          echo "agy login --status exited with code $rc"
+          test "$rc" -ne 0
+          echo "checking brain/transcript references in agy binary:"
+          python3 - <<'PY'
+          import pathlib, re
+          data = pathlib.Path("/root/.local/bin/agy").read_bytes()
+          for pat in (rb"transcript\.jsonl", rb"\.system_generated[^\x00]{0,60}", rb"brain/[^\x00]{0,60}"):
+              hits = sorted(set(m.decode("utf-8", "ignore") for m in re.findall(pat, data)))
+              for h in hits[:10]:
+                  print(h)
+          PY
+          EOF
 
       - name: Verify antigravity-tool desktop, shared libs, and noVNC end-to-end
         run: |
