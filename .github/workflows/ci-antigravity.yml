@@ -112,7 +112,7 @@ jobs:
       - name: Verify antigravity-tool desktop, shared libs, and noVNC end-to-end
         run: |
           set -euo pipefail
-          cid="$(docker run -d -p 18080:80 -e ANTIGRAVITY_TOOL_UNSTAMPED=1 diverge/antigravity-tool:ci)"
+          cid="$(docker run -d -p 18080:8080 -e ANTIGRAVITY_TOOL_UNSTAMPED=1 diverge/antigravity-tool:ci)"
           trap 'docker logs "$cid" || true; docker rm -f "$cid" || true' EXIT
 
           for i in $(seq 1 90); do
