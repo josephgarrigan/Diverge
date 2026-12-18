@@ -1,0 +1,37 @@
+[package]
+name = "diverge-agentic-loop-agy"
+version = "1.0.5"
+edition = "2024"
+authors = ["Diverge <admin@diverge.network>"]
+description = "The Antigravity CLI (agy) agent container of the Diverge provider protocol"
+license = "MIT"
+repository = "https://github.com/divergenetwork/Diverge"
+homepage = "https://diverge.network"
+publish = false
+
+[dependencies]
+# The run, as a generator.
+async-stream = { version = "0.3.6" }
+# The loop's door: an HTTP server on the loopback the proxy forwards
+# to — `/run` as server-sent events, `/enqueue`, `/register`.
+axum = { version = "0.8.9" }
+# Base64 encoding/decoding for persisted OAuth keyring files and continuation snapshots.
+base64 = { version = "0.22.1" }
+# Path-only: this crate rides the workspace and is never published.
+diverge-sdk = { path = "../../diverge-sdk-rs" }
+# The Stream trait the generator implements.
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+# The chunk vocabulary's content types (tool responses, text content) — model types only.
+rmcp = { version = "3.11.0", default-features = false }
+# The agent's JSON Schema, derived from the agent types for `--schema`.
+schemars = { version = "1.2.3" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+# SHA-256 of canonical argument bytes for kept OAuth login rows.
+sha2 = { version = "=0.11.1" }
+# Continuation and kept OAuth state through the proxy's loopback pgwire.
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "tls-rustls", "json"] }
+# Runtime, process spawning, filesystem, and sync primitives.
+tokio = { version = "1.54.1", default-features = false, features = ["fs", "io-util", "net", "process", "rt-multi-thread", "sync"] }
+# Minted tool-call ids and correlation keys.
+uuid = { version = "1.29.3", features = ["v4"] }

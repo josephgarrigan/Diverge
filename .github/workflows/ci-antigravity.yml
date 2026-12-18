@@ -1,0 +1,164 @@
+name: CI Antigravity
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "diverge-agents/agy/**"
+      - "diverge-agents/antigravity/**"
+      - "diverge-tools/antigravity/**"
+      - "diverge-antigravity-plugin/**"
+      - "package-antigravity-plugin.sh"
+      - ".github/workflows/ci-antigravity.yml"
+  workflow_dispatch:
+
+jobs:
+  rust-and-plugin:
+    name: Rust tests & plugin bundle
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run unit and DIVERGE.md schema tests
+        run: cargo test -p diverge-agentic-loop-agy -p diverge-agent-antigravity -p diverge-tool-antigravity
+      - name: Package Antigravity plugin and verify full skill tree
+        run: |
+          set -euo pipefail
+          test -x ./package-antigravity-plugin.sh
+          ./package-antigravity-plugin.sh dist
+          unzip -l dist/diverge-antigravity-plugin-*.zip
+          unzip -l dist/diverge-antigravity-plugin-*.zip | grep -q 'skills/diverge-access/references/grants.md'
+          unzip -l dist/diverge-antigravity-plugin-*.zip | grep -q 'skills/diverge-development/assets/github/workflows/release-image.yml'
+          unzip -l dist/diverge-antigravity-plugin-*.zip | grep -q 'skills/diverge-host-operations/SKILL.md'
+
+  containers-e2e:
+    name: Build & E2E verify Antigravity containers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build diverge/agy
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: diverge-agents/agy/Containerfile
+          load: true
+          tags: diverge/agy:ci
+          cache-from: type=gha,scope=agy
+          cache-to: type=gha,mode=max,scope=agy
+
+      - name: Build diverge/antigravity-tool
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: diverge-tools/antigravity/Containerfile
+          load: true
+          tags: diverge/antigravity-tool:ci
+          cache-from: type=gha,scope=antigravity-tool
+          cache-to: type=gha,mode=max,scope=antigravity-tool
+
+      - name: Build diverge/antigravity
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: diverge-agents/antigravity/Containerfile
+          load: true
+          tags: diverge/antigravity:ci
+          build-args: |
+            TOOL_IMAGE_DIGEST=sha256:0000000000000000000000000000000000000000000000000000000000000000
+          cache-from: type=gha,scope=antigravity-agent
+          cache-to: type=gha,mode=max,scope=antigravity-agent
+
+      - name: Verify schemas across all three images
+        run: |
+          set -euo pipefail
+          docker run --rm diverge/agy:ci --schema | jq -e '.title == "Agent"' >/dev/null
+          docker run --rm diverge/antigravity-tool:ci --schema | jq -e '.title == "Arguments"' >/dev/null
+          docker run --rm diverge/antigravity:ci --schema | jq -e '.title == "Arguments"' >/dev/null
+
+      - name: Verify agy CLI pinned install and status check inside diverge/agy
+        run: |
+          set -euo pipefail
+          docker run --rm -i --entrypoint bash diverge/agy:ci <<'EOF'
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          curl -fsSL "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-6289397793030144/linux-x64/cli_linux_x64.tar.gz" -o "$tmp/agy.tar.gz"
+          echo "213ec4765c6d34a570a65755ab67ffb3f64888be7481e2359873aaaa828a99bda23e8b982375a560d05026b52fa12a4750e791b129b78659a35a4fc0669ca843  $tmp/agy.tar.gz" | sha512sum -c -
+          tar -xzf "$tmp/agy.tar.gz" -C "$tmp" antigravity
+          mkdir -p /root/.local/bin
+          install -m 0755 "$tmp/antigravity" /root/.local/bin/agy
+          /root/.local/bin/agy --version
+          set +e
+          dbus-run-session -- /root/.local/bin/agy login --status
+          rc=$?
+          set -e
+          echo "agy login --status exited with code $rc"
+          test "$rc" -ne 0
+          echo "checking brain/transcript references in agy binary:"
+          python3 - <<'PY'
+          import pathlib, re
+          data = pathlib.Path("/root/.local/bin/agy").read_bytes()
+          for pat in (rb"transcript\.jsonl", rb"\.system_generated[^\x00]{0,60}", rb"brain/[^\x00]{0,60}"):
+              hits = sorted(set(m.decode("utf-8", "ignore") for m in re.findall(pat, data)))
+              for h in hits[:10]:
+                  print(h)
+          PY
+          EOF
+
+      - name: Verify antigravity-tool desktop, shared libs, and noVNC end-to-end
+        run: |
+          set -euo pipefail
+          cid="$(docker run -d -p 18080:8080 -e ANTIGRAVITY_TOOL_UNSTAMPED=1 diverge/antigravity-tool:ci)"
+          trap 'docker logs "$cid" || true; docker rm -f "$cid" || true' EXIT
+
+          for i in $(seq 1 90); do
+            status_json="$(curl -fsS http://127.0.0.1:18080/frontend/status 2>/dev/null || true)"
+            if [ -n "$status_json" ]; then
+              state="$(echo "$status_json" | jq -r '.state // empty')"
+              display="$(echo "$status_json" | jq -r '.display // false')"
+              echo "poll $i: state=$state display=$display"
+              if [ "$state" = "failed" ]; then
+                echo "tool desktop failed: $status_json" >&2
+                exit 1
+              fi
+              if [ "$display" = "true" ] && [ "$state" = "running" ]; then
+                break
+              fi
+            fi
+            sleep 2
+          done
+
+          curl -fsS http://127.0.0.1:18080/frontend/status | jq -e '.display == true and .state == "running"'
+          curl -fsS http://127.0.0.1:18080/frontend/ | grep -q 'novnc/core/rfb.js'
+          curl -fsSI http://127.0.0.1:18080/frontend/novnc/core/rfb.js | grep -q '200 OK'
+
+          echo "Checking shared libraries for antigravity-app:"
+          docker exec "$cid" ldd /opt/antigravity/antigravity-app | grep 'not found' && exit 1 || true
+          docker exec "$cid" ps aux
+
+          echo "Verifying noVNC WebSocket RFB handshake on /frontend/vnc:"
+          python3 - <<'PY'
+          import base64, os, socket
+          s = socket.create_connection(("127.0.0.1", 18080), timeout=10)
+          key = base64.b64encode(os.urandom(16)).decode()
+          req = (
+              "GET /frontend/vnc HTTP/1.1\r\n"
+              "Host: 127.0.0.1:18080\r\n"
+              "Upgrade: websocket\r\n"
+              "Connection: Upgrade\r\n"
+              f"Sec-WebSocket-Key: {key}\r\n"
+              "Sec-WebSocket-Version: 13\r\n"
+              "Sec-WebSocket-Protocol: binary\r\n\r\n"
+          )
+          s.sendall(req.encode())
+          resp = s.recv(4096)
+          assert b"101 Switching Protocols" in resp, resp
+          frame = s.recv(64)
+          assert b"RFB " in frame, f"expected RFB handshake, got {frame!r}"
+          print("noVNC RFB handshake verified:", frame)
+          s.close()
+          PY

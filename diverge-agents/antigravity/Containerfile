@@ -1,0 +1,34 @@
+# The Antigravity connector agent image: lightweight wrapper around
+# `diverge-tool-antigravity`.
+#
+# Build from the WORKSPACE ROOT:
+#
+#     podman build -f diverge-agents/antigravity/Containerfile .
+
+FROM docker.io/library/rust:1.98.0@sha256:271849e998ffce5776454bbf98c5dc21baafc854ff8e566197908d3aca9a81e8 AS build
+
+WORKDIR /build
+
+COPY diverge-sdk-rs diverge-sdk-rs
+COPY diverge-agents/antigravity diverge-agents/antigravity
+COPY Cargo.lock diverge-agents/antigravity/Cargo.lock
+
+ARG TOOL_IMAGE_DIGEST=""
+ENV TOOL_IMAGE_DIGEST=$TOOL_IMAGE_DIGEST
+
+RUN cargo build --release \
+    --manifest-path diverge-agents/antigravity/Cargo.toml
+
+FROM docker.io/library/debian:sid@sha256:c1acdb109bacb5adf0f2078892ac177ee2e2ce6f88e96c5b743998b5489d36a9
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build \
+    /build/diverge-agents/antigravity/target/release/diverge-agent-antigravity \
+    /usr/local/bin/diverge-agent-antigravity
+
+COPY diverge-agents/antigravity/.diverge /.diverge
+
+ENTRYPOINT ["/usr/local/bin/diverge-agent-antigravity"]

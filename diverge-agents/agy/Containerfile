@@ -1,0 +1,45 @@
+# The Antigravity CLI (`agy`) agent image: the harness and runtime
+# dependencies, with `agy` installed at container startup.
+#
+# Build from the WORKSPACE ROOT:
+#
+#     podman build -f diverge-agents/agy/Containerfile .
+
+FROM docker.io/library/rust:1.98.0@sha256:271849e998ffce5776454bbf98c5dc21baafc854ff8e566197908d3aca9a81e8 AS build
+
+WORKDIR /build
+
+COPY diverge-sdk-rs diverge-sdk-rs
+COPY diverge-agents/agy diverge-agents/agy
+COPY Cargo.lock diverge-agents/agy/Cargo.lock
+
+RUN cargo build --release \
+    --manifest-path diverge-agents/agy/Cargo.toml
+
+FROM docker.io/library/debian:sid@sha256:c1acdb109bacb5adf0f2078892ac177ee2e2ce6f88e96c5b743998b5489d36a9
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        git \
+        python3 \
+        python3-pip \
+        python3-venv \
+        dbus-x11 \
+        gnome-keyring \
+        libsecret-1-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PIP_BREAK_SYSTEM_PACKAGES=1 \
+    AGY_CLI_DISABLE_AUTO_UPDATE=true \
+    HOME=/root \
+    PATH="/root/.local/bin:${PATH}"
+
+COPY --from=build \
+    /build/diverge-agents/agy/target/release/diverge-agentic-loop-agy \
+    /usr/local/bin/diverge-agentic-loop-agy
+
+COPY diverge-agents/agy/.diverge /.diverge
+
+ENTRYPOINT ["/usr/local/bin/diverge-agentic-loop-agy"]

@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = [
+    "diverge-agents/agy",
+    "diverge-agents/antigravity",
     "diverge-agents/cc",
     "diverge-agents/codex",
     "diverge-agents/hermes",
@@ -12,6 +14,7 @@ members = [
     "diverge-postgres",
     "diverge-daemon",
     "diverge-cli",
+    "diverge-tools/antigravity",
     "diverge-tools/identity-diverge-network",
     "diverge-tools/spatial",
     "diverge-tools/announcer",

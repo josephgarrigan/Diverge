@@ -152,6 +152,8 @@ set_package_json_version() {
 # ---------------------------------------------------------------------------
 
 CARGO_TOMLS=(
+  diverge-agents/agy/Cargo.toml
+  diverge-agents/antigravity/Cargo.toml
   diverge-agents/cc/Cargo.toml
   diverge-agents/codex/Cargo.toml
   diverge-agents/hermes/Cargo.toml
@@ -163,6 +165,7 @@ CARGO_TOMLS=(
   diverge-postgres/Cargo.toml
   diverge-daemon/Cargo.toml
   diverge-cli/Cargo.toml
+  diverge-tools/antigravity/Cargo.toml
   diverge-tools/identity-diverge-network/Cargo.toml
   diverge-examples/agents/human/Cargo.toml
   diverge-examples/tools/human-desk/Cargo.toml
@@ -189,6 +192,7 @@ PYPROJECTS=(
 )
 
 PACKAGE_JSONS=(
+  diverge-antigravity-plugin/plugin.json
   diverge-sdk-js/package.json
   diverge-viewer/package.json
   diverge-viewer/src-tauri/tauri.conf.json

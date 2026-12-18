@@ -1,0 +1,23 @@
+[package]
+name = "diverge-agent-antigravity"
+version = "1.0.5"
+edition = "2024"
+authors = ["Diverge <admin@diverge.network>"]
+description = "A Diverge agent container that connects Google Antigravity App through diverge-tool-antigravity"
+license = "MIT"
+repository = "https://github.com/divergenetwork/Diverge"
+homepage = "https://diverge.network"
+publish = false
+
+[dependencies]
+diverge-sdk = { path = "../../diverge-sdk-rs" }
+async-stream = { version = "0.3.6" }
+axum = { version = "0.8.9" }
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+rmcp = { version = "3.11.0", default-features = false }
+schemars = { version = "1.2.3" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+sha2 = { version = "=0.11.1" }
+hex = { version = "0.4.3" }
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "net", "rt-multi-thread", "sync", "time"] }

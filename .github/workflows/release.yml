@@ -241,6 +241,8 @@ jobs:
 
           The skills, for an agent that uses Diverge: \`diverge-skills-$VERSION.zip\`, one folder per skill. \`diverge update <SKILLS_DIR>\` installs them.
 
+          The Antigravity plugin, bundling the skills and Diverge rules: \`diverge-antigravity-plugin-$VERSION.zip\`.
+
           The SDKs: [\`diverge-sdk\`](https://crates.io/crates/diverge-sdk) on crates.io and [\`@diverge/sdk\`](https://www.npmjs.com/package/@diverge/sdk) on npm, at the same version.
           EOF
           gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" --notes-file notes.md --latest
@@ -479,6 +481,43 @@ jobs:
           TAG: ${{ needs.check.outputs.tag }}
           REPO: ${{ github.repository }}
         run: gh release upload "$TAG" dist/diverge-skills-* --clobber --repo "$REPO"
+
+  antigravity-plugin:
+    name: archive (antigravity plugin)
+    needs: [check, create-release]
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Already in the release?
+        id: have
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          file="diverge-antigravity-plugin-$VERSION.zip"
+          names="$(gh release view "$TAG" --repo "$REPO" --json assets -q '.assets[].name')"
+          if grep -qxF "$file" <<<"$names" && grep -qxF "$file.sha256" <<<"$names"; then
+            echo "$file is in $TAG already: skipped"
+            echo "have=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.have.outputs.have != 'true'
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - name: Pack
+        if: steps.have.outputs.have != 'true'
+        run: bash package-antigravity-plugin.sh dist
+      - name: Upload to the release
+        if: steps.have.outputs.have != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" dist/diverge-antigravity-plugin-* --clobber --repo "$REPO"
 
   # ── The SDKs ────────────────────────────────────────────────────────────
   # Each skips a version that is published already, so a run that is
