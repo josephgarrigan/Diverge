@@ -7,9 +7,9 @@ use crate::shared::mcp;
 /// What the proxy asks the server for on a begin scope, in the one
 /// owned form both families' frames convert into, so the relay of
 /// each is written once: an agent container's are the database
-/// connections, the daemon connection and the five MCP exchanges
+/// connections, the civilization connection and the five MCP exchanges
 /// outward, a tool container's the database connections and the
-/// daemon connection.
+/// civilization connection.
 ///
 /// Owned, because the frame it came from borrows the message it
 /// arrived in and an ask outlives that message: it is relayed to the
@@ -19,9 +19,9 @@ pub enum Ask {
     /// The proxy's half of a database connection, by the id the proxy
     /// minted, and the scope the driver dialled.
     Postgres(postgres::request::Connect),
-    /// A daemon connection the program opened, by the id the proxy
+    /// A civilization connection the program opened, by the id the proxy
     /// minted.
-    Daemon(u32),
+    Civilization(u32),
     /// What tools the caller's servers have.
     McpListTools(mcp::list_tools::request::Request),
     /// What resources they have.
@@ -44,7 +44,7 @@ impl From<agents::begin::server::channel_request::Frame> for Ask {
             Frame::McpCallTool(request) => Ask::McpCallTool(request),
             Frame::McpReadResource(request) => Ask::McpReadResource(request),
             Frame::McpNotifications(_) => Ask::McpNotifications,
-            Frame::Daemon(request) => Ask::Daemon(request.connection_id),
+            Frame::Civilization(request) => Ask::Civilization(request.connection_id),
         }
     }
 }
@@ -54,7 +54,7 @@ impl From<tools::begin::server::channel_request::Frame> for Ask {
         use tools::begin::server::channel_request::Frame;
         match frame {
             Frame::Postgres(request) => Ask::Postgres(request),
-            Frame::Daemon(request) => Ask::Daemon(request.connection_id),
+            Frame::Civilization(request) => Ask::Civilization(request.connection_id),
         }
     }
 }

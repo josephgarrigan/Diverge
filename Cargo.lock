@@ -171,28 +171,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
-name = "async-stream"
-version = "0.3.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b5a71a6f37880a80d1d7f19efd781e4b5de42c88f0722cc13bcb6cc2cfe8476"
-dependencies = [
- "async-stream-impl",
- "futures-core",
- "pin-project-lite",
-]
-
-[[package]]
-name = "async-stream-impl"
-version = "0.3.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7c24de15d275a1ecfd47a380fb4d5ec9bfe0933f309ed5e705b775596a3574d"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "async-trait"
 version = "0.1.92"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -876,17 +854,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "croner"
-version = "4.0.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0097e28936e948e8f759478e1b5ec2e5ca70ab62cf38aaa9bd3aa660023e3fca"
-dependencies = [
- "chrono",
- "derive_builder",
- "strum",
-]
-
-[[package]]
 name = "crossbeam-channel"
 version = "0.5.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1022,36 +989,12 @@ dependencies = [
 
 [[package]]
 name = "darling"
-version = "0.20.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc7f46116c46ff9ab3eb1597a45688b6715c6e628b5c133e288e709a29bcb4ee"
-dependencies = [
- "darling_core 0.20.11",
- "darling_macro 0.20.11",
-]
-
-[[package]]
-name = "darling"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed17f5901b6630b993ca003def43f2f8ef4014fc13b047b57aad617ff32bc2ec"
 dependencies = [
- "darling_core 0.24.1",
- "darling_macro 0.24.1",
-]
-
-[[package]]
-name = "darling_core"
-version = "0.20.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d00b9596d185e565c2207a0b01f8bd1a135483d02d9b7b0a54b11da8d53412e"
-dependencies = [
- "fnv",
- "ident_case",
- "proc-macro2",
- "quote",
- "strsim",
- "syn 2.0.119",
+ "darling_core",
+ "darling_macro",
 ]
 
 [[package]]
@@ -1069,22 +1012,11 @@ dependencies = [
 
 [[package]]
 name = "darling_macro"
-version = "0.20.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc34b93ccb385b40dc71c6fceac4b2ad23662c7eeb248cf10d529b7e055b6ead"
-dependencies = [
- "darling_core 0.20.11",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "darling_macro"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ac7135c3ef02b2f7833bbeb1be5ba7f966dcde8a87c6b87f65a778d71a02785"
 dependencies = [
- "darling_core 0.24.1",
+ "darling_core",
  "quote",
  "syn 3.0.10",
 ]
@@ -1137,37 +1069,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 dependencies = [
  "serde_core",
-]
-
-[[package]]
-name = "derive_builder"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "507dfb09ea8b7fa618fcf76e953f4f5e192547945816d5358edffe39f6f94947"
-dependencies = [
- "derive_builder_macro",
-]
-
-[[package]]
-name = "derive_builder_core"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d5bcf7b024d6835cfb3d473887cd966994907effbe9227e8c8219824d06c4e8"
-dependencies = [
- "darling 0.20.11",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "derive_builder_macro"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab63b0e2bf4d5928aff72e83a7dace85d7bba5fe12dcc3c5a572d78caffd3f3c"
-dependencies = [
- "derive_builder_core",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -1259,154 +1160,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "diverge-agentic-loop-cc"
-version = "1.0.5"
-dependencies = [
- "async-stream",
- "axum",
- "diverge-sdk",
- "futures-util",
- "indexmap 2.14.2",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "diverge-agentic-loop-codex"
-version = "1.0.5"
-dependencies = [
- "async-stream",
- "axum",
- "diverge-sdk",
- "futures-util",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "sqlx",
- "tokio",
- "toml 1.2.1+spec-1.1.0",
- "uuid",
-]
-
-[[package]]
-name = "diverge-agentic-loop-hermes"
-version = "1.0.5"
-dependencies = [
- "async-stream",
- "axum",
- "diverge-sdk",
- "eventsource-stream",
- "futures-util",
- "libc",
- "reqwest 0.13.5",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "sqlx",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "diverge-agentic-loop-lone"
-version = "1.0.5"
-dependencies = [
- "async-stream",
- "axum",
- "diverge-sdk",
- "futures-util",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "sqlx",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "diverge-agentic-loop-openrouter"
-version = "1.0.5"
-dependencies = [
- "async-stream",
- "axum",
- "diverge-sdk",
- "eventsource-stream",
- "futures-util",
- "indexmap 2.14.2",
- "mime2ext",
- "reqwest 0.12.28",
- "reqwest-eventsource",
- "rmcp",
- "rust_decimal",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "sqlx",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "diverge-cli"
-version = "1.0.5"
-dependencies = [
- "bytes",
- "clap",
- "diverge-daemon",
- "diverge-provider",
- "diverge-sdk",
- "flate2",
- "futures-util",
- "indexmap 2.14.2",
- "jaq-core",
- "jaq-json",
- "jaq-std",
- "reqwest 0.13.5",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "serde_yaml_ng",
- "tar",
- "tokio",
- "webbrowser",
- "zip",
-]
-
-[[package]]
-name = "diverge-container-proxy"
-version = "1.0.5"
-dependencies = [
- "axum",
- "bytes",
- "diverge-sdk",
- "eventsource-stream",
- "fuser",
- "futures-util",
- "libc",
- "notify",
- "reqwest 0.13.5",
- "rmcp",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "diverge-daemon"
-version = "1.0.5"
+name = "diverge-civilization"
+version = "1.1.2"
 dependencies = [
  "arc-swap",
  "axum",
@@ -1438,120 +1193,53 @@ dependencies = [
 ]
 
 [[package]]
-name = "diverge-example-alarm"
-version = "1.0.5"
+name = "diverge-cli"
+version = "1.1.2"
 dependencies = [
- "axum",
- "chrono",
- "croner",
+ "bytes",
+ "clap",
+ "diverge-civilization",
+ "diverge-provider",
  "diverge-sdk",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
-]
-
-[[package]]
-name = "diverge-example-chat"
-version = "1.0.5"
-dependencies = [
- "axum",
- "chrono",
- "diverge-sdk",
+ "flate2",
  "futures-util",
+ "indexmap 2.14.2",
+ "jaq-core",
+ "jaq-json",
+ "jaq-std",
+ "reqwest",
  "rmcp",
  "schemars 1.2.3",
  "serde",
  "serde_json",
- "sqlx",
+ "serde_path_to_error",
+ "serde_yaml_ng",
+ "tar",
  "tokio",
+ "webbrowser",
+ "zip",
 ]
 
 [[package]]
-name = "diverge-example-courier"
-version = "1.0.5"
+name = "diverge-container-proxy"
+version = "1.1.2"
 dependencies = [
  "axum",
- "chrono",
+ "bytes",
  "diverge-sdk",
+ "eventsource-stream",
  "futures-util",
+ "libc",
+ "notify",
+ "reqwest",
  "rmcp",
- "schemars 1.2.3",
- "serde",
  "serde_json",
- "sqlx",
- "tokio",
-]
-
-[[package]]
-name = "diverge-example-human"
-version = "1.0.5"
-dependencies = [
- "async-stream",
- "axum",
- "diverge-sdk",
- "futures-util",
- "hex",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tokio",
-]
-
-[[package]]
-name = "diverge-example-human-desk"
-version = "1.0.5"
-dependencies = [
- "axum",
- "diverge-sdk",
- "futures-util",
- "hyper",
- "hyper-util",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
-]
-
-[[package]]
-name = "diverge-example-memory"
-version = "1.0.5"
-dependencies = [
- "axum",
- "chrono",
- "diverge-sdk",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
-]
-
-[[package]]
-name = "diverge-example-taskboard"
-version = "1.0.5"
-dependencies = [
- "axum",
- "chrono",
- "diverge-sdk",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sqlx",
  "tokio",
 ]
 
 [[package]]
 name = "diverge-postgres"
-version = "1.0.5"
+version = "1.1.2"
 dependencies = [
  "diverge-sdk",
  "futures-util",
@@ -1564,22 +1252,20 @@ dependencies = [
 
 [[package]]
 name = "diverge-provider"
-version = "1.0.5"
+version = "1.1.2"
 dependencies = [
  "axum",
- "base64 0.23.1",
  "bytes",
  "dashmap",
  "diverge-sdk",
- "fstool",
  "futures-util",
  "getrandom 0.4.3",
  "hex",
  "hyper",
  "hyper-util",
  "indexmap 2.14.2",
- "notify",
- "reqwest 0.13.5",
+ "libc",
+ "reqwest",
  "rmcp",
  "serde",
  "serde_json",
@@ -1596,7 +1282,7 @@ dependencies = [
 
 [[package]]
 name = "diverge-sdk"
-version = "1.0.5"
+version = "1.1.2"
 dependencies = [
  "aes-gcm",
  "axum",
@@ -1615,7 +1301,7 @@ dependencies = [
  "png",
  "postcard",
  "rand 0.10.4",
- "reqwest 0.13.5",
+ "reqwest",
  "rmcp",
  "roxmltree",
  "rust_decimal",
@@ -1626,66 +1312,25 @@ dependencies = [
  "tauri",
  "tokio",
  "tokio-tungstenite 0.30.0",
- "uuid",
  "windows-sys 0.61.2",
  "x25519-dalek",
  "zeroize",
 ]
 
 [[package]]
-name = "diverge-tool-announcer"
-version = "1.0.1"
-dependencies = [
- "axum",
- "diverge-sdk",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "diverge-tool-spatial"
-version = "1.0.1"
-dependencies = [
- "axum",
- "chrono",
- "diverge-sdk",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
-]
-
-[[package]]
-name = "diverge-tool-steward"
-version = "1.0.1"
-dependencies = [
- "axum",
- "diverge-sdk",
- "futures-util",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "diverge-viewer"
-version = "1.0.5"
+version = "1.1.2"
 dependencies = [
  "arboard",
  "axum",
  "bytes",
  "diverge-sdk",
+ "fallible-iterator",
  "futures-util",
  "hyper",
  "hyper-util",
  "indexmap 2.14.2",
+ "postgres-protocol",
  "rfd",
  "serde",
  "serde_json",
@@ -2062,35 +1707,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
-name = "fstool"
-version = "0.5.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3d7c7d42941820c9bd638a04ad817d77c72dd3ec864c20452872e134aad79e6"
-dependencies = [
- "uuid",
-]
-
-[[package]]
-name = "fuser"
-version = "0.18.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b82b6597d216503555ead6b358f341ef748869bf5c6fbae6a0cb9dd231baecfd"
-dependencies = [
- "bitflags 2.13.2",
- "libc",
- "log",
- "memchr",
- "nix",
- "num_enum",
- "page_size",
- "parking_lot",
- "pkg-config",
- "ref-cast",
- "smallvec",
- "zerocopy",
-]
-
-[[package]]
 name = "futures"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2171,12 +1787,6 @@ name = "futures-task"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd"
-
-[[package]]
-name = "futures-timer"
-version = "3.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af43fadb8a98512d547e37b4e92e0ced13e205c061b87b4623eff01d918d6968"
 
 [[package]]
 name = "futures-util"
@@ -2721,7 +2331,6 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower-service",
- "webpki-roots 1.0.12",
 ]
 
 [[package]]
@@ -2872,22 +2481,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 
 [[package]]
-name = "identity-diverge-network"
-version = "1.0.5"
-dependencies = [
- "axum",
- "diverge-sdk",
- "futures-util",
- "reqwest 0.13.5",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
-]
-
-[[package]]
 name = "idna"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3031,7 +2624,7 @@ dependencies = [
  "base64 0.22.1",
  "bstr",
  "jaq-core",
- "jiff",
+ "jiff 0.2.46",
  "libm",
  "log",
  "regex-bites",
@@ -3067,14 +2660,28 @@ version = "0.2.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "175dc66334db3b9ab9985bf8b61cfed50dc16d20964bb47f9e479adcae984a7f"
 dependencies = [
- "jiff-core",
- "jiff-static",
+ "jiff-core 0.1.8",
+ "jiff-static 0.2.46",
  "jiff-tzdb-platform",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core 1.1.1",
+ "jiff-static 1.1.1",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
 ]
 
 [[package]]
@@ -3087,15 +2694,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
 name = "jiff-static"
 version = "0.2.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c7b1af7547d47354bc438d797e3854601bde8f8d185780c5ba4ab27afa54f1ba"
 dependencies = [
- "jiff-core",
+ "jiff-core 0.1.8",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core 1.1.1",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -3360,7 +2988,6 @@ version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215"
 dependencies = [
- "cc",
  "pkg-config",
  "vcpkg",
 ]
@@ -3462,12 +3089,6 @@ name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
-
-[[package]]
-name = "mime2ext"
-version = "0.1.54"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbf6f36070878c42c5233846cd3de24cf9016828fd47bc22957a687298bb21fc"
 
 [[package]]
 name = "minimal-lexical"
@@ -3624,7 +3245,6 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
- "memoffset",
 ]
 
 [[package]]
@@ -3973,16 +3593,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
-name = "page_size"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30d5b2194ed13191c1999ae0704b7839fb18384fa22e49b57eeaa97d79ce40da"
-dependencies = [
- "libc",
- "winapi",
-]
-
-[[package]]
 name = "pango"
 version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4275,7 +3885,7 @@ dependencies = [
  "futures-util",
  "hex",
  "regex-lite",
- "reqwest 0.13.5",
+ "reqwest",
  "reqwest-middleware",
  "reqwest-retry",
  "reqwest-tracing",
@@ -4680,50 +4290,6 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "reqwest"
-version = "0.12.28"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147"
-dependencies = [
- "base64 0.22.1",
- "bytes",
- "encoding_rs",
- "futures-core",
- "futures-util",
- "h2",
- "http",
- "http-body",
- "http-body-util",
- "hyper",
- "hyper-rustls",
- "hyper-util",
- "js-sys",
- "log",
- "mime",
- "percent-encoding",
- "pin-project-lite",
- "quinn",
- "rustls",
- "rustls-pki-types",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "sync_wrapper",
- "tokio",
- "tokio-rustls",
- "tokio-util",
- "tower",
- "tower-http",
- "tower-service",
- "url",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "wasm-streams 0.4.2",
- "web-sys",
- "webpki-roots 1.0.12",
-]
-
-[[package]]
-name = "reqwest"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029"
@@ -4762,24 +4328,8 @@ dependencies = [
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
- "wasm-streams 0.5.0",
+ "wasm-streams",
  "web-sys",
-]
-
-[[package]]
-name = "reqwest-eventsource"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "632c55746dbb44275691640e7b40c907c16a2dc1a5842aa98aaec90da6ec6bde"
-dependencies = [
- "eventsource-stream",
- "futures-core",
- "futures-timer",
- "mime",
- "nom",
- "pin-project-lite",
- "reqwest 0.12.28",
- "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -4791,7 +4341,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "http",
- "reqwest 0.13.5",
+ "reqwest",
  "serde",
  "thiserror 2.0.21",
  "tower-service",
@@ -4809,7 +4359,7 @@ dependencies = [
  "getrandom 0.2.17",
  "http",
  "hyper",
- "reqwest 0.13.5",
+ "reqwest",
  "reqwest-middleware",
  "retry-policies",
  "thiserror 2.0.21",
@@ -4829,7 +4379,7 @@ dependencies = [
  "getrandom 0.2.17",
  "http",
  "matchit",
- "reqwest 0.13.5",
+ "reqwest",
  "reqwest-middleware",
  "tracing",
 ]
@@ -4887,29 +4437,29 @@ dependencies = [
 
 [[package]]
 name = "rmcp"
-version = "3.11.0"
+version = "3.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "391f153431ab68664d946513ea0cb3edbca78eaf99c5a983036cacab6220d85b"
+checksum = "e0bd0df65c02a8f9ea22a93879a9dffb1636f1ec5fb248b932067c1f2d7e7e50"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
  "bytes",
- "chrono",
  "futures",
  "http",
  "http-body",
  "http-body-util",
  "indexmap 2.14.2",
+ "jiff 1.1.1",
  "libc",
  "pastey",
  "percent-encoding",
  "pin-project-lite",
  "rand 0.10.4",
- "reqwest 0.13.5",
+ "reqwest",
  "schemars 1.2.3",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "serde_path_to_error",
  "sse-stream",
  "thiserror 2.0.21",
  "tokio",
@@ -4995,7 +4545,6 @@ checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
  "aws-lc-rs",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -5390,7 +4939,7 @@ dependencies = [
  "hex",
  "indexmap 1.9.3",
  "indexmap 2.14.2",
- "jiff",
+ "jiff 0.2.46",
  "schemars 0.9.0",
  "schemars 1.2.3",
  "serde_core",
@@ -5405,7 +4954,7 @@ version = "3.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3e17bbc68e28663bbbb90df47e058aa7eda4fb445b89fe70457bb94fbccf6e49"
 dependencies = [
- "darling 0.24.1",
+ "darling",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -5952,27 +5501,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
-name = "strum"
-version = "0.27.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af23d6f6c1a224baef9d3f61e287d2761385a5b88fdab4eb4c6f11aeb54c4bcf"
-dependencies = [
- "strum_macros",
-]
-
-[[package]]
-name = "strum_macros"
-version = "0.27.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7695ce3845ea4b33927c055a39dc438a45b059f7c1b3d91d38d10355fb8cbca7"
-dependencies = [
- "heck 0.5.0",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6158,7 +5686,7 @@ dependencies = [
  "percent-encoding",
  "plist",
  "raw-window-handle",
- "reqwest 0.13.5",
+ "reqwest",
  "serde",
  "serde_json",
  "serde_repr",
@@ -7052,19 +6580,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "wasm-streams"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15053d8d85c7eccdbefef60f06769760a563c7f0a9d6902a13d35c7800b0ad65"
-dependencies = [
- "futures-util",
- "js-sys",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]

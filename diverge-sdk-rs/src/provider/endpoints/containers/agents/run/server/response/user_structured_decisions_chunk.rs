@@ -6,10 +6,12 @@ use serde::{Deserialize, Serialize};
 use crate::shared::containers::structured_decisions::Decision;
 
 /// A structured decision of the caller's, landing: the whole
-/// [`Decision`] — its key, its content, its questions — as the run it
-/// starts takes it, and the first chunk of that run. One chunk, where
-/// a chat message is one per content block: a decision is asked whole.
-/// The key is what the log credits its sender by, as a user part's is.
+/// [`Decision`] — its key, its content, its questions — as the program
+/// takes it: the first chunk of the run it starts, or said when the
+/// program takes one enqueued onto that run. One chunk, where a chat
+/// message is one per content block: a decision is asked whole. The
+/// key is what the log credits its sender by, as a user part's is, and
+/// what the decision's answer carries back.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct UserStructuredDecisionsChunk {

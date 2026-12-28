@@ -2,7 +2,7 @@
 
 Every barrel here hands its own children to `submodules`, so that
 `import diverge_sdk` builds no model of any protocol, and naming
-`diverge_sdk.daemon.endpoints.info` builds that module and what it
+`diverge_sdk.civilization.endpoints.info` builds that module and what it
 imports alone. Type checkers read the children from a `TYPE_CHECKING`
 import beside the call: see this package's `CLAUDE.md`.
 """
@@ -28,7 +28,7 @@ def submodules(
 
     `flattened` names what the package re-exports from a child of its
     own without importing the child when the package loads: a name
-    there, `{"Daemon": "daemon"}`, is read from that child the first
+    there, `{"Civilization": "civilization"}`, is read from that child the first
     time it is asked for. It is for a flattened file whose imports
     would close a cycle through the package itself; the package states
     the same names to a type checker with `from .child import *` under

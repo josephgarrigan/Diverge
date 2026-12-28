@@ -13,7 +13,7 @@ import type * as list_resources from "../../shared/mcp/list_resources/request/re
 import type * as list_tools from "../../shared/mcp/list_tools/request/request.js";
 import type * as read_resource from "../../shared/mcp/read_resource/request/request.js";
 import { autonomous } from "./autonomous.js";
-import { dialDaemon } from "./daemon.js";
+import { dialCivilization } from "./civilization.js";
 import { Error } from "./error.js";
 import { mcpUrl } from "./mcp.js";
 import { McpPeer } from "./mcp_peer.js";
@@ -25,9 +25,9 @@ import { postgresAddress, postgresUrl, postgresUrlAs, type Address, type Scope }
  * The proxy beside the container, as one client.
  *
  * Made without a connection and held for the program's life; every
- * feature the proxy carries is a method here — MCP, the daemon,
+ * feature the proxy carries is a method here — MCP, the civilization,
  * Postgres, and an agent container's run of its own. MCP opens its session the first time it is used; the
- * daemon is a WebSocket the program dials when it asks, and holds as a
+ * civilization is a WebSocket the program dials when it asks, and holds as a
  * handle; Postgres is the program's own driver dialing the URL the
  * client names. There is nothing to connect: `close` ends the MCP
  * session, where the Rust's ends when the client is dropped.
@@ -108,14 +108,14 @@ export class Client {
   }
 
   /**
-   * Dial the daemon through the proxy, and hold the connection: a
-   * `Handle` of the daemon protocol's own wire, served under the
+   * Dial the civilization through the proxy, and hold the connection: a
+   * `Handle` of the civilization protocol's own wire, served under the
    * permissions the program declared in its `register` answer. See
-   * `dialDaemon`. A program may dial more than once; each connection is
+   * `dialCivilization`. A program may dial more than once; each connection is
    * its own, with scopes of its own.
    */
-  daemon(): Promise<Handle> {
-    return dialDaemon();
+  civilization(): Promise<Handle> {
+    return dialCivilization();
   }
 
   /** Where to point the Postgres driver for one of the container's scopes: the proxy's pgwire listener for it on the container's loopback. See `postgresAddress`. */
@@ -148,7 +148,8 @@ export class Client {
    *    `{"type":"autonomous"}`, the agent `active` before its first
    *    chunk and `inactive` after its last, as every run.
    * 3. **Messages join it**, enqueued onto it as onto a chat run; a
-   *    structured decision waits for it to end, as for any run.
+   *    structured decision waits for it to end, as for any run but one
+   *    a decision started.
    * 4. **A structured decision the proxy holds goes first** where both
    *    are waiting for the agent to be inactive.
    * 5. **`404` in a tool container**, which runs no loop.

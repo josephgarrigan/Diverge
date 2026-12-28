@@ -7,7 +7,7 @@ is named, so the two can be checked against each other.
 
 ## At a glance
 
-- A dark grid with every account, agent, tool, volume, provider and daemon on it as a
+- A dark grid with every account, agent, tool, provider and civilization on it as a
   node, and lines for how they are connected — all of it live: what is
   made appears, what changes is redrawn, what is deleted goes. It is in
   the theme it shares with the viewer (`diverge-theme/theme.css`): the same five
@@ -18,13 +18,14 @@ is named, so the two can be checked against each other.
   it and opens its sheet — shows and hides each kind and each type of
   line, with counts. It floats where you drag
   it, folds small, and docks down the window's left.
-- Clicking a node opens a sheet along the bottom: its **logs**, its
+- Clicking a node opens a sheet along the bottom: its **logs**, the
+  **template** it was made from, its
   **filesystem**, a **console** into its container, and — for a tool
   that serves one — its **frontend**, its own web page.
 - Files can be downloaded (right-click) and uploaded (drag and drop),
   however large.
-- Another daemon our account reaches opens in a **tab** of its own,
-  along the top of the window, from its daemon node's sheet — and
+- Another civilization our account reaches opens in a **tab** of its own,
+  along the top of the window, from its civilization node's sheet — and
   everything in that tab works as at home.
 
 ---
@@ -35,61 +36,60 @@ is named, so the two can be checked against each other.
 
 ### What is on it
 
-| Kind | Shape | Colour (its family, `grid/palette.ts`) |
-|---|---|---|
-| Account | ◎ an open ring around a dot | the accent — who acts |
-| Agent | ⬡ a hexagon inside a hexagon | the accent — who acts |
-| Tool, nobody's in particular | ◇ a diamond with a bar across | ink — what they use |
-| Tool, one agent's own | □ a small square | ink — what they use |
-| Tool, another daemon's | ◈ a diamond held by two linked rings | ink — what they use |
-| Volume | ⛁ a cylinder | the quietest words — where it runs |
-| Provider | ▤ a server rack of three units | the quietest words — where it runs |
-| daemon | ⊕ a globe: its ring, meridian, equator and two parallels | the quietest words — where it runs |
+| Kind | Shape |
+|---|---|
+| Account | ◎ an open ring around a dot |
+| Agent | ⬡ a hexagon inside a hexagon |
+| Tool, nobody's in particular | ◇ a diamond with a bar across |
+| Tool, one agent's own | □ a small square |
+| Provider | ▤ a server rack of three units |
+| civilization | ⊕ a globe: its ring, meridian, equator and two parallels |
 
-- **Families, not a colour each.** Three colours, all from the theme;
-  the shape tells kinds apart inside a family. Gold is never a kind's:
-  it marks only where you are.
+- **One colour.** Every node that is up — deployed or
+  connected — is in the accent, whatever its
+  kind (`grid/palette.ts`); every node that is not is in the strong
+  edge. The shape tells kinds apart. Gold is never a node's: it marks
+  only where you are.
 - **Flat.** Every shape is a flat 2px line; nothing glows at rest.
-- **One kind of tool, three shapes.** A tool's shape says whose it
+- **One kind of tool, two shapes.** A tool's shape says whose it
   is, and is the same for the tool's whole life: the small square is
   one agent's own tool (its image's `scope` is `instance`); the
   diamond with the bar is nobody's in particular (`scope` is
-  `template`), the one every agent that has it shares; the diamond
-  held by two rings is another daemon's. All three are tools: one
+  `template`), the one every agent that has it shares. Both are tools: one
   chip, one section of the outliner, one column, one colour, one key.
   A tool known only from an event is shaped the same way, by the
   owner the event names.
 
 - **Who is shown.** Every account, agent, tool (listed by `tools
-  list`; another daemon's tool that an agent here has, held over that
-  daemon's connect, is one of them), volume,
-  provider (the record the daemon keeps of a provider it works with,
-  listed by `providers list`) and daemon (the record the daemon
-  keeps of one account of ours on another daemon, listed by `daemons
+  list`),
+  provider (the record the civilization keeps of a provider it works with,
+  listed by `providers list`) and civilization (the record the civilization
+  keeps of one account of ours on another civilization, listed by `civilizations
   list`) the signed-in account may list. A party that appears
   only in an event, with no list holding it, is drawn too, but cannot
   be opened.
-- **Live.** The board follows the daemon (`world/live.ts`): every list
+- **Live.** The board follows the civilization (`world/live.ts`): every list
   stays open.
-  - **Appears:** something made — an agent, a tool, an account, a
-    volume, a provider, a daemon — appears as a node without a reload, and so do its lines.
+  - **Appears:** something made — an agent, a tool, an account,
+    a provider, a civilization — appears as a node without a reload, and so do its lines.
   - **Changes:** something renamed is relabelled; a tool an agent
-    comes to have or has no longer, a volume mounted or unmounted, and
+    comes to have or has no longer, and
     a first message each gain or lose their line.
   - **Goes:** something deleted disappears with its lines; if its sheet
     was open, the sheet closes.
-- **Where new nodes land** (`grid/place.ts`, `placeOne`): below the
-  lowest node of its kind, in that kind's column; the first of its kind
-  starts a column of its own to the right. Nodes already on the board
-  stay where they are.
+- **Where new nodes land** (`grid/place.ts`, `placeOne`): on the
+  crossing below the lowest node of its kind, in that kind's column; the
+  first of its kind starts a column of its own one crossing to the
+  right. If that crossing is taken, the next free one down. Nodes
+  already on the board stay where they are.
 - **Names.** Each node has its name beneath it, in the theme's words
   font, 12px on screen at every zoom. A tool is named by its image's
   `DIVERGE.md` `name` when the image gives one, else by the first
-  eight characters of its template's id — as another daemon's tool
-  always is, its image being that daemon's. A tool's name does not
+  eight characters of its template's id. A tool's name does not
   change as it starts and stops.
 - **Starting places.** Nodes first stand in one column per kind
-  (`grid/place.ts`).
+  (`grid/place.ts`), one bold crossing between columns and one between
+  nodes down a column.
 
 ### Live state (`grid/live.ts`)
 
@@ -101,26 +101,24 @@ is named, so the two can be checked against each other.
   | Kind | Bright when |
   |---|---|
   | Agent, tool | its container is deployed |
-  | Another daemon's tool | the daemon holds that daemon's connect on it |
   | Account | it is connected |
-  | Volume | an agent or tool it is mounted into is deployed |
-  | Provider | the daemon holds a connection to it that it uses (`connected`; not one at a different version) |
-  | daemon | the daemon holds a connection to it now (`connected`) |
+  | Provider | the civilization holds a connection to it that it uses (`connected`; not one at a different version) |
+  | civilization | the civilization has one connection or more open to it now (`connections` above 0) |
 
-- **Working:** an agent or tool — another daemon's tool included — that is
+- **Working:** an agent or tool that is
   active (its loop running, or a call or read in flight) is traced: a
   line in ink draws itself round the node's own outline, then lets go
   from where it began, every 2.4 s. When the system asks for less
   motion it stands still, half drawn.
-- These update live, as the daemon's lists change.
+- These update live, as the civilization's lists change.
 
 ### Lines (`grid/edges.ts`, `grid/styles.ts`, `grid/links.ts`)
 
 | Type | Looks like | Means |
 |---|---|---|
-| Call | solid line in the sender's family colour, chevron at the receiver | something sent to something else (an event ran that way) |
-| Attachment | dashed line in the theme's strong edge, no mark | a tool and every agent that has it (the agent's program declares it, the agent's record lists it, or both: one line), a volume to what mounts it, a provider and what it runs (every agent and tool deployed on it), a provider and every volume it holds, and a daemon and its tools held here (every tool of another daemon whose `daemon`, its first hop, is that record; the further daemons of a tool's `route` are records on other daemons and draw nothing) |
-| Creator | dotted line in the maker's family colour, open dot at the maker | who made it: the account, agent or tool that made an agent, tool, account, provider or daemon |
+| Call | solid line in the accent, chevron at the receiver | something sent to something else (an event ran that way) |
+| Attachment | dashed line in the theme's strong edge, no mark | a tool and every agent that has it (the agent's program declares it, the agent's record lists it, or both: one line), and a provider and what it runs (every agent and tool deployed on it) |
+| Creator | dotted line in the accent, open dot at the maker | who made it: the account, agent or tool that made an agent, tool, account, provider or civilization |
 
 - **Bowed.** Every line bows a little, more the longer it is, at most
   35 px: calls and creators one way, attachments the other. Lines
@@ -165,12 +163,15 @@ is named, so the two can be checked against each other.
   strength in between, those fading out as you zoom out rather than
   turning into a haze.
 
-### Dragging nodes (`grid/nodes.ts`)
+### Dragging nodes (`grid/nodes.ts`, `grid/cells.ts`)
 
-- Press a node and move it to drag it. Its name, lines, trace, gold
-  corners and pulses all go with it.
-- Positions last only for the page. A reload puts every node back in
-  its starting column.
+- **Every node stands on a crossing of the bold lines**, the ones still
+  shown when zoomed all the way out. It is never between two, and only
+  one node stands on a crossing.
+- Press a node and move it to drag it. It jumps to the free crossing
+  nearest the pointer, skipping any another node stands on, hidden ones
+  included. Its name, lines, trace, gold corners and pulses all go with
+  it.
 
 ### Hover focus
 
@@ -184,24 +185,24 @@ same way.
 
 ---
 
-## Daemon tabs
+## Civilization tabs
 
 `tabs/tabs.ts`, `scenes/board.ts`
 
 - **The strip.** Along the top of the window: **Home** — our own
-  daemon — first, then one tab per daemon opened. Each is named by the
-  daemons along the way to it (`A › B`); hovering it shows their IDs.
+  civilization — first, then one tab per civilization opened. Each is named by the
+  civilizations along the way to it (`A › B`); hovering it shows their IDs.
   The tab shown has a gold bar along its foot.
-- **Opening one.** Click a daemon's node; its sheet's **daemon** tab has
-  one button, **Open <name>**. Pressing it opens that daemon in a new
-  tab and shows it. A daemon opened already is switched to instead.
-- **Further on.** A daemon's tab has daemon nodes of its own, the
-  daemons it has records of; opening one of those goes one hop
+- **Opening one.** Click a civilization's node; its sheet's **civilization** tab has
+  one button, **Open <name>**. Pressing it opens that civilization in a new
+  tab and shows it. A civilization opened already is switched to instead.
+- **Further on.** A civilization's tab has civilization nodes of its own, the
+  civilizations it has records of; opening one of those goes one hop
   further (`A › B`).
 - **The same app.** Inside a tab everything works as at Home — the
   board, the outliner, every sheet tab, downloads and uploads, consoles
-  and frontends — on that daemon. Our daemon passes each request on
-  (its `relay`, the route of daemon record IDs), connecting as our
+  and frontends — on that civilization. Our civilization passes each request on
+  (its `relay`, the route of civilization record IDs), connecting as our
   account there.
 - **Switching.** Click a tab. The one left closes its sheet but keeps
   everything else — its lists stay open, its nodes where they were
@@ -211,8 +212,8 @@ same way.
   the same in every tab.
 - **Closing.** **✕** on a tab closes it, its lists and its sheet; if it
   was shown, the tab to its left is shown. Home has no ✕.
-- **Refused.** A daemon our daemon cannot reach, or the account may not
-  relay to, stays "waiting for the daemon" in the outliner, under its
+- **Refused.** A civilization our civilization cannot reach, or the account may not
+  relay to, stays "waiting for the civilization" in the outliner, under its
   header.
 - **Through the strip:** a click on it never presses a node or the
   outliner beneath.
@@ -235,7 +236,7 @@ on it, or the wheel over it, does not move the view.
   when docked). Folded to its header, its buttons are **unfold**, **fold
   to shapes**, **fold to a button** and **dock**.
 - Under it, quietly, only when there is something to say: "waiting for
-  the daemon" while the world cannot reach it, or which lists this
+  the civilization" while the world cannot reach it, or which lists this
   account may not read.
 
 ### What to show
@@ -245,7 +246,7 @@ on it, or the wheel over it, does not move the view.
   is shown; press it to hide or show that type, which takes its lines
   and lanes off the board. Creators start hidden: pointing at a node
   shows its own.
-- **The kinds** as chips, each its shape in its family's colour — the
+- **The kinds** as chips, each its shape in the accent — the
   tools' chip the diamond with the bar. Press
   one to hide or show that kind: its nodes go, and their lines and
   pulses with them; an open sheet for one of them closes, and its rows
@@ -253,11 +254,11 @@ on it, or the wheel over it, does not move the view.
 
 ### The list
 
-- **By kind:** accounts, agents, tools, daemons, volumes, providers —
+- **By kind:** accounts, agents, tools, civilizations, providers —
   every kind, even one with none. Each kind's head shows how many it lists and folds its
   rows away; the groups stand a little apart.
 - **Rows:** every node shown, by name, hung under its kind's head, with
-  its shape in its family's colour — a tool's row the shape its node
+  its shape in the accent — a tool's row the shape its node
   has. A node that is not bright has its shape in the strong edge
   and its name in the quietest words.
 - **The open sheet's row** is bold, on a raised band, with the gold bar
@@ -307,12 +308,11 @@ The keys are not printed.
 | `1` | accounts |
 | `2` | agents |
 | `3` | tools |
-| `4` | daemons |
-| `5` | volumes |
-| `6` | providers |
-| `7` | calls |
-| `8` | attachments |
-| `9` | creators |
+| `4` | civilizations |
+| `5` | providers |
+| `6` | calls |
+| `7` | attachments |
+| `8` | creators |
 
 ---
 
@@ -322,17 +322,29 @@ The keys are not printed.
   the account you are signed in as, on every tab you have open, newest
   first. Each row shows who asked, which tab it came in on, how long
   ago, and how it begins.
-- Each open tab listens on the daemon it shows: Home on your own, a
-  daemon's tab on that daemon. Closing a tab stops its listening.
-- A daemon lets an account listen once. If two tabs reach the same
-  daemon as the same account, one of them has the listen and the other
-  stays quiet; if the account is listening somewhere else, the card
-  says so for that tab.
+- **Who asked** is named as a log names a sender: an account by its
+  subject, an agent by its name, and a tool by its image's name, as
+  the board of the tab it came in on knows it. A tool that board has no
+  name for is shown by the start of its template's id.
+- Each open tab keeps the list of requests made of you on the civilization
+  it shows: Home on your own, a civilization's tab on that civilization. Closing a
+  tab stops its list. A list that drops is opened again by itself.
+- Every list of yours is shown the same requests, whoever else lists
+  as you: another tab, another viewer, the command line.
+  If two tabs reach the same civilization as the same account, a request
+  made of you is listed once for each; answer it on one and it
+  leaves the other.
 - **A new request** flashes the card, and flashes the window's taskbar
   button when the window is not the one in use.
 - **Click a request** to open it along the bottom: what it says, and a
   box to answer in. Enter sends. The sheet says whether your answer was
   taken, or that someone else answered first.
+- **A request that takes no answer** opens the same way, with a line
+  saying so in place of the answer box. It stays in the list until
+  whoever made it takes it back, or you put it aside with ✕.
+- **A `diverge://` link in a request** closes the request's sheet as it
+  opens what it points to, so that is not left behind the sheet. The
+  request stays in the list, to open again and answer.
 - **✕ on a row** puts it aside without answering. A request answered
   elsewhere or cancelled leaves the list by itself.
 - Drag the card by its header; fold it with the button. Where it
@@ -349,20 +361,17 @@ The keys are not printed.
   accent, underlined.
 - **Click a link** (or press Enter on it) to go there: the board shows
   that node, opens its sheet and turns to that tab.
-- **A link names no daemon.** One in a log goes to the daemon that log
-  is on; one in a request goes to the daemon the request came from,
+- **A link names no civilization.** One in a log goes to the civilization that log
+  is on; one in a request goes to the civilization the request came from,
   switching to its tab first.
 - Things are named by what never changes, not by name: an agent by its
   template and index; a tool by its template alone where it is
   nobody's in particular (`diverge://tools/<template>/<tab>`), or by
   its template and the agent it is for
-  (`diverge://tools/<template>/<agent template>/<agent index>/<tab>`);
-  another daemon's tool by its template, the daemon and, where it is
-  an agent's there, that agent
-  (`diverge://remote-tools/<template>/<daemon>/…/logs`). The tabs are
+  (`diverge://tools/<template>/<agent template>/<agent index>/<tab>`). The tabs are
   `logs`, `filesystem`, `console` and `frontend`.
 - It works written bare or as a Markdown link, `[words](diverge://…)`.
-- If the thing is not on that daemon, is hidden by the outliner, or has
+- If the thing is not on that civilization, is hidden by the outliner, or has
   no such tab, a line at the top of the window says so and nothing
   else happens.
 - **Hover over a link** to see its address in full.
@@ -377,12 +386,14 @@ The keys are not printed.
 
 ### What is remembered
 
-- **Where you put each node.** A node stays where you dragged it, across
-  reloads and restarts. It is saved once you let go, not while you drag.
-  A node you never moved, or a new one, is placed automatically, beside
-  the ones already standing. A node that is gone keeps its place for
-  when it comes back. Places are kept per daemon: each tab's by the
-  daemon it shows, and Home's by the daemon and account the viewer was
+- **Where you put each node.** A node stays on the crossing you dragged
+  it to, across reloads and restarts. It is saved once you let go, not
+  while you drag. A node you never moved, or a new one, is placed
+  automatically, beside the ones already standing. A node that is gone
+  keeps its crossing for when it comes back; if another node has taken
+  it by then, it stands on the free crossing nearest it. Positions saved
+  before nodes stood on the grid are deleted. Places are kept per civilization: each tab's by the
+  civilization it shows, and Home's by the civilization and account the viewer was
   started on.
 - **What the outliner shows:** which kinds and which line types are on.
   All three line types, creators included, are on until you turn one off.
@@ -412,40 +423,32 @@ The keys are not printed.
   height it was. Closing the sheet puts it back too.
 - **The header:** the node's name, a second line of detail (an agent's
   template and index, a tool's template and whose it is — the agent it
-  is for, `template` for nobody in particular, or the daemon another
-  daemon's tool is from — an account's issuer, a provider's direction —
-  outgoing to its address, or incoming — and where the daemon stands
-  with it, a daemon's account of ours there and whether the
-  daemon is connected to it: `as <subject> · connected`),
+  is for, or `template` for nobody in particular — an account's issuer, a provider's direction —
+  outgoing to its address, or incoming — and where the civilization stands
+  with it, a civilization's account of ours there and how many connections
+  the civilization has open to it: `as <subject> · 2 connections`),
   and a dot, filled exactly while the node is bright on the board and a
   ring while it is not
   (see [Live state](#live-state-gridlivets)).
 
 ### Tabs by kind
 
-| Kind | Logs | Filesystem | Console | Frontend | Daemon |
-|---|---|---|---|---|---|
-| Agent | yes | yes | yes | — | — |
-| Tool | yes | yes | yes | when its image declares one | — |
-| Another daemon's tool | yes | — | — | — | — |
-| Account (and admin) | yes | — | — | — | — |
-| Volume | — | yes | — | — | — |
-| Provider | — | — | — | — | — |
-| daemon | — | — | — | — | yes |
+| Kind | Logs | Template | Filesystem | Console | Frontend | Database | Civilization |
+|---|---|---|---|---|---|---|---|
+| Agent | yes | yes | yes | yes | — | each compartment that exists | — |
+| Tool | yes | yes | yes | yes | when its image declares one | each compartment that exists | — |
+| Account (and admin) | yes | — | — | — | — | — | — |
+| Provider | — | — | — | — | — | — | — |
+| civilization | — | — | — | — | — | — | yes |
 
 - The tab bar always shows, even for a node with one tab (an account's
-  or another daemon's tool's logs, a volume's filesystem).
-- Another daemon's tool's files, container and image are that
-  daemon's, so its sheet holds its log alone: every call and read this
-  daemon routed into it.
+  logs).
 - **A provider's tab** is **capacity**: it has no log, files or
-  container of its own here. It shows what this daemon could still use
-  on that provider right now, a row each for volumes, images, container
-  memory, container disk and ephemeral FUSE disk. Container disk is
-  the room a container's own disk and an ephemeral volume it mounts
-  come out of. Ephemeral FUSE disk is the room an ephemeral volume
-  served over FUSE comes out of.
-  - The amounts follow the provider: the daemon asks it every ten
+  container of its own here. It shows what this civilization could still use
+  on that provider right now, a row each for images, container
+  memory and container disk. Container disk is the room a
+  container's own disk comes out of.
+  - The amounts follow the provider: the civilization asks it every ten
     seconds, and at once after anything that changes them, and the tab
     changes as the answer does. Nothing is reloaded.
   - A row the provider does not offer says **Not offered**.
@@ -454,13 +457,54 @@ The keys are not printed.
   - The provider reports what is free, never a total, so there are no
     bars and no percentages.
   - The amounts can be selected and copied.
-- **A daemon's tab** holds one button, **Open <name>**, which opens
-  that daemon in a tab of the window (see
-  [Daemon tabs](#daemon-tabs)).
+- **A civilization's tab** holds one button, **Open <name>**, which opens
+  that civilization in a tab of the window (see
+  [Civilization tabs](#civilization-tabs)).
 - A tab starts reading the first time it is shown, and keeps running
   until the sheet closes, so switching back finds it current.
 - The tab you last chose is remembered, and the next node opens on it
   if it has it.
+
+---
+
+## The database tabs
+
+`sheet/compartments.ts`, `sheet/database.ts`, `src-tauri/src/compartment.rs`
+
+An agent or a tool reaches up to three Postgres compartments, each a
+database of its own: its own (**db · instance**; a tool nobody in
+particular owns has none), its template's (**db · template**), and its
+image's (**db · image**). A tab shows for each that exists.
+
+- **Live:** the sheet follows the civilization's list of them while it is
+  open. A compartment made (its program first used its database) gets
+  its tab at once; one deleted loses it. The sheet stays on the tab you
+  are on: a compartment deleted while its tab is on screen says so, and
+  its tab goes once you leave it.
+- **The head** names the compartment, its database, what shares it (a
+  template's is shared by every container of that template, an image's
+  by every container of that image), and how the connection stands.
+- **The tree** shows every schema but Postgres's own, each opening to its
+  tables and views with their estimated rows, each opening to its columns
+  with their types. **refresh** reads it again. Pressing a table's name
+  runs its first 100 rows, each long value cut to 2000 characters in the
+  database, before it is sent (the query says so; `SELECT *` has them
+  whole): a value can be megabytes.
+- **The editor** is CodeMirror, SQL in Postgres's dialect, completing
+  the tree's schemas, tables and columns. **Ctrl+Enter** or **Run** runs
+  what is selected, or else all of it, as one statement.
+- **The answer** is a table: each column's name over its type, NULL a dim
+  `null`, numbers to the right; the command, how many rows and how long it
+  took above it; at most the first 1000 rows. An error is the database's
+  own words, and puts the cursor where it points. A value over 100,000
+  characters is cut, and says so. A query asked for while one runs runs
+  next.
+- **Read-only:** every statement runs in a read-only transaction that is
+  then rolled back, so nothing is ever changed. A statement runs for at
+  most 60 seconds; **Stop** ends one sooner.
+- **Permission:** listing a container's compartments, and connecting to
+  one, each need their grant; an account without them sees no database
+  tabs, or is told it may not connect.
 
 ---
 
@@ -477,15 +521,44 @@ Older entries are loaded 25 at a time as you scroll up.
   joins into one message per turn, and an image breaks it.
 - **Text:** rendered as Markdown. Reasoning is folded away under its
   own heading.
-- **Tool calls:** each is a card, closed until opened, holding its
-  arguments and, once answered, its response.
+- **Tool calls:** each is a card of its own kind, closed until
+  opened: a wrench, dim while the call runs, grey once answered, red
+  when it failed; the tool's name, its server's prefix dimmed; and a
+  line of what was asked and, once answered, what came back. Opened, its
+  arguments and its result.
+- **JSON** — a call's arguments, a structured result, a command's
+  request, an error — is coloured wherever a log shows it: keys,
+  strings, numbers, `true`/`false`/`null` and the punctuation each in
+  a colour of their own. Inside a failed call's response or a failed
+  message it is all red, as the words beside it are.
 - **Senders:** user parts are grouped per sender and labelled with who
-  sent them (an account, another agent or a tool).
-- **Errors:** errors and refusals are shown in red.
-- **Structured decisions:** a decision put to the agent and the
-  agent's answers each show as a plain card of their contents, with
-  the id the log gave them. The world sends chat only; it has no way
-  to put a decision.
+  sent them (an account, another agent or a tool). A user part with no
+  sender on record is drawn the same way, labelled *anonymous* in
+  italics.
+- **Sections:** commands, errors and notifications each come as a
+  section: a run of one kind within one stretch of time, with when it
+  began at its head. Anything else drawn, or a quiet of more than five
+  minutes, starts another; a run of the agent starting and stopping
+  does not.
+  - **Commands:** every request the agent's container put to the
+    civilization, a card each with a prompt (`>_`): grey when the civilization let
+    it through, red when it refused.
+  - **Errors:** on the theme's danger colours, a card each, saying the
+    error in a line; opened, the whole of it. The same error kept many
+    times in a row is one card, `×N` at its end, the count rising live
+    as it happens again; its time is the first. A run that ended
+    unexpectedly is one too.
+  - **Notifications:** the agent loop's own word on its run, in the
+    theme's yellow, a card each with a bell, closed until opened, showing its
+    first line; red when fatal.
+- **Refusals:** the model's refusals are shown in red.
+- **Structured decisions:** a section of their own in a muted green,
+  each decision a card with a rank: who asked and the first line of
+  what was asked, closed; opened, the content and each question, and
+  the agent's answers beneath once they come, however many decisions
+  it is answering at once. Answers to no decision shown stand alone in
+  the section. The world sends chat only; it has no way to put a
+  decision.
 
 ### Messaging an agent
 
@@ -505,13 +578,13 @@ Older entries are loaded 25 at a time as you scroll up.
   the message's first text (or, with no text, its first block) — and
   is then gone from there, shown in the log itself. Delivery is not
   shown. Once sent, it cannot be taken back.
-- **Failing:** a message the daemon refuses stays in red with why,
+- **Failing:** a message the civilization refuses stays in red with why,
   until it is clicked.
 - **Kept:** closing or swapping the sheet neither withdraws nor loses a
   message; it shows again when the agent's sheet next opens.
 - **What the agent takes:** a message carrying an image, audio or a
   file the agent's image says it does not take is refused by the
-  daemon before it is sent, and so is any message to an agent whose
+  civilization before it is sent, and so is any message to an agent whose
   image does not chat. It stays in red, saying which.
 - **Permission:** the account needs the grant to message the agent.
 
@@ -522,12 +595,13 @@ Older entries are loaded 25 at a time as you scroll up.
 - **Notifications:** shown under the caller whose session they arrived
   on.
 - **Commands:** every request the tool's own container put to the
-  daemon, marked allowed or refused.
+  civilization, marked allowed or refused, as a section.
+- **Errors:** as a section on the danger colours, as an agent's are.
 
 ### An account's log
 
-Every request the account put to the daemon, marked allowed or
-refused. An administrator's log is the daemon's own admin log.
+Every request the account put to the civilization, marked allowed or
+refused, in sections by stretch of time, each with when it began.
 
 ### Scrolling
 
@@ -554,6 +628,31 @@ refused. An administrator's log is the daemon's own admin log.
 
 ---
 
+## The template tab
+
+An agent's or a tool's sheet has it, after **logs** and before
+**filesystem** (`sheet/template.ts`).
+
+- **Its head** says whether it is an agent's template or a tool's, and
+  the template's id in full. The head stays put while the template
+  under it scrolls. The id is not inside the JSON: it is the hash of
+  the template, and no member of it.
+- It shows the template the agent or the tool was made from, as JSON:
+  its image, its arguments and every other member it was made with.
+  One member a line, indented, and a long line wraps under its own
+  indent. Keys, strings, numbers, `true`/`false`/`null` and the
+  punctuation are each in a colour of their own, as JSON is
+  everywhere a sheet shows it.
+- It is read once, when the tab is first shown. A template never
+  changes: its id is the hash of what it holds.
+- **The arguments are shown, whatever they hold**, a credential among
+  them where the template carries one.
+- An account that may read the template and not its arguments is
+  shown it without them, and a line says so.
+- The text can be selected and copied.
+
+---
+
 ## The filesystem tab
 
 `sheet/files.ts`, `sheet/filetree.ts`
@@ -569,7 +668,7 @@ refused. An administrator's log is the daemon's own admin log.
   stays open through every change. An open empty directory says
   "empty".
 - **Live changes:** a file or directory that changes glows briefly. A closed directory glows for changes inside it.
-- **Possibly stale:** a part of a container the daemon cannot watch is
+- **Possibly stale:** a part of a container the civilization cannot watch is
   dimmed, with a tooltip saying it may be stale.
 - **Selection:** clicking or right-clicking a row selects it, like a
   file manager. One row at a time, highlighted more strongly than the
@@ -589,13 +688,6 @@ refused. An administrator's log is the daemon's own admin log.
   last tree.
 - **Gone:** a tool that is on record no more says "not found".
 
-### Volumes
-
-- **A snapshot:** a volume's files are read once, not watched. **↻**
-  in the header reads them again.
-- **In use:** a volume mounted by a running container can't be read
-  while it runs, and says "in use by a running container".
-
 ### Download
 
 1. Right-click a row and choose **Download** (or **Download folder** on
@@ -611,8 +703,7 @@ refused. An administrator's log is the daemon's own admin log.
   directory, or the root on empty space. The target directory and its
   open contents light up, and a banner says where they will land.
 - Files of the same name are replaced.
-- A volume's tree is read again once the upload lands. A container's
-  updates by itself.
+- The tree updates by itself.
 
 ### The transfers panel (`sheet/strip.ts`)
 
@@ -626,12 +717,12 @@ refused. An administrator's log is the daemon's own admin log.
 
 ### How transfers work (`src-tauri/src/transfer.rs`)
 
-- The app's own Rust moves the bytes between your disk and the daemon,
+- The app's own Rust moves the bytes between your disk and the civilization,
   over the page's connection. They never pass through the page.
 - **Memory stays flat, however large the file.** Files move in pieces
-  of at most 2 MiB, and every hop holds at most one piece ahead (the
+  of at most 64 KiB, and every hop holds at most 64 pieces ahead (the
   wire's flow control).
-- Stopping a transfer tells the daemon at once.
+- Stopping a transfer tells the civilization at once.
 
 ---
 
@@ -644,17 +735,15 @@ refused. An administrator's log is the daemon's own admin log.
   `/frontend`, shown in a frame filling the sheet: every page, form,
   stream and live connection (WebSocket) it uses works as on any
   website.
-- **Which ones.** A tool of this daemon
+- **Which ones.** A tool
   whose image's `DIVERGE.md` says `"frontend": true`. Others have no
-  frontend tab, and neither an agent nor another daemon's tool ever
-  has one. The example agent
-  `diverge-examples/agents/human` declares a tool,
-  `human-desk`, whose frontend is where you play the agent yourself.
+  frontend tab, and an agent never has one. At the registry, `diverge/messenger` is one: its frontend
+  is where a person reads and writes its conversations.
 - **How it reaches the program.** The app's Rust serves the frame from
   an address of its own on this machine (`127.0.0.1`, a new port for
   every tab), and sends every request the page makes to the program
-  through the daemon. Nothing passes through the world's page.
-- **Who you are to it.** Every request is stamped by the daemon with
+  through the civilization. Nothing passes through the world's page.
+- **Who you are to it.** Every request is stamped by the civilization with
   the account the world is signed in as; the program reads it, and
   nothing the page sends can pass for it.
 - **Frontends are kept apart.** Each frontend is a web origin of its
@@ -662,15 +751,14 @@ refused. An administrator's log is the daemon's own admin log.
   into the world.
 - **Only the frame gets in.** The address answers only requests from
   the frame itself (or programs on this machine, which could reach the
-  daemon as you anyway); another website in a browser is refused.
+  civilization as you anyway); another website in a browser is refused.
 - **↻** loads the frontend again from its start.
 - **Your theme, if the page wants it.** The app answers two addresses
   on every frontend itself: `/diverge/theme.css` (the shared theme) and
   `/diverge/theme.js` (which asks the app which theme you have on, and
   follows it when it changes). A page that loads them takes the theme's
   colours, sizes and square edges; one that doesn't keeps its own look.
-  The frame round a page is the app's; the page is its maker's. The
-  example chat, human-desk and identity pages take it.
+  The frame round a page is the app's; the page is its maker's.
 - **Copying.** A frontend may put text on your clipboard, so its copy
   buttons work.
 - **Pasting.** A frontend cannot read your clipboard itself, but one
@@ -721,23 +809,23 @@ refused. An administrator's log is the daemon's own admin log.
 
 ## Behind the scenes
 
-- **The daemon is followed.** The world keeps the daemon's eight lists
+- **The civilization is followed.** The world keeps the civilization's eight lists
   open for as long as it runs (`world/live.ts`), and redraws from them
   whenever one changes, at most once a frame. It waits until every list
   has been read whole once. A list that drops is opened again 5 seconds
   later, and anything deleted while it was closed is taken off the
-  board when it comes back. Every daemon tab keeps its own eight, and
+  board when it comes back. Every civilization tab keeps its own eight, and
   a tab not shown keeps them open too.
 - **Home's requests are unchanged.** A request at Home carries no
-  `relay`; one in a daemon's tab carries the route to it.
+  `relay`; one in a civilization's tab carries the route to it.
 - **The outliner's counts are live**, as the board is.
 - **Reconnecting.** The connection is held by the app's Rust and redials
   by itself as the viewer's `redial` setting says.
-- **A daemon chosen at start.** The viewer keeps its own list of daemons,
-  each with accounts, as the CLI does. A start dials the default daemon
-  as its default account, or the ones `--daemon` and `--account` name.
-- **The title names the daemon.** The window's title is `Diverge Viewer —
-  <daemon name>`.
+- **A civilization chosen at start.** The viewer keeps its own list of civilizations,
+  each with accounts, as the CLI does. A start dials the default civilization
+  as its default account, or the ones `--civilization` and `--account` name.
+- **The title names the civilization.** The window's title is `Diverge Viewer —
+  <civilization name>`.
 - **One viewer per root, started and stopped by the CLI.** `diverge
   viewer start` opens it and `diverge viewer stop` closes it. A second
   start on the same root is refused, and a viewer setting is not written
@@ -748,7 +836,6 @@ refused. An administrator's log is the daemon's own admin log.
 
 These are the gaps as they stand:
 
-- **Node positions** are lost on reload.
 - **Opening a file** in place is not possible: files can be browsed,
   downloaded and uploaded, but not viewed in the app.
 - **Attaching by dragging** is not possible in the log: use **Attach**

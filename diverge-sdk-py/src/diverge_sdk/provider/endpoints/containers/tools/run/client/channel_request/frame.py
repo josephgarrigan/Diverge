@@ -9,10 +9,9 @@ from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared.containers.api import request as api_request
-from diverge_sdk.shared.containers.daemon.request import daemon as daemon_request
+from diverge_sdk.shared.containers.civilization.request import civilization as civilization_request
 from diverge_sdk.shared.containers.exec.request import request as exec_request
 from diverge_sdk.shared.containers.frontend import request as frontend_request
-from diverge_sdk.shared.containers.fuse_mount.request import request as fuse_mount_request
 from diverge_sdk.shared.containers.postgres.request import postgres as postgres_request
 from diverge_sdk.shared.containers.read.request import request as read_request
 from diverge_sdk.shared.containers.terminal import open as terminal_open_request
@@ -35,13 +34,12 @@ __all__ = [
     "Write",
     "Transfer",
     "Postgres",
-    "Daemon",
+    "Civilization",
     "McpListTools",
     "McpListResources",
     "McpCallTool",
     "McpReadResource",
     "McpNotifications",
-    "FuseMount",
     "Exec",
     "TerminalOpen",
     "TerminalAttach",
@@ -109,15 +107,15 @@ class Postgres(Strict):
     postgres: postgres_request.Postgres
 
 
-class Daemon(Strict):
-    """A daemon connection the container's program opened, by the id the
+class Civilization(Strict):
+    """A civilization connection the container's program opened, by the id the
     provider announced: this end's half of it. Tag `7`.
 
     What comes back on it is everything the PROGRAM sends, as
-    `shared.containers.daemon.client.Frame`s; its finish is the program's
-    socket ended. See `shared.containers.daemon` for the pair."""
+    `shared.containers.civilization.client.Frame`s; its finish is the program's
+    socket ended. See `shared.containers.civilization` for the pair."""
 
-    daemon: daemon_request.Daemon
+    civilization: civilization_request.Civilization
 
 
 class McpListTools(Strict):
@@ -154,18 +152,6 @@ class McpNotifications(Strict):
     `shared.mcp.notifications`."""
 
     mcp_notifications: mcp_session.Sessioned[None]
-
-
-class FuseMount(Strict):
-    """A FUSE mount made while the container runs. Tag `13`.
-
-    The caller serves one more file or directory into the container at a
-    path, under an id of its own, as the mounts of the run's request are
-    served. Answered once, by a `shared.containers.fuse_mount.response.Frame`
-    saying the mount is made, or why not, and then the finish; the answer
-    precedes every ask of the id."""
-
-    fuse_mount: fuse_mount_request.Request
 
 
 class Exec(Strict):
@@ -333,13 +319,12 @@ Frame = (
     | Write
     | Transfer
     | Postgres
-    | Daemon
+    | Civilization
     | McpListTools
     | McpListResources
     | McpCallTool
     | McpReadResource
     | McpNotifications
-    | FuseMount
     | Exec
     | TerminalOpen
     | TerminalAttach
@@ -374,13 +359,13 @@ variant's own bytes.
 | `4` | `Transfer` |
 | `5` | `Postgres` |
 | `6` | unused |
-| `7` | `Daemon` |
+| `7` | `Civilization` |
 | `8` | `McpListTools` |
 | `9` | `McpListResources` |
 | `10` | `McpCallTool` |
 | `11` | `McpReadResource` |
 | `12` | `McpNotifications` |
-| `13` | `FuseMount` |
+| `13` | unused |
 | `14` | unused |
 | `15` | `Exec` |
 | `16` | `TerminalOpen` |
@@ -403,15 +388,15 @@ variant's own bytes.
 | `33` | `"memory_usage"`: no body; how much memory the container is using, answered with exactly one `shared.containers.usage.response.Frame` (the count in bytes, `unsupported` where the provider does not hold `memory_usage` out, or its error) and the finish. It has no cancel: it is one answer, and soon |
 | `34` | `"disk_usage"`: no body; how much of its own disk the container is using, what it has written to its own writable layer; answered as `memory_usage` is |
 
-The first seven tags are the same in every container scope (the
-seventh unused in each, where an image's document was once asked for
-and is now read on the image's own scope) in the same order, so a
-reader of one is a reader of all; what follows is this family's own
-exchange, and then the mount, which every scope has again, under a tag
-of its own. Tag `14` is unused: it once carried a feed of values to the
-program, and it is never given to another request. All of them but the
-first reach INTO the container, which is the thing a caller cannot
-dial: it runs on the provider. That is the whole reason these channels
+The first seven tags are the same in every container scope (the seventh unused
+in each, where an image's document was once asked for and is now read on the
+image's own scope) in the same order, so a reader of one is a reader of all;
+what follows is this family's own exchange. Tag `13` is unused: it once carried
+a mount made while the container ran, and it is never given to another request.
+Tag `14` is unused: it once carried a feed of values to the program, and it is
+never given to another request. All of them but the first reach INTO the
+container, which is the thing a caller cannot dial: it runs on the provider.
+That is the whole reason these channels
 open outward from the client rather than the other way."""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
@@ -422,13 +407,12 @@ _READ = 2
 _WRITE = 3
 _TRANSFER = 4
 _POSTGRES = 5
-_DAEMON = 7
+_CIVILIZATION = 7
 _MCP_LIST_TOOLS = 8
 _MCP_LIST_RESOURCES = 9
 _MCP_CALL_TOOL = 10
 _MCP_READ_RESOURCE = 11
 _MCP_NOTIFICATIONS = 12
-_FUSE_MOUNT = 13
 _EXEC = 15
 _TERMINAL_OPEN = 16
 _TERMINAL_ATTACH = 17
@@ -486,8 +470,8 @@ def encode(frame: Frame) -> bytes:
         return tagged(_TRANSFER, transfer_request.encode(frame.transfer))
     if isinstance(frame, Postgres):
         return tagged(_POSTGRES, postgres_request.encode(frame.postgres))
-    if isinstance(frame, Daemon):
-        return tagged(_DAEMON, daemon_request.encode(frame.daemon))
+    if isinstance(frame, Civilization):
+        return tagged(_CIVILIZATION, civilization_request.encode(frame.civilization))
     if isinstance(frame, McpListTools):
         return tagged(_MCP_LIST_TOOLS, mcp_session.encode(frame.mcp_list_tools, mcp_session.LIST_TOOLS))
     if isinstance(frame, McpListResources):
@@ -498,8 +482,6 @@ def encode(frame: Frame) -> bytes:
         return tagged(_MCP_READ_RESOURCE, mcp_session.encode(frame.mcp_read_resource, mcp_session.READ_RESOURCE))
     if isinstance(frame, McpNotifications):
         return tagged(_MCP_NOTIFICATIONS, mcp_session.encode(frame.mcp_notifications, mcp_session.NOTIFICATIONS))
-    if isinstance(frame, FuseMount):
-        return tagged(_FUSE_MOUNT, fuse_mount_request.encode(frame.fuse_mount))
     if isinstance(frame, Exec):
         return tagged(_EXEC, exec_request.encode(frame.exec))
     if isinstance(frame, TerminalOpen):
@@ -571,8 +553,8 @@ def _decode(tag: int, rest: bytes, data: bytes) -> Frame:
         return Transfer(transfer=transfer_request.decode(rest))
     if tag == _POSTGRES:
         return Postgres(postgres=postgres_request.decode(rest))
-    if tag == _DAEMON:
-        return Daemon(daemon=daemon_request.decode(rest))
+    if tag == _CIVILIZATION:
+        return Civilization(civilization=civilization_request.decode(rest))
     if tag == _MCP_LIST_TOOLS:
         return McpListTools(mcp_list_tools=mcp_session.decode(rest, mcp_session.LIST_TOOLS))
     if tag == _MCP_LIST_RESOURCES:
@@ -583,8 +565,6 @@ def _decode(tag: int, rest: bytes, data: bytes) -> Frame:
         return McpReadResource(mcp_read_resource=mcp_session.decode(rest, mcp_session.READ_RESOURCE))
     if tag == _MCP_NOTIFICATIONS:
         return McpNotifications(mcp_notifications=mcp_session.decode(rest, mcp_session.NOTIFICATIONS))
-    if tag == _FUSE_MOUNT:
-        return FuseMount(fuse_mount=fuse_mount_request.decode(rest))
     if tag == _EXEC:
         return Exec(exec=exec_request.decode(rest))
     if tag == _TERMINAL_OPEN:

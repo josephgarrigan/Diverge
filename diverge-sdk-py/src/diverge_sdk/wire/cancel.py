@@ -33,7 +33,13 @@ The rules:
    channel's, that is let go of before the finish sends the cancel of
    what it read, where there is one: see `credit.Receiver.arm`.
 7. **One way.** A client cancels what it asked for. No server sends its
-   client a cancel.
+   client a cancel of the wire's: where a server has no use for more of
+   what its client streams to it, it goes on taking it, and the client
+   stops at the outcome it is given. An endpoint whose server needs to
+   stop an answer its client streams defines a request of its own for
+   it, which is an ordinary channel request: it needs room, it is read
+   by whoever serves the scope's asks, and none of these rules is about
+   it.
 """
 
 from __future__ import annotations
@@ -180,7 +186,7 @@ def channel_of(payload: bytes) -> int | None:
 
 Protocol: TypeAlias = Callable[[bytes], Cancels]
 """One protocol's table: what the request with this payload says of
-cancels. Each of the three request vocabularies has one (the daemon's,
+cancels. Each of the three request vocabularies has one (the civilization's,
 the provider's, the container proxy's) and a connection is opened with
 its protocol's, at either end."""
 

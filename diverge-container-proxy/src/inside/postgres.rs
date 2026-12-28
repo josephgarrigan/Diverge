@@ -26,10 +26,13 @@ use crate::ask;
 use crate::own::Own;
 use crate::proxy::Proxy;
 
-/// How much of the driver's writing is read at once. A read size, not
-/// a protocol limit: a pgwire message larger than this leaves as
-/// several frames, and the far end reassembles as from a socket.
-const READ_CHUNK: usize = 16 * 1024;
+/// How much of the driver's writing is read at once: at most one
+/// frame, [`CHUNK_SIZE`](diverge_sdk::CHUNK_SIZE). A read size, not a
+/// protocol limit: a pgwire message larger than this leaves as several
+/// frames, and the far end reassembles as from a socket. A read takes
+/// what has arrived, so a frame is only as large as a bulk transfer
+/// makes it.
+const READ_CHUNK: usize = diverge_sdk::CHUNK_SIZE;
 
 /// How long the accept loop pauses after an accept that failed —
 /// descriptors exhausted, most likely — before trying again, so a

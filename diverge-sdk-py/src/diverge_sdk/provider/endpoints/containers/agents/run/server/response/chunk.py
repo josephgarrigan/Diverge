@@ -72,12 +72,15 @@ one chunk per content block, in the message's order, each carrying the
 message's `key`; see `user_parts`.
 
 Structured decisions. A run a structured decision starts is not a
-conversation's turn but one question-and-answer: its first chunk is the
-decision as it landed, one `UserStructuredDecisionsChunk`, and it says
-the answers in one `StructuredDecisionsResponseChunk`.
+conversation's turn but questions and answers: its first chunk is the
+decision as it landed, one `UserStructuredDecisionsChunk`, each decision
+enqueued onto it is one more as the program takes it, and each is
+answered in one `StructuredDecisionsResponseChunk` carrying the
+decision's key, several open at once where the program can, and
+answered in any order.
 
 Who spoke, under `_meta`. Every kind of chunk has a `_meta` at its top
-level, and the daemon sets the key of `shared.mcp` on each as it keeps
+level, and the civilization sets the key of `shared.mcp` on each as it keeps
 the stream, by `attest`: the speaking agent, with its image."""
 
 AGENTIC_LOOP_CHUNK: TypeAdapter[AgenticLoopChunk] = TypeAdapter(AgenticLoopChunk)

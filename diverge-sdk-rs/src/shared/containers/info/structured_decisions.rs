@@ -11,7 +11,7 @@ use crate::shared::containers::structured_decisions::Question;
 /// all required, and no other.
 ///
 /// Stated by an agent's image, in the frontmatter's
-/// `structured_decisions`. The daemon holds a decision to it: one for
+/// `structured_decisions`. The civilization holds a decision to it: one for
 /// an agent whose image states `false` is refused, and so is one
 /// carrying what these do not take, see [`lacking`](Self::lacking).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

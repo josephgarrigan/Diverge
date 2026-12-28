@@ -3,7 +3,7 @@
 //
 // A container's program answers its registration with the tools it
 // depends on — an agent's alone — and the permissions it holds over
-// the daemon. When either is non-empty the provider opens one channel
+// the civilization. When either is non-empty the provider opens one channel
 // on the run scope with `request.Request`, both verbatim with the
 // run's id, and the caller answers with one `response.Frame`: deployed,
 // or an error in its own words; only then does the provider send the

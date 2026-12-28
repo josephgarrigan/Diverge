@@ -1,11 +1,8 @@
 // Asking for a container.
 
 import { z } from "zod";
-import { FuseMount } from "./fuse_mount.js";
 import { Image } from "./image.js";
-import { VolumeMount } from "./volume_mount.js";
-import { Owner } from "../../../daemon/key/owner.js";
-import { skipEmpty } from "../../../wire/encode.js";
+import { Owner } from "../../../civilization/key/owner.js";
 
 /** The members before `Which`, in the Rust's order. */
 const head = {
@@ -19,14 +16,8 @@ const head = {
 const tail = {
   /** How much memory the container may have, in BYTES: a ceiling, not a hint. */
   memory: z.number().int().nonnegative(),
-  /** How much the container may WRITE to its own filesystem, in BYTES. It does not govern the mounts. */
+  /** How much the container may WRITE to its own filesystem, in BYTES. */
   disk: z.number().int().nonnegative(),
-  /** Volumes the provider offers, made visible inside the container, applied in order. Absent when empty. */
-  volume_mounts: skipEmpty(z.array(VolumeMount)),
-  /** Files the caller serves LIVE, mounted one each over FUSE. Absent when empty. */
-  fuse_file_mounts: skipEmpty(z.array(FuseMount)),
-  /** Directories the caller serves LIVE, mounted one each over FUSE. Absent when empty. */
-  fuse_directory_mounts: skipEmpty(z.array(FuseMount)),
   /** What the image is told once, as the image defines it, for the container's life. */
   arguments: z.json(),
 };

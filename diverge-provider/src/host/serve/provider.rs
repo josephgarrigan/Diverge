@@ -1,6 +1,5 @@
 //! What every connection is served with.
 
-use std::collections::HashSet;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
@@ -12,11 +11,9 @@ use tokio::sync::watch;
 use diverge_sdk::shared::Identity;
 use diverge_sdk::wire::connection::Connection;
 use diverge_sdk::wire::handshake::{self, Handshook};
-use crate::protocol::acceptors::Acceptors;
 use crate::protocol::directory::Directory;
 use crate::protocol::exposures::Exposures;
-use crate::protocol::listables::Listables;
-use crate::protocol::mailboxes::Mailboxes;
+use crate::protocol::generations::{Ended, Generations, Member};
 use crate::protocol::changes::Changes;
 use crate::protocol::handle::handle;
 use diverge_sdk::provider::endpoints::info::server::response::Capabilities;
@@ -25,7 +22,6 @@ use diverge_sdk::wire::server::session::Session;
 
 use crate::config::Config;
 use crate::config::images::Images;
-use crate::config::volumes::Volumes;
 
 use super::Error;
 use crate::host::capacity_reporter::CapacityReporter;
@@ -36,15 +32,13 @@ use crate::host::image_registry::ImageRegistry;
 use crate::host::registry_client::RegistryClient;
 use crate::host::tools::podman;
 use crate::host::authenticator::ProviderAuthenticator;
-use crate::host::volume_manager::{self, Scratch, VolumeManager};
-use crate::host::Limit;
 use crate::log::Log;
 
 /// The provider's pieces, built once and shared by every connection:
 /// the protocol takes each behind an `Arc`, and the directory of running
-/// containers and the acceptors of daemon connections are one per
+/// containers is one per
 /// provider by the protocol's own rule, since a connector on one
-/// connection names a container run, or a daemon accepting, on
+/// connection names a container run on
 /// another.
 #[derive(Debug)]
 pub struct Provider {
@@ -54,23 +48,15 @@ pub struct Provider {
     /// The deployer, held to the end so its tunnel lives as long:
     /// `None` on a provider that uses no podman.
     pub(super) deployer: Arc<Option<Arc<ContainerDeployer>>>,
-    /// The volumes.
-    volumes: Arc<VolumeManager>,
     /// The Store's manager, which is the OCI store too: the image
     /// served to a caller's pull, held and proven from one
     /// resolution.
     images: Arc<ImageManager>,
     /// The running containers, one map for the provider.
     directory: Arc<Directory>,
-    /// The daemons accepting connections from other daemons, one map
-    /// for the provider.
-    acceptors: Arc<Acceptors>,
-    /// The connected identities that hold a `daemons::announce` open,
-    /// one set for the provider.
-    listables: Arc<Listables>,
-    /// The identities listening for messages, what waits for each, and
-    /// every sender's window, one for the provider.
-    mailboxes: Arc<Mailboxes>,
+    /// Every connection being served, by its identity, and the
+    /// generation each stated: one record for the provider.
+    generations: Arc<Generations>,
     /// Every path exposed through the provider, one map for the
     /// provider: `None` on a provider with no `expose` section,
     /// which exposes nothing.
@@ -78,8 +64,6 @@ pub struct Provider {
     /// Where exposures are served, on a provider that exposes: see
     /// [`Exposing`].
     pub(super) exposing: Option<Exposing>,
-    /// Every change to any caller's volumes, for the listings open.
-    volume_changes: Arc<Changes>,
     /// Every change to any caller's images, for the listings open.
     image_changes: Arc<Changes>,
     /// What this provider holds out, answered by `info` and enforced
@@ -101,19 +85,16 @@ pub struct Provider {
 impl Provider {
     /// Everything made, in the order its parts depend on each other:
     /// the provider's disk readied — `dir`, `<root>/provider/`, with
-    /// `run/`, podman's `storage_path` and every store
-    /// made, every fixed volume found to be a directory, every store's
-    /// capacity and every fixed name checked; the Store, where the configuration names one — else
+    /// `run/`, podman's `storage_path` and the Store's directory
+    /// made; the Store, where the configuration names one — else
     /// the deployer's own under `run/`, with no room — made and its
-    /// `tmp/` swept first of all, since the registry serves it; the
-    /// container overlay cap and the scratch directory, swept; the
-    /// volumes; then, on a provider that uses podman and on no other
+    /// `tmp/` swept first of all, since the registry serves it; then, on a provider that uses podman and on no other
     /// — see [`Config::podman_in_use`] — podman told where its data
     /// is, the registry started, since the deployer mints its tokens
     /// and holds it for its life, and the deployer, which
-    /// brings the machine up, sweeps an earlier life away, writes the
-    /// auth file and opens the tunnel; the capacity reporter, given the
-    /// volumes, the store and the deployer; the registry client, ONE
+    /// brings the machine up, sweeps an earlier life away
+    /// and opens the tunnel; the capacity reporter, given the
+    /// store and the deployer; the registry client, ONE
     /// for the provider, which a push and a pull both fetch with;
     /// the image manager — the OCI store too — given the store, the blob store, the deployer and
     /// the registry client; the directory; and, where the
@@ -152,11 +133,7 @@ impl Provider {
         });
         let podman_in_use = config.podman_in_use();
         let registries = registries(&config).to_vec();
-        let mut shares = config.volumes.as_ref().map(Volumes::paths).unwrap_or_default();
-        let store = config.images.as_ref().map(|images| {
-            shares.push(images.path.clone());
-            Arc::new(Store::new(images))
-        });
+        let store = config.images.as_ref().map(|images| Arc::new(Store::new(images)));
         // The Store the deployer and the registry keep every blob a
         // run takes from a caller in: the configured one, or — with no
         // `images` section — one of the deployer's own under `run/`,
@@ -170,27 +147,6 @@ impl Provider {
             })),
         };
         blobs.sweep().await.map_err(Error::Store)?;
-        // The containers' overlay cap: their `disk`, and their
-        // ephemeral mounts' `overlay_disk`. `0` where the provider
-        // runs none.
-        let disk = Arc::new(Limit::new(config.containers.as_ref().map_or(0, |containers| containers.container_overlay_disk)));
-        // Where a container's ephemeral mount keeps its layer: under
-        // podman's storage path, which a podman machine must see for
-        // the layer to be mounted inside it. Only a provider that
-        // runs containers has one.
-        if config.containers.is_some() {
-            shares.push(volume_manager::scratch_dir(&config.podman.storage_path));
-        }
-        // The FUSE serves' own: where an ephemeral serve keeps its
-        // layer, and the cap those layers count against. With no
-        // `volumes.ephemeral_fuse` there is neither, and no serve of
-        // an ephemeral volume is taken: see `capabilities`.
-        let ephemeral_fuse = config.volumes.as_ref().and_then(|volumes| volumes.ephemeral_fuse.clone());
-        let fuse_disk = Arc::new(Limit::new(ephemeral_fuse.as_ref().map_or(0, |ephemeral_fuse| ephemeral_fuse.capacity)));
-        let scratch = Scratch::new(ephemeral_fuse.map(|ephemeral_fuse| ephemeral_fuse.path), Arc::clone(&fuse_disk));
-        scratch.sweep().await.map_err(Error::Scratch)?;
-        let resizable = cfg!(target_os = "linux") || podman_in_use;
-        let volumes = Arc::new(VolumeManager::new(config.volumes, scratch, resizable));
         // Podman, and everything that is there for it — the registry
         // it pulls a caller's image from, and the deployer — only on
         // a provider that uses it: see `Config::podman_in_use`. One
@@ -199,30 +155,25 @@ impl Provider {
             podman::configure(config.podman.storage_path.clone());
             let registry = Arc::new(ImageRegistry::start(Arc::clone(&blobs)).await.map_err(Error::Registry)?);
             Some(Arc::new(
-                ContainerDeployer::new(config.podman, config.containers, dir, Arc::clone(&volumes), registry, shares, disk, Arc::clone(&blobs))
+                ContainerDeployer::new(config.podman, config.containers, dir, registry, Arc::clone(&blobs))
                     .await
                     .map_err(Error::Deployer)?,
             ))
         } else {
             None
         };
-        let capacity = Arc::new(CapacityReporter::new(Arc::clone(&volumes), store.clone(), deployer.clone(), Arc::clone(&fuse_disk)));
+        let capacity = Arc::new(CapacityReporter::new(store.clone(), deployer.clone()));
         let client = Arc::new(RegistryClient::new(&registries).map_err(Error::RegistryClient)?);
-        let images = Arc::new(ImageManager::new(store, blobs, Arc::clone(&volumes), deployer.clone(), client));
+        let images = Arc::new(ImageManager::new(store, blobs, deployer.clone(), client));
         let deployer = Arc::new(deployer);
-        let listables = Arc::new(Listables::new());
         Ok(Provider {
             authenticator,
             deployer,
-            volumes,
             images,
             directory: Arc::new(Directory::new()),
-            acceptors: Arc::new(Acceptors::new()),
-            mailboxes: Arc::new(Mailboxes::new(capabilities.messages, Arc::clone(&listables))),
-            listables,
+            generations: Arc::new(Generations::default()),
             exposures,
             exposing,
-            volume_changes: Arc::new(Changes::new()),
             image_changes: Arc::new(Changes::new()),
             capabilities,
             capacity,
@@ -233,37 +184,41 @@ impl Provider {
 
     /// A connection a peer dialled: its handshake as the connectee —
     /// see [`authenticator`](crate::host::authenticator) — and then the
-    /// connection served under the peer's identity, which it holds for
-    /// as long as it lasts. A handshake that fails — an identity
-    /// another connection holds among the ways — closes the connection
-    /// with nothing sent.
+    /// connection served under the peer's identity for as long as it
+    /// lasts, beside every other connection of that identity. A
+    /// handshake that fails closes the connection with nothing sent.
     pub async fn accept(&self, connection: Connection, address: IpAddr) {
         // Said before the handshake, so that one that never ends is a
         // line with nothing after it, and not no line at all.
         self.log.say(format!("{address} dialled in"));
         match handshake::accept(connection, &self.authenticator.admitting(), address).await {
-            Ok(Handshook { connection, peer }) => self.held(connection, peer, address, None).await,
+            Ok(Handshook { connection, peer }) => self.connected(connection, peer, address, None).await,
             Err(error) => self.log.say(format!("{address} dialled in, and its handshake was not taken: {error}")),
         }
     }
 
-    /// A connection past its handshake, under `peer`, whose identity
-    /// the handshake took: the connection served, and the identity let
-    /// go. `address` is the socket's other end, and `dialled` the
-    /// address this provider dialled it at, when it did: neither lists
-    /// the peer, and both are kept for the connection's life, as what a
-    /// `daemons::announce` the peer opens on it — whichever end dialled
-    /// — is listed with, for as long as that scope is open.
-    pub async fn held(&self, connection: Connection, peer: Identity, address: IpAddr, dialled: Option<String>) {
+    /// A connection past its handshake, under `peer`: the connection
+    /// joined to the identity's others, served until it ends — by
+    /// itself, by the provider's stop, or by the generations of its
+    /// identity, see [`Generations`] — and taken out of them. `address`
+    /// is the socket's other end, and `dialled` the address this
+    /// provider dialled it at, when it did: what the provider's log
+    /// says of the connection, and nothing else.
+    pub async fn connected(&self, connection: Connection, peer: Identity, address: IpAddr, dialled: Option<String>) {
         let how = match &dialled {
             Some(target) => format!("dialled at {target}"),
             None => "dialled in".to_string(),
         };
         self.log.say(format!("{address} {how}, and its handshake was taken as {} {}", peer.issuer, peer.subject));
         let began = tokio::time::Instant::now();
-        self.connection(connection, Arc::new(peer.clone()), address, dialled).await;
-        self.mailboxes.left(&peer).await;
-        self.authenticator.release(&peer).await;
+        let member = self.generations.join(&peer).await;
+        let ended = self.connection(connection, Arc::new(peer.clone()), &member, address).await;
+        self.generations.leave(&member).await;
+        match ended {
+            Some(Ended::Superseded) => self.log.say(format!("{address} {} {} was ended for a connection of a newer generation", peer.issuer, peer.subject)),
+            Some(Ended::Stale) => self.log.say(format!("{address} {} {} was ended for stating a stale generation", peer.issuer, peer.subject)),
+            None => {}
+        }
         self.log.say(format!("{address} {} {} disconnected after {}s", peer.issuer, peer.subject, began.elapsed().as_secs()));
     }
 
@@ -288,35 +243,41 @@ impl Provider {
     /// stop removes every container of this provider by force, and the
     /// provider is dropped after it, so nothing a scope would have
     /// torn down outlives the stop.
-    async fn connection(&self, connection: Connection, client_identity: Arc<Identity>, address: IpAddr, dialled: Option<String>) {
+    ///
+    /// # Its identity's generations end it
+    ///
+    /// `member` told to end — a connection of its identity stated a
+    /// newer generation, or it stated a stale one itself — ends it as
+    /// the stop does: the `handle` in flight is dropped. Whether that
+    /// is how it ended, and why, is the answer.
+    async fn connection(&self, connection: Connection, client_identity: Arc<Identity>, member: &Member, address: IpAddr) -> Option<Ended> {
         let session = Session::new(connection, diverge_sdk::provider::endpoints::cancels);
         let mut stop = self.stop.subscribe();
         let serving = pin!(handle(
             session,
             client_identity,
             address,
-            dialled,
             Arc::clone(&self.deployer),
-            Arc::clone(&self.volumes),
             Arc::clone(&self.images),
             Arc::clone(&self.images),
             Arc::clone(&self.capacity),
             Arc::clone(&self.directory),
-            Arc::clone(&self.volume_changes),
             Arc::clone(&self.image_changes),
-            Arc::clone(&self.acceptors),
-            Arc::clone(&self.listables),
-            Arc::clone(&self.mailboxes),
             self.exposures.clone(),
+            Arc::clone(&self.generations),
+            member.clone(),
             Arc::clone(&self.capabilities),
             Arc::clone(&self.log),
         ));
         let stopping = pin!(async move {
             let _ = stop.wait_for(|stopped| *stopped).await;
         });
-        match future::select(serving, stopping).await {
-            Either::Left((_, _)) => {}
-            Either::Right(((), serving)) => drop(serving),
+        let ended = pin!(member.ended());
+        // The `handle` in flight is dropped as this returns, when the
+        // stop or the generations won the race.
+        match future::select(serving, future::select(stopping, ended)).await {
+            Either::Left(_) | Either::Right((Either::Left(_), _)) => None,
+            Either::Right((Either::Right((ended, _)), _)) => Some(ended),
         }
     }
 }
@@ -361,14 +322,9 @@ pub struct Exposing {
 
 /// The provider's disk, as its block names it: `dir` with `run/`
 /// inside it, podman's `storage_path` — on a provider
-/// that uses podman, and on no other — and every store made if
-/// absent, the Store's directory made if absent and
-/// `run/builds/` swept; a fixed
-/// volume whose path is not an existing directory refused, since a
-/// fixed volume is content the operator already has; a store whose
-/// capacity is `0` refused, and the Store's likewise; a fixed
-/// volume whose name is not one a volume may have, or is another
-/// fixed volume's, refused; an `expose` section whose `url` is not
+/// that uses podman, and on no other — and the Store's directory made
+/// if absent; a Store whose
+/// capacity is `0` refused; an `expose` section whose `url` is not
 /// one [`expose::address`] reads, or whose `port` is the provider's
 /// own, refused. What the file said is the SDK's to read; what it names
 /// here is the provider's to check.
@@ -380,9 +336,6 @@ async fn ready(config: &Config, dir: &Path) -> Result<(), Error> {
     for made in made {
         tokio::fs::create_dir_all(&made).await.map_err(|source| Error::Directory(made, source))?;
     }
-    let builds = dir.join("run").join("builds");
-    let _ = tokio::fs::remove_dir_all(&builds).await;
-    tokio::fs::create_dir_all(&builds).await.map_err(|source| Error::Directory(builds, source))?;
     if let Some(images) = &config.images {
         if images.capacity == 0 {
             return Err(Error::ImageCapacity(images.path.clone()));
@@ -397,34 +350,6 @@ async fn ready(config: &Config, dir: &Path) -> Result<(), Error> {
         }
         if section.port == config.port {
             return Err(Error::ExposePort(section.port));
-        }
-    }
-    let Some(volumes) = &config.volumes else {
-        return Ok(());
-    };
-    for store in volumes.stores.iter() {
-        if store.capacity == 0 {
-            return Err(Error::Capacity(store.path.clone()));
-        }
-        tokio::fs::create_dir_all(&store.path)
-            .await
-            .map_err(|source| Error::Directory(store.path.clone(), source))?;
-    }
-    // An ephemeral FUSE scratch with no room serves nothing, and is
-    // refused as a store with none is; its directory is the scratch's
-    // own to make, when it is swept.
-    if let Some(ephemeral_fuse) = &volumes.ephemeral_fuse {
-        if ephemeral_fuse.capacity == 0 {
-            return Err(Error::Capacity(ephemeral_fuse.path.clone()));
-        }
-    }
-    let mut names = HashSet::new();
-    for fixed in volumes.fixed.iter() {
-        if !tokio::fs::metadata(&fixed.path).await.is_ok_and(|found| found.is_dir()) {
-            return Err(Error::FixedMissing(fixed.path.clone()));
-        }
-        if !volume_manager::ok(&fixed.name) || !names.insert(fixed.name.as_str()) {
-            return Err(Error::FixedName(fixed.name.clone()));
         }
     }
     Ok(())

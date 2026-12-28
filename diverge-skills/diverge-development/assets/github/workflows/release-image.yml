@@ -25,6 +25,15 @@
 #   released is refused by the registry, and fails the run with the
 #   image published and no version stated.
 #
+# THE SOURCE IT IS BUILT FROM
+#
+#   The image's manifest is stated, at the registry, as built from this
+#   repository at the commit the run built: `GITHUB_REPOSITORY` and
+#   `GITHUB_SHA`. The registry asks GitHub that it has both, so a
+#   repository that is private, or a moment GitHub's rate limit refuses
+#   the registry, leaves the image with no source: the run warns, and
+#   does not fail, and the source can be stated by hand.
+#
 # HOW IT SIGNS IN: NO SECRET
 #
 #   The registry repository lists this GitHub repository as a publisher.
@@ -263,4 +272,21 @@ jobs:
           {
             echo
             echo "Built for **Diverge $DIVERGE**, as the registry now states of it."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: State the source it is built from
+        env:
+          DIGEST: ${{ steps.index.outputs.digest }}
+        run: |
+          set -euo pipefail
+          basic=$(jq --raw-output --arg registry "$REGISTRY" '.auths[$registry].auth' ~/.docker/config.json)
+          address="https://$REGISTRY/namespaces/$NAMESPACE/repositories/${{ inputs.image }}/manifests/$DIGEST"
+          status=$(curl --silent --show-error --output /tmp/sourced.json --write-out '%{http_code}' --request PATCH --header "Authorization: Basic $basic" --header "Content-Type: application/json" --data "$(jq --null-input --compact-output --arg repository "$GITHUB_REPOSITORY" --arg commit "$GITHUB_SHA" '{github_source: {repository: $repository, commit: $commit}}')" "$address")
+          if [ "$status" != "200" ]; then
+            echo "::warning::registry.diverge.network would not state $DIGEST as built from $GITHUB_REPOSITORY at $GITHUB_SHA ($status): $(cat /tmp/sourced.json)"
+            exit 0
+          fi
+          echo "Stated as built from $(jq --raw-output '.github_source.repository + " at " + .github_source.commit' /tmp/sourced.json)"
+          {
+            echo
+            echo "Built from **$GITHUB_REPOSITORY** at \`$GITHUB_SHA\`, as the registry now states of it."
           } >> "$GITHUB_STEP_SUMMARY"

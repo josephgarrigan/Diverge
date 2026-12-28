@@ -1,8 +1,8 @@
-//! The daemons a program may dial, a setting at a time: the list,
+//! The civilizations a program may dial, a setting at a time: the list,
 //! what each of them is, and which is the default. The CLI keeps
 //! such a list for itself and the viewer keeps one of its own, member
 //! for member the same, so both are worked on here: `diverge cli
-//! daemons …` and `diverge viewer daemons …`, `diverge cli default …`
+//! civilizations …` and `diverge viewer civilizations …`, `diverge cli default …`
 //! and `diverge viewer default …`.
 
 use std::path::Path;
@@ -14,12 +14,12 @@ use serde::de::DeserializeOwned;
 
 use super::Error;
 use super::setting::{hold, line, read, write};
-use crate::arguments::{Chosen, DaemonAccounts, Daemons, DaemonsCommand, Identity, Text};
-use crate::config::{self, Account, Daemon};
+use crate::arguments::{Chosen, CivilizationAccounts, Civilizations, CivilizationsCommand, Identity, Text};
+use crate::config::{self, Account, Civilization};
 use crate::document::{self, Which};
 use crate::lifecycle::Program;
 
-/// Settings that hold daemons by name and name one of them the
+/// Settings that hold civilizations by name and name one of them the
 /// default: the CLI's own, and the viewer's.
 pub trait Book: Serialize + DeserializeOwned {
     /// Which program's settings these are.
@@ -30,62 +30,62 @@ pub trait Book: Serialize + DeserializeOwned {
     const PROGRAM: Option<Program>;
     /// What a command of the list says when it was given an index.
     const LISTWISE: &'static str;
-    /// What a command of one daemon says when it was given none.
+    /// What a command of one civilization says when it was given none.
     const ONE: &'static str;
-    /// The command that makes another daemon the default.
-    const DEFAULT_DAEMON: &'static str;
-    /// The command that makes another account a daemon's default.
+    /// The command that makes another civilization the default.
+    const DEFAULT_CIVILIZATION: &'static str;
+    /// The command that makes another account a civilization's default.
     const DEFAULT_ACCOUNT: &'static str;
 
-    /// The default daemon's name, and the daemons.
-    fn book(&mut self) -> (&mut String, &mut IndexMap<String, Daemon>);
+    /// The default civilization's name, and the civilizations.
+    fn book(&mut self) -> (&mut String, &mut IndexMap<String, Civilization>);
 }
 
 impl Book for config::Config {
     const WHICH: Which = Which::Cli;
     const PROGRAM: Option<Program> = None;
-    const LISTWISE: &'static str = "`get`, `add` and `delete` work on the list of daemons and take no daemon's index before them: `diverge cli daemons get`";
-    const ONE: &'static str = "name the daemon by its index first, as `diverge cli daemons get` prints it: `diverge cli daemons 0 address get`";
-    const DEFAULT_DAEMON: &'static str = "diverge cli default set <INDEX>";
-    const DEFAULT_ACCOUNT: &'static str = "diverge cli daemons <INDEX> default set <INDEX>";
+    const LISTWISE: &'static str = "`get`, `add` and `delete` work on the list of civilizations and take no civilization's index before them: `diverge cli civilizations get`";
+    const ONE: &'static str = "name the civilization by its index first, as `diverge cli civilizations get` prints it: `diverge cli civilizations 0 address get`";
+    const DEFAULT_CIVILIZATION: &'static str = "diverge cli default set <INDEX>";
+    const DEFAULT_ACCOUNT: &'static str = "diverge cli civilizations <INDEX> default set <INDEX>";
 
-    fn book(&mut self) -> (&mut String, &mut IndexMap<String, Daemon>) {
-        (&mut self.default, &mut self.daemons)
+    fn book(&mut self) -> (&mut String, &mut IndexMap<String, Civilization>) {
+        (&mut self.default, &mut self.civilizations)
     }
 }
 
 impl Book for config::Viewer {
     const WHICH: Which = Which::Viewer;
     const PROGRAM: Option<Program> = Some(Program::Viewer);
-    const LISTWISE: &'static str = "`get`, `add` and `delete` work on the list of daemons and take no daemon's index before them: `diverge viewer daemons get`";
-    const ONE: &'static str = "name the daemon by its index first, as `diverge viewer daemons get` prints it: `diverge viewer daemons 0 address get`";
-    const DEFAULT_DAEMON: &'static str = "diverge viewer default set <INDEX>";
-    const DEFAULT_ACCOUNT: &'static str = "diverge viewer daemons <INDEX> default set <INDEX>";
+    const LISTWISE: &'static str = "`get`, `add` and `delete` work on the list of civilizations and take no civilization's index before them: `diverge viewer civilizations get`";
+    const ONE: &'static str = "name the civilization by its index first, as `diverge viewer civilizations get` prints it: `diverge viewer civilizations 0 address get`";
+    const DEFAULT_CIVILIZATION: &'static str = "diverge viewer default set <INDEX>";
+    const DEFAULT_ACCOUNT: &'static str = "diverge viewer civilizations <INDEX> default set <INDEX>";
 
-    fn book(&mut self) -> (&mut String, &mut IndexMap<String, Daemon>) {
-        (&mut self.default, &mut self.daemons)
+    fn book(&mut self) -> (&mut String, &mut IndexMap<String, Civilization>) {
+        (&mut self.default, &mut self.civilizations)
     }
 }
 
-/// `diverge cli daemons …` and `diverge viewer daemons …`: the
-/// daemons the program may dial, and each of them. The daemons are
-/// kept by name, in an order, and each daemon's accounts likewise;
+/// `diverge cli civilizations …` and `diverge viewer civilizations …`: the
+/// civilizations the program may dial, and each of them. The civilizations are
+/// kept by name, in an order, and each civilization's accounts likewise;
 /// here both are lists in that order, each item with its name as a
 /// member, so that they are worked on as every other list is. By
 /// these rules:
 ///
 /// - **The list**, with no index before the command. `get` prints
-///   each daemon as one JSON line, its `index` and its `name`, and
-///   nothing more of it. `add` puts a daemon after the last, with the
+///   each civilization as one JSON line, its `index` and its `name`, and
+///   nothing more of it. `add` puts a civilization after the last, with the
 ///   address given and no account, no default account and no identity
-///   of its own; a name that is a daemon's already is refused,
+///   of its own; a name that is a civilization's already is refused,
 ///   [`Error::Listed`]. `delete` takes the index and removes the
-///   daemon with its accounts; the default daemon is refused,
-///   [`Error::Default`], since a `default` that names no daemon dials
+///   civilization with its accounts; the default civilization is refused,
+///   [`Error::Default`], since a `default` that names no civilization dials
 ///   none, and which to dial instead is not the delete's to choose.
-/// - **One daemon**, with its index before the command. What a daemon
+/// - **One civilization**, with its index before the command. What a civilization
 ///   is, is read a setting at a time, and there is no reading of a
-///   daemon whole:
+///   civilization whole:
 ///   - `address get` prints the string, alone on its line; `address
 ///     set` writes the one given.
 ///   - `identity get` prints `{"issuer":"…","subject":"…"}`, or
@@ -94,22 +94,22 @@ impl Book for config::Viewer {
 ///   - `accounts get` prints each account as one JSON line, its
 ///     `index`, `name`, `issuer` and `subject`. `accounts add` puts
 ///     one after the last, and refuses a name that is an account's of
-///     the daemon already. `accounts delete` takes the index, and
-///     refuses the daemon's default account, as the daemons' delete
-///     refuses the default daemon.
-///   - `default get` prints the daemon's default account,
-///     `{"index":…,"name":"…"}`, or `null` where the daemon has none
+///     the civilization already. `accounts delete` takes the index, and
+///     refuses the civilization's default account, as the civilizations' delete
+///     refuses the default civilization.
+///   - `default get` prints the civilization's default account,
+///     `{"index":…,"name":"…"}`, or `null` where the civilization has none
 ///     or names one it does not have; `default set` takes an
 ///     account's index and writes that account's name.
 /// - A command of the list given an index, and a command of one
-///   daemon given none, is refused, [`Error::Usage`]; an index the
+///   civilization given none, is refused, [`Error::Usage`]; an index the
 ///   list does not reach is refused, [`Error::NoItem`].
 /// - A write is by [`set`]'s rules: the viewer's is refused while
 ///   the viewer runs on the root; the CLI's takes no lock. Nothing is
 ///   printed by a write.
-pub async fn daemons<B: Book>(root: &Path, action: Daemons) -> Result<(), Error> {
-    let Daemons { index, command } = action;
-    let listwise = matches!(command, DaemonsCommand::Get | DaemonsCommand::Add { .. } | DaemonsCommand::Delete { .. });
+pub async fn civilizations<B: Book>(root: &Path, action: Civilizations) -> Result<(), Error> {
+    let Civilizations { index, command } = action;
+    let listwise = matches!(command, CivilizationsCommand::Get | CivilizationsCommand::Add { .. } | CivilizationsCommand::Delete { .. });
     match (listwise, index) {
         (true, Some(_)) => return Err(Error::Usage(B::LISTWISE)),
         (false, None) => return Err(Error::Usage(B::ONE)),
@@ -117,7 +117,7 @@ pub async fn daemons<B: Book>(root: &Path, action: Daemons) -> Result<(), Error>
     }
     let at = index.unwrap_or_default();
     match command {
-        DaemonsCommand::Get => {
+        CivilizationsCommand::Get => {
             let mut config = read::<B>(root, B::WHICH).await?;
             let mut text = Vec::new();
             for (index, name) in config.book().1.keys().enumerate() {
@@ -127,73 +127,73 @@ pub async fn daemons<B: Book>(root: &Path, action: Daemons) -> Result<(), Error>
             }
             write(text).await
         }
-        DaemonsCommand::Add { name, address } => {
-            set::<B>(root, |_, daemons| {
-                if let Some(index) = daemons.get_index_of(&name) {
-                    return Err(Error::Listed { list: "daemons", item: format!("a daemon named `{name}`"), index });
+        CivilizationsCommand::Add { name, address } => {
+            set::<B>(root, |_, civilizations| {
+                if let Some(index) = civilizations.get_index_of(&name) {
+                    return Err(Error::Listed { list: "civilizations", item: format!("a civilization named `{name}`"), index });
                 }
-                daemons.insert(name, Daemon { address, default: None, identity: None, accounts: IndexMap::new() });
+                civilizations.insert(name, Civilization { address, default: None, identity: None, accounts: IndexMap::new() });
                 Ok(())
             })
             .await
         }
-        DaemonsCommand::Delete { index } => {
-            set::<B>(root, |default, daemons| {
-                let Some((name, _)) = daemons.get_index(index) else {
-                    return Err(Error::NoItem { list: "daemons", index, count: daemons.len() });
+        CivilizationsCommand::Delete { index } => {
+            set::<B>(root, |default, civilizations| {
+                let Some((name, _)) = civilizations.get_index(index) else {
+                    return Err(Error::NoItem { list: "civilizations", index, count: civilizations.len() });
                 };
                 if name == default {
-                    return Err(Error::Default { what: "daemon", name: name.clone(), index, instead: B::DEFAULT_DAEMON });
+                    return Err(Error::Default { what: "civilization", name: name.clone(), index, instead: B::DEFAULT_CIVILIZATION });
                 }
-                // Shifted, not swapped: every daemon after it moves
+                // Shifted, not swapped: every civilization after it moves
                 // one index down, and the order is otherwise kept.
-                daemons.shift_remove_index(index);
+                civilizations.shift_remove_index(index);
                 Ok(())
             })
             .await
         }
-        DaemonsCommand::Address(Text::Get) => {
+        CivilizationsCommand::Address(Text::Get) => {
             let mut config = read::<B>(root, B::WHICH).await?;
             write(format!("{}\n", one(config.book().1, at)?.address).into_bytes()).await
         }
-        DaemonsCommand::Address(Text::Set { value }) => {
-            set::<B>(root, |_, daemons| {
-                one(daemons, at)?.address = value;
+        CivilizationsCommand::Address(Text::Set { value }) => {
+            set::<B>(root, |_, civilizations| {
+                one(civilizations, at)?.address = value;
                 Ok(())
             })
             .await
         }
-        DaemonsCommand::Identity(Identity::Get) => {
+        CivilizationsCommand::Identity(Identity::Get) => {
             let mut config = read::<B>(root, B::WHICH).await?;
             line(&one(config.book().1, at)?.identity).await
         }
-        DaemonsCommand::Identity(Identity::Set { issuer, subject }) => {
-            set::<B>(root, |_, daemons| {
-                one(daemons, at)?.identity = Some(shared::Identity { issuer, subject });
+        CivilizationsCommand::Identity(Identity::Set { issuer, subject }) => {
+            set::<B>(root, |_, civilizations| {
+                one(civilizations, at)?.identity = Some(shared::Identity { issuer, subject });
                 Ok(())
             })
             .await
         }
-        DaemonsCommand::Default(Chosen::Get) => {
+        CivilizationsCommand::Default(Chosen::Get) => {
             let mut config = read::<B>(root, B::WHICH).await?;
-            let daemon = one(config.book().1, at)?;
-            let chosen = daemon.default.as_ref().and_then(|name| {
-                daemon.accounts.get_index_of(name).map(|index| serde_json::json!({"index": index, "name": name}))
+            let civilization = one(config.book().1, at)?;
+            let chosen = civilization.default.as_ref().and_then(|name| {
+                civilization.accounts.get_index_of(name).map(|index| serde_json::json!({"index": index, "name": name}))
             });
             line(&chosen).await
         }
-        DaemonsCommand::Default(Chosen::Set { index }) => {
-            set::<B>(root, |_, daemons| {
-                let daemon = one(daemons, at)?;
-                let Some((name, _)) = daemon.accounts.get_index(index) else {
-                    return Err(Error::NoItem { list: "accounts", index, count: daemon.accounts.len() });
+        CivilizationsCommand::Default(Chosen::Set { index }) => {
+            set::<B>(root, |_, civilizations| {
+                let civilization = one(civilizations, at)?;
+                let Some((name, _)) = civilization.accounts.get_index(index) else {
+                    return Err(Error::NoItem { list: "accounts", index, count: civilization.accounts.len() });
                 };
-                daemon.default = Some(name.clone());
+                civilization.default = Some(name.clone());
                 Ok(())
             })
             .await
         }
-        DaemonsCommand::Accounts(DaemonAccounts::Get) => {
+        CivilizationsCommand::Accounts(CivilizationAccounts::Get) => {
             let mut config = read::<B>(root, B::WHICH).await?;
             let mut text = Vec::new();
             for (index, (name, account)) in one(config.book().1, at)?.accounts.iter().enumerate() {
@@ -203,27 +203,27 @@ pub async fn daemons<B: Book>(root: &Path, action: Daemons) -> Result<(), Error>
             }
             write(text).await
         }
-        DaemonsCommand::Accounts(DaemonAccounts::Add { name, issuer, subject }) => {
-            set::<B>(root, |_, daemons| {
-                let daemon = one(daemons, at)?;
-                if let Some(index) = daemon.accounts.get_index_of(&name) {
+        CivilizationsCommand::Accounts(CivilizationAccounts::Add { name, issuer, subject }) => {
+            set::<B>(root, |_, civilizations| {
+                let civilization = one(civilizations, at)?;
+                if let Some(index) = civilization.accounts.get_index_of(&name) {
                     return Err(Error::Listed { list: "accounts", item: format!("an account named `{name}`"), index });
                 }
-                daemon.accounts.insert(name, Account { issuer, subject });
+                civilization.accounts.insert(name, Account { issuer, subject });
                 Ok(())
             })
             .await
         }
-        DaemonsCommand::Accounts(DaemonAccounts::Delete { index }) => {
-            set::<B>(root, |_, daemons| {
-                let daemon = one(daemons, at)?;
-                let Some((name, _)) = daemon.accounts.get_index(index) else {
-                    return Err(Error::NoItem { list: "accounts", index, count: daemon.accounts.len() });
+        CivilizationsCommand::Accounts(CivilizationAccounts::Delete { index }) => {
+            set::<B>(root, |_, civilizations| {
+                let civilization = one(civilizations, at)?;
+                let Some((name, _)) = civilization.accounts.get_index(index) else {
+                    return Err(Error::NoItem { list: "accounts", index, count: civilization.accounts.len() });
                 };
-                if daemon.default.as_ref() == Some(name) {
+                if civilization.default.as_ref() == Some(name) {
                     return Err(Error::Default { what: "account", name: name.clone(), index, instead: B::DEFAULT_ACCOUNT });
                 }
-                daemon.accounts.shift_remove_index(index);
+                civilization.accounts.shift_remove_index(index);
                 Ok(())
             })
             .await
@@ -231,38 +231,38 @@ pub async fn daemons<B: Book>(root: &Path, action: Daemons) -> Result<(), Error>
     }
 }
 
-/// The daemon at `index` in the list's order, or [`Error::NoItem`]
+/// The civilization at `index` in the list's order, or [`Error::NoItem`]
 /// where the list does not reach it.
-fn one(daemons: &mut IndexMap<String, Daemon>, index: usize) -> Result<&mut Daemon, Error> {
-    let count = daemons.len();
-    match daemons.get_index_mut(index) {
-        Some((_, daemon)) => Ok(daemon),
-        None => Err(Error::NoItem { list: "daemons", index, count }),
+fn one(civilizations: &mut IndexMap<String, Civilization>, index: usize) -> Result<&mut Civilization, Error> {
+    let count = civilizations.len();
+    match civilizations.get_index_mut(index) {
+        Some((_, civilization)) => Ok(civilization),
+        None => Err(Error::NoItem { list: "civilizations", index, count }),
     }
 }
 
 /// `diverge cli default get|set` and `diverge viewer default
-/// get|set`: which daemon is dialled when none is named. It is kept
-/// by name; here it is said by its index among the daemons, as
-/// `daemons get` prints them:
+/// get|set`: which civilization is dialled when none is named. It is kept
+/// by name; here it is said by its index among the civilizations, as
+/// `civilizations get` prints them:
 ///
 /// - `get` prints `{"index":…,"name":"…"}`, or `null` where the
-///   `default` names no daemon there is.
-/// - `set` takes an index and writes that daemon's name as the
+///   `default` names no civilization there is.
+/// - `set` takes an index and writes that civilization's name as the
 ///   default. An index the list does not reach is refused,
 ///   [`Error::NoItem`].
 pub async fn default<B: Book>(root: &Path, action: Chosen) -> Result<(), Error> {
     match action {
         Chosen::Get => {
             let mut config = read::<B>(root, B::WHICH).await?;
-            let (default, daemons) = config.book();
-            let found = daemons.get_index_of(default.as_str());
+            let (default, civilizations) = config.book();
+            let found = civilizations.get_index_of(default.as_str());
             line(&found.map(|index| serde_json::json!({"index": index, "name": default}))).await
         }
         Chosen::Set { index } => {
-            set::<B>(root, |default, daemons| {
-                let Some((name, _)) = daemons.get_index(index) else {
-                    return Err(Error::NoItem { list: "daemons", index, count: daemons.len() });
+            set::<B>(root, |default, civilizations| {
+                let Some((name, _)) = civilizations.get_index(index) else {
+                    return Err(Error::NoItem { list: "civilizations", index, count: civilizations.len() });
                 };
                 *default = name.clone();
                 Ok(())
@@ -279,15 +279,15 @@ pub async fn default<B: Book>(root: &Path, action: Chosen) -> Result<(), Error> 
 /// program running, [`Error::Stop`]: see [`hold`].
 async fn set<B: Book>(
     root: &Path,
-    change: impl FnOnce(&mut String, &mut IndexMap<String, Daemon>) -> Result<(), Error>,
+    change: impl FnOnce(&mut String, &mut IndexMap<String, Civilization>) -> Result<(), Error>,
 ) -> Result<(), Error> {
     let held = match B::PROGRAM {
         Some(program) => Some(hold(root, program).await?),
         None => None,
     };
     let mut config = read::<B>(root, B::WHICH).await?;
-    let (default, daemons) = config.book();
-    change(default, daemons)?;
+    let (default, civilizations) = config.book();
+    change(default, civilizations)?;
     let yaml = serde_yaml_ng::to_string(&config).map_err(document::Error::Serialize)?;
     document::write(root, B::WHICH, &yaml).await?;
     drop(held);

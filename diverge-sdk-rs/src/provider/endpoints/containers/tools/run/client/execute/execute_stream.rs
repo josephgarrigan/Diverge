@@ -79,11 +79,6 @@ fn decode(payload: &[u8]) -> Result<Decoded<Event>, response::FrameError> {
         response::Frame::Inactive => Decoded::Item(Event::Inactive),
         response::Frame::Error(error) => Decoded::Error(error),
         response::Frame::Id(_)
-        | response::Frame::VolumeHeld(_)
-        | response::Frame::VolumeMounted(_)
-        | response::Frame::VolumeFuseServed(_)
-        | response::Frame::VolumeMountUnsupported(_)
-        | response::Frame::VolumeMode(_)
         | response::Frame::Unsupported
         | response::Frame::ProofFailed => Decoded::Skip,
     })

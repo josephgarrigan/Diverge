@@ -8,10 +8,9 @@ from typing import Annotated, Any, Literal
 from pydantic import BeforeValidator, Field, PlainSerializer, TypeAdapter
 
 from diverge_sdk._model import Strict
-from diverge_sdk.shared.containers.daemon.request import daemon as daemon_req
+from diverge_sdk.shared.containers.civilization.request import civilization as civilization_req
 from diverge_sdk.shared.containers.enqueue.request import request as enqueue_req
 from diverge_sdk.shared.containers.exec.request import request as exec_req
-from diverge_sdk.shared.containers.fuse_mount.request import request as fuse_mount_req
 from diverge_sdk.shared.containers.postgres.request import postgres as postgres_req
 from diverge_sdk.shared.containers.read.request import request as read_req
 from diverge_sdk.shared.containers.terminal import open as terminal_open
@@ -30,7 +29,6 @@ __all__ = [
     "Transfer",
     "Postgres",
     "Enqueue",
-    "FuseMount",
     "Exec",
     "TerminalOpen",
     "TerminalAttach",
@@ -38,7 +36,7 @@ __all__ = [
     "TerminalStdin",
     "TerminalResize",
     "TerminalClose",
-    "Daemon",
+    "Civilization",
     "FiletreeCancel",
     "ReadCancel",
     "ExecCancel",
@@ -120,18 +118,6 @@ class Enqueue(Strict):
     enqueue: enqueue_req.Request
 
 
-class FuseMount(Strict):
-    """A FUSE mount made while the container runs. Tag `9`.
-
-    The caller serves one more file or directory into the container at a
-    path, under an id of its own, as the mounts of the run's request are
-    served. Answered once, by a `fuse_mount.response.Frame` saying the
-    mount is made or why not, and then the finish; the answer precedes
-    every ask of the id. See `shared.containers.fuse_mount`."""
-
-    fuse_mount: fuse_mount_req.Request
-
-
 class Exec(Strict):
     """Run one command in the container, its output streamed: the
     provider opens an exec scope on the proxy and relays the stream, as
@@ -184,16 +170,16 @@ class TerminalClose(Strict):
     terminal_close: session.Id
 
 
-class Daemon(Strict):
-    """A daemon connection the container's program opened, by the id the
+class Civilization(Strict):
+    """A civilization connection the container's program opened, by the id the
     provider announced: this end's half of it. Tag `18`.
 
     What comes back on it is everything the PROGRAM sends, as
-    `shared.containers.daemon.client.Frame`s; its finish is the
-    program's socket ended. See `shared.containers.daemon` for the
+    `shared.containers.civilization.client.Frame`s; its finish is the
+    program's socket ended. See `shared.containers.civilization` for the
     pair."""
 
-    daemon: daemon_req.Daemon
+    civilization: civilization_req.Civilization
 
 
 class FiletreeCancel(Strict):
@@ -263,14 +249,13 @@ Frame = (
     | Transfer
     | Postgres
     | Enqueue
-    | FuseMount
     | Exec
     | TerminalOpen
     | TerminalAttach
     | TerminalStdin
     | TerminalResize
     | TerminalClose
-    | Daemon
+    | Civilization
     | FiletreeCancel
     | ReadCancel
     | ExecCancel
@@ -296,7 +281,7 @@ variant's own bytes.
 | `6` | unused |
 | `7` | `Enqueue` |
 | `8` | unused |
-| `9` | `FuseMount` |
+| `9` | unused |
 | `10` | unused |
 | `11` | `Exec` |
 | `12` | `TerminalOpen` |
@@ -305,7 +290,7 @@ variant's own bytes.
 | `15` | `TerminalResize` |
 | `16` | `TerminalClose` |
 | `17` | unused |
-| `18` | `Daemon` |
+| `18` | `Civilization` |
 | `19` | `FiletreeCancel` |
 | `20` | `ReadCancel` |
 | `21` | `ExecCancel` |
@@ -334,20 +319,20 @@ count in bytes, `unsupported` where the provider does not hold that
 capability out, or its error) and the channel's finish. Neither has a
 cancel: each is one answer, and soon. See `shared.containers.usage`.
 
-The first seven tags are the same in every container scope (the seventh
-unused in each, where an image's document was once asked for and is
-now read on the image's own scope) in the same order, so a reader of
-one is a reader of all; what follows is this family's own exchange, and
-then the mount, which every scope has again, under a tag of its own,
-and last this end's half of a daemon connection, which a tool
-container's scope has under a tag of its own. Tag `10` is unused: it
-once carried a feed of values to the program, and it is never given to
-another request. Tag `17` is unused: it once carried a request to a
-frontend of the program's, which an agent container has none of, and it
-is never given to another request. All of them but the first reach INTO
-the container, which is the thing a caller cannot dial: it runs on the
-provider. That is the whole reason these channels open outward from the
-client rather than the other way. What comes OUT of the agent (its
+The first seven tags are the same in every container scope (the seventh unused
+in each, where an image's document was once asked for and is now read on the
+image's own scope) in the same order, so a reader of one is a reader of all;
+what follows is this family's own exchange, and last this end's half of a
+civilization connection, which a tool container's scope has under a tag of its
+own. Tag `9` is unused: it once carried a mount made while the container ran,
+and it is never given to another request. Tag `10` is unused: it once carried a
+feed of values to the program, and it is never given to another request. Tag
+`17` is unused: it once carried a request to a frontend of the program's, which
+an agent container has none of, and it is never given to another request. All of
+them but the first reach INTO the container, which is the thing a caller cannot
+dial: it runs on the provider. That is the whole reason these channels open
+outward from the client rather than the other way. What comes OUT of the agent
+(its
 conversation) is no channel: it rides the scope's own main stream."""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
@@ -359,14 +344,13 @@ _WRITE = 3
 _TRANSFER = 4
 _POSTGRES = 5
 _ENQUEUE = 7
-_FUSE_MOUNT = 9
 _EXEC = 11
 _TERMINAL_OPEN = 12
 _TERMINAL_ATTACH = 13
 _TERMINAL_STDIN = 14
 _TERMINAL_RESIZE = 15
 _TERMINAL_CLOSE = 16
-_DAEMON = 18
+_CIVILIZATION = 18
 _FILETREE_CANCEL = 19
 _READ_CANCEL = 20
 _EXEC_CANCEL = 21
@@ -416,8 +400,6 @@ def encode(frame: Frame) -> bytes:
         return tagged(_POSTGRES, postgres_req.encode(frame.postgres))
     if isinstance(frame, Enqueue):
         return tagged(_ENQUEUE, enqueue_req.encode(frame.enqueue))
-    if isinstance(frame, FuseMount):
-        return tagged(_FUSE_MOUNT, fuse_mount_req.encode(frame.fuse_mount))
     if isinstance(frame, Exec):
         return tagged(_EXEC, exec_req.encode(frame.exec))
     if isinstance(frame, TerminalOpen):
@@ -431,8 +413,8 @@ def encode(frame: Frame) -> bytes:
         return tagged(_TERMINAL_RESIZE, json(frame.terminal_resize))
     if isinstance(frame, TerminalClose):
         return tagged(_TERMINAL_CLOSE, json(frame.terminal_close))
-    if isinstance(frame, Daemon):
-        return tagged(_DAEMON, daemon_req.encode(frame.daemon))
+    if isinstance(frame, Civilization):
+        return tagged(_CIVILIZATION, civilization_req.encode(frame.civilization))
     if isinstance(frame, FiletreeCancel):
         return cancel.channel_cancel(_FILETREE_CANCEL, frame.filetree_cancel)
     if isinstance(frame, ReadCancel):
@@ -474,8 +456,6 @@ def decode(data: bytes) -> Frame:
         return Postgres(postgres=postgres_req.decode(rest))
     if tag == _ENQUEUE:
         return Enqueue(enqueue=enqueue_req.decode(rest))
-    if tag == _FUSE_MOUNT:
-        return FuseMount(fuse_mount=fuse_mount_req.decode(rest))
     if tag == _EXEC:
         return Exec(exec=exec_req.decode(rest))
     if tag == _TERMINAL_OPEN:
@@ -489,8 +469,8 @@ def decode(data: bytes) -> Frame:
         return TerminalResize(terminal_resize=parse(session.Resize, rest))
     if tag == _TERMINAL_CLOSE:
         return TerminalClose(terminal_close=parse(session.Id, rest))
-    if tag == _DAEMON:
-        return Daemon(daemon=daemon_req.decode(rest))
+    if tag == _CIVILIZATION:
+        return Civilization(civilization=civilization_req.decode(rest))
     if tag == _FILETREE_CANCEL:
         return FiletreeCancel(filetree_cancel=_cancelled(data))
     if tag == _READ_CANCEL:

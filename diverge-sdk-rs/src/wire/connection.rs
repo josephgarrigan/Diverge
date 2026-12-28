@@ -63,10 +63,10 @@ use super::seal::Seal;
 /// [`Local`](Self::Local) is a connection carried by something else in
 /// this process: whole frames arrive on a channel and leave on one,
 /// and nothing between them is a transport. It is what a container's
-/// `/daemon` connection is to the daemon — the program's frames reach
+/// `/civilization` connection is to the civilization — the program's frames reach
 /// it as the responses of a channel the provider opened, and its own
 /// leave as the responses of a channel it opened back; see
-/// [`daemon`](crate::shared::containers::daemon) for the pair — and it
+/// [`civilization`](crate::shared::containers::civilization) for the pair — and it
 /// is how that connection is served by the same session, the same
 /// scopes and the same dispatch a socket gets, with nothing written
 /// twice. It ends as a socket ends: the far side dropping its sender

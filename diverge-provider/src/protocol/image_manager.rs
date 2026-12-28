@@ -6,14 +6,12 @@ use std::future::Future;
 
 use futures_util::Stream;
 
-use super::context::Context;
 use super::image_source::ImageSource;
-use super::progress::{Merging, Progress, Publishing, Pushing};
+use super::progress::{Merging, Publishing, Pushing};
 use diverge_sdk::provider::endpoints::images::delete::server::response::Deletion;
 use diverge_sdk::provider::endpoints::images::list::server::response::Image;
 use diverge_sdk::provider::endpoints::images::merge::client::request::Part;
 use diverge_sdk::provider::endpoints::images::publish::client::request::Credential;
-use diverge_sdk::provider::endpoints::images::stat::server::response::Stat;
 use diverge_sdk::shared::containers::request::Image as Wanted;
 use diverge_sdk::shared::containers::request::Reference;
 
@@ -23,20 +21,20 @@ use diverge_sdk::shared::containers::request::Reference;
 /// The store endpoints of
 /// [`images`](diverge_sdk::provider::endpoints::images) are verbs over
 /// one thing, and this is the thing: what a listing reports, what a
-/// build or a push adds and a delete takes away. An image is never acted on in place, so there is no
+/// push or a merge adds and a delete takes away. An image is never acted on in place, so there is no
 /// second trait for the thing a digest resolves to.
 ///
 /// # Every method takes a `client_identity`
 ///
 /// Because the STORE is the caller's: what one identity owns is not
-/// listed to, examined, run from or deleted by another.
+/// listed to, run from or deleted by another.
 /// Two identities owning one digest each own it. The identity
 /// is an argument so that ONE manager serves every caller on every
 /// connection.
 ///
 /// # Ownership is proven when it is gained
 ///
-/// A build proves it by building. A push from a registry the provider
+/// A push from a registry the provider
 /// uses takes the registry's bytes, verified against the digest; a
 /// push from the caller ends with the nonce check of
 /// [`prove`](diverge_sdk::shared::containers::oci::prove) over the
@@ -58,7 +56,7 @@ use diverge_sdk::shared::containers::request::Reference;
 ///
 /// Nothing a caller owns is removed but by its
 /// [`delete`](Self::delete). The Store has a capacity, and a
-/// [`build`](Self::build) or a [`push`](Self::push) it has no room for
+/// [`push`](Self::push) or a [`merge`](Self::merge) it has no room for
 /// ends in insufficient capacity — an answer, not an error — with
 /// nothing owned. What the capacity is, and how the provider keeps the
 /// bytes, are the provider's.
@@ -75,39 +73,6 @@ pub trait ImageManager: Send + Sync {
         &self,
         client_identity: &Identity,
     ) -> impl Future<Output = Result<Vec<Image>, Self::Error>> + Send;
-
-    /// The caller's image under `digest`, as a listing reports it,
-    /// with the Containerfile it was built from when it was built
-    /// here; [`None`] where the caller owns no such digest, which the
-    /// handler answers itself.
-    fn stat(
-        &self,
-        client_identity: &Identity,
-        digest: &str,
-    ) -> impl Future<Output = Result<Option<Stat>, Self::Error>> + Send;
-
-    /// What [`build`](Self::build) hands back: the build as it goes,
-    /// ending at the image owned, the digest owned already, no room,
-    /// or the provider's error. `'static`, since the handler polls it
-    /// for the build's life.
-    type Build: Stream<Item = Result<Progress, Self::Error>> + Send + 'static;
-
-    /// Build an image for this caller from the `containerfile`, with
-    /// `context` — a directory of one of the caller's volumes,
-    /// resolved by the provider — as the build's context, or none; the
-    /// image owned under the digest the build produced. A digest the caller owns already is
-    /// [`Progress::Exists`], and nothing changes.
-    ///
-    /// # The context is held
-    ///
-    /// The handler has taken the volume's shared hold before calling
-    /// this and gives it back after the stream ends.
-    fn build(
-        &self,
-        client_identity: &Identity,
-        containerfile: &str,
-        context: Option<&Context>,
-    ) -> impl Future<Output = Self::Build> + Send;
 
     /// What [`push`](Self::push) hands back: every blob taken from the
     /// caller, then exactly one end — see [`Pushing`] — or the

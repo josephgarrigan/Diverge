@@ -37,7 +37,7 @@ pub async fn handle<M>(
     M: ImageManager,
     M::Error: Into<Error>,
 {
-    let frame = if capabilities.images.store.is_none() {
+    let frame = if !capabilities.images.store {
         response::Frame::Unsupported
     } else {
         match manager.merge(client_identity, &request.images).await {

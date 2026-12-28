@@ -17,20 +17,18 @@ class Registrar(Protocol):
     to the permissions it declared.
 
     Each dependency is a tool container the caller runs (a
-    `containers.tools.run` from the template's image, limits and
-    arguments, on the provider and with the volumes the template names,
-    the agent's own paths served into it as the template's agent mounts
-    say, on the database and under the grants it names) and serves to the
-    container under the template's id among the MCP servers it answers
-    the container's tool calls with. Each permission is a grant the
-    container's program holds over the caller for the run, an agent's or
-    a tool's, and the whole of what it may ask. The provider asks once
-    per run, before the id, and only when the container declared at
-    least one of either; the run goes on to its id on `"deployed"` (the
-    Rust's `Ok`) and ends, the container stopped, on the `ErrorVariant`
-    (the Rust's `Err`), the error carried to the caller as the caller's
-    policy: the answer is the registration's own response frame, since
-    the error is a JSON value that may be `null`. One that raises
+    `containers.tools.run` from the template's image, limits and arguments, on a
+    provider the caller chooses, on the database and under the grants it names)
+    and serves to the container under the template's id among the MCP servers it
+    answers the container's tool calls with. Each permission is a grant the
+    container's program holds over the caller for the run, an agent's or a
+    tool's, and the whole of what it may ask. The provider asks once per run,
+    before the id, and only when the container declared at least one of either;
+    the run goes on to its id on `"deployed"` (the Rust's `Ok`) and ends, the
+    container stopped, on the `ErrorVariant` (the Rust's `Err`), the error
+    carried to the caller as the caller's policy: the answer is the
+    registration's own response frame, since the error is a JSON value that may
+    be `null`. One that raises
     refuses with its words."""
 
     async def register(self, id: str, dependencies: list[Template], permissions: list[Grant]) -> registration.Frame:

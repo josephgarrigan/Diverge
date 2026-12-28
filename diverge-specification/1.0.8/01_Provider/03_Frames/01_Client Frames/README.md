@@ -1,0 +1,29 @@
+---
+summary: 'The six frame types a client sends: authorization, request, channel request, channel response, channel response finish, and credit.'
+---
+
+A client sends six frame types.
+
+- **Type `0` — authorization.** The scope and channel fields are
+  ignored. The payload is the offer, the answer or the proof, by its place in the handshake.
+  Whether a connection carries one,
+  the order in which the parties send theirs, and what each party
+  does with the other's, are the [Authorization](../../04_Authorization/)
+  layer's to state.
+- **Type `1` — request.** Opens a [scope](../03_Scopes/). The scope
+  field carries a number of the client's choosing; the channel field
+  is ignored. The payload is the request.
+- **Type `4` — channel request.** Opens a
+  [channel](../04_Channels/) within an existing scope. The scope
+  field names that scope; the channel field carries a number of the
+  client's choosing. The payload is the channel's one request.
+- **Type `5` — channel response.** Answers a channel *the server
+  opened*. The channel field quotes the server's channel number. The
+  payload is one piece of the answer.
+- **Type `6` — channel response finish.** Ends a channel the server
+  opened, quoting its number. It carries no payload, and it is the
+  only way such a channel ends.
+- **Type `7` — credit.** Gives the server room for one more frame on
+  a stream the client reads, or states that the client reads no more
+  of it. The payload is one byte, the credit's kind. Its fields and
+  kinds are [Credits](../05_Credits/)'s to state.

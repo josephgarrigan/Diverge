@@ -8,7 +8,7 @@ A grant is `{"<kind>": <permission>}`. The permission's shapes:
 - **Attach** (`tools_templates` only): `{"actions":["attach"|"detach", …], "within": "any" | <tool template filter>, "agents": "any" | <agent filter>}`
 - **The one thing** (`postgres`, `events`, `images`): `["<action>", …]`
 
-An administrator (an identity in the daemon's `admins` setting) is allowed everything and needs no grant.
+An administrator (an account the civilization's `admins` setting names) is allowed everything and needs no grant.
 `diverge run info` needs no grant. Print the authoritative schema with
 `diverge run roles create request-schema --jq '."$defs"'`.
 
@@ -21,7 +21,7 @@ Command names below are `diverge run …` leaves.
 | Reach | `within` | Reaches |
 |---|---|---|
 | All | `"any"` | every record of the kind |
-| Specific records | the kind's naming member, e.g. `{"ids":[…]}`, `{"volumes":[…]}` | exactly those records |
+| Specific records | the kind's naming member, e.g. `{"ids":[…]}`, `{"names":[…]}` | exactly those records |
 | Tags | `{"all_tags":[…]}`, `{"any_tags":[…]}` or both | records carrying every one of `all_tags` and any one of `any_tags` |
 
 - **Naming records and tags in one grant is refused**, and so is naming records by two different members. The
@@ -40,18 +40,15 @@ What names one exact record, per kind. The same in a role's grant and in a tool'
 | `agents_templates` | `ids` | the template's id |
 | `tools` | `tools` | `{"template":"<tool template id>","owner":<owner>}`; owner is `{"agent":{"template":…,"index":…}}` or `"template"` |
 | `tools_templates` | `ids` | the template's id |
-| `postgres_compartments` | `compartments` | a compartment as the daemon answers it: `{"instance":{"agent":{…}}}`, `{"instance":{"tool":{"template":…,"owner":…}}}`, `{"template":{"kind":"agent"\|"tool","template":…}}` or `{"image":{"digest":…}}`, an agent in it by template and index |
-| `daemons` | `ids` | the remote daemon's id |
+| `postgres_compartments` | `compartments` | a compartment as the civilization answers it: `{"instance":{"agent":{…}}}`, `{"instance":{"tool":{"template":…,"owner":…}}}`, `{"template":{"kind":"agent"\|"tool","template":…}}` or `{"image":{"digest":…}}`, an agent in it by template and index |
+| `civilizations` | `ids` | the remote civilization's id |
 | `identities` | `identities` | `{"issuer":…,"subject":…}` |
 | `roles` | `names` | the role's name |
-| `volumes` | `volumes` | `{"provider":{"issuer":…,"subject":…},"name":"<name>"}` |
-| `providers`, `providers_daemons`, `images` | `identities` | the provider, `{"issuer":…,"subject":…}` |
+| `providers`, `images` | `identities` | the provider, `{"issuer":…,"subject":…}` |
 
-- `template`, `index`, a daemon's id and a tool's `id` and `owner` are what each record's list item shows.
-- A tool another daemon runs cannot be named in a `tools` list: its owner is the other daemon. Reach it by
-  `"any"` or by `owners`.
+- `template`, `index`, a civilization's id and a tool's `id` and `owner` are what each record's list item shows.
 - In a role's grant these also count as naming records, and so are never written with tags or with each other:
-  `names` (agents, volumes) and `subjects` (identities). A name can be given
+  `names` (agents) and `subjects` (identities). A name can be given
   to another record later; the members in the table cannot.
 - An empty list reaches nothing.
 
@@ -62,7 +59,7 @@ What names one exact record, per kind. The same in a role's grant and in a tool'
 | Make | `create` | `agents create` |
 | Over | `get` | `agents get` |
 | Over | `list` | `agents list` (sends what the grant reaches) |
-| Over | `edit` | `agents edit` of the agent's name, provider or mounts. **Not** needed for a patch that changes only the agent's `tools`: that is judged by an attach grant over `tools_templates` alone |
+| Over | `rename` | `agents rename` |
 | Over | `delete` | `agents delete` |
 | Over | `message` | `agents message` (a chat message and a structured decision alike) |
 | Over | `logs` | `logs` with `of.type` = `agent` |
@@ -72,7 +69,7 @@ What names one exact record, per kind. The same in a role's grant and in a tool'
 | Over | `filetree` | `agents filetree` |
 | Over | `exec` | `agents exec`, and `agents terminal` (a terminal is judged as `exec`) |
 | Over | `usage` | `agents memory-usage` and `agents disk-usage` |
-| Over | `connect` | `agents connect …`: MCP exchanges run as the agent, with its tools, logged as its calls. Opening the scope deploys the agent and holds its container up while the scope is open. It does not make the agent active, writes nothing to its log, and does not block its edit or delete |
+| Over | `connect` | `agents connect …`: MCP exchanges run as the agent, with its tools, logged as its calls. Opening the scope deploys the agent and holds its container up while the scope is open. It does not make the agent active, writes nothing to its log, and does not block its rename or delete |
 | Over | `request` | being asked by `requests create`: a request reaches the agent (named by itself, by a tag, or through `"all"`) only where this grant reaches it |
 | Tagging | `tag`, `untag` | `agents tag`, `agents untag` |
 
@@ -104,7 +101,6 @@ record lists it). There is no `create`, `edit` or `delete` action.
 | Over | `usage` | `tools memory-usage` and `disk-usage` |
 | Over | `frontend` | `tools frontend` |
 | Over | `api` | `tools api` |
-| Over | `connect` | `tools connect …`: serving the tool's MCP exchanges to a client, **including another daemon whose agent lists this tool** |
 | Over | `logs` | `logs` with `of.type` = `tool` |
 | Over | `request` | being asked by `requests create`: a request reaches the tool (named by itself, by a tag, or through `"all"`) only where this grant reaches it |
 | Tagging | `tag`, `untag` | `tools tag` / `untag` |
@@ -112,19 +108,15 @@ record lists it). There is no `create`, `edit` or `delete` action.
 `within`: `tools` (exact), `ids` (of these templates), `owners`, `creators`, `modes`, `scopes`, `declared`, `listed`,
 `agents`, `in_use`, `all_tags`, `any_tags`, `created_from`, `created_to`.
 
-A tool another daemon runs, which an agent here lists, is a tool here too: `get`, `list` and `logs` reach it
-(it carries no tags, so reach it by `"any"` or `owners`). None of the other actions does anything for it
-here; its container is the other daemon's.
-
 ## tools_templates
 
 | Shape | Action | Allows |
 |---|---|---|
-| Make | `create` | `tools templates create` (plus `mount` over each volume the template names) |
+| Make | `create` | `tools templates create` |
 | Over | `get`, `list`, `delete` | the request of the same name |
 | Over | `arguments` | a `get` or `list` whose body says `"arguments": true` being answered with the template's arguments; held beside `get` / `list`, never instead |
-| Attach | `attach` | an `agents edit` that **adds** an entry to the agent's `tools` |
-| Attach | `detach` | an `agents edit` that **removes** an entry from the agent's `tools` |
+| Attach | `attach` | `agents attach` |
+| Attach | `detach` | `agents detach` |
 | Tagging | `tag`, `untag` | `tools templates tag` / `untag` |
 
 `within`: `ids`, `creators`, `in_use`, `all_tags`, `any_tags`, `created_from`, `created_to`.
@@ -142,12 +134,10 @@ filter above).
 - **One grant must reach both.** A change is allowed only where one grant holds the action, reaches the
   tool's template and reaches the agent. Grants add up everywhere else, but never across this pair: one
   grant reaching the template and another reaching the agent allow nothing together.
-- **It is the whole permission.** No `edit` over the agent and no other grant over the template is asked for
-  a change to `tools`. A patch that also changes the agent's name, provider or mounts needs `edit` over the
-  agent for that part.
-- Each entry of a patch is judged by itself: one refused is reported in `partly_edited` with reason
-  `"forbidden"`, and the others are made.
-- A replaced entry needs both `detach` (for the old value) and `attach` (for the new).
+- **It is the whole permission.** No grant over the agent itself and no other grant over the template is
+  asked for.
+- **A detach is judged whole.** `agents detach` takes a list of templates: one that no grant reaches makes
+  the whole request `"forbidden"`, and nothing is taken.
 
 One template on any agent:
 
@@ -168,21 +158,12 @@ Tag to tag (any template tagged `approved`, on any agent tagged `crew`):
 {"tools_templates":{"actions":["attach","detach"],"within":{"all_tags":["approved"]},"agents":{"all_tags":["crew"]}}}
 ```
 
-**Another daemon's tool** has no template on this daemon, so nothing here can test its tags, creator or
-dates. An attach grant reaches it only where `within` is `"any"`, or is a filter that names its template's
-id in `ids` **and nothing else**. Adding one also needs `relay` over the daemon's record:
-
-```json
-{"tools_templates":{"actions":["attach","detach"],"within":{"ids":["<tool template id>"]},"agents":"any"}}
-{"daemons":{"actions":["relay"],"within":{"ids":["<daemon record id>"]}}}
-```
-
 ## providers
 
 `within` here is `"any"` or a **provider reach**: `{"identities":[{"issuer":…,"subject":…}],"all_tags":[…],"any_tags":[…]}`,
 each member optional. A grant names providers by `identities`, or by tags (every one of `all_tags` and any one
 of `any_tags`), and never both in one grant: that is refused. Write a grant for each. No other member decodes. The same reach is the `within` of
-`providers_daemons` and of `images`.
+`images`.
 
 | Shape | Action | Allows |
 |---|---|---|
@@ -191,62 +172,49 @@ of `any_tags`), and never both in one grant: that is refused. Write a grant for 
 | Over | `edit` | `providers edit` |
 | Over | `enable`, `disable` | `providers enable` / `disable` |
 | Over | `delete` | `providers delete` |
-| Over | `read` | `images read` (whether an image can be supplied, and its manifests, blobs, proof and DIVERGE.md): the daemon asks only the providers the grant reaches |
+| Over | `read` | `images read` (whether an image can be supplied, and its manifests, blobs, proof and DIVERGE.md): the civilization asks only the providers the grant reaches |
 | Tagging | `tag`, `untag` | `providers tag` / `untag` |
-
-## providers_daemons
-
-What is done *through* providers to the daemons connected to them. Over shape only; `within` is `"any"` or
-a provider reach (identities, tags, or both: see `providers` above).
-
-| Action | Allows |
-|---|---|
-| `list` | `providers daemons list`: only routes through reached providers are listed |
-| `listen` | `providers daemons listen`: only messages that came through reached providers |
-| `message` | `providers daemons message`: sent through no provider the grant does not reach |
-
-Examples: `{"providers_daemons":{"actions":["list","listen","message"],"within":"any"}}`,
-`{"providers_daemons":{"actions":["list"],"within":{"identities":[{"issuer":"…","subject":"ronald.provider"}]}}}`.
 
 ## images
 
-The daemon's Stores: the images it owns on each provider. Over shape only; `within` is `"any"` or a provider
-reach (identities, tags, or both: see `providers` above). **A bare array, `{"images":["build"]}`, does not
+The civilization's Stores: the images it owns on each provider. Over shape only; `within` is `"any"` or a provider
+reach (identities, tags, or both: see `providers` above). **A bare array, `{"images":["push"]}`, does not
 decode.**
 
 | Action | Allows |
 |---|---|
-| `build` | `images build` on a provider the grant reaches (plus `mount` over the context volume, where one is named) |
-| `push` | `images push` to a provider the grant reaches. Its `source` needs no grant: `daemon` has the daemon find the image as itself, as it does for a run |
+| `push` | `images push` to a provider the grant reaches. Its `source` needs no grant: `civilization` has the civilization find the image as itself, as it does for a run |
 | `get` | `images get` of an image in the Store on a provider the grant reaches |
 | `delete` | `images delete` of an image, or some of its platforms, in the Store on a provider the grant reaches |
 | `merge` | `images merge` done on a provider the grant reaches. Where the images are brought from needs no grant |
-| `publish` | `images publish` done on a provider the grant reaches: the one named, or one the daemon picks from those reached. Where the parts are brought from needs no grant |
+| `publish` | `images publish` done on a provider the grant reaches: the one named, or one the civilization picks from those reached. Where the parts are brought from needs no grant |
 | `list` | `images list`: only the Stores on reached providers are listed |
 
 Every action is judged by the provider alone, never by the image's digest. The Store on a provider is the
-daemon's: every account whose grant reaches the provider sees and adds to the same Store. `images read`, an
-image's DIVERGE.md included, is not held here: it is judged by `read` over providers and `relay` over daemons.
+civilization's: every account whose grant reaches the provider sees and adds to the same Store. `images read`, an
+image's DIVERGE.md included, is not held here: it is judged by `read` over providers and `relay` over civilizations.
 
-Examples: `{"images":{"actions":["build","push","list"],"within":"any"}}`,
-`{"images":{"actions":["build"],"within":{"all_tags":["build"]}}}`.
+Examples: `{"images":{"actions":["push","list"],"within":"any"}}`,
+`{"images":{"actions":["push"],"within":{"all_tags":["release"]}}}`.
 
-## daemons
+## civilizations
 
-Remote daemons' records.
+Remote civilizations' records.
 
 | Shape | Action | Allows |
 |---|---|---|
-| Make | `add` | `daemons add` |
+| Make | `add` | `civilizations add` |
 | Over | `get`, `list`, `edit`, `delete` | the request of the same name |
-| Over | `relay` | **using** the remote daemon, whatever the use: any request whose `relay` starts with the record's ID; an `agents edit` that adds a tool on it to an agent's `tools` (beside the attach grant); naming it as `daemon` in a container's FUSE mount; `images read`, which asks only the remote daemons the grant reaches |
-| Tagging | `tag`, `untag` | `daemons tag` / `untag` |
+| Over | `relay` | **using** the remote civilization, whatever the use: any request whose `relay` starts with the record's ID; `images read`, which asks only the remote civilizations the grant reaches |
+| Tagging | `tag`, `untag` | `civilizations tag` / `untag` |
 
-`relay` is the one permission to use a remote daemon. There is no `connect` or `read` over daemons: a role
-that still lists either does not decode and must be edited to `relay`. What the remote daemon then allows
+`relay` is the one permission to use a remote civilization. There is no `connect` or `read` over civilizations: a role
+that lists either does not decode. What the remote civilization then allows
 the account the record names is the remote's own to judge.
 
 `within`: `ids`, `issuers`, `creators`, `connected`, `all_tags`, `any_tags`, `created_from`, `created_to`.
+`connected` is whether this civilization has a connection open to the remote now. It keeps connections open
+whether or not anything uses them, so `connected` reads "reached now", never "in use".
 
 ## accounts
 
@@ -260,10 +228,11 @@ the account the record names is the remote's own to judge.
 | Over | `request` | being asked by `requests create`: a request reaches the record (named by itself, by a tag, or through `"all"`) only where this grant reaches it |
 | Tagging | `tag`, `untag` | `accounts tag` / `untag` |
 
-`within`: `identities`, `roles`, `connected`, `creators`, `all_tags`, `any_tags`, `created_from`,
-`created_to`. An administrator is reached through `identities`, `connected` and its tags.
-An administrator's command log is read like any account's (`of.type` = `account`, with `logs` over
-accounts reaching it); the older `of.type` = `admin` form is read by administrators alone.
+`within`: `identities`, `self`, `roles`, `connected`, `creators`, `all_tags`, `any_tags`, `created_from`,
+`created_to`. `{"self":true}` reaches the account that holds the grant, for every action above: one role
+can give each of its holders `{"accounts":{"actions":["get","logs","disconnect"],"within":{"self":true}}}`
+over itself alone. It counts as naming records, so it never stands beside tags or `identities`. An
+administrator is an account, reached and its command log read as any other's.
 
 ## roles
 
@@ -279,20 +248,6 @@ accounts reaching it); the older `of.type` = `admin` form is read by administrat
 Note the escalation paths: `edit` over a role lets the holder rewrite the grants of a role it may itself
 hold; `create` over roles plus `grant` within `"any"` plus `edit` over accounts is full control. Scope
 `grant` and `edit` with `within`.
-
-## volumes
-
-| Shape | Action | Allows |
-|---|---|---|
-| Make | `create` | `volumes create` |
-| Over | `get`, `list`, `edit`, `delete`, `stat` | the request of the same name |
-| Over | `download`, `upload`, `transfer`, `filetree` | the file requests; `upload` also covers a transfer landing in the volume |
-| Over | `mount` | naming the volume in a container's mounts at its create or edit (beside the container's grant) |
-| Over | `fuse_serve` | `volumes fuse_serve`: having the volume served over FUSE to the caller. What **another daemon's account** needs here so that its containers can FUSE-mount the volume. `mount` does not imply it |
-| Tagging | `tag`, `untag` | `volumes tag` / `untag` |
-
-`within`: `volumes` (exact), `providers`, `names`, `modes`, `mounted`, `all_tags`, `any_tags`, `created_from`, `created_to`.
-A grant reaches a volume or a container whole; it cannot narrow by path.
 
 ## postgres, events (bare arrays)
 
@@ -323,14 +278,15 @@ Example: `{"postgres_compartments":{"actions":["get","list"],"within":"any"}}`.
 
 ## identities
 
-The identities signed in on the daemon's host.
+The identities the civilization is signed in with, in its database or on its host.
 
 | Shape | Action | Allows |
 |---|---|---|
-| Make | `login` | `identities login` of an identity not on the host yet |
+| Make | `login` | `identities login` of an identity the civilization does not have yet |
 | Over | `get` | `identities get` |
 | Over | `list` | `identities list` |
-| Over | `login` | `identities login` replacing an identity already on the host |
+| Over | `login` | `identities login` of an identity the civilization already has |
+| Over | `delete` | `identities delete` |
 | Tagging | `tag`, `untag` | `identities tag` / `untag` |
 
 `within`: `identities` (exact), `issuers`, `subjects`, `all_tags`, `any_tags`.
@@ -344,11 +300,9 @@ The identities signed in on the daemon's host.
  {"tools":{"actions":["get","list","logs"],"within":"any"}},
  {"tools_templates":{"actions":["get","list"],"within":"any"}},
  {"providers":{"actions":["get","list","read"],"within":"any"}},
- {"providers_daemons":{"actions":["list"],"within":"any"}},
- {"daemons":{"actions":["get","list"],"within":"any"}},
+ {"civilizations":{"actions":["get","list"],"within":"any"}},
  {"accounts":{"actions":["get","list"],"within":"any"}},
  {"roles":{"actions":["get","list"],"within":"any"}},
- {"volumes":{"actions":["get","list","stat"],"within":"any"}},
  {"postgres":["get","list"]},
  {"postgres_compartments":{"actions":["get","list"],"within":"any"}},
  {"events":["list"]},
@@ -360,11 +314,11 @@ The identities signed in on the daemon's host.
 A container is not an account. A tool's container and an agent's container each hold the grants their
 program declared at registration, declared again at every start, written in the same vocabulary; an agent
 may declare any grant a tool may. For every kind, `within` is one of the three reaches above and nothing
-else: `"any"`, the kind's naming member from the table (`{"ids":[…]}`, `{"volumes":[…]}`,
+else: `"any"`, the kind's naming member from the table (`{"ids":[…]}`, `{"tools":[…]}`,
 `{"identities":[…]}`, …), or tags. A declared grant has no narrowing members.
 
-- An image never fixes a list of records: a record is one daemon's. A program whose **arguments** name
-  records (the agents to message, the daemon to relay to, the volume to read) declares those, so the same
+- An image never fixes a list of records: a record is one civilization's. A program whose **arguments** name
+  records (the agents to message, the civilization to relay to) declares those, so the same
   image declares one list here and another there.
 
 Four kinds have one word more, `"attached"`, in the `within` of an Over grant and of a tagging grant alike.
@@ -374,16 +328,15 @@ side. An agent **has** a tool when its image declares the tool's template or its
 | the requester | `"attached"` over `agents` | `"attached"` over `tools` |
 |---|---|---|
 | a tool | the agents that have it, declared or listed (for a tool an agent owns, that one agent) | nothing |
-| an agent | nothing | the tools it has, declared or listed, another daemon's among them |
+| an agent | nothing | the tools it has, declared or listed |
 
 The two template kinds take the word too, and it reaches the templates of those same records:
 
 | the requester | `"attached"` over `agents_templates` | `"attached"` over `tools_templates` |
 |---|---|---|
 | a tool | the agent template of every agent that has it | nothing |
-| an agent | nothing | the tool template of every tool it has that this daemon runs |
+| an agent | nothing | the tool template of every tool it has |
 
-- Another daemon's tool has no template here: `"attached"` over `tools_templates` does not reach it.
 - There is no `"self"` over templates: a container's own template is not attached to it.
 - It is judged at every request, whether or not what it reaches is running.
 - An action held only within `"attached"` is held at all only while something of that kind is attached: a
@@ -410,8 +363,7 @@ instance to learn its public URL: `{"tools":{"actions":["get"],"within":"self"}}
 ```
 
 The first is an agent that may give itself any tool and take any tool from itself. The second is a tool
-that may give one named template to the agents that have it. `"attached"` as the `within` reaches no tool
-of another daemon.
+that may give one named template to the agents that have it.
 
 None of these words is valid in a role's grant. A container may use every request its grants reach,
-`frontend`, `api` and `tools connect` included. See `diverge-tools`, `diverge-agents` and `diverge-images`.
+`frontend` and `api` included. See `diverge-tools`, `diverge-agents` and `diverge-images`.

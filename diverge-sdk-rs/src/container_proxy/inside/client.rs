@@ -3,6 +3,7 @@
 use rmcp::model::{ClientCapabilities, ClientConfig, Implementation};
 use rmcp::service::RunningService;
 use rmcp::transport::StreamableHttpClientTransport;
+use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
 use rmcp::{RoleClient, ServiceExt as _};
 use tokio::sync::OnceCell;
 
@@ -12,9 +13,9 @@ use super::Error;
 ///
 /// Made without a connection and held for the program's life; every
 /// feature the proxy carries is a method here, each feature in its own
-/// file — the MCP exchanges in `mcp.rs`, the daemon in `daemon.rs`,
+/// file — the MCP exchanges in `mcp.rs`, the civilization in `civilization.rs`,
 /// Postgres in `postgres.rs`. MCP opens its session the first time it
-/// is used; the daemon is
+/// is used; the civilization is
 /// a WebSocket the program dials when it asks, and holds as a handle;
 /// Postgres is the program's own driver dialing the URL the client
 /// names. There is nothing to connect and nothing to close: a session
@@ -49,10 +50,29 @@ impl Client {
                     ClientCapabilities::default(),
                     Implementation::new("diverge", env!("CARGO_PKG_VERSION")),
                 )
-                .serve(StreamableHttpClientTransport::from_uri(crate::container_proxy::inside::mcp_url()))
+                .serve(StreamableHttpClientTransport::with_client(
+                    // rmcp's own default beside the loopback: no idle
+                    // connection kept. The proxy redirects nothing.
+                    loopback().pool_max_idle_per_host(0).redirect(reqwest::redirect::Policy::none()).build().expect("a client of the loopback is built"),
+                    StreamableHttpClientTransportConfig::with_uri(crate::container_proxy::inside::mcp_url()),
+                ))
                 .await
                 .map_err(Error::McpConnect)
             })
             .await
     }
+}
+
+/// A client of the container's loopback: plain HTTP to the proxy
+/// beside the program, which speaks no TLS. Where this crate is built
+/// with TLS — the `tls` feature, for its other clients — no root
+/// certificate is loaded, from the system or built in: an image need
+/// carry no certificate store for its program to reach the proxy, and
+/// a client that read the system's would not be built in one that
+/// has none. Nothing is read in building it, so it is built.
+pub(crate) fn loopback() -> reqwest::ClientBuilder {
+    let builder = reqwest::Client::builder();
+    #[cfg(feature = "tls")]
+    let builder = builder.tls_certs_only(std::iter::empty());
+    builder
 }

@@ -87,7 +87,7 @@ async def serve(requests: Receiver[bytes], handle: Handle, scope: int, image: Im
 
     What `execute` runs for the scope it opens, public for a caller that
     opened the push's scope itself and wants its asks answered from a
-    store all the same: a daemon, which reads the provider's answers as
+    store all the same: a civilization, which reads the provider's answers as
     they are and answers its asks from another source."""
     async for data in requests:
         try:

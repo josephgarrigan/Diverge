@@ -13,7 +13,7 @@ use crate::host::tools::Error;
 /// Where podman keeps its data, once the configuration has said:
 /// what every invocation is told. Set once, before the first
 /// invocation, by [`configure`].
-static STORAGE: OnceCell<PathBuf> = OnceCell::const_new();
+pub(super) static STORAGE: OnceCell<PathBuf> = OnceCell::const_new();
 
 /// The name of the provider's machine, on the hosts with one: the
 /// provider's own, never `podman-machine-default`, which is the name

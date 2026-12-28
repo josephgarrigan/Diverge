@@ -1,8 +1,8 @@
 # Image prompt: the peer-to-peer image registry, as a 1950s advertisement drawn in rubber-hose
 
 An image prompt for one picture of what the image system is on
-2026-10-11: daemons OWN images; an agent makes an image on the spot,
-from a recipe, and runs it the moment it exists; a daemon hands an
+2026-10-11: civilizations OWN images; an agent makes an image on the spot,
+from a recipe, and runs it the moment it exists; a civilization hands an
 image from one provider to another without touching the bytes; and an
 image goes out to the world's registries when somebody wants it there,
 with one gesture. The picture is a full-page magazine advertisement,
@@ -52,7 +52,7 @@ with a butter-yellow drop shadow: `Your Images, Everywhere You Are!`**
 
 | Character | Who it is | How it is drawn |
 |---|---|---|
-| a DAEMON | the one who OWNS images, the client of every provider | a tall, friendly fellow in a conductor's cap and a vest with many pockets, each pocket holding a labelled tin; he never carries a crate himself, he points and things move |
+| a CIVILIZATION | the one who OWNS images, the client of every provider | a tall, friendly fellow in a conductor's cap and a vest with many pockets, each pocket holding a labelled tin; he never carries a crate himself, he points and things move |
 | a PROVIDER | a machine that holds images and runs containers | a squat, jolly cast-iron furnace-and-cupboard with a stovepipe hat, a round dial for a face, a door in its belly that opens on shelves of tins, and a chimney that puffs a ring when it works |
 | an AGENT | a program running in a container, which makes images on the spot | a small sparky character in overalls and goggles, three-fingered gloves, standing on a workbench, cheerfully dangerous |
 | a TIN | one image, held by digest | a round tin can with a label that is a plain wax seal stamped with a short hexadecimal, no picture, no brand; the SAME tin looks the same wherever it sits |
@@ -75,10 +75,10 @@ right, each with its belly door open:
 | `II`, middle | a bowler | tin `3D07`, and one empty slot with a dotted outline |
 | `III`, right | a chef's toque | nothing on its own shelf yet; a label on its door reads `COMING RIGHT UP` |
 
-The daemon stands in the middle of the floor, feet planted, one
+The civilization stands in the middle of the floor, feet planted, one
 glove on his hip, the other glove pointing. He owns every tin on the
 page. The tins on the providers' shelves each have a tiny tag on a
-string tied to the daemon's vest pocket — thin black lines, like the
+string tied to the civilization's vest pocket — thin black lines, like the
 strings on helium balloons — so the ownership is drawn, not implied.
 Three strings to Provider `I`'s and `II`'s tins; none yet to `III`.
 
@@ -108,11 +108,11 @@ tin and the running thing: one squash-and-stretch.
 
 **Handing an image from one provider to another.** Provider `II` is
 asking for tin `9F2C` — a thought-balloon over its dial-face shows the
-seal `9F2C` with a question mark. The daemon does not fetch it
+seal `9F2C` with a question mark. The civilization does not fetch it
 himself. He has unreeled a garden hose from Provider `I`'s belly to
 Provider `II`'s belly, holding the middle of the hose in one glove,
 and tin `9F2C` is travelling down the hose as a bulge, the way a
-rubber-hose cartoon moves anything through a tube. The daemon's eyes
+rubber-hose cartoon moves anything through a tube. The civilization's eyes
 are closed; he is whistling. A small label on the hose, lettered on a
 paper tag: `NO HANDS`. The dotted empty slot on Provider `II`'s shelf
 is where it will land.
@@ -121,7 +121,7 @@ is where it will land.
 pneumatic tube runs up and across the top of the room, bending
 rubber-hose-style, and out the back wall to the WORLD REGISTRY, which
 is drawn through a big open window as a department store across a
-street at dusk. Tin `A41E` is in the tube, halfway. The daemon's
+street at dusk. Tin `A41E` is in the tube, halfway. The civilization's
 pointing glove is pointing at it: one gesture, the tin goes. At the
 store, the doorman tips his hat and a shelf-clerk on a ladder is
 already lifting the previous `A41E` from the tube's mouth onto the
@@ -135,7 +135,7 @@ hand-lettered beneath it, in the register of an ad's how-it-works:
 
 1. The agent at the bowl, the tin popping out. Caption:
    `1. Cook it up.`
-2. The daemon pointing, the tin going down the hose between two
+2. The civilization pointing, the tin going down the hose between two
    providers. Caption: `2. Hand it along.`
 3. The tube to the department store, tin in flight. Caption:
    `3. Send it out — when YOU say.`
@@ -152,13 +152,13 @@ but you.` Nothing after it.
   on Provider `I` and in the hose; `A41E` on Provider `I` and in the
   tube and on the store's shelf; `3D07` on Provider `II`'s shelf and
   coming out of the agent's bowl.
-- One daemon, one agent, three providers, one store, one running
+- One civilization, one agent, three providers, one store, one running
   container popping out of chimney `III`.
-- Strings from every provider-held tin to the daemon's pocket.
+- Strings from every provider-held tin to the civilization's pocket.
   None from the store's shelf: once it is published it is the
   world's, and the string is cut — a small snipped string hangs off
   the tube's end at the store.
-- The daemon's hands touch no tin. The hose and the tube and the
+- The civilization's hands touch no tin. The hose and the tube and the
   pointing glove do the moving.
 - The agent is the only one in a hurry.
 
@@ -179,12 +179,12 @@ For whoever reads the picture back into the protocol.
 
 | In the picture | In the system |
 |---|---|
-| the daemon owning every tin, strings to his pocket | a daemon is the client of every provider; an image an identity built on a provider is held for that identity and for no other (`images::build`, `images::list`, `images::stat`, `images::delete`) |
+| the civilization owning every tin, strings to his pocket | a civilization is the client of every provider; an image an identity built on a provider is held for that identity and for no other (`images::build`, `images::list`, `images::stat`, `images::delete`) |
 | the seal on a tin | the image's manifest digest: the same bytes are the same image wherever they are, and a name is only a locator |
 | the agent cooking from the recipe card and the pantry box | `images::build`: a Containerfile the request carries, with a directory of one of the caller's volumes as the build's context and working directory |
 | the container popping out of the chimney at once | a run naming the digest just built: the provider finds it in what it holds and runs it with nothing pulled |
-| the hose from Provider `I` to Provider `II`, the daemon whistling | a run on `II` asks the daemon whether it holds `9F2C` (`oci-has` on the run scope); the daemon asks every other provider (`images::check`, sources `client` and `server`), finds `I`, and relays the manifest and blobs from `I`'s `images::oci` scope to `II`'s run scope, reading nothing |
-| the dotted slot on `II`'s shelf | `II`'s own registry on its loopback, which podman pulls from, filled by digest as the daemon relays |
+| the hose from Provider `I` to Provider `II`, the civilization whistling | a run on `II` asks the civilization whether it holds `9F2C` (`oci-has` on the run scope); the civilization asks every other provider (`images::check`, sources `client` and `server`), finds `I`, and relays the manifest and blobs from `I`'s `images::oci` scope to `II`'s run scope, reading nothing |
+| the dotted slot on `II`'s shelf | `II`'s own registry on its loopback, which podman pulls from, filled by digest as the civilization relays |
 | the pneumatic tube to the department store | publishing to a registry the provider's policy lists, under a reference's registry and name — the one gesture, when wanted, not by default |
 | the snipped string at the store | a published image is the registry's to serve; a reference locates it, and the digest still identifies it |
 | `COMING RIGHT UP` on Provider `III` | a provider whose store is a stub today: the protocol is in place and the shelves are being built |

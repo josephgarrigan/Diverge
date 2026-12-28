@@ -15,10 +15,10 @@ __all__ = ["Frame", "FRAME", "TAG", "encode", "decode"]
 Frame: TypeAlias = Container
 """Ask a provider to create an agent container.
 
-A `Container` and nothing else: the image, the limits, the mounts, the
-arguments. What makes it an agent container rather than the other kind
-is not in the request: it is the image, and it is what the caller does
-on the channels once it runs: a message for the agent, and its
+A `Container` and nothing else: the image, the limits, the arguments. What makes
+it an agent container rather than the other kind is not in the request: it is
+the image, and it is what the caller does on the channels once it runs: a
+message for the agent, and its
 conversation on the scope's own main stream."""
 
 FRAME: TypeAdapter[Frame] = CONTAINER
@@ -31,8 +31,8 @@ holds. See the table in `provider.endpoints` for the whole allocation."""
 
 def encode(frame: Frame) -> bytes:
     """The tag, then the container as JSON: JSON, matching
-    `images.read` rather than the postcard `volumes` uses, since one of
-    these is sent per container and its arguments are a JSON value,
+    `images.read` rather than the postcard the image Store's requests use, since
+    one of these is sent per container and its arguments are a JSON value,
     which cannot come back out of postcard at all."""
     return tagged(TAG, json(frame, CONTAINER))
 

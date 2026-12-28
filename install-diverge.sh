@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build and install every Diverge program into a config directory's
-# `bin/`: the CLI, the daemon, the provider, the Postgres
+# `bin/`: the CLI, the civilization, the provider, the Postgres
 # supervisor and the container proxy, each by its own crate's
 # `install.sh`.
 #
@@ -41,7 +41,7 @@ done
 [[ -n "$config" && -n "$profile" ]] || usage
 
 workspace="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-for crate in diverge-postgres diverge-container-proxy diverge-daemon diverge-provider diverge-cli; do
+for crate in diverge-postgres diverge-container-proxy diverge-civilization diverge-provider diverge-cli; do
     echo "== $crate"
     "$workspace/$crate/install.sh" "$config" "$profile"
 done

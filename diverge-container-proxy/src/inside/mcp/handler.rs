@@ -9,9 +9,9 @@ use rmcp::model::{
     CallToolRequestParams, CallToolResponse, Implementation,
     ListResourcesResult, ListToolsResult, PaginatedRequestParams,
     ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities,
-    ServerConfig,
+    ServerConfig, SubscriptionFilter,
 };
-use rmcp::service::{NotificationContext, RequestContext};
+use rmcp::service::{NotificationContext, RequestContext, SubscriptionContext};
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 
 use crate::ask::{self, Asked};
@@ -149,6 +149,7 @@ impl ServerHandler for Handler {
             return Ok(failed(error).into());
         }
         carry(&mut request, &context.meta);
+        let token = self.proxy.peers.call(context.meta.get_progress_token(), context.peer.clone()).await;
         let result = match self
             .exchange(Own::McpCallTool(
                 mcp::call_tool::request::Request(request),
@@ -159,6 +160,7 @@ impl ServerHandler for Handler {
             Ok(mcp::call_tool::response::Frame::Error(error)) => failed(error),
             Err(error) => failed(error),
         };
+        self.proxy.peers.called(token).await;
         Ok(result.into())
     }
 
@@ -169,12 +171,14 @@ impl ServerHandler for Handler {
     ) -> Result<ReadResourceResponse, ErrorData> {
         self.begun().await?;
         carry(&mut request, &context.meta);
-        match self
+        let token = self.proxy.peers.call(context.meta.get_progress_token(), context.peer.clone()).await;
+        let read = self
             .exchange(Own::McpReadResource(
                 mcp::read_resource::request::Request(request),
             ))
-            .await?
-        {
+            .await;
+        self.proxy.peers.called(token).await;
+        match read? {
             mcp::read_resource::response::Frame::Result(result) => {
                 Ok(result.into())
             }
@@ -188,6 +192,27 @@ impl ServerHandler for Handler {
     /// PROXY, not per session: see [`notifications`](fn@super::notifications).
     async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
         self.proxy.peers.insert(context.peer.clone()).await;
+    }
+
+    /// A client of 2026-07-28 has no session to be addressed by: it
+    /// hears the resident stream through a `subscriptions/listen` stream
+    /// instead. Whatever it asks for is accepted, and rmcp trims it to
+    /// what [`get_info`](Self::get_info) advertises: the tool-list and
+    /// resource-list changes, the same notifications a session hears.
+    fn accepted_subscription_filter(&self, requested: &SubscriptionFilter) -> Option<SubscriptionFilter> {
+        Some(requested.clone())
+    }
+
+    /// One listen stream, for as long as it is open: its sink is
+    /// registered beside the sessions' peers, and let go when the client
+    /// ends it. It opens the gate, as any exchange does, so the resident
+    /// stream is there to hear even before the client's first call.
+    async fn listen(&self, context: SubscriptionContext) -> Result<(), ErrorData> {
+        self.proxy.gate.open();
+        let id = self.proxy.peers.listen(context.sink().clone()).await;
+        context.cancelled().await;
+        self.proxy.peers.unlisten(id).await;
+        Ok(())
     }
 }
 

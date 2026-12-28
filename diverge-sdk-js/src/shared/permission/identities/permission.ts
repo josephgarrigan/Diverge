@@ -1,4 +1,4 @@
-// One grant's worth over the host's identities.
+// One grant's worth over the civilization's identities.
 
 import { z } from "zod";
 import { reach } from "../reach.js";
@@ -9,7 +9,7 @@ import { Over } from "./over.js";
 import { Listed } from "./listed.js";
 
 /**
- * What one grant over the host's identities allows, in one of three shapes told apart
+ * What one grant over the civilization's identities allows, in one of three shapes told apart
  * on the wire by their very form: a bare array of `Make` actions; an object of `Over`
  * actions and how far they reach, by tags; or an object of tagging
  * actions, how far they reach, and which tags. An object that is
@@ -20,7 +20,7 @@ import { Listed } from "./listed.js";
 export const Permission = z.union([
   /** To make: the `Make` actions held, as a bare array. Nothing is judged but that the action is held. */
   z.array(Make),
-  /** Over identities on the host: the `Over` actions held, reaching every one, or only those the tags let through, read as a test. */
+  /** Over identities the civilization has: the `Over` actions held, reaching every one, or only those the tags let through, read as a test. */
   z.strictObject({
     /** The actions. */
     actions: z.array(Over),

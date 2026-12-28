@@ -9,7 +9,6 @@ from mcp_types import CallToolRequestParams, PaginatedRequestParams, ReadResourc
 from pydantic import BaseModel
 
 from diverge_sdk.shared.containers.dependencies.template import Template
-from diverge_sdk.shared.containers.fuse.setattr.attrs import Attrs
 from diverge_sdk.shared.containers.oci.prove.request import request as prove
 from diverge_sdk.shared.containers.postgres.request.connect import Connect
 from diverge_sdk.shared.containers.request.image import Image
@@ -24,21 +23,12 @@ __all__ = [
     "Registration",
     "Write",
     "Postgres",
-    "Daemon",
+    "Civilization",
     "McpListTools",
     "McpListResources",
     "McpCallTool",
     "McpReadResource",
     "McpNotifications",
-    "FuseRead",
-    "FuseWrite",
-    "FuseList",
-    "FuseRemove",
-    "FuseRename",
-    "FuseMkdir",
-    "FuseStat",
-    "FuseTruncate",
-    "FuseSetattr",
     "of",
 ]
 
@@ -103,8 +93,8 @@ class Postgres:
 
 
 @dataclass(frozen=True, slots=True)
-class Daemon:
-    """A daemon connection the container's program opened, by the id the
+class Civilization:
+    """A civilization connection the container's program opened, by the id the
     provider minted."""
 
     connection_id: int
@@ -143,88 +133,6 @@ class McpNotifications:
     """The servers' notifications, for as long as the channel lives."""
 
 
-@dataclass(frozen=True, slots=True)
-class FuseRead:
-    """A piece of a mounted file read: the mount's id, the path, the
-    offset, the length."""
-
-    id: str
-    path: str
-    offset: int
-    length: int
-
-
-@dataclass(frozen=True, slots=True)
-class FuseWrite:
-    """A piece of a mounted file written in place: the id, the path, the
-    offset, the bytes."""
-
-    id: str
-    path: str
-    offset: int
-    bytes: bytes
-
-
-@dataclass(frozen=True, slots=True)
-class FuseList:
-    """A mounted directory listed: the id, the path."""
-
-    id: str
-    path: str
-
-
-@dataclass(frozen=True, slots=True)
-class FuseRemove:
-    """A mounted entry removed: the id, the path."""
-
-    id: str
-    path: str
-
-
-@dataclass(frozen=True, slots=True)
-class FuseRename:
-    """A mounted entry renamed: the id, from, to. `from_` is the Rust's
-    `from`, a Python keyword."""
-
-    id: str
-    from_: str
-    to: str
-
-
-@dataclass(frozen=True, slots=True)
-class FuseMkdir:
-    """A mounted directory made: the id, the path."""
-
-    id: str
-    path: str
-
-
-@dataclass(frozen=True, slots=True)
-class FuseStat:
-    """A mounted entry described: the id, the path."""
-
-    id: str
-    path: str
-
-
-@dataclass(frozen=True, slots=True)
-class FuseTruncate:
-    """A mounted file cut or extended: the id, the path, the size."""
-
-    id: str
-    path: str
-    size: int
-
-
-@dataclass(frozen=True, slots=True)
-class FuseSetattr:
-    """A mounted entry's attributes set: the id, the path, which."""
-
-    id: str
-    path: str
-    attrs: Attrs
-
-
 Ask: TypeAlias = (
     OciManifest
     | OciBlob
@@ -233,21 +141,12 @@ Ask: TypeAlias = (
     | Registration
     | Write
     | Postgres
-    | Daemon
+    | Civilization
     | McpListTools
     | McpListResources
     | McpCallTool
     | McpReadResource
     | McpNotifications
-    | FuseRead
-    | FuseWrite
-    | FuseList
-    | FuseRemove
-    | FuseRename
-    | FuseMkdir
-    | FuseStat
-    | FuseTruncate
-    | FuseSetattr
 )
 """A server-opened channel request on a run scope, owned: what the
 serving loop hands to a task.
@@ -255,7 +154,7 @@ serving loop hands to a task.
 The two families' `server.channel_request.Frame`s carry the same asks
 with the same payloads, each family less what its container never asks
 (the agents family has the five MCP exchanges outward, which a tool
-container never makes; both have the daemon connection, and both the
+container never makes; both have the civilization connection, and both the
 registration, a tool's with no dependencies in it); this is the one form
 both convert into (`of`), so the answer to each is written once. Which
 family it came from does not matter to the answer: the caller's stores,
@@ -286,8 +185,8 @@ def of(frame: BaseModel) -> Ask:
         return Write(value.write_id)
     if name == "postgres":
         return Postgres(value)
-    if name == "daemon":
-        return Daemon(value.connection_id)
+    if name == "civilization":
+        return Civilization(value.connection_id)
     if name == "mcp_list_tools":
         return McpListTools(value)
     if name == "mcp_list_resources":
@@ -298,22 +197,4 @@ def of(frame: BaseModel) -> Ask:
         return McpReadResource(value)
     if name == "mcp_notifications":
         return McpNotifications()
-    if name == "fuse_read":
-        return FuseRead(value.id, value.path, value.offset, value.length)
-    if name == "fuse_write":
-        return FuseWrite(value.id, value.path, value.offset, value.bytes)
-    if name == "fuse_list":
-        return FuseList(value.id, value.path)
-    if name == "fuse_remove":
-        return FuseRemove(value.id, value.path)
-    if name == "fuse_rename":
-        return FuseRename(value.id, value.from_, value.to)
-    if name == "fuse_mkdir":
-        return FuseMkdir(value.id, value.path)
-    if name == "fuse_stat":
-        return FuseStat(value.id, value.path)
-    if name == "fuse_truncate":
-        return FuseTruncate(value.id, value.path, value.size)
-    if name == "fuse_setattr":
-        return FuseSetattr(value.id, value.path, value.attrs)
     raise ValueError(f"{type(frame).__name__} is no ask")

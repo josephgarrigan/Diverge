@@ -16,7 +16,7 @@ export const Choice = z.strictObject({
 });
 export type Choice = z.infer<typeof Choice>;
 
-/** A score's answer: a probability for each level. No score: the daemon computes one as it keeps the answer in the agent's log. */
+/** A score's answer: a probability for each level. No score: the civilization computes one as it keeps the answer in the agent's log. */
 export const Score = z.strictObject({
   /** Each level's probability, in the levels' order. */
   probabilities: z.array(z.number()),
@@ -28,7 +28,7 @@ export type Score = z.infer<typeof Score>;
  * the three shapes take no member but their own, so a value is
  * exactly one of them, tried in the Rust's order. Every number is a
  * JSON number, never a string. Probabilities, and nothing made of
- * them: the winning option and the score are the daemon's, in the
+ * them: the winning option and the score are the civilization's, in the
  * log's own `agent_log.Answer`.
  */
 export const Answer = z.union([Score, Choice, Noul]);

@@ -1,7 +1,7 @@
 //! A command's stream, printed: as JSON lines, or raw.
 
 use bytes::Bytes;
-use diverge_sdk::daemon::client::stream::StreamError;
+use diverge_sdk::civilization::client::stream::StreamError;
 use futures_util::{Stream, StreamExt as _};
 use serde::Serialize;
 

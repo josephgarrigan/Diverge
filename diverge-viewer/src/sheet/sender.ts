@@ -1,20 +1,29 @@
 // Who sent a user part, as the sheet names it: never "user", always
 // the sender.
 
-import type { daemon, shared } from "@diverge/sdk";
+import type { civilization, shared } from "@diverge/sdk";
 import { ownerId } from "../world/model";
 
-type Creator = daemon.creator.Creator;
+type Creator = civilization.creator.Creator;
 type Caller = shared.mcp.attestation.Caller;
 
 /** A template's first eight characters and an index: how a nameless agent is shown. */
 const short = (template: string, index: number) => `${template.slice(0, 8)} #${index}`;
 
 /** A tool's key as a sender: its template and whose it is (`ownerId`), which together name it. */
-const toolKey = (tool: { template: string; owner: daemon.key.Owner }) => `tool:${tool.template}:${ownerId(tool.owner)}`;
+const toolKey = (tool: { template: string; owner: civilization.key.Owner }) => `tool:${tool.template}:${ownerId(tool.owner)}`;
 
-/** What a sender is called, and the colour class its label wears. */
-export type Sender = { key: string; label: string; tone: "account" | "agent" | "tool" };
+/** What a sender is called, and the colour class its label wears; `anonymous` where it is nobody the civilization knows, and its label is set in italics. */
+export type Sender = { key: string; label: string; tone: "account" | "agent" | "tool"; anonymous?: true };
+
+/**
+ * The sender of a user part the log gives none for: a part the run
+ * streamed that is of no message sent through the civilization, so nobody
+ * is on record as having sent it. Every such part is the one sender,
+ * drawn as an account's message is and labelled `anonymous`, quiet
+ * and in italics: the word is the sheet's, and no sender's name.
+ */
+export const anonymous: Sender = { key: "anonymous", label: "anonymous", tone: "account", anonymous: true };
 
 /**
  * The sender of a user part.
@@ -30,7 +39,7 @@ export type Sender = { key: string; label: string; tone: "account" | "agent" | "
  * 4. The key is the sender's identity, never its label: two senders
  *    with one label are still two.
  */
-export function sender(creator: Creator, images: Map<string, string>): Sender {
+export function sender(creator: Creator, images: ReadonlyMap<string, string>): Sender {
   switch (creator.type) {
     case "client":
       return { key: `client:${creator.identity.issuer}:${creator.identity.subject}`, label: creator.identity.subject, tone: "account" };
@@ -42,7 +51,7 @@ export function sender(creator: Creator, images: Map<string, string>): Sender {
 }
 
 /**
- * Who asked a tool, as the daemon attests it: an agent is its name,
+ * Who asked a tool, as the civilization attests it: an agent is its name,
  * else its template's first eight characters and its index; a client
  * its subject; a tool its template's first eight characters;
  * the public, calling at a URL the tool is exposed at, is `public`,

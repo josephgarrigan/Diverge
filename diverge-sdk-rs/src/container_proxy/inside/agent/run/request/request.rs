@@ -20,11 +20,15 @@ use crate::shared::containers::structured_decisions::Decision;
 ///   message's user parts, under its own key, in order, as the
 ///   stream's first chunks, before anything else it says.
 /// - `{"type":"structured_decisions","key":…,"content":[…],"questions":[…]}`
-///   — one decision, alone. The program yields it back as the
-///   stream's first chunk, one `user_structured_decisions` under its
-///   key, says its answers in one `structured_decisions_response`, and
-///   ends the stream. Nothing is enqueued onto such a run: the proxy
-///   hands the program nothing more until the stream has ended.
+///   — one decision, the run's first. The program yields it back as
+///   the stream's first chunk, one `user_structured_decisions` under
+///   its key, and says its answers in one
+///   `structured_decisions_response` carrying the same key. Further
+///   decisions are enqueued onto such a run, and chat never is: each
+///   is echoed and answered under its own key, as the first, several
+///   at once where the program can and in any order. The run's last
+///   look ends the stream once nothing is queued, as a chat run's
+///   does.
 /// - `{"type":"autonomous"}` — one loop on nothing it was given: a run
 ///   the program asked for itself, by
 ///   [`autonomous`](crate::container_proxy::inside::Client::autonomous). The program

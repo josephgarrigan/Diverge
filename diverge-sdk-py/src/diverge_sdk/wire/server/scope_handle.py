@@ -204,7 +204,7 @@ class ScopeHandle:
 
     async def response_taken(self) -> bool:
         """Whether the client took every response sent on the scope:
-        `True` once the response stream has room again, `False` once the
+        `True` once the response stream has all its room again, `False` once the
         scope is over (`Window.ready`)."""
         return await self._responses.ready()
 

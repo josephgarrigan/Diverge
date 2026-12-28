@@ -24,8 +24,7 @@ pub enum Asked {
 /// Ask once on `scope` and take the answer: the first message on the
 /// channel, then the finish. Extras are ignored rather than obeyed; a
 /// channel that dies, or finishes with nothing, is the failure it is.
-/// No retry, per the wire: a mounted file's write is not safe to
-/// repeat.
+/// No retry, per the wire: a tool call is not safe to repeat.
 pub async fn ask(scope: &ScopeHandle, payload: &[u8]) -> Result<Bytes, Asked> {
     let mut channel = scope.send_channel_request(payload).await;
     let mut first: Option<Bytes> = None;

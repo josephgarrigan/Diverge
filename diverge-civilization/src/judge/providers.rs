@@ -1,0 +1,119 @@
+//! Judging requests over, and through, providers' records.
+//!
+//! The shape of [`civilizations`](super::civilizations): a making action — adding a
+//! record — is held or it is not, judged by nothing else; an action over
+//! a record — reading, listing, asking it for images, changing,
+//! deleting, enabling or disabling it — is allowed
+//! by a grant that holds it and whose `within` reaches the record —
+//! `any`, or a [`Reach`], the test over the record's identity and its
+//! tags, since the providers list filter names no tags; a tagging
+//! action by a grant that holds it, reaches the record, and covers
+//! every tag named. The rules:
+//!
+//! 1. **Admin.** An administrator's standing is allowed everything, and
+//!    reaches every record.
+//! 2. **Make.** `add` is allowed by a grant holding it, and nothing else.
+//! 3. **Over.** An action over a record is allowed by one grant holding
+//!    it whose `within` reaches the record.
+//! 4. **Tagging.** `tag` or `untag` is allowed by one grant holding it,
+//!    reaching the record, and covering every tag named.
+//! 5. **Reached.** What a standing reaches with an action over records
+//!    is the identities of the records rule 3 allows it over, read from
+//!    records handed in — the judge loads nothing.
+//! 6. **Reach.** A `within` that is not `any` reaches a record that
+//!    is any one of its `identities`, where it names any, and carries
+//!    every one of its `all_tags` and, where `any_tags` is given, any
+//!    one of them: see [`Reach::reaches`].
+
+use std::collections::HashSet;
+
+use diverge_sdk::civilization::grant::providers::{Make, Over, Permission, Reach};
+use diverge_sdk::civilization::grant::{Tagging, Within};
+use diverge_sdk::shared::Identity;
+
+use super::Standing;
+use crate::store::providers::Record;
+
+/// Whether the standing may do the making `action` — rules 1 and 2.
+pub fn make(standing: &Standing, action: Make) -> bool {
+    if standing.admin() {
+        return true;
+    }
+    standing
+        .providers()
+        .any(|permission| matches!(permission, Permission::Make(makes) if makes.contains(&action)))
+}
+
+/// Whether the standing holds `action` over any record at all.
+pub fn holds(standing: &Standing, action: Over) -> bool {
+    if standing.admin() {
+        return true;
+    }
+    standing
+        .providers()
+        .any(|permission| matches!(permission, Permission::Over { actions, .. } if actions.contains(&action)))
+}
+
+/// Whether the standing may do `action` to the record — rules 1 and 3.
+pub fn over(standing: &Standing, action: Over, record: &Record) -> bool {
+    if standing.admin() {
+        return true;
+    }
+    standing.providers().any(|permission| match permission {
+        Permission::Over { actions, within } => actions.contains(&action) && reaches(within, record),
+        _ => false,
+    })
+}
+
+/// The identities of every one of `records` the standing may do
+/// `action` to — rule 5: every one of them for an administrator, none
+/// without a grant of `action`.
+pub fn reached(standing: &Standing, action: Over, records: &[Record]) -> HashSet<Identity> {
+    records.iter().filter(|record| over(standing, action, record)).map(|record| record.identity.clone()).collect()
+}
+
+/// Whether the standing holds the tagging `action` over any record at
+/// all.
+pub fn holds_tagging(standing: &Standing, action: Tagging) -> bool {
+    if standing.admin() {
+        return true;
+    }
+    standing
+        .providers()
+        .any(|permission| matches!(permission, Permission::Tags { actions, .. } if actions.contains(&action)))
+}
+
+/// Whether the standing may put `tags` on the record, or take them
+/// off, as `action` says — rules 1 and 4: one grant must hold the
+/// action, reach the record, and name every one of the tags or `any`.
+pub fn tagging(standing: &Standing, action: Tagging, record: &Record, tags: &[String]) -> bool {
+    if standing.admin() {
+        return true;
+    }
+    standing.providers().any(|permission| match permission {
+        Permission::Tags {
+            actions,
+            within,
+            tags: scope,
+        } => actions.contains(&action) && reaches(within, record) && covers(scope, tags),
+        _ => false,
+    })
+}
+
+/// Whether a grant's `within` reaches the record — rule 6. What the
+/// images grant, which acts through a provider, reads a `within` by
+/// too.
+pub(super) fn reaches(within: &Within<Reach>, record: &Record) -> bool {
+    match within {
+        Within::Any => true,
+        Within::Only(reach) => reach.reaches(&record.identity, &record.tags),
+    }
+}
+
+/// Whether a grant's tag scope names every one of `tags`.
+fn covers(scope: &Within<Vec<String>>, tags: &[String]) -> bool {
+    match scope {
+        Within::Any => true,
+        Within::Only(allowed) => tags.iter().all(|tag| allowed.contains(tag)),
+    }
+}

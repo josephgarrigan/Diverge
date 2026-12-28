@@ -7,6 +7,7 @@ from typing import Literal, Protocol
 from ..credit import Ended
 from .channel import Channel
 from .scope import Scope
+from .traffic import Traffic
 
 __all__ = ["Handle", "SendError", "SendErrorKind"]
 
@@ -47,7 +48,43 @@ class Handle(Protocol):
     `socket_handle.SocketHandle`, which `dial` makes, speaks the wire
     itself; anything else that can do the same is as good, and
     nothing above it can tell which it holds. Every payload is written as
-    given, tag and all: this layer does not know what a request says."""
+    given, tag and all: this layer does not know what a request says.
+
+    Beside the sends: what the connection has carried, how many scopes
+    are open on it, and its close (`traffic`, `open_scopes` and
+    `close`). None of the three waits on anything, a write that is slow
+    to leave least of all: that is exactly when a connection is asked
+    what it carries, and told to close."""
+
+    def traffic(self) -> Traffic:
+        """What the connection has carried since it was opened: see
+        `traffic.Traffic`. Read as it stands: a write that is slow to
+        leave does not hold this up."""
+        ...
+
+    def open_scopes(self) -> int:
+        """How many scopes this end has open on the connection: each
+        counted from the request that opens it until its finish is read.
+        None is a connection nothing is being answered on: one that may
+        be closed and lose nothing. Read as it stands."""
+        ...
+
+    def close(self) -> None:
+        """Close the connection, whoever else holds this handle. The
+        rules:
+
+        1. **It waits on nothing.** The word is said at once: the
+           reading half reads nothing more and returns, and every send
+           from then on is refused as a connection that ended refuses
+           one.
+        2. **The socket goes behind what was sent.** What the connection
+           had taken leaves first, and the transport closes after it;
+           nothing here waits for that.
+        3. **Whatever was open on it ends as on a connection lost.**
+           Nothing is finished or cancelled first: a caller that means
+           to end what it opened does so before it closes.
+        4. **Once.** A second close changes nothing."""
+        ...
 
     async def send_request(self, payload: bytes) -> Scope:
         """Open a scope: mint a number, register for what answers it, and

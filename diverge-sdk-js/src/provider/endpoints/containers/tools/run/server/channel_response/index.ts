@@ -2,10 +2,9 @@
 // per channel: the shared answers, each at this scope's own path, and
 // the four this family envelopes in a type of its own.
 
-export * as daemon from "./daemon/index.js";
+export * as civilization from "./civilization/index.js";
 export * as exec from "./exec/index.js";
 export * as filetree from "./filetree/index.js";
-export * as fuse_mount from "./fuse_mount/index.js";
 export * as mcp_call_tool from "./mcp_call_tool/index.js";
 export * as mcp_list_resources from "./mcp_list_resources/index.js";
 export * as mcp_list_tools from "./mcp_list_tools/index.js";

@@ -58,8 +58,8 @@ use crate::host::tools::podman;
 /// The record holds what the store holds, and no more, however long
 /// the provider runs:
 ///
-/// 1. An image removed — by a trim here, by a delete of a Store image,
-///    by a build undone — is [`forget`](Self::forget)ed with its
+/// 1. An image removed — by a trim here, by a delete of a Store
+///    image — is [`forget`](Self::forget)ed with its
 ///    removal.
 /// 2. Every measure lets go of the record of every image the store no
 ///    longer lists, whoever removed it — the use of an image gone and

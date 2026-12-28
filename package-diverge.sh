@@ -9,7 +9,7 @@
 # folder of that name holding the programs, flat, as a config
 # directory's `bin/` holds them:
 #
-#   diverge  diverge-daemon  diverge-provider  diverge-postgres
+#   diverge  diverge-civilization  diverge-provider  diverge-postgres
 #   diverge-viewer  diverge-container-proxy
 #
 # each `.exe` on Windows but the container proxy, which runs inside
@@ -75,7 +75,7 @@ esac
 # One cargo invocation for the four that are plain crates: they share
 # one `target/` and its lock, so more would only wait on each other.
 (cd "$workspace" && cargo build --release --locked \
-    -p diverge-postgres -p diverge-daemon -p diverge-provider -p diverge-cli)
+    -p diverge-postgres -p diverge-civilization -p diverge-provider -p diverge-cli)
 
 # The viewer, its page inside it.
 (cd "$workspace/diverge-viewer" && pnpm tauri build --no-bundle)
@@ -96,7 +96,7 @@ out="$(cd "$out" && pwd)"
 stage="$out/$name"
 rm -rf "$stage"
 mkdir -p "$stage"
-for program in diverge diverge-daemon diverge-provider diverge-postgres diverge-viewer; do
+for program in diverge diverge-civilization diverge-provider diverge-postgres diverge-viewer; do
     built="$workspace/target/release/$program$exe"
     [[ -f "$built" ]] || { echo "error: $built was not built" >&2; exit 1; }
     cp "$built" "$stage/$program$exe"

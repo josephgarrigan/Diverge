@@ -1,20 +1,21 @@
-// One frame ahead: how a reader keeps its sender from outrunning it.
+// `AHEAD` frames ahead: how a reader keeps its sender from outrunning it.
 //
 // Every stream on a connection — a scope's responses, a scope's
 // channel requests, a channel's responses, in either direction — is
 // paced by its reader. The rules:
 //
-// 1. Every stream opens with room for exactly one frame.
+// 1. Every stream opens with room for exactly `AHEAD` frames.
 // 2. A sender sends a response, a channel request or a channel
 //    response only while it has room, and sending spends it. Without
 //    room the send waits (`Window.take`); only that stream waits, and
 //    the connection carries every other one meanwhile.
 // 3. A finish needs no room and never waits: a reader's queue holds at
-//    most one frame and the finish behind it (`DEPTH`).
+//    most `AHEAD` frames and the finish behind them (`DEPTH`).
 // 4. The reader gives room back (`RESPONSES`, `REQUESTS`) when its
 //    consumer TAKES a frame off the queue, not when the frame is
-//    filed. One frame is being worked on while the next waits; that is
-//    the whole of "one ahead". A credit says that and nothing else.
+//    filed, one credit for each frame taken. One frame is being worked
+//    on while up to `AHEAD` more wait; that is the whole of "ahead". A
+//    credit says that and nothing else.
 // 5. A reader that reads no more sends nothing for it: its stream
 //    stays open, and its sender holds no room. What stops a sender is
 //    a cancel — see `cancel.ts` — which is a frame of the thing it
@@ -31,20 +32,25 @@
 //    and a send waiting on one returns (`Ended`).
 // 9. Opening a scope is not paced: a server reads requests as its
 //    session yields them.
-// 10. A sender may wait for its room to come back without spending it
-//     (`Window.ready`): room back is every frame it sent on the stream
-//     taken by the reader's consumer (rule 4) — the receipt.
+// 10. A sender may wait for all its room to come back without spending
+//     any (`Window.ready`): all of it back, `AHEAD` again, is every frame
+//     it sent on the stream taken by the reader's consumer (rule 4) —
+//     the receipt.
 //
-// Which bounds memory, everywhere: what can sit in a queue is one frame
-// and one finish per stream.
+// Which bounds memory, everywhere: what can sit in a queue is `AHEAD`
+// frames and one finish per stream, beside the one its consumer is
+// working on.
 
 import { CHANNEL_RESPONSE_FINISH, RESPONSE_FINISH } from "./frame/kind.js";
 import { Receiver } from "./client/receiver.js";
 
 export { Receiver };
 
-/** How many frames a reader's queue holds: one frame, and its finish (rule 3). */
-export const DEPTH = 2;
+/** How many frames a sender may have unread on one stream: the room every stream opens with (rule 1). */
+export const AHEAD = 64;
+
+/** How many frames a reader's queue holds: `AHEAD` frames, and the finish (rule 3). */
+export const DEPTH = AHEAD + 1;
 
 /** Room for one more frame on the response stream the header names: channel `0` for the scope's own responses, `N` for channel `N`'s. */
 export const RESPONSES = 0;
@@ -111,7 +117,7 @@ export type Ended = "scope" | "connection" | "cancelled";
  * whoever routes its credits.
  */
 export class Window {
-  #room = 1;
+  #room = AHEAD;
   #ended: Ended | undefined;
   readonly #waiting: Array<() => void> = [];
 
@@ -133,17 +139,17 @@ export class Window {
   }
 
   /**
-   * Wait for room without spending it (rule 10): `true` once the
-   * stream has room — every frame sent on it taken — and `false` once
-   * the stream ended (rule 8), which outranks room as it does in
-   * `take`.
+   * Wait for all the room to come back without spending any (rule 10):
+   * `true` once the stream has `AHEAD` again — every frame sent on it
+   * taken — and `false` once the stream ended (rule 8), which outranks
+   * room as it does in `take`.
    */
   async ready(): Promise<boolean> {
     for (;;) {
       if (this.#ended !== undefined) {
         return false;
       }
-      if (this.#room > 0) {
+      if (this.#room >= AHEAD) {
         return true;
       }
       await this.#changed();

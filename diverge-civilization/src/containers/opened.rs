@@ -1,0 +1,255 @@
+//! A container opened for a file operation: an agent's run or a
+//! tool's, one shape.
+
+use std::pin::Pin;
+use std::sync::Arc;
+
+use bytes::Bytes;
+use diverge_sdk::civilization::agent_log::Identity;
+use diverge_sdk::shared::filetree::response::Frame;
+use futures_util::{Stream, StreamExt as _};
+
+use super::{AgentRun, Key, ToolRun, Use};
+use crate::content::Pieces;
+
+/// A container's tree as it is watched: a snapshot, then every
+/// change, until the provider ends it or an error does.
+pub type Frames = Pin<Box<dyn Stream<Item = Result<Frame, String>> + Send>>;
+
+/// A command's stream, as a file operation's caller reads it: every
+/// frame the container sent, in order, until the command ended, the
+/// container stopped, or the stream broke, which is the error last.
+pub type ExecFrames = Pin<Box<dyn Stream<Item = Result<diverge_sdk::shared::containers::exec::response::Owned, String>> + Send>>;
+
+/// A held terminal's output, as a file operation's caller reads it:
+/// its scrollback, then every frame as it comes, until the shell
+/// ended, the container stopped, or the stream broke, which is the
+/// error last.
+pub type TerminalFrames = Pin<Box<dyn Stream<Item = Result<diverge_sdk::shared::containers::terminal::output::Owned, String>> + Send>>;
+
+/// The answer to a request through one of a tool program's doors, as
+/// a file operation's caller reads it: its head, then its body, until
+/// it ended, the container stopped, or the stream broke, which is the
+/// error last.
+pub type DoorFrames = Pin<Box<dyn Stream<Item = Result<diverge_sdk::shared::containers::frontend::output::Owned, String>> + Send>>;
+
+/// Which of a tool program's two doors a request comes through: the
+/// two are one exchange beneath two prefixes, each declared by its own
+/// member of the image's document and each logged as a cause of its
+/// own. An agent's program has neither.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Door {
+    /// Its frontend: pages for a person, beneath `/frontend`.
+    Frontend,
+    /// Its API: whatever HTTP the program speaks, beneath `/api`.
+    Api,
+}
+
+impl Door {
+    /// Whether `document` declares the door: `frontend`, or `api`.
+    pub fn declared_by(self, document: &diverge_sdk::shared::containers::info::Document) -> bool {
+        match self {
+            Door::Frontend => document.frontend(),
+            Door::Api => document.api(),
+        }
+    }
+
+    /// What a container a request through the door deployed says
+    /// deployed it.
+    pub fn cause(self) -> diverge_sdk::civilization::lifecycle::Cause {
+        match self {
+            Door::Frontend => diverge_sdk::civilization::lifecycle::Cause::Frontend,
+            Door::Api => diverge_sdk::civilization::lifecycle::Cause::Api,
+        }
+    }
+}
+
+/// A container a file operation works on.
+#[derive(Clone)]
+pub enum Opened {
+    /// An agent's run, and the file use this is, which holds the run
+    /// up until the last clone is dropped.
+    Agent(Arc<AgentRun>, Arc<Use>),
+    /// A tool's run, and the file use this is, which holds the run up
+    /// until the last clone is dropped.
+    Tool(Arc<ToolRun>, Option<Arc<Use>>),
+}
+
+impl Opened {
+    /// The container, by record.
+    pub fn key(&self) -> Key {
+        match self {
+            Opened::Agent(run, _) => Key::Agent(run.id),
+            Opened::Tool(run, _) => Key::Tool(run.id),
+        }
+    }
+
+    /// The provider it runs on.
+    pub fn provider(&self) -> &Identity {
+        match self {
+            Opened::Agent(run, _) => &run.provider,
+            Opened::Tool(run, _) => &run.provider,
+        }
+    }
+
+    /// The container's id on its provider, which a transfer into it
+    /// names.
+    pub fn container(&self) -> &str {
+        match self {
+            Opened::Agent(run, _) => &run.container,
+            Opened::Tool(run, _) => &run.container,
+        }
+    }
+
+    /// The container was used.
+    pub fn touch(&self) {
+        match self {
+            Opened::Agent(run, _) => run.touch(),
+            Opened::Tool(run, _) => run.touch(),
+        }
+    }
+
+    /// The container's tree, watched: the provider's stream.
+    pub async fn filetree(&self) -> Result<Frames, String> {
+        match self {
+            Opened::Agent(run, _) => {
+                let stream = run.handle.filetree().await.map_err(|error| error.to_string())?;
+                // The channel closing with no finish is the run's scope
+                // ending — the container stopped — which ends a watch
+                // as the run over, not as a failure.
+                let stream = stream.take_while(|frame| std::future::ready(!matches!(frame, Err(diverge_sdk::provider::endpoints::containers::client::ChannelStreamError::Closed))));
+                Ok(Box::pin(stream.map(|frame| frame.map_err(|error| error.to_string()))))
+            }
+            Opened::Tool(run, _) => run.handle.filetree().await,
+        }
+    }
+
+    /// One file read out of the container.
+    pub async fn read(&self, path: Vec<String>) -> Result<Pieces, String> {
+        match self {
+            Opened::Agent(run, _) => {
+                let stream = run.handle.read(path).await.map_err(|error| error.to_string())?;
+                Ok(pieces_of(stream))
+            }
+            Opened::Tool(run, _) => run.handle.read(path).await,
+        }
+    }
+
+    /// One command run in the container, its stream (see
+    /// [`exec`](diverge_sdk::shared::containers::exec)). Dropping the
+    /// stream sends its cancel, which kills the command. The channel closing
+    /// with no finish is the container stopped: the stream's end.
+    pub async fn exec(&self, command: diverge_sdk::shared::containers::exec::request::Request) -> Result<ExecFrames, String> {
+        match self {
+            Opened::Agent(run, _) => {
+                let stream = run.handle.exec(command).await.map_err(|error| error.to_string())?;
+                let stream = stream.take_while(|frame| std::future::ready(!matches!(frame, Err(diverge_sdk::provider::endpoints::containers::client::ChannelStreamError::Closed))));
+                Ok(Box::pin(stream.map(|frame| frame.map_err(|error| error.to_string()))))
+            }
+            Opened::Tool(run, _) => run.handle.exec(command).await,
+        }
+    }
+
+    /// A terminal started in the container, held by the provider: its
+    /// id (see [`session`](diverge_sdk::shared::containers::terminal::session)).
+    pub async fn terminal_open(&self, size: diverge_sdk::shared::containers::terminal::open::Open) -> Result<u32, String> {
+        match self {
+            Opened::Agent(run, _) => run.handle.terminal_open(size).await.map_err(|error| error.to_string()),
+            Opened::Tool(run, _) => run.handle.terminal_open(size).await,
+        }
+    }
+
+    /// A held terminal's output. Dropping the stream detaches; the
+    /// terminal goes on. The channel closing with no finish is the
+    /// container stopped: the stream's end.
+    pub async fn terminal_attach(&self, id: u32) -> Result<TerminalFrames, String> {
+        match self {
+            Opened::Agent(run, _) => {
+                let stream = run.handle.terminal_attach(id).await.map_err(|error| error.to_string())?;
+                let stream = stream.take_while(|frame| std::future::ready(!matches!(frame, Err(diverge_sdk::provider::endpoints::containers::client::ChannelStreamError::Closed))));
+                Ok(Box::pin(stream.map(|frame| frame.map_err(|error| error.to_string()))))
+            }
+            Opened::Tool(run, _) => run.handle.terminal_attach(id).await,
+        }
+    }
+
+    /// Bytes written to a held terminal's stdin.
+    pub async fn terminal_stdin(&self, id: u32, bytes: Vec<u8>) -> Result<(), String> {
+        match self {
+            Opened::Agent(run, _) => run.handle.terminal_stdin(id, bytes).await.map_err(|error| error.to_string()),
+            Opened::Tool(run, _) => run.handle.terminal_stdin(id, bytes).await,
+        }
+    }
+
+    /// A held terminal's size set.
+    pub async fn terminal_resize(&self, id: u32, size: diverge_sdk::shared::containers::terminal::open::Open) -> Result<(), String> {
+        match self {
+            Opened::Agent(run, _) => run.handle.terminal_resize(id, size.cols, size.rows).await.map_err(|error| error.to_string()),
+            Opened::Tool(run, _) => run.handle.terminal_resize(id, size).await,
+        }
+    }
+
+    /// A held terminal's shell killed, and the terminal forgotten.
+    pub async fn terminal_close(&self, id: u32) -> Result<(), String> {
+        match self {
+            Opened::Agent(run, _) => run.handle.terminal_close(id).await.map_err(|error| error.to_string()),
+            Opened::Tool(run, _) => run.handle.terminal_close(id).await,
+        }
+    }
+
+    /// One HTTP request through `door` to a tool's program, its body
+    /// `body`'s pieces: its answer, and the write id the body is kept
+    /// under until [`forget`](Self::forget). An agent's program has no
+    /// door, and its run's scope no channel for one: the reason.
+    pub async fn door<S>(&self, door: Door, head: diverge_sdk::shared::containers::frontend::request::Head, body: S) -> Result<(DoorFrames, u32), String>
+    where
+        S: Stream<Item = Result<Bytes, std::convert::Infallible>> + Send + 'static,
+    {
+        match self {
+            Opened::Agent(..) => Err("an agent's program serves no frontend and no API".to_string()),
+            Opened::Tool(run, _) => run.handle.door(door, head, body).await,
+        }
+    }
+
+    /// Take back the body of a request through a door, asked for or
+    /// not. An agent's run keeps none.
+    pub async fn forget(&self, write_id: u32) {
+        match self {
+            Opened::Agent(..) => {}
+            Opened::Tool(run, _) => run.handle.forget(write_id).await,
+        }
+    }
+
+    /// One file written into the container, replaced whole.
+    pub async fn write(&self, path: Vec<String>, content: Pieces) -> Result<(), String> {
+        let content = content.map(|piece| piece.map_err(Source));
+        match self {
+            Opened::Agent(run, _) => run.handle.write(path, content).await.map_err(|error| error.to_string()),
+            Opened::Tool(run, _) => run.handle.write(path, content).await,
+        }
+    }
+
+    /// One file copied into the container under `id` on the same
+    /// provider, the bytes staying there.
+    pub async fn transfer(&self, path: Vec<String>, id: String, destination: Vec<String>) -> Result<(), String> {
+        match self {
+            Opened::Agent(run, _) => run.handle.transfer(path, id, destination).await.map_err(|error| error.to_string()),
+            Opened::Tool(run, _) => run.handle.transfer(path, id, destination).await,
+        }
+    }
+}
+
+/// Why a source's content stopped, as a write's content error.
+#[derive(Debug)]
+pub struct Source(pub String);
+
+impl std::fmt::Display for Source {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// A read stream's items as pieces.
+pub fn pieces_of(stream: impl Stream<Item = Result<Bytes, impl std::fmt::Display>> + Send + 'static) -> Pieces {
+    Box::pin(stream.map(|item| item.map_err(|error| error.to_string())))
+}

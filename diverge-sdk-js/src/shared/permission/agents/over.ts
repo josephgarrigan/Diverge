@@ -4,11 +4,11 @@ import { z } from "zod";
 
 /**
  * The actions over agents that exist, which a grant reaches as far as its `within` says.
- * Snake case on the wire: `"get"`, `"delete"`, `"edit"`, `"message"`, `"logs"`, `"list"`, `"download"`, `"upload"`, `"transfer"`, `"filetree"`, `"exec"`, `"connect"`, `"request"`, `"usage"`.
+ * Snake case on the wire: `"get"`, `"delete"`, `"rename"`, `"message"`, `"logs"`, `"list"`, `"download"`, `"upload"`, `"transfer"`, `"filetree"`, `"exec"`, `"connect"`, `"request"`, `"usage"`.
  *
  * - `get`: Get one, as `agents.get` does.
  * - `delete`: Delete one, as `agents.delete` does.
- * - `edit`: Change one, as `agents.edit` does.
+ * - `rename`: Rename one, as `agents.rename` does.
  * - `message`: Send one a message, as `agents.message` does.
  * - `logs`: Read one's log, as `agents.logs` does.
  * - `list`: List them, as `agents.list` does; the list sends what the grant reaches.
@@ -21,5 +21,5 @@ import { z } from "zod";
  * - `request`: Make a request of them, as `requests.create` does: a request is made of an agent it addresses — by itself, by a tag, or as one of all — only where the grant reaches it.
  * - `usage`: Ask how much memory one's container is using, and how much of its own disk, as `agents.memory_usage` and `agents.disk_usage` do.
  */
-export const Over = z.enum(["get", "delete", "edit", "message", "logs", "list", "download", "upload", "transfer", "filetree", "exec", "connect", "request", "usage"]);
+export const Over = z.enum(["get", "delete", "rename", "message", "logs", "list", "download", "upload", "transfer", "filetree", "exec", "connect", "request", "usage"]);
 export type Over = z.infer<typeof Over>;

@@ -8,20 +8,17 @@ use std::sync::Arc;
 use futures_util::StreamExt as _;
 
 use diverge_sdk::provider::endpoints::info::server::response::Capabilities;
-use super::acceptors::Acceptors;
 use super::capacity_reporter::CapacityReporter;
 use super::container_deployer::ContainerDeployer;
 use super::directory::Directory;
 use super::exposures::Exposures;
-use super::listables::Listables;
-use super::mailboxes::Mailboxes;
+use super::generations::{Generations, Member};
 use super::singles::Singles;
 use super::changes::Changes;
 use super::image_manager::ImageManager;
 use super::oci_store::OciStore;
 use diverge_sdk::wire::server::received::Received;
 use diverge_sdk::wire::server::session::Session;
-use super::volume_manager::VolumeManager;
 use diverge_sdk::shared::Identity;
 use diverge_sdk::wire::decode::Decode;
 use crate::protocol::endpoints;
@@ -43,41 +40,40 @@ use diverge_sdk::shared::error::Error;
 /// `client_identity` is the other end's [`Identity`], as the
 /// connection's handshake verified it — made before the session, in
 /// the host's accept or dial — and every handler receives it. `address`
-/// is the peer the socket came from: it rides the announcement of a
-/// daemon connection to its acceptor, and is the `ip` a
-/// `daemons::announce` on this connection is listed with. It is a
-/// signal rather than an identity. `dialled` is the address the
-/// provider dialled this connection at — as its configuration writes
-/// it — and absent on a connection the peer dialled: the `address` an
-/// announce on this connection is listed with.
+/// is the peer the socket came from: what the provider's log names
+/// the connection by. It is a
+/// signal rather than an identity.
 ///
 /// The rest are what the provider supplies, shared because scopes run
 /// concurrently and the traits — returning `impl Future` — cannot be
 /// boxed behind one pointer — the [`CapacityReporter`] among them,
 /// which `capacity` asks for the caller's room; the [`Capabilities`]
 /// it holds out, which `info` answers and every handler that serves
-/// an optional part of the protocol enforces — the Store, the registries, the FUSE
-/// mounts and serves, the volume modes and what may hold a volume of
-/// each; the [`Directory`], one per provider,
-/// through which a FUSE serve or a transfer on this connection finds a run
-/// on any other of the same caller's; the two [`Changes`], one for
-/// volumes and one for images, through which a listing on this
-/// connection hears of a change made on any other; and the
-/// [`Acceptors`], one per provider likewise, through which a daemon
-/// connecting on this connection finds one accepting on any other; and
-/// the [`Listables`], one per provider likewise, which a
-/// `daemons::announce` on this connection enters and a `daemons::list`
-/// on this connection lists; and the [`Mailboxes`], one per provider
-/// likewise, through which a `daemons::message` on this connection reaches a
-/// `daemons::listen` on any other; and the [`Exposures`], one per
+/// an optional part of the protocol enforces — the Store, the registries, the
+/// containers; the [`Directory`], one per provider,
+/// through which a transfer on this connection finds a run
+/// on any other of the same caller's; the [`Changes`], through which a listing on this
+/// connection hears of a change made on any other; and the [`Exposures`], one per
 /// provider that exposes and `None` on one that does not, which an
 /// `expose::run` on this connection enters, an `expose::url` reads the
 /// caller's base URL from, and the provider's own listener finds every
-/// exposure in.
+/// exposure in; and the [`Generations`], one per provider, with the
+/// [`Member`] that is this connection's place in them — joined by
+/// whoever calls this, before, and left by it after.
+///
+/// # A generation is stated where it is read
+///
+/// A [`generation`](diverge_sdk::provider::endpoints::generation)
+/// request is judged in the arm that reads it, and only its answer is
+/// a task: so every connection a greater generation ends is told
+/// before this connection's next request is read, whether or not the
+/// client waited for the answer. Being told is not being ended: a
+/// connection ends when whoever serves it stops — see
+/// [`Member::ended`] — and this serves its own until then.
 ///
 /// # One open at a time
 ///
-/// Seven scopes are held at most one of each per connection — see
+/// One scope is held at most once per connection — see
 /// [the endpoints](diverge_sdk::provider::endpoints#one-open-at-a-time)
 /// — and this is where they are claimed: the connection's own
 /// [`Singles`], made here and never shared, claimed in the arm that
@@ -94,31 +90,25 @@ use diverge_sdk::shared::error::Error;
 /// [`HandleError::InvalidAuthorize`]: serving stops, the teardown below
 /// runs exactly as it would for the connection ending, and the error
 /// says why it ran early.
-pub async fn handle<D, V, M, O, C>(
+pub async fn handle<D, M, O, C>(
     mut session: Session,
     client_identity: Arc<Identity>,
     address: IpAddr,
-    dialled: Option<String>,
     deployer: Arc<D>,
-    volume_manager: Arc<V>,
     image_manager: Arc<M>,
     oci_store: Arc<O>,
     capacity: Arc<C>,
     directory: Arc<Directory>,
-    volume_changes: Arc<Changes>,
     image_changes: Arc<Changes>,
-    acceptors: Arc<Acceptors>,
-    listables: Arc<Listables>,
-    mailboxes: Arc<Mailboxes>,
     exposures: Option<Arc<Exposures>>,
+    generations: Arc<Generations>,
+    member: Member,
     capabilities: Arc<Capabilities>,
     log: Arc<Log>,
 ) -> Result<(), HandleError>
 where
     D: ContainerDeployer + 'static,
     D::Error: Into<Error>,
-    V: VolumeManager + 'static,
-    V::Error: Into<Error>,
     M: ImageManager + 'static,
     M::Error: Into<Error>,
     O: OciStore + 'static,
@@ -133,7 +123,7 @@ where
     // same teardown below, which is why this is a variable rather than
     // two exits.
     let mut outcome = Ok(());
-    // This connection's seven slots, and only its: see "One open at a
+    // This connection's slot, and only its: see "One open at a
     // time" above.
     let singles = Singles::default();
 
@@ -156,7 +146,7 @@ where
 
         // The request's tag, and nothing of its body: see `Log`.
         match payload.first() {
-            // A capacity, which every daemon asks every ten seconds:
+            // A capacity, which every civilization asks every ten seconds:
             // written, it would be most of the log, and say nothing.
             Some(23) => {}
             Some(tag) => log.say(format!("{address} {} {} opened a request, tag {tag}", client_identity.issuer, client_identity.subject)),
@@ -172,12 +162,11 @@ where
             ClientRequest::ContainersAgentsRun(frame) => {
                 let identity = Arc::clone(&client_identity);
                 let deployer = Arc::clone(&deployer);
-                let manager = Arc::clone(&volume_manager);
                 let directory = Arc::clone(&directory);
                 let capabilities = Arc::clone(&capabilities);
                 scopes.spawn(async move {
                     endpoints::containers::agents::handle(
-                        scope, frame, &identity, &*deployer, &*manager, &capabilities, directory,
+                        scope, frame, &identity, &*deployer, &capabilities, directory,
                     )
                     .await;
                 });
@@ -185,151 +174,11 @@ where
             ClientRequest::ContainersToolsRun(frame) => {
                 let identity = Arc::clone(&client_identity);
                 let deployer = Arc::clone(&deployer);
-                let manager = Arc::clone(&volume_manager);
                 let directory = Arc::clone(&directory);
                 let capabilities = Arc::clone(&capabilities);
                 scopes.spawn(async move {
                     endpoints::containers::tools::handle(
-                        scope, frame, &identity, &*deployer, &*manager, &capabilities, directory,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::ContainersFuseServe(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let directory = Arc::clone(&directory);
-                scopes.spawn(async move {
-                    endpoints::containers::fuse_serve::handle(scope, frame, &identity, directory).await;
-                });
-            }
-            ClientRequest::VolumesList(_) => {
-                let scope = match singles.volumes_list.claim(scope) {
-                    Ok(single) => single,
-                    Err(scope) => {
-                        scopes.spawn(endpoints::volumes::list::refuse(scope));
-                        continue;
-                    }
-                };
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let changes = Arc::clone(&volume_changes);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::list::handle(
-                        scope, &identity, &*manager, changes, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesStat(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::stat::handle(
-                        scope, frame, &identity, &*manager, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesRead(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::read::handle(
-                        scope, frame, &identity, &*manager, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesWrite(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::write::handle(
-                        scope, frame, &identity, &*manager, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesFiletree(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::filetree::handle(
-                        scope, frame, &identity, &*manager, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesFuseServe(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::fuse_serve::handle(
-                        scope, frame, &identity, &*manager, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesCreateCapacity(_) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::create_capacity::handle(
-                        scope, &identity, &*manager, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesCreate(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let changes = Arc::clone(&volume_changes);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::create::handle(
-                        scope, frame, &identity, &*manager, changes, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesEditCapacity(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::edit_capacity::handle(
-                        scope, frame, &identity, &*manager, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesEdit(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let changes = Arc::clone(&volume_changes);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::edit::handle(
-                        scope, frame, &identity, &*manager, changes, &capabilities,
-                    )
-                    .await;
-                });
-            }
-            ClientRequest::VolumesDelete(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&volume_manager);
-                let changes = Arc::clone(&volume_changes);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::volumes::delete::handle(
-                        scope, frame, &identity, &*manager, changes, &capabilities,
+                        scope, frame, &identity, &*deployer, &capabilities, directory,
                     )
                     .await;
                 });
@@ -348,24 +197,6 @@ where
                 let capabilities = Arc::clone(&capabilities);
                 scopes.spawn(async move {
                     endpoints::images::list::handle(scope, &identity, &*manager, changes, &capabilities).await;
-                });
-            }
-            ClientRequest::ImagesStat(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&image_manager);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::images::stat::handle(scope, frame, &identity, &*manager, &capabilities).await;
-                });
-            }
-            ClientRequest::ImagesBuild(frame) => {
-                let identity = Arc::clone(&client_identity);
-                let manager = Arc::clone(&image_manager);
-                let volumes = Arc::clone(&volume_manager);
-                let changes = Arc::clone(&image_changes);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::images::build::handle(scope, frame, &identity, &*manager, &*volumes, changes, &capabilities).await;
                 });
             }
             ClientRequest::ImagesPush(frame) => {
@@ -426,108 +257,13 @@ where
                     endpoints::capacity::handle(scope, &identity, &*reporter).await;
                 });
             }
-            ClientRequest::DaemonsAccept(_) => {
-                // The capability first: a provider that relays no
-                // daemon connections registers no acceptor.
-                if capabilities.connections.is_none() {
-                    scopes.spawn(endpoints::daemons::accept::unsupported(scope));
-                    continue;
-                }
-                let scope = match singles.daemons_accept.claim(scope) {
-                    Ok(single) => single,
-                    Err(scope) => {
-                        scopes.spawn(endpoints::daemons::accept::refuse(scope));
-                        continue;
-                    }
-                };
-                let identity = Arc::clone(&client_identity);
-                let acceptors = Arc::clone(&acceptors);
+            ClientRequest::Generation(frame) => {
+                // Judged here, and not in the task: see "A generation
+                // is stated where it is read" above.
+                let stated = generations.state(&member, frame.generation).await;
+                let member = member.clone();
                 scopes.spawn(async move {
-                    endpoints::daemons::accept::handle(scope, &identity, acceptors).await;
-                });
-            }
-            ClientRequest::DaemonsConnect(frame) => {
-                if capabilities.connections.is_none() {
-                    scopes.spawn(endpoints::daemons::connect::unsupported(scope));
-                    continue;
-                }
-                let identity = Arc::clone(&client_identity);
-                let acceptors = Arc::clone(&acceptors);
-                scopes.spawn(async move {
-                    endpoints::daemons::connect::handle(scope, frame, &identity, address, acceptors).await;
-                });
-            }
-            ClientRequest::DaemonsList(_) => {
-                // The capability first: a provider that lists no
-                // identities reads no listables.
-                if capabilities.discovery.is_none() {
-                    scopes.spawn(endpoints::daemons::list::unsupported(scope));
-                    continue;
-                }
-                let scope = match singles.daemons_list.claim(scope) {
-                    Ok(single) => single,
-                    Err(scope) => {
-                        scopes.spawn(endpoints::daemons::list::refuse(scope));
-                        continue;
-                    }
-                };
-                let listables = Arc::clone(&listables);
-                scopes.spawn(async move {
-                    endpoints::daemons::list::handle(scope, listables).await;
-                });
-            }
-            ClientRequest::DaemonsListen(_) => {
-                let scope = match singles.daemons_listen.claim(scope) {
-                    Ok(single) => single,
-                    Err(scope) => {
-                        scopes.spawn(endpoints::daemons::listen::refuse(scope));
-                        continue;
-                    }
-                };
-                let identity = Arc::clone(&client_identity);
-                let mailboxes = Arc::clone(&mailboxes);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::daemons::listen::handle(scope, &identity, mailboxes, &capabilities).await;
-                });
-            }
-            ClientRequest::DaemonsMessage(frame) => {
-                let scope = match singles.daemons_message.claim(scope) {
-                    Ok(single) => single,
-                    Err(scope) => {
-                        scopes.spawn(endpoints::daemons::message::refuse(scope));
-                        continue;
-                    }
-                };
-                // The body kept as a slice of the payload it arrived
-                // in, so the message waits without a copy.
-                let body = payload.slice_ref(frame.body);
-                let to = frame.to;
-                let identity = Arc::clone(&client_identity);
-                let mailboxes = Arc::clone(&mailboxes);
-                let capabilities = Arc::clone(&capabilities);
-                scopes.spawn(async move {
-                    endpoints::daemons::message::handle(scope, &identity, to, body, mailboxes, &capabilities).await;
-                });
-            }
-            ClientRequest::DaemonsAnnounce(frame) => {
-                if capabilities.discovery.is_none() {
-                    scopes.spawn(endpoints::daemons::announce::unsupported(scope));
-                    continue;
-                }
-                let scope = match singles.daemons_announce.claim(scope) {
-                    Ok(single) => single,
-                    Err(scope) => {
-                        scopes.spawn(endpoints::daemons::announce::refuse(scope));
-                        continue;
-                    }
-                };
-                let identity = Arc::clone(&client_identity);
-                let dialled = dialled.clone();
-                let mailboxes = Arc::clone(&mailboxes);
-                let listables = Arc::clone(&listables);
-                scopes.spawn(async move {
-                    endpoints::daemons::announce::handle(scope, frame, &identity, address, dialled, mailboxes, listables).await;
+                    endpoints::generation::handle(scope, stated, member).await;
                 });
             }
             ClientRequest::ExposeUrl(_) => {

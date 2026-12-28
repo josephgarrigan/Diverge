@@ -8,24 +8,24 @@ use tokio::sync::{Mutex, Semaphore};
 use crate::wire::handshake::Authenticator;
 use crate::wire::proxy::{Link, Redial};
 
-/// The state the commands read: one [`Link`] to one daemon. The app
+/// The state the commands read: one [`Link`] to one civilization. The app
 /// manages exactly one, with `tauri::Builder::manage`; the commands
 /// fail to resolve it otherwise.
 pub struct TauriProxy(Link, Arc<Mutex<HashMap<u32, Arc<Semaphore>>>>);
 
 impl TauriProxy {
-    /// The daemon at `address`, its handshake made through
+    /// The civilization at `address`, its handshake made through
     /// `authenticator` — the app's identity, from the host's [`identities`](crate::identities), and its
-    /// judgment of the daemon's — dialled again as `redial` says. An
+    /// judgment of the civilization's — dialled again as `redial` says. An
     /// address with no scheme is dialled as `ws://<address>/`.
     ///
     /// With [`Redial::Every`] the link's [`redial`](Link::redial) is
-    /// spawned here, on Tauri's runtime, so the daemon is dialled at
+    /// spawned here, on Tauri's runtime, so the civilization is dialled at
     /// once; with [`Redial::Never`] nothing is, and the page's first
     /// use dials. Made inside the app's `setup`, where that runtime
     /// runs.
     pub fn new(address: impl Into<String>, authenticator: Arc<dyn Authenticator>, redial: Redial) -> TauriProxy {
-        let link = Link::new(address, authenticator, redial, crate::daemon::endpoints::cancels);
+        let link = Link::new(address, authenticator, redial, crate::civilization::endpoints::cancels);
         if let Redial::Every(_) = redial {
             tauri::async_runtime::spawn(link.redial());
         }
@@ -49,7 +49,7 @@ impl TauriProxy {
     ///    cancel of what it read, where it has one; rule 2 ends the
     ///    rest.
     /// 2. The connection is reset ([`Link::reset`]): it is closed, so
-    ///    the daemon ends every scope the old page had open — a watch,
+    ///    the civilization ends every scope the old page had open — a watch,
     ///    a console, a held container — and the new page starts on a
     ///    connection of its own.
     ///

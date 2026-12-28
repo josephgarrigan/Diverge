@@ -1,17 +1,17 @@
-# Report 3: gets, the reach of a daemon tool, listing a runner's containers, descriptions, transfer, deployers and routes
+# Report 3: gets, the reach of a civilization tool, listing a runner's containers, descriptions, transfer, deployers and routes
 
 Covers the fifteen protocol commits after report 2 on
 `p2p-provider-binary`, from `aaf76ee74` on 2026-10-02 to `c542e8309`
-on 2026-10-03, in `diverge-sdk-rs/src/daemon`, `diverge-sdk-rs/src/provider`,
+on 2026-10-03, in `diverge-sdk-rs/src/civilization`, `diverge-sdk-rs/src/provider`,
 `diverge-sdk-rs/src/shared` and the spec site. The two image-prompt
-commits before them belong to report 2. The daemon's tag table grew
+commits before them belong to report 2. The civilization's tag table grew
 from thirty requests to thirty-seven; the provider's from sixteen to
 seventeen.
 
 | commit | what |
 |---|---|
 | `aaf76ee74` | `get` for agents, tools and both templates; `count` is `index` everywhere |
-| `5cd22d1d2` | every daemon tool is a `Reach`, always present, `disabled` by default |
+| `5cd22d1d2` | every civilization tool is a `Reach`, always present, `disabled` by default |
 | `49df9c455` | a tagging tool is `Held`, each side `Within` |
 | `ff17f7928` | `Reach`, `Held` and `Within` are flat on the wire |
 | `5b7e30b04`, `52a11d677` | provider `containers::list` at 3 and an `authorize_list` channel on both runs; the site renumbered |
@@ -36,12 +36,12 @@ seventeen.
   requests keep `count`, which was always the cap.
 - Every later tag shifted; the table reached thirty-four.
 
-## 2. The reach of a daemon tool (`5cd22d1d2`, `49df9c455`, `ff17f7928`)
+## 2. The reach of a civilization tool (`5cd22d1d2`, `49df9c455`, `ff17f7928`)
 
 - `Reach<T>`: `"disabled"`, `"any"`, or what it names, flat on the
   wire — a filter, a pair of filters, a list of ids. `Disabled` is
   the default and what a member left off decodes as. Every member of
-  `DaemonTools` is always present, so a patch replaces a member and
+  `CivilizationTools` is always present, so a patch replaces a member and
   never adds or removes one.
 - `Switch`: `"disabled"` or `"any"`, for the tools with nothing to
   narrow.
@@ -52,7 +52,7 @@ seventeen.
 - The three are hand-written `Serialize` and `Deserialize` over one
   private `Word` enum; `Held` refuses `"any"` and `Within` refuses
   `"disabled"`.
-- The create's `daemon_tools` is a `DaemonTools`, never an `Option`,
+- The create's `civilization_tools` is a `CivilizationTools`, never an `Option`,
   left off the wire when every member is disabled.
 
 ## 3. Listing a runner's containers (`5b7e30b04` through `d908dfab7`)
@@ -98,7 +98,7 @@ On the provider.
 - A template may carry `description: Option<String>`, second member
   after `type`, inside the hash so it travels: how to make a container
   from it, in words — the volumes and FUSE mounts it needs, the
-  daemon's tools and their reach, which agents it has to message and
+  civilization's tools and their reach, which agents it has to message and
   which have to reach it. Both families get it through the one shape,
   and the list and get items carry it inside `template`.
 
@@ -117,7 +117,7 @@ call gives, made BY the container. Per-tool paths are separate edges.
 ## 6. Deployers and routes (`c542e8309`)
 
 - `deployer_agent: Option<reference::Agent>` on both creates after
-  `daemon_tools`: the agent the daemon hands the container's declared
+  `civilization_tools`: the agent the civilization hands the container's declared
   tool dependencies to, each as its template and instructions, when
   no route answers them. The deployer makes the tool, attaches it,
   and may add a route. Absent, a dependency no route answers is unmet
@@ -137,12 +137,12 @@ call gives, made BY the container. Per-tool paths are separate edges.
     `count`; a stream of `Route { path, tool, created, creator }`.
 - The `Tool` list item gains `routes`, the paths routed to it. Tool
   templates shifted to 28–33, resources to 34–36.
-- `DaemonTools` gains `tools_routes_add`, reaching the tools a
+- `CivilizationTools` gains `tools_routes_add`, reaching the tools a
   dependency may be routed to, and `tools_routes_delete` and
   `tools_routes_list`, by the routes list's filter. Thirty-two
   members.
 
-## The daemon's tag table at `c542e8309`
+## The civilization's tag table at `c542e8309`
 
 | tags | requests |
 |---|---|
@@ -163,11 +163,11 @@ call gives, made BY the container. Per-tool paths are separate edges.
 
 ## Open
 
-- The provider's `connect` has no daemon tool, by ruling.
-- What each daemon tool says to its caller, and how the daemon knows
+- The provider's `connect` has no civilization tool, by ruling.
+- What each civilization tool says to its caller, and how the civilization knows
   which container is calling, is not yet stated.
 - Editing an agent or a tool as a JSON Patch over an editable
-  document, with the fixed set of daemon tools and the editable
+  document, with the fixed set of civilization tools and the editable
   reach, was discussed and not built.
 
 ## Verification across the fifteen

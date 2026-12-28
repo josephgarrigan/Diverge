@@ -1,7 +1,7 @@
 //! `diverge run events …`.
 //!
 //! The requests over events: the graph of who sent what to whom
-//! through the daemon. One file per request: the tree of files is the
+//! through the civilization. One file per request: the tree of files is the
 //! tree of subcommands.
 
 use clap::Subcommand;

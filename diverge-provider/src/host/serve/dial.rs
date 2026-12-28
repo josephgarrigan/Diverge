@@ -19,10 +19,10 @@ use crate::protocol::keepalive;
 /// five seconds, and dial again: whether the connection ended, the dial
 /// failed or the handshake did, and forever. It ends only when the task
 /// it runs in is ended. The peer that answers must be the identity
-/// `client` names, and no other. The provider
-/// announces itself to no peer, and serves the peer's
-/// `daemons::announce` as it does for a peer that dialled it, listing
-/// it with the address dialled here. The socket has transport keepalive on — see
+/// `client` names, and no other. A peer dialled is served as one
+/// that dialled in is, and one connection is all the provider dials
+/// a peer on: it dials again only once that one is over. The socket
+/// has transport keepalive on — see
 /// [`keepalive`] — so a peer that vanished without a close is a
 /// connection that ends, and a dial again.
 pub async fn dial(provider: Arc<Provider>, client: Outgoing) {
@@ -32,7 +32,7 @@ pub async fn dial(provider: Arc<Provider>, client: Outgoing) {
             Ok(socket) => {
                 let address = peer_ip(&socket);
                 match handshake::connect(Connection::Outgoing(socket), &provider.authenticator.dialling(&client.identity), address).await {
-                    Ok(Handshook { connection, peer }) => provider.held(connection, peer, address, Some(client.address.clone())).await,
+                    Ok(Handshook { connection, peer }) => provider.connected(connection, peer, address, Some(client.address.clone())).await,
                     Err(error) => provider.log.say(format!("{address} dialled at {}, and its handshake was not taken: {error}", client.address)),
                 }
             }

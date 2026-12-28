@@ -40,19 +40,12 @@ pub enum Error {
     },
     /// A directory of the provider's could not be made.
     Directory(PathBuf, io::Error),
-    /// A fixed volume's path is not an existing directory.
-    FixedMissing(PathBuf),
-    /// A store's capacity is `0`.
-    Capacity(PathBuf),
     /// The Store's capacity is `0`.
     ImageCapacity(PathBuf),
     /// The Store's folders could not be made ready.
     Store(image_manager::Error),
     /// The registry client could not be made.
     RegistryClient(String),
-    /// A fixed volume's name is not one a volume may have, or two
-    /// fixed volumes have it.
-    FixedName(String),
     /// The image registry could not start.
     Registry(image_registry::Error),
     /// The deployer could not be made: podman, its version, its machine, the proxy
@@ -71,9 +64,6 @@ pub enum Error {
     ExposeBind(io::Error),
     /// The listener stopped on its own.
     Serve(io::Error),
-    /// The scratch directory for ephemeral serves could not be made
-    /// or swept.
-    Scratch(io::Error),
 }
 
 impl fmt::Display for Error {
@@ -89,12 +79,9 @@ impl fmt::Display for Error {
                 None => write!(f, "another provider holds {}", root.display()),
             },
             Error::Directory(path, error) => write!(f, "`{}` could not be made: {error}", path.display()),
-            Error::FixedMissing(path) => write!(f, "the fixed volume `{}` is not a directory that exists", path.display()),
-            Error::Capacity(path) => write!(f, "the store `{}` has a capacity of 0", path.display()),
             Error::ImageCapacity(path) => write!(f, "the Store `{}` has a capacity of 0", path.display()),
             Error::Store(error) => write!(f, "the Store could not be made ready: {error}"),
             Error::RegistryClient(error) => write!(f, "the registry client could not be made: {error}"),
-            Error::FixedName(name) => write!(f, "the fixed volume name `{name}` is not usable, or is used twice"),
             Error::Registry(error) => write!(f, "the image registry could not start: {error}"),
             Error::Deployer(error) => write!(f, "the deployer could not be made: {error}"),
             Error::Bind(error) => write!(f, "the port could not be bound: {error}"),
@@ -102,7 +89,6 @@ impl fmt::Display for Error {
             Error::ExposePort(port) => write!(f, "the expose port {port} is the provider's own port"),
             Error::ExposeBind(error) => write!(f, "the expose port could not be bound: {error}"),
             Error::Serve(error) => write!(f, "the listener stopped: {error}"),
-            Error::Scratch(error) => write!(f, "the scratch directory could not be made ready: {error}"),
         }
     }
 }
@@ -123,7 +109,7 @@ impl std::error::Error for Error {
             Error::KeySets(error) => Some(error),
             Error::Locked { .. } => None,
             Error::Directory(_, error) => Some(error),
-            Error::FixedMissing(_) | Error::Capacity(_) | Error::ImageCapacity(_) | Error::FixedName(_) => None,
+            Error::ImageCapacity(_) => None,
             Error::Registry(error) => Some(error),
             Error::Store(error) => Some(error),
             Error::RegistryClient(_) => None,
@@ -132,7 +118,6 @@ impl std::error::Error for Error {
             Error::ExposeUrl(..) | Error::ExposePort(_) => None,
             Error::ExposeBind(error) => Some(error),
             Error::Serve(error) => Some(error),
-            Error::Scratch(error) => Some(error),
         }
     }
 }

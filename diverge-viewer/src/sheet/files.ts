@@ -65,27 +65,25 @@ const keyOf = (path: string[]) => path.join("\0");
  *    for what changed beneath it), from when it changed, however many
  *    times the rows are drawn meanwhile.
  * 6. A container's directory whose changes are not watched is dim, as
- *    possibly stale; a volume's tree is a snapshot, so none is.
+ *    possibly stale.
  * 7. Until the first tree, it says `reading…`; an empty tree says `no
  *    files`; a read that ends says why, under the last tree if there
  *    was one.
- * 8. A volume's header holds ↻, which asks again.
- * 9. Every row lights while it is pointed at. Right-clicking one opens
+ * 8. Every row lights while it is pointed at. Right-clicking one opens
  *    its menu (`menu`) at the pointer: `Download`, or `Download folder`
  *    for a directory, saves it where the system's dialog says
  *    (`download`), its total the tree's sizes. The menu closes on a
  *    choice, a press anywhere else, Escape, or a scroll.
- * 10. Files dragged over the pane are aimed at a directory: the one
+ * 9. Files dragged over the pane are aimed at a directory: the one
  *    pointed at, a file's own directory, or the root on the pane's
  *    empty space. That directory's row and what is open beneath it
  *    glow, and a line says where they go. Dropped there, they are
- *    uploaded (`upload`); a volume's tree is read again once they
- *    land. Outside the pane, or while the pane is not shown, nothing
- *    is aimed at.
- * 11. Transfers run in the strip (`strip`), which outlives the sheet.
- *    Reads and transfers alike are served on the daemon `route`
+ *    uploaded (`upload`). Outside the pane, or while the pane is
+ *    not shown, nothing is aimed at.
+ * 10. Transfers run in the strip (`strip`), which outlives the sheet.
+ *    Reads and transfers alike are served on the civilization `route`
  *    reaches.
- * 12. Clicking a row, or right-clicking it, selects it: one row at a
+ * 11. Clicking a row, or right-clicking it, selects it: one row at a
  *    time, held lit more strongly than the pointer's light, through
  *    every change, until another is chosen or the pane's empty space
  *    is clicked. A directory clicked also opens or closes.
@@ -123,13 +121,13 @@ export class Files {
     this.banner.className = "aim";
     this.banner.hidden = true;
     this.pane.append(this.head, this.banner, this.rows, this.note);
-    // Rule 12: a click on no row lets go of the selection.
+    // Rule 11: a click on no row lets go of the selection.
     this.pane.addEventListener("click", (event) => {
       if (event.target instanceof Element && !event.target.closest(".row[data-key]")) this.select(null);
     });
     this.heads();
     this.read();
-    // Rule 10.
+    // Rule 9.
     void onDrag((drag) => this.dragged(drag)).then((unlisten) => {
       if (this.disposed) unlisten();
       else this.unlisten = unlisten;
@@ -148,7 +146,7 @@ export class Files {
     this.pane.replaceChildren();
   }
 
-  /** Rule 8: start reading, or read again. */
+  /** Start reading. */
   private read(): void {
     this.reading?.stop();
     this.ended = null;
@@ -188,15 +186,6 @@ export class Files {
     const first = document.createElement("span");
     first.className = "cell";
     first.append(cells[0]);
-    if ("volume" in this.target) {
-      const again = document.createElement("button");
-      again.type = "button";
-      again.className = "again";
-      again.textContent = "↻";
-      again.title = "Read again";
-      again.addEventListener("click", () => this.read());
-      first.append(again);
-    }
     const rest = cells.slice(1).map((button) => {
       const span = document.createElement("span");
       span.className = "cell";
@@ -206,7 +195,7 @@ export class Files {
     this.head.replaceChildren(first, ...rest);
   }
 
-  /** Rule 10: a drag over the window, aimed or not. */
+  /** Rule 9: a drag over the window, aimed or not. */
   private dragged(drag: Drag): void {
     if (drag.kind === "leave") return this.aim(null);
     const into = this.aimedAt(drag.x, drag.y);
@@ -214,12 +203,10 @@ export class Files {
     this.aim(null);
     if (into === null || drag.paths.length === 0) return;
     const name = drag.paths.length === 1 ? (drag.paths[0].split(/[\\/]/).pop() ?? drag.paths[0]) : `${drag.paths.length} items`;
-    strip.start(`${name} → /${into.join("/")}`, "up", null, (progress) => upload(this.target, this.route, into, drag.paths, progress), (outcome) => {
-      if (!this.disposed && outcome.kind === "done" && "volume" in this.target) this.read();
-    });
+    strip.start(`${name} → /${into.join("/")}`, "up", null, (progress) => upload(this.target, this.route, into, drag.paths, progress));
   }
 
-  /** Rule 10: the directory under a point, or `null` off the pane. */
+  /** Rule 9: the directory under a point, or `null` off the pane. */
   private aimedAt(x: number, y: number): string[] | null {
     if (this.disposed || this.pane.hidden) return null;
     const under = document.elementFromPoint(x, y);
@@ -230,7 +217,7 @@ export class Files {
     return row.dataset.kind === "directory" ? path : path.slice(0, -1);
   }
 
-  /** Rule 10: aim at a directory, or at nothing. */
+  /** Rule 9: aim at a directory, or at nothing. */
   private aim(into: string[] | null): void {
     const same = into === null ? this.dropping === null : this.dropping !== null && keyOf(into) === keyOf(this.dropping) && into.length === this.dropping.length;
     if (same) return;
@@ -241,14 +228,14 @@ export class Files {
     this.later();
   }
 
-  /** Rule 12. */
+  /** Rule 11. */
   private select(key: string | null): void {
     if (this.selected === key) return;
     this.selected = key;
     this.later();
   }
 
-  /** Rule 9. */
+  /** Rule 8. */
   private download(node: Node, path: string[]): void {
     const total = size(node);
     strip.start(path.join("/"), "down", total, (progress) => download(this.target, this.route, path, node.type === "directory", progress));
@@ -332,15 +319,15 @@ export class Files {
     const label = document.createElement("span");
     label.textContent = node.type === "directory" ? `${node.name}/` : node.type === "symlink" ? `${node.name} → ${node.path.join("/")}` : node.name;
     name.append(caret, label);
-    // Rule 9.
+    // Rule 8.
     row.addEventListener("contextmenu", (event) => {
       event.preventDefault();
-      // Rule 12.
+      // Rule 11.
       this.select(key);
       menu(event.clientX, event.clientY, [{ words: node.type === "directory" ? "Download folder" : "Download", act: () => this.download(node, at) }]);
     });
     row.append(name, cell(node.type === "file" && node.size !== null ? bytes(node.size) : null), cell(node.created_at === null ? null : when(node.created_at)), cell(node.modified_at === null ? null : when(node.modified_at)));
-    // Rule 12, and rule 3 for a directory.
+    // Rule 11, and rule 3 for a directory.
     row.addEventListener("click", () => {
       this.select(key);
       if (node.type !== "directory") return;
@@ -351,7 +338,7 @@ export class Files {
     if (key === this.selected) row.classList.add("selected");
     if (node.type === "directory") {
       // Rule 6.
-      if (!node.changes && !("volume" in this.target)) {
+      if (!node.changes) {
         row.classList.add("stale");
         row.title = "not watched — may be stale";
       }
@@ -365,7 +352,7 @@ export class Files {
       row.classList.add("flash");
       row.style.animationDelay = `${-(now - since)}ms`;
     }
-    // Rule 10.
+    // Rule 9.
     if (this.dropping !== null && this.dropping.length > 0) {
       const aimed = keyOf(this.dropping);
       if (key === aimed || key.startsWith(`${aimed}\0`)) row.classList.add("aimed");
@@ -401,7 +388,7 @@ type Choice = { words: string; act: () => void };
 /** The menu open now, and how it closes; at most one at a time. */
 let closing: (() => void) | null = null;
 
-/** Rule 9: a row's menu, at the pointer, kept inside the window. */
+/** Rule 8: a row's menu, at the pointer, kept inside the window. */
 function menu(x: number, y: number, choices: Choice[]): void {
   closing?.();
   const box = document.createElement("div");
@@ -441,7 +428,7 @@ function menu(x: number, y: number, choices: Choice[]): void {
   closing = close;
 }
 
-/** Rule 9: a file's size, or every file's beneath a directory; `null` where one is not known. */
+/** Rule 8: a file's size, or every file's beneath a directory; `null` where one is not known. */
 function size(node: Node): number | null {
   if (node.type === "file") return node.size;
   if (node.type === "symlink") return 0;

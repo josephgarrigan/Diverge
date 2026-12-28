@@ -60,8 +60,7 @@ function along(g: Phaser.GameObjects.Graphics, path: Offset[], x: number, y: num
  *    `STILL` of the outline drawn, so working is still a shape that
  *    differs.
  * 3. A node not bright is faint (`setBright`): an agent or a tool whose
- *    container is not deployed, an account not connected, a volume
- *    mounted into no deployed container. Faint is a still shape in the
+ *    container is not deployed, an account not connected. Faint is a still shape in the
  *    strong edge, not a fade.
  * 4. The trace follows its node as it is dragged, hides with
  *    it, and dims with it while another node is focused.

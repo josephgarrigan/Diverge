@@ -39,8 +39,12 @@ class Router:
     scope or channel is not open is dropped, as is a runt; an auth frame
     after the handshake ends the loop, with `InvalidAuthorize`; a frame
     that finds its receiver full broke the credit rules and ends the
-    connection. When the loop ends every receiver ends and every window
-    ends.
+    connection. Every frame read is counted, decoded or not (see
+    `traffic.Meter`), and a scope's finish takes the scope out of the
+    count of those open. Told that the connection is being closed (see
+    `SocketHandle.close`), the loop reads nothing more and ends. However
+    the loop ends, every receiver ends and every window ends: a send
+    that waits for room on a connection that is over returns.
 
     No cancel arrives at a client (rule 7 of `wire.cancel`), so every
     channel request a server sends is filed."""
@@ -52,13 +56,15 @@ class Router:
         self._registry = registry
 
     async def run(self) -> InvalidAuthorize | None:
-        """Read until the connection ends: `None`, or `InvalidAuthorize`
-        for a token after the handshake."""
+        """Read until the connection ends, or is closed: `None`, or
+        `InvalidAuthorize` for a token after the handshake."""
         try:
             while True:
                 data = await self._connection.frames.recv()
-                if data is None:
+                # Told to close: what arrived before the word is not read.
+                if data is None or self._registry.closing:
                     return None
+                self._registry.meter.read(len(data))
                 if len(data) < HEADER_LEN:
                     continue
                 header = split_header(data)
@@ -75,6 +81,7 @@ class Router:
                 elif kind == RESPONSE_FINISH:
                     filed = _filed(entry.response_receiver, data)
                     self._registry.close_scope(scope)
+                    self._registry.meter.closed()
                 elif kind == CHANNEL_REQUEST:
                     entry.answers[channel] = Window()
                     filed = _filed(entry.request_receiver, data)

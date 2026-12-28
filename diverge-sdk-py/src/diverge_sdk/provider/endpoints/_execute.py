@@ -1,4 +1,4 @@
-"""The shapes a provider exchange is performed over, beside the daemon's:
+"""The shapes a provider exchange is performed over, beside the civilization's:
 a stream whose terminal answers end it as errors, and a scope's cancel
 by its endpoint's own payload.
 
@@ -14,7 +14,7 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Generic, TypeAlias, TypeVar
 
-from diverge_sdk.daemon.client.error import OpenError
+from diverge_sdk.civilization.client.error import OpenError
 from diverge_sdk.shared import error as shared_error
 from diverge_sdk.wire.client.handle import Handle, SendError
 from diverge_sdk.wire.client.scope import Scope

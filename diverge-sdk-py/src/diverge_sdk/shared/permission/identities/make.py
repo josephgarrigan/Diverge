@@ -1,4 +1,4 @@
-"""What brings an identity onto the host."""
+"""What brings an identity to the civilization."""
 
 from __future__ import annotations
 
@@ -11,4 +11,4 @@ Make = Literal["login"]
 grant holds or does not and judges by nothing else. Snake case on the
 wire: `"login"`.
 
-- `login`: Sign in an identity not on the host yet, as `identities.login` does."""
+- `login`: Sign in an identity the civilization does not have yet, as `identities.login` does."""

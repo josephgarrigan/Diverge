@@ -9,12 +9,11 @@
 //!
 //! # The Store
 //!
-//! The other seven are the Store: the images a caller owns on the
+//! The other five are the Store: the images a caller owns on the
 //! provider, each by its digest alone. The Store keeps no word of the
 //! caller's about an image: what an image is, the image says, in its
-//! own `/.diverge/DIVERGE.md`. [`list`] is the listing, kept open; [`stat`] examines
-//! one; [`build`] makes one from a Containerfile, streaming what the
-//! build says as it goes; [`push`] takes one already built, from a
+//! own `/.diverge/DIVERGE.md`. [`list`] is the listing, kept open;
+//! [`push`] takes one built elsewhere, from a
 //! registry the provider uses or from the caller; [`merge`] makes one
 //! of the platforms of several; [`publish`] sends one to a registry;
 //! [`delete`] destroys one. The rules:
@@ -22,10 +21,9 @@
 //! 1. **By digest.** An image in the Store is named by its manifest
 //!    digest and by nothing else. A caller owns a digest once.
 //! 2. **The caller's own.** The Store is the caller's: no other
-//!    identity can list, examine, pull, run from or delete what
+//!    identity can list, pull, run from or delete what
 //!    the caller owns. Two callers owning one digest each own it.
-//! 3. **Ownership is proven when it is gained.** A build proves it by
-//!    building. A push from a registry takes the registry's bytes,
+//! 3. **Ownership is proven when it is gained.** A push from a registry takes the registry's bytes,
 //!    verified against the digest; a push from the caller ends with
 //!    the nonce check of
 //!    [`oci::prove`](crate::shared::containers::oci::prove), whether
@@ -47,8 +45,8 @@
 //!    manifest names, and a listing says both:
 //!    [`manifest_platforms`](list::server::response::Image::manifest_platforms)
 //!    and [`platforms`](list::server::response::Image::platforms).
-//! 2. **Named when an image comes in.** A [`build`] and a [`push`]
-//!    each name the platforms wanted, one or more. A push holds a
+//! 2. **Named when an image comes in.** A [`push`]
+//!    names the platforms wanted, one or more. A push holds a
 //!    platform whether or not the provider could run it.
 //! 3. **A push adds.** A push of a digest the caller owns already
 //!    fetches the platforms named that are not held yet, and the image
@@ -67,8 +65,8 @@
 //! The Store has a capacity of the provider's, apart from whatever
 //! cache the provider keeps of images it pulls, and nothing a caller
 //! owns is evicted: an image stays until the identity deletes it, and
-//! a build or a push the Store has no room for is refused as a volume
-//! creation is — with an answer, not an error. What the capacity is,
+//! a push or a merge the Store has no room for is refused
+//! with an answer, not an error. What the capacity is,
 //! and whether it is one identity's or every identity's, is the
 //! provider's.
 //!
@@ -86,7 +84,7 @@
 //!
 //! # Reading what the provider holds
 //!
-//! The eighth, [`read`], is the question whether the provider can
+//! The sixth, [`read`], is the question whether the provider can
 //! supply one image, and, where it can, everything read of it: a
 //! caller opens a scope on the provider naming one image, is answered
 //! held or not, and asks, on channels, for that image's manifests,
@@ -100,15 +98,13 @@
 //! image takes.
 //!
 //! [`refusal`] is what the handlers answer on their own: a digest the
-//! caller owns no image by, and a build that ended without a result.
+//! caller owns no image by.
 
-pub mod build;
 pub mod delete;
 pub mod list;
 pub mod merge;
 pub mod publish;
 pub mod read;
 pub mod push;
-pub mod stat;
 
 pub mod refusal;

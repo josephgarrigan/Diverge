@@ -1,14 +1,14 @@
-//! `diverge run images push`: an image put into the daemon's Store on
+//! `diverge run images push`: an image put into the civilization's Store on
 //! a provider without building it, as
-//! [`push`](diverge_sdk::daemon::endpoints::images::push) states it.
+//! [`push`](diverge_sdk::civilization::endpoints::images::push) states it.
 
 use std::sync::Arc;
 
 use bytes::Bytes;
 use clap::Args;
-use diverge_sdk::daemon::endpoints::images::push::client::execute::execute;
-use diverge_sdk::daemon::endpoints::images::push::client::request::Source;
-use diverge_sdk::daemon::endpoints::images::push::{client::request, server::response};
+use diverge_sdk::civilization::endpoints::images::push::client::execute::execute;
+use diverge_sdk::civilization::endpoints::images::push::client::request::Source;
+use diverge_sdk::civilization::endpoints::images::push::{client::request, server::response};
 use diverge_sdk::provider::client::{Manifest, OciStore};
 use diverge_sdk::shared::containers::oci;
 use diverge_sdk::shared::containers::request::Image;
@@ -17,15 +17,15 @@ use futures_util::stream::Empty;
 
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
-/// Pushing an image into the daemon's Store on a provider.
+/// Pushing an image into the civilization's Store on a provider.
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
     /// [`request::Frame`] — the provider, the image by its digest and
     /// the references its bytes may be fetched under, and the `source`
-    /// its bytes come from — `daemon`, and never `client`; `relay`
-    /// among its members has another daemon
+    /// its bytes come from — `civilization`, and never `client`; `relay`
+    /// among its members has another civilization
     /// serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
@@ -37,16 +37,16 @@ pub struct Arguments {
 }
 
 /// The request put, and every answer printed as it comes, to the
-/// daemon's finish: a line for each blob pulled, then the one line
+/// civilization's finish: a line for each blob pulled, then the one line
 /// that ends it — the image pushed, with where it came from, or why
 /// there is none. The rules:
 ///
 /// 1. **This program holds no image**, so it is no source of one. A
 ///    request whose `source` is `client` is refused here, before any
-///    daemon is dialled: the source is `daemon`, which finds the
+///    civilization is dialled: the source is `civilization`, which finds the
 ///    image itself.
 /// 2. **Nothing is asked of this program.** With that source the
-///    daemon opens no channel on this scope. Were one opened, it is
+///    civilization opens no channel on this scope. Were one opened, it is
 ///    answered as not held, by [`Nothing`].
 /// 3. The stream ends by itself, so nothing here cuts it.
 pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitter) -> Result<(), Error> {
@@ -62,7 +62,7 @@ pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitte
     let request: request::Frame = body(arguments.body.as_deref())?;
     // Rule 1.
     if request.source == Source::Client {
-        return Err(Error::Unsupported("a push whose `source` is `client`: this program holds no image; the source is `daemon`"));
+        return Err(Error::Unsupported("a push whose `source` is `client`: this program holds no image; the source is `civilization`"));
     }
     let handle = target.dial().await?;
     let mut answers = execute(&handle, &request, Arc::new(Nothing)).await.map_err(shape::exchange::open)?;

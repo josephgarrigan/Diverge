@@ -2,9 +2,9 @@
 // provider and its caller exchange over one image — a manifest by
 // digest, a blob by digest, and the nonce check over the whole — and
 // whether the caller holds the image at all, `has`, as
-// far as the daemon's answers reach into them, which is the daemon's
+// far as the civilization's answers reach into them, which is the civilization's
 // `images.read` scope, on which a caller asks them of whatever source
-// the daemon found. The image is never in an ask: it is the one the
+// the civilization found. The image is never in an ask: it is the one the
 // scope carrying the ask names. No tags cross, no offsets, no errors:
 // an ask not answered is the empty finish.
 

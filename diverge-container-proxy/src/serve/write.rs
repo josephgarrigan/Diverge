@@ -34,8 +34,7 @@ static TEMPORARIES: Mutex<u64> = Mutex::const_new(0);
 /// The rules, in order:
 ///
 /// 1. The path must name a file ([`paths::absolute`]), else `Error`.
-/// 2. Every missing parent of the destination is made, as a volume
-///    write makes them; then the temporary is created new beside the
+/// 2. Every missing parent of the destination is made; then the temporary is created new beside the
 ///    destination. A parent that exists and is not a directory fails
 ///    here, and that is the `Error`.
 /// 3. The content channel is opened — the proxy's one ask on a write,
@@ -56,8 +55,7 @@ static TEMPORARIES: Mutex<u64> = Mutex::const_new(0);
 ///    this wire's promise.
 /// 5. A write that ends any other way — its task aborted with the
 ///    connection, or a panic — removes the temporary as it is dropped:
-///    a destination on a mounted volume outlives the container, and a
-///    stray temporary beside it would outlive it too.
+///    a write that never landed leaves nothing beside its destination.
 pub async fn write(scope: ScopeHandle, frame: request::Frame) {
     let Some(destination) = paths::absolute(&frame.path) else {
         error(&scope, "path", "path names no file").await;

@@ -11,7 +11,10 @@ Nothing withdraws a batch once sent.
 This is the one way into an agent. With no loop running, the batch
 starts one; with a loop running, the batch is queued, not injected, and
 is delivered as the agent's program accepts it onto its own queue.
-Nothing about this interrupts anything, ever. What the agent says rides
+Nothing about this interrupts anything, ever. A structured decision is
+handed over the same way, by its own kind's rule: it starts a run, or
+joins one a decision started, and waits for any other (see
+`request.Request`). What the agent says rides
 the run scope's own main stream, and no channel carries it.
 """
 

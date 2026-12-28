@@ -1,6 +1,6 @@
 //! Over the database: the one thing of its kind.
 //!
-//! The daemon serves exactly one database into its containers, so a
+//! The civilization serves exactly one database into its containers, so a
 //! grant over it names nothing and reaches no narrower than the whole:
 //! on the wire a bare array of the [`Action`]s held,
 //! `{"postgres":["get","connections"]}`, and holding the action is the whole of

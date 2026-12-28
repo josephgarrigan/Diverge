@@ -34,7 +34,7 @@ use diverge_sdk::shared::containers::request::Image;
 ///
 /// `open` takes the caller's identity, because what a provider serves
 /// one identity is not what it serves another: the identity's own
-/// Store, the images it built or pushed through the
+/// Store, the images it pushed or merged through the
 /// [`ImageManager`](super::image_manager::ImageManager), held byte for
 /// byte as the provider fixed them when ownership was gained; or a
 /// registry the provider uses that one of the image's references

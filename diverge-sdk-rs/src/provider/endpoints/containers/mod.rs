@@ -1,8 +1,7 @@
-//! Containers: one substrate, the two things a caller does with it,
-//! and a way into either's files.
+//! Containers: one substrate, and the two things a caller does with it.
 //!
-//! A provider runs a container for a caller — an image, limits, the
-//! caller's mounts — and the caller then works with what runs inside.
+//! A provider runs a container for a caller — an image, limits,
+//! arguments — and the caller then works with what runs inside.
 //! Two families, told apart by what that is:
 //!
 //! - [`agents`]: a conversation. The agent's chunks ride the scope's
@@ -12,11 +11,7 @@
 //! - [`tools`]: an MCP server. The caller opens the five MCP exchanges
 //!   into it.
 //!
-//! And one scope of neither family: [`fuse_serve`] names a container the
-//! caller is running, of either family, and a directory of it, and
-//! answers the nine FUSE asks from it live — the volume FUSE serve's own
-//! vocabulary, with a container at the far end — so that a mount
-//! elsewhere can be a running container's directory. What a
+//! What a
 //! container of an image takes is no scope here: an image's DIVERGE.md
 //! is read on the image's own scope,
 //! [`images::read`](crate::provider::endpoints::images::read).
@@ -26,7 +21,7 @@
 //! the image defines, fixed for the container's life; each family has a `run` that owns the container's life; every
 //! scope reads and writes files, watches the
 //! tree, and relays what the container asks of the caller — its
-//! database connections, its daemon connection, its tool
+//! database connections, its civilization connection, its tool
 //! calls outward. All of that is defined once, in
 //! [`shared::containers`](crate::shared::containers), and each scope's
 //! frames wrap or alias it. The two runs' channel tags are laid out so
@@ -70,7 +65,6 @@
 //!
 
 pub mod agents;
-pub mod fuse_serve;
 pub mod tools;
 
 pub mod client;

@@ -3,13 +3,11 @@
 use std::sync::Arc;
 
 use crate::protocol::container;
-use futures_util::future;
 use tokio::process::Child;
 use tokio::sync::{Mutex, OnceCell};
 
 use super::Shared;
 use crate::host::Held;
-use super::mounts::{Bound, release};
 use crate::host::tools::podman;
 use diverge_sdk::shared::error::Error;
 
@@ -26,8 +24,6 @@ pub struct Container {
     /// The `disk` and the `memory` it took from the caps, held until
     /// the stop gives them back by dropping them.
     pub(super) caps: Mutex<Option<(Held, Held)>>,
-    /// Its volume mounts, each to detach.
-    pub(super) bound: Vec<Bound>,
     /// The `podman exec` running the proxy, held so the proxy's life
     /// is the container's and its end is seen; dropped at the stop.
     pub(super) proxy: Mutex<Option<Child>>,
@@ -43,7 +39,7 @@ impl container::Container for Container {
     }
 
     /// Once: the container removed at once — killed, not asked — the
-    /// proxy's exec dropped, every loop mount unmounted, and the
+    /// proxy's exec dropped, and the
     /// disk, the memory and the image's run given back. A refusal
     /// along the way is not reported, since the trait has nowhere to
     /// report one; the container is gone as far as this end can make
@@ -52,13 +48,11 @@ impl container::Container for Container {
         if self.stopped.set(()).is_err() {
             return;
         }
+        podman::lift_caps(&[&self.name]).await;
         let _ = podman::podman(["rm", "--force", "--time", "0", &self.name]).await;
         drop(self.proxy.lock().await.take());
-        future::join(release(&self.bound), async {
-            self.shared.images.ended(&self.image).await;
-            drop(self.caps.lock().await.take());
-        })
-        .await;
+        self.shared.images.ended(&self.image).await;
+        drop(self.caps.lock().await.take());
     }
 
     /// As podman counts it, from outside the container: see

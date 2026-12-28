@@ -176,7 +176,7 @@ impl Emitter {
     ///
     /// The process's own: both streams are flushed and the process
     /// exits, here and now, and this does not return. It is not left
-    /// to `main`: a command that fed its standard input to the daemon
+    /// to `main`: a command that fed its standard input to the civilization
     /// has a read of it still blocked, and a runtime that is shut down
     /// waits for that read, which may never come.
     ///

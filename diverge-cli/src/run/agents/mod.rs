@@ -8,12 +8,13 @@ use clap::Subcommand;
 
 use crate::run::{Emitter, Error, Target};
 
+pub mod attach;
 pub mod connect;
 pub mod create;
 pub mod delete;
+pub mod detach;
 #[cfg(feature = "host")]
 pub mod download;
-pub mod edit;
 pub mod exec;
 pub mod filetree;
 pub mod get;
@@ -21,6 +22,7 @@ pub mod memory_usage;
 pub mod disk_usage;
 pub mod list;
 pub mod message;
+pub mod rename;
 pub mod tag;
 pub mod templates;
 #[cfg(feature = "host")]
@@ -40,8 +42,12 @@ pub enum Agents {
     /// Downloading a file or a directory out of an agent.
     #[cfg(feature = "host")]
     Download(download::Arguments),
-    /// Editing an agent: its name, its mounts.
-    Edit(edit::Arguments),
+    /// Renaming an agent, or leaving it with no name.
+    Rename(rename::Arguments),
+    /// Attaching a tool to an agent.
+    Attach(attach::Arguments),
+    /// Detaching tools from an agent, all of them or none.
+    Detach(detach::Arguments),
     /// Watching an agent's container's filesystem, whole.
     Filetree(filetree::Arguments),
     /// Running one command in an agent's container, its output streamed.
@@ -70,7 +76,7 @@ pub enum Agents {
     #[command(subcommand)]
     Templates(templates::Templates),
     /// Copying a file or a directory out of an agent's container into
-    /// an agent, a tool or a volume, without the
+    /// an agent or a tool, without the
     /// client in between.
     Transfer(transfer::Arguments),
     /// Taking tags off an agent.
@@ -87,7 +93,9 @@ pub async fn run(command: Agents, target: &Target<'_>, emitter: &mut Emitter) ->
         Agents::Delete(arguments) => delete::run(arguments, target, emitter).await,
         #[cfg(feature = "host")]
         Agents::Download(arguments) => download::run(arguments, target, emitter).await,
-        Agents::Edit(arguments) => edit::run(arguments, target, emitter).await,
+        Agents::Rename(arguments) => rename::run(arguments, target, emitter).await,
+        Agents::Attach(arguments) => attach::run(arguments, target, emitter).await,
+        Agents::Detach(arguments) => detach::run(arguments, target, emitter).await,
         Agents::Exec(arguments) => exec::run(arguments, target, emitter).await,
         #[cfg(feature = "host")]
         Agents::Terminal(arguments) => terminal::run(arguments, target, emitter).await,

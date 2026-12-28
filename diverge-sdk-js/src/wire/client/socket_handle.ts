@@ -7,8 +7,10 @@ import type { Channel } from "./channel.js";
 import { SendError } from "./error.js";
 import type { Handle } from "./handle.js";
 import type { Receiver } from "./receiver.js";
-import type { Entry, Registry } from "./registry.js";
+import { Registry, type Entry } from "./registry.js";
+import { Router } from "./router.js";
 import type { Scope } from "./scope.js";
+import type { Traffic } from "./traffic.js";
 
 /** The last `u32`; a counter past it wraps to one. */
 const MAX = 0xffff_ffff;
@@ -37,6 +39,12 @@ const MAX = 0xffff_ffff;
  *    for — finished, or its number opened again — is not sent.
  * 5. A cancel's own channel is answered by its finish alone, read by
  *    nobody.
+ *
+ * Beside the sends: what the connection has carried, how many scopes
+ * are open on it, and its close — `traffic`, `openScopes` and `close`.
+ * None of the three waits on anything, a write that is slow to leave
+ * least of all: that is exactly when a connection is asked what it
+ * carries, and told to close.
  */
 export class SocketHandle implements Handle {
   readonly #connection: Connection;
@@ -49,6 +57,52 @@ export class SocketHandle implements Handle {
     this.#connection = connection;
     this.#registry = registry;
     this.#protocol = protocol;
+  }
+
+  /**
+   * Split a connection that has done its handshake into the handle
+   * that writes it and the `Router` that reads it. The router is the
+   * caller's to run, for as long as the connection lasts: nothing
+   * arrives anywhere until it does, and its end is the connection's.
+   *
+   * `protocol` is the table of the requests this connection carries:
+   * what each says of cancels (see `../cancel.ts`).
+   *
+   * Every frame this end sends goes out through the handle, the
+   * credits its readers owe among them, so each is counted where it
+   * passes (see `Traffic`).
+   */
+  static open(connection: Connection, protocol: Protocol): { handle: SocketHandle; router: Router } {
+    // A credit lost to a socket that is closing is nothing: the
+    // connection is over for every stream it would have paced.
+    const registry = new Registry((scope, channel, credit) => {
+      try {
+        handle.#write(encodeClientFrame({ kind: "credit", scope, channel, credit }));
+      } catch {
+        return;
+      }
+    });
+    const handle = new SocketHandle(connection, registry, protocol);
+    return { handle, router: new Router(connection, registry) };
+  }
+
+  /**
+   * What the connection has carried since it was opened: see
+   * `Traffic`. Read as it stands: a write that is slow to leave does
+   * not hold this up.
+   */
+  traffic(): Traffic {
+    return this.#registry.meter.traffic();
+  }
+
+  /**
+   * How many scopes this end has open on the connection: each counted
+   * from the request that opens it until its finish is read. None is
+   * a connection nothing is being answered on: one that may be closed
+   * and lose nothing. Read as it stands.
+   */
+  openScopes(): number {
+    return this.#registry.meter.scopes();
   }
 
   #mintScope(): number {
@@ -71,17 +125,28 @@ export class SocketHandle implements Handle {
     }
   }
 
+  /**
+   * One frame out: where every frame this end sends passes, and where
+   * it is counted, once the connection has taken it.
+   */
   #write(bytes: Uint8Array): void {
+    // A connection that was closed takes nothing: refused as one that
+    // ended refuses a frame.
+    if (this.#registry.closing) {
+      throw new SendError("connection");
+    }
     try {
       this.#connection.send(bytes);
     } catch (cause) {
       throw new SendError("connection", cause);
     }
+    this.#registry.meter.wrote(bytes.length);
   }
 
   async sendRequest(payload: Uint8Array): Promise<Scope> {
     const scope = this.#mintScope();
     const entry = this.#registry.open(scope, this.#protocol(payload));
+    this.#registry.meter.opened();
     // Rule 1.
     const cancel = ofScope(entry.cancels);
     if (cancel !== undefined) {
@@ -91,6 +156,7 @@ export class SocketHandle implements Handle {
       this.#write(encodeClientFrame({ kind: "request", scope, payload }));
     } catch (error) {
       this.#registry.closeScope(scope);
+      this.#registry.meter.closed();
       throw error;
     }
     return { scope, responseReceiver: entry.responseReceiver, requestReceiver: entry.requestReceiver };
@@ -225,8 +291,32 @@ export class SocketHandle implements Handle {
     return entry !== undefined && !entry.cancelled;
   }
 
-  /** Close the connection; every scope on it is over. */
+  /**
+   * Close the connection, whoever else holds this handle. The rules:
+   *
+   * 1. It waits on nothing. The word is said at once: the router
+   *    reads nothing more and returns, and every send from then on is
+   *    refused as a connection that ended refuses one.
+   * 2. The socket goes behind what was sent. Every frame the
+   *    connection had taken leaves first, and the transport closes
+   *    after the last of them, as `Connection.close` says; nothing
+   *    here waits for that.
+   * 3. Whatever was open on it ends as on a connection lost, at once:
+   *    every receiver closes and every window ends. Nothing is
+   *    finished or cancelled first: a caller that means to end what
+   *    it opened does so before it closes.
+   * 4. Once. A second close changes nothing.
+   */
   close(): void {
+    // Rule 4.
+    if (this.#registry.closing) {
+      return;
+    }
+    // Rule 1.
+    this.#registry.closing = true;
+    // Rule 3.
+    this.#registry.closeAll();
+    // Rule 2.
     this.#connection.close();
   }
 }

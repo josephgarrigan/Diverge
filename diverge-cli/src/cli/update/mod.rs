@@ -14,7 +14,7 @@
 //!    [`releases`].
 //! 2. **Which platform.** The operating system and the architecture
 //!    asked for, else this host's.
-//! 3. **Nothing running.** The daemon's, the provider's and the
+//! 3. **Nothing running.** The civilization's, the provider's and the
 //!    viewer's locks on the root are taken first and held to the end:
 //!    one that is held is that program running, and the update is
 //!    refused before anything is downloaded.

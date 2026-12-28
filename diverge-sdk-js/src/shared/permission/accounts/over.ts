@@ -5,6 +5,8 @@ import { z } from "zod";
 /**
  * The actions over accounts that exist, which a grant reaches as far as its `within` says.
  * Snake case on the wire: `"get"`, `"list"`, `"delete"`, `"edit"`, `"logs"`, `"disconnect"`, `"request"`.
+ * A role grant whose `within` is `{"self":true}` reaches the account
+ * that holds it, and no other.
  *
  * - `get`: Get one, as `accounts.get` does.
  * - `list`: List them, as `accounts.list` does; the list sends what the grant reaches.

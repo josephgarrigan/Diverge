@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::shared::permission::agents;
 
 /// One tool a grant reaches, by what names it once and for
-/// all on the daemon that holds it: the tool template it is made
+/// all on the civilization that holds it: the tool template it is made
 /// from, and whose it is. One JSON object,
 /// `{"template":…,"owner":…}`. No other member decodes.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -23,8 +23,7 @@ pub struct Key {
 /// nobody in particular. Externally tagged on the wire, snake case:
 /// `{"agent":{"template":…,"index":…}}`, or the string `"template"`. An
 /// agent is named by its template and index and never by its name,
-/// which may be given again. A tool another daemon runs has no form
-/// here: no list names one.
+/// which may be given again.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[schemars(rename = "ToolKeyOwner")]

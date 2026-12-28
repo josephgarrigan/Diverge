@@ -2,7 +2,7 @@
 //
 // A payload is never sent alone: it goes out behind a nine-byte
 // header, and what an endpoint's `encode` hands back is the payload
-// alone. Nearly every payload of the daemon's is one tag byte and
+// alone. Nearly every payload of the civilization's is one tag byte and
 // then JSON, which is what these helpers write; the filetree's
 // postcard has its own module.
 

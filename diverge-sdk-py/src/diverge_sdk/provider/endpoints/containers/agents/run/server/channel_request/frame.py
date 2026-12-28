@@ -9,16 +9,7 @@ from mcp_types import CallToolRequestParams, PaginatedRequestParams, ReadResourc
 from pydantic import PlainSerializer, TypeAdapter
 
 from diverge_sdk._model import Strict
-from diverge_sdk.shared.containers.daemon.request import daemon as daemon_req
-from diverge_sdk.shared.containers.fuse.list import request as fuse_list
-from diverge_sdk.shared.containers.fuse.mkdir import request as fuse_mkdir
-from diverge_sdk.shared.containers.fuse.read.request import request as fuse_read
-from diverge_sdk.shared.containers.fuse.remove import request as fuse_remove
-from diverge_sdk.shared.containers.fuse.rename.request import request as fuse_rename
-from diverge_sdk.shared.containers.fuse.setattr.request import request as fuse_setattr
-from diverge_sdk.shared.containers.fuse.stat import request as fuse_stat
-from diverge_sdk.shared.containers.fuse.truncate.request import request as fuse_truncate
-from diverge_sdk.shared.containers.fuse.write.request import request as fuse_write
+from diverge_sdk.shared.containers.civilization.request import civilization as civilization_req
 from diverge_sdk.shared.containers.oci.blob.request import request as oci_blob
 from diverge_sdk.shared.containers.oci.has.request import request as oci_has
 from diverge_sdk.shared.containers.oci.manifest.request import request as oci_manifest
@@ -49,17 +40,8 @@ __all__ = [
     "McpCallTool",
     "McpReadResource",
     "McpNotifications",
-    "FuseRead",
-    "FuseWrite",
-    "FuseList",
-    "FuseRemove",
-    "FuseRename",
-    "FuseMkdir",
-    "FuseStat",
-    "FuseTruncate",
-    "FuseSetattr",
     "OciProve",
-    "Daemon",
+    "Civilization",
     "encode",
     "decode",
 ]
@@ -162,73 +144,6 @@ class McpNotifications(Strict):
     mcp_notifications: None = None
 
 
-class FuseRead(Strict):
-    """Read a piece of a file the caller mounted live, by the mount's id,
-    the file's path in it, an offset and a length. Tag `11`.
-
-    The container's proxy asking on behalf of a FUSE mount: every
-    `read(2)` of the file. See `shared.containers.fuse`."""
-
-    fuse_read: fuse_read.Request
-
-
-class FuseWrite(Strict):
-    """Write a piece of a file the caller mounted live, in place at an
-    offset. Tag `12`. Every `write(2)` of the file."""
-
-    fuse_write: fuse_write.Request
-
-
-class FuseList(Strict):
-    """List a directory of a tree the caller mounted live. Tag `13`.
-    Every listing in a directory mount: names and kinds."""
-
-    fuse_list: fuse_list.Request
-
-
-class FuseRemove(Strict):
-    """Remove a file or an empty directory of such a tree. Tag `14`."""
-
-    fuse_remove: fuse_remove.Request
-
-
-class FuseRename(Strict):
-    """Rename an entry within such a tree. Tag `15`."""
-
-    fuse_rename: fuse_rename.Request
-
-
-class FuseMkdir(Strict):
-    """Make a directory in such a tree. Tag `16`."""
-
-    fuse_mkdir: fuse_mkdir.Request
-
-
-class FuseStat(Strict):
-    """What an entry the caller mounted live is: kind, size, mode,
-    owner, group and times. Tag `17`.
-
-    Every attribute of a file mount, and every lookup and attribute of
-    an entry in a directory mount: a `stat` costs fifty-seven bytes
-    back, not the file."""
-
-    fuse_stat: fuse_stat.Request
-
-
-class FuseTruncate(Strict):
-    """Set a file the caller mounted live to a length. Tag `18`. Every
-    `truncate(2)`, `ftruncate(2)` and `O_TRUNC` open."""
-
-    fuse_truncate: fuse_truncate.Request
-
-
-class FuseSetattr(Strict):
-    """Set some attributes of an entry the caller mounted live. Tag
-    `19`. Every `chmod(2)`, `chown(2)` and `utimensat(2)`."""
-
-    fuse_setattr: fuse_setattr.Request
-
-
 class OciProve(Strict):
     """The proof that the caller holds the image it supplied: the nonce
     check. Tag `20`.
@@ -243,17 +158,17 @@ class OciProve(Strict):
     oci_prove: oci_prove.Request
 
 
-class Daemon(Strict):
-    """A daemon connection the program opened, by the id the provider
+class Civilization(Strict):
+    """A civilization connection the program opened, by the id the provider
     minted. Tag `21`.
 
     This half is the proxy's, relayed under an id of the provider's.
-    What comes back on it is everything the DAEMON says, as
-    `shared.containers.daemon.server.Frame`s; its finish is the
+    What comes back on it is everything the CIVILIZATION says, as
+    `shared.containers.civilization.server.Frame`s; its finish is the
     connection closed, and an empty finish is the connection declined.
-    See `shared.containers.daemon` for the pair."""
+    See `shared.containers.civilization` for the pair."""
 
-    daemon: daemon_req.Daemon
+    civilization: civilization_req.Civilization
 
 
 Frame = (
@@ -268,17 +183,8 @@ Frame = (
     | McpCallTool
     | McpReadResource
     | McpNotifications
-    | FuseRead
-    | FuseWrite
-    | FuseList
-    | FuseRemove
-    | FuseRename
-    | FuseMkdir
-    | FuseStat
-    | FuseTruncate
-    | FuseSetattr
     | OciProve
-    | Daemon
+    | Civilization
 )
 """What a provider asks a caller for while an agent container runs.
 
@@ -298,29 +204,28 @@ variant's own bytes.
 | `8` | `McpCallTool` |
 | `9` | `McpReadResource` |
 | `10` | `McpNotifications` |
-| `11` | `FuseRead` |
-| `12` | `FuseWrite` |
-| `13` | `FuseList` |
-| `14` | `FuseRemove` |
-| `15` | `FuseRename` |
-| `16` | `FuseMkdir` |
-| `17` | `FuseStat` |
-| `18` | `FuseTruncate` |
-| `19` | `FuseSetattr` |
+| `11` | unused |
+| `12` | unused |
+| `13` | unused |
+| `14` | unused |
+| `15` | unused |
+| `16` | unused |
+| `17` | unused |
+| `18` | unused |
+| `19` | unused |
 | `20` | `OciProve` |
-| `21` | `Daemon` |
+| `21` | `Civilization` |
 
-Twenty-two. Six are the provider's own asks (whether the caller holds
-an image, its manifest and blobs, the container's registration, a
-write's content, and the proof that the caller holds the image,
-numbered last because it came last) and the rest are the CONTAINER's,
-relayed: its database connections, its tool calls outward to the
-caller's MCP servers, the files the caller mounted live, and its daemon
-connection, numbered after the proof because it came after. The OCI,
-registration and MCP bodies are JSON; a write's and a daemon
-connection's id four bytes, big-endian; a database connection's id the
-same four, then its scope's one byte; the FUSE asks the FUSE
-vocabulary's own bytes.
+Thirteen. Six are the provider's own asks (whether the caller holds an image,
+its manifest and blobs, the container's registration, a write's content, and the
+proof that the caller holds the image, numbered last because it came last) and
+the rest are the CONTAINER's, relayed: its database connections, its tool calls
+outward to the caller's MCP servers, and its civilization connection, numbered
+after the proof because it came after. The unused tags once carried what a mount
+asked of the caller, and are never given to another request. The OCI,
+registration and MCP bodies are JSON; a write's and a civilization connection's
+id four bytes, big-endian; a database connection's id the same four, then its
+scope's one byte.
 
 Each variant is a model of one member, named as the variant: what
 `containers.client.ask.of` reads."""
@@ -338,22 +243,12 @@ _MCP_LIST_RESOURCES = 7
 _MCP_CALL_TOOL = 8
 _MCP_READ_RESOURCE = 9
 _MCP_NOTIFICATIONS = 10
-_FUSE_READ = 11
-_FUSE_WRITE = 12
-_FUSE_LIST = 13
-_FUSE_REMOVE = 14
-_FUSE_RENAME = 15
-_FUSE_MKDIR = 16
-_FUSE_STAT = 17
-_FUSE_TRUNCATE = 18
-_FUSE_SETATTR = 19
 _OCI_PROVE = 20
-_DAEMON = 21
+_CIVILIZATION = 21
 
 
 def encode(frame: Frame) -> bytes:
-    """One byte of tag, then the ask's own bytes. A FUSE id or path too
-    long for its prefix raises the FUSE vocabulary's error."""
+    """One byte of tag, then the ask's own bytes. """
     if isinstance(frame, OciManifest):
         return tagged(_OCI_MANIFEST, oci_manifest.encode(frame.oci_manifest))
     if isinstance(frame, OciBlob):
@@ -376,27 +271,9 @@ def encode(frame: Frame) -> bytes:
         return tagged(_MCP_READ_RESOURCE, read_resource.encode(frame.mcp_read_resource))
     if isinstance(frame, McpNotifications):
         return tagged(_MCP_NOTIFICATIONS, notifications.encode(frame.mcp_notifications))
-    if isinstance(frame, FuseRead):
-        return tagged(_FUSE_READ, fuse_read.encode(frame.fuse_read))
-    if isinstance(frame, FuseWrite):
-        return tagged(_FUSE_WRITE, fuse_write.encode(frame.fuse_write))
-    if isinstance(frame, FuseList):
-        return tagged(_FUSE_LIST, fuse_list.encode(frame.fuse_list))
-    if isinstance(frame, FuseRemove):
-        return tagged(_FUSE_REMOVE, fuse_remove.encode(frame.fuse_remove))
-    if isinstance(frame, FuseRename):
-        return tagged(_FUSE_RENAME, fuse_rename.encode(frame.fuse_rename))
-    if isinstance(frame, FuseMkdir):
-        return tagged(_FUSE_MKDIR, fuse_mkdir.encode(frame.fuse_mkdir))
-    if isinstance(frame, FuseStat):
-        return tagged(_FUSE_STAT, fuse_stat.encode(frame.fuse_stat))
-    if isinstance(frame, FuseTruncate):
-        return tagged(_FUSE_TRUNCATE, fuse_truncate.encode(frame.fuse_truncate))
-    if isinstance(frame, FuseSetattr):
-        return tagged(_FUSE_SETATTR, fuse_setattr.encode(frame.fuse_setattr))
     if isinstance(frame, OciProve):
         return tagged(_OCI_PROVE, oci_prove.encode(frame.oci_prove))
-    return tagged(_DAEMON, daemon_req.encode(frame.daemon))
+    return tagged(_CIVILIZATION, civilization_req.encode(frame.civilization))
 
 
 def decode(data: bytes) -> Frame:
@@ -425,26 +302,8 @@ def decode(data: bytes) -> Frame:
         return McpReadResource(mcp_read_resource=read_resource.decode(rest))
     if tag == _MCP_NOTIFICATIONS:
         return McpNotifications(mcp_notifications=notifications.decode(rest))
-    if tag == _FUSE_READ:
-        return FuseRead(fuse_read=fuse_read.decode(rest))
-    if tag == _FUSE_WRITE:
-        return FuseWrite(fuse_write=fuse_write.decode(rest))
-    if tag == _FUSE_LIST:
-        return FuseList(fuse_list=fuse_list.decode(rest))
-    if tag == _FUSE_REMOVE:
-        return FuseRemove(fuse_remove=fuse_remove.decode(rest))
-    if tag == _FUSE_RENAME:
-        return FuseRename(fuse_rename=fuse_rename.decode(rest))
-    if tag == _FUSE_MKDIR:
-        return FuseMkdir(fuse_mkdir=fuse_mkdir.decode(rest))
-    if tag == _FUSE_STAT:
-        return FuseStat(fuse_stat=fuse_stat.decode(rest))
-    if tag == _FUSE_TRUNCATE:
-        return FuseTruncate(fuse_truncate=fuse_truncate.decode(rest))
-    if tag == _FUSE_SETATTR:
-        return FuseSetattr(fuse_setattr=fuse_setattr.decode(rest))
     if tag == _OCI_PROVE:
         return OciProve(oci_prove=oci_prove.decode(rest))
-    if tag == _DAEMON:
-        return Daemon(daemon=daemon_req.decode(rest))
+    if tag == _CIVILIZATION:
+        return Civilization(civilization=civilization_req.decode(rest))
     raise DecodeError("unexpected_tag", tag)

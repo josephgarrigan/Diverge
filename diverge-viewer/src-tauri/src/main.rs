@@ -1,22 +1,22 @@
 //! Diverge Viewer.
 //!
-//! Empty up-front. Rust holds the daemon's address, the identity it is
+//! Empty up-front. Rust holds the civilization's address, the identity it is
 //! dialled as, and the one connection to it; the page speaks the
-//! daemon's protocol through the TypeScript SDK over the SDK's
+//! civilization's protocol through the TypeScript SDK over the SDK's
 //! `tauri_proxy` runner, and holds nothing else. See
 //! `diverge-viewer/CLAUDE.md`.
 //!
 //! The root — `--config <dir>`, else `DIVERGE_CONFIG`, else `~/.diverge`
 //! — is the one directory every Diverge program on the host shares, and
-//! the app reads the viewer's settings in it ([`config`]): the daemons
+//! the app reads the viewer's settings in it ([`config`]): the civilizations
 //! it may dial, each with the accounts it may dial it as, as the CLI
-//! keeps its own. A start names one of each with `--daemon <name>` and
+//! keeps its own. A start names one of each with `--civilization <name>` and
 //! `--account <name>`, or takes the defaults, and the window's title
-//! says which daemon it is on. The app keeps no files of its own; it
+//! says which civilization it is on. The app keeps no files of its own; it
 //! moves the person's between their disk and an entity's when asked
 //! (`transfer`).
 //!
-//! One viewer runs on a root, as one daemon and one provider do: the
+//! One viewer runs on a root, as one civilization and one provider do: the
 //! app holds the root's `viewer.lock` for its life, with its process
 //! id inside, and hears `POST /stop` on a loopback port of its own
 //! ([`stop`]) — which is how `diverge viewer start` knows it is up,
@@ -32,6 +32,7 @@ use tauri::Manager;
 
 mod browser;
 mod clipboard;
+mod compartment;
 mod config;
 mod frontend;
 mod stop;
@@ -42,11 +43,12 @@ fn main() {
     tauri::Builder::default()
         .manage(transfer::Transfers::default())
         .manage(frontend::Frontends::default())
+        .manage(compartment::Sessions::default())
         .setup(|app| {
-            // The root, as the daemon and the provider find theirs;
+            // The root, as the civilization and the provider find theirs;
             // its lock, taken before anything else and kept for the
             // app's life, so a second viewer on the root is refused
-            // here; the settings in it, and the daemon and the account
+            // here; the settings in it, and the civilization and the account
             // this start is; the root's identities; and the loopback
             // port the stop is heard on. Any of them failing stops the
             // start, saying why.
@@ -59,7 +61,7 @@ fn main() {
                     return Err(format!("a viewer is already running on this root, as process {holder}: stop it first, with `diverge viewer stop`").into());
                 };
                 let config = config::load(&root).await?;
-                let selected = config::select(&config, arguments.daemon.as_deref(), arguments.account.as_deref())?;
+                let selected = config::select(&config, arguments.civilization.as_deref(), arguments.account.as_deref())?;
                 let identities = Identities::open(&root).await?;
                 let listener = tokio::net::TcpListener::bind(("127.0.0.1", config.port))
                     .await
@@ -72,37 +74,37 @@ fn main() {
             })?;
             app.manage(held);
             stop::serve(app.handle().clone(), listener);
-            // The daemon's connection, held for the page: the SDK's
+            // The civilization's connection, held for the page: the SDK's
             // runner, presenting the account's identity and its key,
-            // holding the daemon to the key its own token names — and
+            // holding the civilization to the key its own token names — and
             // to the identity the settings state for it, where they
             // state one — and dialling again as `redial` says.
             // What the page keeps the Home board's places under: the
-            // ID a daemon's record of this daemon, reached as this
-            // account by any route, would have — computed as the daemon
+            // ID a civilization's record of this civilization, reached as this
+            // account by any route, would have — computed as the civilization
             // computes a record's — where the settings state who the
-            // daemon is; else its name in the settings, which is all
-            // there is to tell it by. A different daemon, or a
+            // civilization is; else its name in the settings, which is all
+            // there is to tell it by. A different civilization, or a
             // different account on it, is a different board.
-            let home = match &selected.daemon.identity {
-                Some(daemon) => {
+            let home = match &selected.civilization.identity {
+                Some(civilization) => {
                     let account = diverge_sdk::shared::Identity { issuer: selected.account.issuer.clone(), subject: selected.account.subject.clone() };
-                    diverge_sdk::daemon::endpoints::daemons::DaemonId::of(daemon, &account, &Default::default()).to_string()
+                    diverge_sdk::civilization::endpoints::civilizations::CivilizationId::of(civilization, &account).to_string()
                 }
-                None => format!("home:{}", selected.daemon_name),
+                None => format!("home:{}", selected.civilization_name),
             };
             let name = Name { issuer: selected.account.issuer, subject: selected.account.subject };
-            let presenter = Arc::new(Presenter::new(identities, name).expecting(selected.daemon.identity));
-            app.manage(diverge_sdk::tauri_proxy::TauriProxy::new(selected.daemon.address, presenter, redial));
+            let presenter = Arc::new(Presenter::new(identities, name).expecting(selected.civilization.identity));
+            app.manage(diverge_sdk::tauri_proxy::TauriProxy::new(selected.civilization.address, presenter, redial));
             // The window, made here and not by the configuration, so a
             // link that opens a new window can be answered: the page or
             // a frontend's frame asking for one — a link with a target,
             // `window.open` — is never given a window of the app's. An
             // `http` or `https` address opens in the person's own
             // browser; anything else opens nothing. Its title names
-            // the daemon this start is on.
+            // the civilization this start is on.
             tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
-                .title(format!("Diverge Viewer — {}", selected.daemon_name))
+                .title(format!("Diverge Viewer — {}", selected.civilization_name))
                 // Read by the page before any of its own code runs:
                 // see `home` above.
                 .initialization_script(format!("window.__DIVERGE_HOME__ = {};", serde_json::Value::String(home)))
@@ -118,7 +120,7 @@ fn main() {
         // A page starting to load — a reload above all — leaves the old
         // page's streams with nobody to take them: its frontends are
         // closed and its transfers cancelled, then the proxy lets its
-        // streams go and resets the connection, so the daemon ends what
+        // streams go and resets the connection, so the civilization ends what
         // the old page had open.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -126,6 +128,7 @@ fn main() {
                 tauri::async_runtime::spawn(async move {
                     frontend::page_loading(&app).await;
                     transfer::page_loading(&app).await;
+                    compartment::page_loading(&app).await;
                     app.state::<diverge_sdk::tauri_proxy::TauriProxy>().page_loading().await;
                 });
             }
@@ -144,6 +147,9 @@ fn main() {
             transfer::files_cancel,
             frontend::frontend_open,
             frontend::frontend_close,
+            compartment::compartment_open,
+            compartment::compartment_query,
+            compartment::compartment_close,
             clipboard::clipboard_text,
             browser::browser_open,
         ])

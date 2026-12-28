@@ -10,8 +10,8 @@ import * as prove from "../../../../../../shared/containers/oci/prove/request/re
 /**
  * What a caller asks for on a read scope answered held: three of the
  * asks of `shared.containers.oci`, each over the scope's image, the
- * cancel that ends the scope, the image's own document, and its three
- * icons.
+ * cancel that ends the scope, the image's own document, its three
+ * icons, the word to look no further, and the cancel of one blob.
  *
  * | tag | asks for |
  * |-----|----------|
@@ -23,7 +23,7 @@ import * as prove from "../../../../../../shared/containers/oci/prove/request/re
  * | `5` | `icon_svg`: carries nothing; one frame, the image's `/.diverge/icon.svg`, that there is none, an error, or that it is too large |
  * | `6` | `icon_512`: the same, of `/.diverge/icon-512.png` |
  * | `7` | `icon_64`: the same, of `/.diverge/icon-64.png` |
- * | `8` | `enough`: carries nothing; a daemon looks no further, lets go of every source it has not kept and settles the scope; answered with the finish alone. A provider, which looks once, does nothing |
+ * | `8` | `enough`: carries nothing; a civilization looks no further, lets go of every source it has not kept and settles the scope; answered with the finish alone. A provider, which looks once, does nothing |
  * | `9` | `oci_blob_cancel`: the number of an `oci_blob` channel, a `u32` big-endian; that blob's cancel, needing no room and acted on where it arrives: a bare finish answers it, and the blob's channel ends with its finish and nothing more |
  */
 export type Frame =
@@ -49,7 +49,7 @@ const ICON_64 = 7;
 const ENOUGH = 8;
 const OCI_BLOB_CANCEL = 9;
 
-/** One byte of tag, then the ask's own JSON; the cancel, the info and the three icons are the tag alone; a blob's cancel, the tag and the channel's number. */
+/** One byte of tag, then the ask's own JSON; the cancel, the info, the three icons and `enough` are the tag alone; a blob's cancel, the tag and the channel's number. */
 export function encode(frame: Frame): Uint8Array {
   if (frame === "cancel") {
     return Uint8Array.of(CANCEL);

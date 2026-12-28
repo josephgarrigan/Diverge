@@ -3,7 +3,6 @@
 use diverge_sdk::shared::Identity;
 use std::sync::Arc;
 
-use futures_util::future;
 use indexmap::IndexMap;
 use serde_json::Value;
 use tokio::sync::oneshot;
@@ -13,13 +12,9 @@ use super::begin::Begun;
 use super::encoded::encoded;
 use super::family::Runs;
 use super::own::Own;
-use super::held::Held;
 use super::meter::Meter;
 use super::render;
-use super::watched::{Watched, Watching};
 use diverge_sdk::wire::client::handle::Handle;
-use diverge_sdk::container_proxy::outside::client::Asks;
-use diverge_sdk::container_proxy::outside::endpoints::fuse::mount::client::execute::{self as mount, Ask as MountAsk};
 use diverge_sdk::wire::decode::Decode as _;
 use diverge_sdk::wire::server::answer::{Answer, answer};
 use crate::protocol::caller::Caller;
@@ -29,14 +24,11 @@ use crate::protocol::container_deployer::{ContainerDeployer, Deployed, Refused};
 use crate::protocol::deployment::Deployment;
 use crate::protocol::directory::Directory;
 use crate::protocol::image_source::ImageSource;
-use crate::protocol::mount::Mount as DeployedMount;
 use crate::protocol::proxy;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
-use crate::protocol::volume::Volume;
-use diverge_sdk::shared::containers::fuse::Kind;
 use diverge_sdk::shared::containers::oci;
 use diverge_sdk::shared::containers::response::Source;
-use diverge_sdk::shared::containers::request::{Container, FuseMount, Image};
+use diverge_sdk::shared::containers::request::{Container, Image};
 use diverge_sdk::shared::containers::registration;
 use diverge_sdk::shared::error::Error;
 use diverge_sdk::provider::endpoints::info::server::response::ContainersCapabilities;
@@ -60,25 +52,9 @@ pub(crate) struct Prepared {
     pub proxy: Handle,
     /// The begin scope on it, and what rides it.
     pub begun: Begun,
-    /// Every FUSE mount, made, with the asks each will make.
-    pub mounts: Vec<Mount>,
-    /// Every mount of a volume the provider watches itself, with the
-    /// way to, for a filetree to merge in.
-    pub watched: Arc<[Watched]>,
     /// The container's usage, counted by the runtime where the
     /// provider holds it out.
     pub meter: Meter,
-}
-
-/// One FUSE mount, made: the caller's id for it, the scope it lives
-/// on, and the asks it makes there.
-pub(crate) struct Mount {
-    /// The caller's id, put back on every ask relayed.
-    pub id: String,
-    /// The scope, to answer the asks on.
-    pub handle: mount::ExecuteHandle,
-    /// The asks, as the mount makes them.
-    pub asks: Asks<MountAsk>,
 }
 
 /// Why a container was not brought up: the caller's proof of
@@ -115,17 +91,13 @@ impl From<Error> for Failed {
 ///    an agent container, and the permissions, for a tool container.
 /// 5. The id is minted and the container entered in the directory
 ///    under it — with its proxy connection and its begin scope — so
-///    that a `containers::fuse_serve` naming the id is answered from now,
-///    which is what lets the caller serve the container's own paths
-///    into its dependencies. The id is not answered yet.
-/// 6. Beside each other: the container is registered with the caller
+///    that a request naming the id is answered from now. The id is
+///    not answered yet.
+/// 6. The container is registered with the caller
 ///    — the family's [`register`](Runs::register), one ask carrying
 ///    the dependencies to deploy and the permissions to hold, the id
 ///    told with them, nothing asked when it declared neither, the
-///    caller's refusal the run's error; and one
-///    `fuse::mount` scope per mount is opened, file mounts first,
-///    each answered before the next. Both are awaited to their end
-///    before either's failure is acted on.
+///    caller's refusal the run's error.
 ///
 /// Every failure after the deploy takes the container out of the
 /// directory, when it was entered, and stops it; the error is the
@@ -139,13 +111,12 @@ impl From<Error> for Failed {
 /// every failure above and by the run's teardown, and spawned by its
 /// drop when a panic or a cancel means neither gets there. So nothing
 /// taken here outlives its run, however the run ends.
-pub(crate) async fn prepare<R, D, L>(
+pub(crate) async fn prepare<R, D>(
     scope: &Arc<ScopeHandle>,
     client_identity: &Arc<Identity>,
     request: &Container,
     arguments: Value,
     deployer: &D,
-    held: &Held<L>,
     directory: &Arc<Directory>,
     held_out: &ContainersCapabilities,
 ) -> Result<Prepared, Failed>
@@ -153,11 +124,8 @@ where
     R: Runs,
     D: ContainerDeployer,
     D::Error: Into<Error>,
-    L: Volume + 'static,
-    L::Error: Into<Error>,
 {
-    let deployment = deployment(client_identity, request);
-    let watched: Arc<[Watched]> = Arc::from(watched(request, held.volumes()));
+    let deployment = deployment(request);
 
     let source = ImageSource::new(Arc::clone(scope), manifest_ask::<R>, blob_ask::<R>, prove_ask::<R>);
     let caller = Caller::new(Arc::clone(scope), has_ask::<R>, request.image.clone(), source);
@@ -201,15 +169,11 @@ where
         async move { directory.remove(&id).await }
     });
 
-    let (registered, mounts) = future::join(R::register(scope, &id, &begun.dependencies, &begun.permissions), mounts(&proxy, request)).await;
-    let mounts = match (registered, mounts) {
-        (Ok(()), Ok(mounts)) => mounts,
-        (Err(error), _) | (Ok(()), Err(error)) => {
-            removal.now().await;
-            stop.now().await;
-            return Err(error.into());
-        }
-    };
+    if let Err(error) = R::register(scope, &id, &begun.dependencies, &begun.permissions).await {
+        removal.now().await;
+        stop.now().await;
+        return Err(error.into());
+    }
 
     Ok(Prepared {
         source,
@@ -218,8 +182,6 @@ where
         stop,
         proxy,
         begun,
-        mounts,
-        watched,
         meter,
     })
 }
@@ -265,84 +227,15 @@ pub(crate) async fn registered(scope: &ScopeHandle, payload: &[u8]) -> Result<()
     outcome
 }
 
-/// Every FUSE mount, made in order: the file mounts, then the
-/// directory mounts, each complete before the next is opened. A mount
-/// the proxy does not make is the run's error.
-async fn mounts(proxy: &Handle, request: &Container) -> Result<Vec<Mount>, Error> {
-    let mut mounts = Vec::with_capacity(request.fuse_file_mounts.len() + request.fuse_directory_mounts.len());
-    for (fuse_mount, kind) in request
-        .fuse_file_mounts
-        .iter()
-        .map(|mount| (mount, Kind::File))
-        .chain(request.fuse_directory_mounts.iter().map(|mount| (mount, Kind::Directory)))
-    {
-        mounts.push(one_mount(proxy, fuse_mount, kind).await?);
-    }
-    Ok(mounts)
-}
-
-/// One mount, complete.
-async fn one_mount(proxy: &Handle, fuse_mount: &FuseMount, kind: Kind) -> Result<Mount, Error> {
-    match mount::execute(proxy, fuse_mount.container_path.clone(), kind).await {
-        Ok((handle, asks)) => Ok(Mount {
-            id: fuse_mount.id.clone(),
-            handle,
-            asks,
-        }),
-        Err(error) => Err(render::mount_failed(&fuse_mount.id, error)),
-    }
-}
-
 /// The deployment, from the request: what the deployer is handed.
-fn deployment(client_identity: &Identity, request: &Container) -> Deployment {
+fn deployment(request: &Container) -> Deployment {
     Deployment {
         memory: request.memory,
         disk: request.disk,
         // Nothing of the handler's: the proxy reads no environment
         // the handler sets.
         environment: IndexMap::new(),
-        mounts: request
-            .volume_mounts
-            .iter()
-            .map(|mount| DeployedMount {
-                client_identity: client_identity.clone(),
-                volume_name: mount.volume_name.clone(),
-                volume_relative_path: mount.volume_relative_path.clone(),
-                overlay_disk: mount.overlay_disk,
-                container_path: mount.container_path.clone(),
-            })
-            .collect(),
     }
-}
-
-/// What is watched beside the proxy's tree: the mount of every volume
-/// the provider watches itself, which [`Volume::tree`] says, by the
-/// volume at the mount's relative path, re-rooted at the mount's
-/// container path when a filetree merges it in. The proxy's tree
-/// leaves each of those mounts out, and every FUSE mount — see
-/// [`Run::ignored`](super::run::Run::ignored). Every other volume
-/// mount is content the proxy walks and watches, and seeing it change
-/// is what a filetree is for. `held` holds the volumes in the order
-/// the request names them.
-fn watched<L>(request: &Container, held: &[Arc<L>]) -> Vec<Watched>
-where
-    L: Volume + 'static,
-    L::Error: Into<Error>,
-{
-    let mut watched = Vec::new();
-    for (mount, volume) in request.volume_mounts.iter().zip(held) {
-        if volume.tree() {
-            continue;
-        }
-        watched.push(Watched {
-            container_path: mount.container_path.clone(),
-            watcher: Arc::new(Watching {
-                volume: Arc::clone(volume),
-                path: mount.volume_relative_path.clone(),
-            }),
-        });
-    }
-    watched
 }
 
 /// The ask whether the caller holds the image, as this family's

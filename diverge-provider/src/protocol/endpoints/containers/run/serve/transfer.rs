@@ -75,7 +75,7 @@ async fn copy<F: Family>(run: &Run, path: Vec<String>, id: &str, destination: Ve
         Err(read::ExecuteStreamError::Refused(error)) => Err(error),
         Err(error) => Err(render::proxy(error)),
     });
-    match write_scope::execute(&target.proxy, destination, content).await {
+    match write_scope::execute(&target, destination, content).await {
         Ok(()) => F::transferred(),
         Err(error) => write::failed(error).and_then(|error| F::transfer_error(&error)),
     }

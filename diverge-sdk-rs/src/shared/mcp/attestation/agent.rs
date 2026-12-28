@@ -2,10 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::daemon::key;
+use crate::civilization::key;
 use crate::shared::containers::request::Image;
 
-/// An agent of this daemon's, as the daemon attests it: the `agent`
+/// An agent of this civilization's, as the civilization attests it: the `agent`
 /// kind of a [`Caller`](super::Caller), on the `_meta` of every
 /// request its container sends outward, and what every chunk it says
 /// is stamped with. Its image and its key, flat beside the kind:

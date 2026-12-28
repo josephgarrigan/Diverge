@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 /// changing which tools the agent's record lists. Snake case on the
 /// wire: `"attach"`, `"detach"`.
 ///
-/// Each names no endpoint of its own: it is an
-/// [`agents::edit`](crate::daemon::endpoints::agents::edit) that adds
-/// a template to the agent's `tools`, or takes one out.
+/// Each is what the endpoint of its name takes:
+/// [`agents::attach`](crate::civilization::endpoints::agents::attach) and
+/// [`agents::detach`](crate::civilization::endpoints::agents::detach).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[schemars(rename = "ToolsTemplatesAttach")]

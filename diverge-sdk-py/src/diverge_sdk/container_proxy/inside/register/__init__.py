@@ -9,7 +9,7 @@ before anything else it asks of the program: an agent's first loop, a
 tool server's first exchange. A `2xx` is the arguments held for the
 container's life, and its body is the `response.Response` JSON: the
 tool templates the program depends on, and the permissions it
-holds over the daemon. The proxy carries both to the provider, and the
+holds over the civilization. The proxy carries both to the provider, and the
 provider has the caller deploy the dependencies and hold the program to
 the permissions before the container's id goes out. A non-`2xx` is the
 image refusing the arguments, in its own words, and the proxy answers the
@@ -18,8 +18,8 @@ response. The program refuses a second registration whatever it carries
 (`{"kind":"registered"}`, `409`), and an agent's `/run` before the first
 (`{"kind":"unregistered"}`).
 
-A program may ask the daemon, and call its tools, the moment it has
-answered: the daemon serves nothing the program asks until the
+A program may ask the civilization, and call its tools, the moment it has
+answered: the civilization serves nothing the program asks until the
 registration is done (the permissions held, every dependency on record
 and deployed) and then serves what waited, in order. So a request made
 of a dependency declared a moment before is answered by that dependency,

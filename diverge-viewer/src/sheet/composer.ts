@@ -1,7 +1,7 @@
 // Writing to an agent from its log: the box under the log, the files
 // attached, and the messages sent and not yet in the log.
 
-import type { daemon } from "@diverge/sdk";
+import type { civilization } from "@diverge/sdk";
 import type { Route } from "../lib/wire";
 import { type Attachment, attachment, content } from "./attach";
 import { contentElement } from "./media";
@@ -58,7 +58,7 @@ export class Composer {
 
   constructor(
     private readonly route: Route,
-    private readonly agent: daemon.reference.Agent,
+    private readonly agent: civilization.reference.Agent,
     entity: string,
   ) {
     this.key = keyOf(route, entity);
@@ -130,7 +130,7 @@ export class Composer {
   }
 
   /** Rule 1: an item of the agent's log, for the outbox to match. */
-  seen(item: daemon.agent_log.ItemWrapper): void {
+  seen(item: civilization.agent_log.ItemWrapper): void {
     outbox.seen(this.key, item);
   }
 

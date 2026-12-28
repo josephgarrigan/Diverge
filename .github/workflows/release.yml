@@ -37,14 +37,14 @@ name: Release
 #   • One archive per platform, uploaded to the release as soon as that
 #     platform is built, so one slow or failed platform holds back no
 #     other: diverge-<version>-<os>-<arch>.tar.gz (.zip on Windows) with
-#     its .sha256, holding the CLI, the daemon, the provider, the
+#     its .sha256, holding the CLI, the civilization, the provider, the
 #     Postgres supervisor, the viewer and the container proxy
 #     (package-diverge.sh).
 #   • diverge-sdk on crates.io, and after it the three crates that
-#     depend on it there: diverge-daemon and diverge-provider, and then
+#     depend on it there: diverge-civilization and diverge-provider, and then
 #     diverge-cli, which depends on both. Each names the others by this
 #     release's version exactly (version.sh keeps them so), and a
-#     program that puts the daemon's requests as a library imports
+#     program that puts the civilization's requests as a library imports
 #     diverge-cli from there.
 #   • @diverge/sdk on npm.
 #   • diverge-sdk on PyPI, by trusted publishing: this workflow is the
@@ -56,7 +56,7 @@ name: Release
 #          ├─ proxy-x86_64 ───┘
 #          ├─ create-release ─┬─ binaries (aarch64: linux, macos, windows)
 #          ├─ proxy-aarch64 ──┘
-#          ├─ sdk-rust ─┬─ crate-daemon ───┬─ crate-cli
+#          ├─ sdk-rust ─┬─ crate-civilization ───┬─ crate-cli
 #          │            └─ crate-provider ─┘
 #          ├─ sdk-javascript
 #          └─ sdk-python
@@ -81,7 +81,7 @@ name: Release
 #   from theseus-rs/postgresql-binaries. Left alone it takes whatever is
 #   newest on the day, so POSTGRESQL_VERSION below pins it: every platform
 #   of a release then ships the same one, and it moves by a commit. A
-#   daemon's data is one major version's, so never move it across a major
+#   civilization's data is one major version's, so never move it across a major
 #   without a plan for the data already out there. 18.7.0 is the first
 #   upstream release with a build for Windows on ARM.
 #
@@ -237,7 +237,7 @@ jobs:
           cat >> notes.md <<EOF
           Diverge $VERSION.
 
-          One archive per platform, each holding every program: \`diverge\` (the CLI), \`diverge-daemon\`, \`diverge-provider\`, \`diverge-postgres\`, \`diverge-viewer\` and \`diverge-container-proxy\`. Unpack it and put the programs together in one folder on your \`PATH\`; they find one another beside themselves. Each archive has a \`.sha256\` beside it. An archive appears here as its platform finishes building.
+          One archive per platform, each holding every program: \`diverge\` (the CLI), \`diverge-civilization\`, \`diverge-provider\`, \`diverge-postgres\`, \`diverge-viewer\` and \`diverge-container-proxy\`. Unpack it and put the programs together in one folder on your \`PATH\`; they find one another beside themselves. Each archive has a \`.sha256\` beside it. An archive appears here as its platform finishes building.
 
           The skills, for an agent that uses Diverge: \`diverge-skills-$VERSION.zip\`, one folder per skill. \`diverge update <SKILLS_DIR>\` installs them.
 
@@ -510,8 +510,8 @@ jobs:
           fi
           cargo publish --locked -p diverge-sdk
 
-  crate-daemon:
-    name: Crate · daemon (crates.io)
+  crate-civilization:
+    name: Crate · civilization (crates.io)
     needs: [check, sdk-rust]
     if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
@@ -520,7 +520,7 @@ jobs:
         with:
           ref: ${{ needs.check.outputs.sha }}
       - uses: dtolnay/rust-toolchain@stable
-      - name: Publish diverge-daemon
+      - name: Publish diverge-civilization
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
           VERSION: ${{ needs.check.outputs.version }}
@@ -529,11 +529,11 @@ jobs:
           # After the SDK, which this depends on at exactly this version:
           # `cargo publish` waits for a crate to be in the index before it
           # ends, so the SDK is there by now.
-          if curl -fsS "https://index.crates.io/di/ve/diverge-daemon" 2>/dev/null | grep -q "\"vers\":\"$VERSION\""; then
-            echo "diverge-daemon $VERSION is on crates.io already: skipped"
+          if curl -fsS "https://index.crates.io/di/ve/diverge-civilization" 2>/dev/null | grep -q "\"vers\":\"$VERSION\""; then
+            echo "diverge-civilization $VERSION is on crates.io already: skipped"
             exit 0
           fi
-          cargo publish --locked -p diverge-daemon
+          cargo publish --locked -p diverge-civilization
 
   crate-provider:
     name: Crate · provider (crates.io)
@@ -551,7 +551,7 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -euo pipefail
-          # After the SDK, as the daemon is, and beside it: neither
+          # After the SDK, as the civilization is, and beside it: neither
           # depends on the other.
           if curl -fsS "https://index.crates.io/di/ve/diverge-provider" 2>/dev/null | grep -q "\"vers\":\"$VERSION\""; then
             echo "diverge-provider $VERSION is on crates.io already: skipped"
@@ -561,7 +561,7 @@ jobs:
 
   crate-cli:
     name: Crate · cli (crates.io)
-    needs: [check, crate-daemon, crate-provider]
+    needs: [check, crate-civilization, crate-provider]
     if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -575,7 +575,7 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -euo pipefail
-          # Last: it depends on the SDK, the daemon and the provider, each
+          # Last: it depends on the SDK, the civilization and the provider, each
           # at exactly this version.
           if curl -fsS "https://index.crates.io/di/ve/diverge-cli" 2>/dev/null | grep -q "\"vers\":\"$VERSION\""; then
             echo "diverge-cli $VERSION is on crates.io already: skipped"

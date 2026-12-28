@@ -4,7 +4,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use diverge_sdk::container_proxy::outside::endpoints::filesystem::tree::client::request;
 use diverge_sdk::container_proxy::outside::endpoints::filesystem::tree::server::response;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::shared::error::Error;
@@ -18,8 +17,8 @@ const ROOT: &str = "/";
 
 /// Serve one tree until the server cancels it or the proxy ends.
 ///
-/// The tree is [`tree::stream`]'s, rooted at `/` and leaving out what
-/// the request names: the snapshot, then every change, each sent as
+/// The tree is [`tree::stream`]'s, rooted at `/`, less the
+/// pseudo-filesystems: the snapshot, then every change, each sent as
 /// the scope's response. Any channel the server opens on the scope is
 /// the cancel, which has no answer, and so is the server reading no more
 /// of the scope's responses: the scope is finished, and the stream
@@ -30,8 +29,8 @@ const ROOT: &str = "/";
 /// each answered with one `Error` carrying the reason, then the
 /// finish. Lost events are not: the stream re-walks and sends a
 /// fresh snapshot on the same scope.
-pub async fn tree(scope: ScopeHandle, frame: request::Frame) {
-    let ignore = Arc::new(tree::Ignore::new(frame.ignore));
+pub async fn tree(scope: ScopeHandle) {
+    let ignore = Arc::new(tree::Ignore::new());
     let mut frames = tree::stream(PathBuf::from(ROOT), ignore);
     loop {
         tokio::select! {

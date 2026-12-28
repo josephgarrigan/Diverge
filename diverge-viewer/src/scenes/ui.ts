@@ -8,10 +8,10 @@ import { flipKind, flipLine } from "../outliner/outliner";
 
 /**
  * The keys that show and hide each kind, in `KIND_ORDER`, then each type
- * of line, as Phaser names them: `1` to `6` the kinds, `7` to `9` the
+ * of line, as Phaser names them: `1` to `5` the kinds, `6` to `8` the
  * types of line.
  */
-const KEYS = ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE"];
+const KEYS = ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT"];
 
 /**
  * The keys over the world.

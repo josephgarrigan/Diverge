@@ -9,11 +9,12 @@
 //! [`Answer`] apiece, under the question's id.
 //!
 //! The two share one order toward the agent and run apart. A chat
-//! message joins a loop that is running; a decision waits for the
-//! agent's program to be idle, starts a run of its own, and is waited
-//! for to that run's end before anything else — chat or decision — is
-//! handed over. The container proxy keeps that order, by the `index`
-//! every enqueue of either kind carries: see
+//! message joins a chat run; a decision starts a run of its own, or
+//! joins an open one that a decision started, and the agent's program
+//! answers the decisions of a run several at once where it can, each
+//! answer carrying its decision's key. Neither joins a run of the
+//! other kind: it waits for that run to end. The container proxy keeps
+//! the order, by the `index` every enqueue of either kind carries: see
 //! [`enqueue`](crate::shared::containers::enqueue).
 //!
 //! [`validate`] is what a caller's questions are held to before they

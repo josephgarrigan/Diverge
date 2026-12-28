@@ -51,7 +51,7 @@
 //! [`Handle`](crate::wire::client::handle::Handle) that
 //! `proxy::dial` made and what the
 //! request carries, and get back the scope's answer — the begin's
-//! asks and chunks, a mount's asks, a tree's frames, a file's bytes,
+//! asks and chunks, a tree's frames, a file's bytes,
 //! a write's fate. The party that executes here is the provider; what
 //! it uses is the frame-level [`client`](crate::wire::client), the
 //! same one a caller of the provider holds.

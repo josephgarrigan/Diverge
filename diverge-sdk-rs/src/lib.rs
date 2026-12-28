@@ -6,19 +6,19 @@
 //! | [`wire`] | one WebSocket, nine-byte frames, scopes and channels, the encode/decode contract, and the frame-level cores of both halves — what every protocol here is spoken over |
 //! | [`shared`] | the shapes more than one endpoint is made of: the one error, what a container asks and is answered, filetrees, MCP, the permissions that name nothing |
 //! | [`provider`] | the provider protocol: its thirty-two endpoints, the caller half, and the frames a provider answers with — the normative artifact of the specification; the provider half itself is the `diverge-provider` crate's |
-//! | [`daemon`] | the daemon protocol: its endpoints, over the same wire |
+//! | [`civilization`] | the civilization protocol: its endpoints, over the same wire |
 //! | [`container_proxy`] | the proxy beside every container's program, from both sides: [`outside`](container_proxy::outside), the WebSocket a provider opens into it; [`inside`](container_proxy::inside), the loopback the program dials it on |
 //! | [`file_lock`] | one exclusive lock per file across processes, let go on drop — how Diverge programs take turns at a directory; nothing of it crosses a wire |
-//! | [`postgres_supervisor`] | the two lines a daemon and the `diverge-postgres` it runs beside itself exchange over that program's stdio: the ready line out, the shutdown line in |
+//! | [`postgres_supervisor`] | the two lines a civilization and the `diverge-postgres` it runs beside itself exchange over that program's stdio: the ready line out, the shutdown line in |
 //! | [`process`] | how a Diverge program spawns another: with no console window, on the one host that would open one; nothing of it crosses a wire |
 //! | `identities` | with the `identities` feature: the host's OpenID Connect identities, `<root>/identities/<issuer>/<subject>.json`, each signed in by the device code and kept fresh by its refresh token |
 //! | [`identity_diverge_network`] | the host's accounts at `identity.diverge.network`, `<root>/identity.diverge.network/<issuer>.<id>.json`, each a user of the issuer of its own sign-in — GitHub, Google — signed in there by the device code, and what each asks of `identity.diverge.network` as itself |
-//! | `tauri_proxy` | with the `tauri-proxy` feature: the commands a Tauri app registers so its page speaks to a daemon through the TypeScript SDK's proxy handle |
+//! | `tauri_proxy` | with the `tauri-proxy` feature: the commands a Tauri app registers so its page speaks to a civilization through the TypeScript SDK's proxy handle |
 //!
 //! # Nothing is optional, but two things
 //!
 //! Every half of every protocol compiles for every dependent — a
-//! caller carries the daemon's frames it never serves, a program
+//! caller carries the civilization's frames it never serves, a program
 //! inside a container carries the wire it never speaks — so that
 //! nothing a reader names is behind a flag and no two builds of this
 //! crate disagree about what exists. What that costs is compile time;
@@ -28,6 +28,15 @@
 //! identities a host's programs present the tokens of, one file each.
 //! It is behind a flag because nothing inside a container holds an
 //! identity.
+//!
+//! The `tls` feature, on by default, is HTTPS for the clients that
+//! dial out of a host — an issuer, its key set, the identity service —
+//! by rustls, on the platform's certificate store. It adds no item. A
+//! program's own clients that share this crate's `reqwest` have it
+//! too. What a program inside a container speaks to the proxy beside
+//! it with is plain HTTP on the loopback either way, and loads no
+//! certificate store, so an image need carry none. The container proxy
+//! builds without it.
 //!
 //! The `tauri-proxy` feature adds `tauri_proxy`: Tauri commands, and
 //! nothing of any protocol. It is behind a flag because Tauri is a
@@ -61,7 +70,7 @@
 //! cannot violate a requirement that only a document states.
 
 pub mod container_proxy;
-pub mod daemon;
+pub mod civilization;
 pub mod file_lock;
 #[cfg(feature = "identities")]
 pub mod identities;
@@ -80,4 +89,11 @@ pub mod wire;
 /// larger than this leaves as adjacent frames, and every receiver is
 /// chunk-naive — same content, next frame, append — and never
 /// measures. One number, at the root, so no two paths can disagree.
-pub const CHUNK_SIZE: usize = 2 * 1024 * 1024;
+pub const CHUNK_SIZE: usize = 64 * 1024;
+
+/// How many frames a sender may have on one stream that its reader's
+/// consumer has not yet taken: the room every stream opens with — see
+/// [`credit`](crate::wire::credit). With [`CHUNK_SIZE`] it bounds what
+/// one stream may have in flight, `AHEAD × CHUNK_SIZE`, which is what
+/// its throughput is per round trip.
+pub const AHEAD: u32 = 64;

@@ -8,7 +8,7 @@ use diverge_sdk::container_proxy::outside::endpoints::tools::begin::server::resp
 use diverge_sdk::wire::decode::Decode as _;
 use diverge_sdk::wire::frame::client::ClientFrame;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
-use diverge_sdk::daemon::endpoints::postgres::compartments::Kind;
+use diverge_sdk::civilization::endpoints::postgres::compartments::Kind;
 use diverge_sdk::shared::error::Error;
 use tokio::task::JoinSet;
 
@@ -92,8 +92,8 @@ pub async fn tools(proxy: Arc<Proxy>, scope: ScopeHandle, frame: request::Frame)
         let proxy = Arc::clone(&proxy);
         let scope = Arc::clone(&scope);
         match channel_request::Frame::decode(payload) {
-            Ok(channel_request::Frame::Daemon(request)) => {
-                tasks.spawn(inside::daemon::attach(proxy, scope, channel, request.connection_id));
+            Ok(channel_request::Frame::Civilization(request)) => {
+                tasks.spawn(inside::civilization::attach(proxy, scope, channel, request.connection_id));
             }
             Ok(channel_request::Frame::Postgres(request)) => {
                 tasks.spawn(inside::postgres::attach(proxy, scope, channel, request.connection_id));

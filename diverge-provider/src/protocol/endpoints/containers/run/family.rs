@@ -1,9 +1,9 @@
 //! What a container scope supplies to the shared machinery.
 //!
-//! The three scopes' frames are byte-identical and distinct types,
+//! The two scopes' frames are byte-identical and distinct types,
 //! and their containers begin differently, so the machinery is
-//! generic over a [`Family`] — every scope — and over [`Runs`] — the
-//! two that deploy — and each scope's `handle` names its own.
+//! generic over a [`Family`] — a scope's frames — and over [`Runs`] —
+//! how its container begins — and each scope's `handle` names its own.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -16,14 +16,10 @@ use super::own::Own;
 use super::run::Run;
 use diverge_sdk::wire::client::handle::Handle;
 use diverge_sdk::container_proxy::outside::client::Ask;
-use diverge_sdk::container_proxy::outside::endpoints::fuse::mount::client::execute::Ask as MountAsk;
 use diverge_sdk::wire::decode::Decode;
 use diverge_sdk::wire::encode::Encode;
-use diverge_sdk::shared::containers::response::{
-    Id, VolumeFuseServed, VolumeHeld, VolumeMode, VolumeMountUnsupported, VolumeMounted,
-};
+use diverge_sdk::shared::containers::response::Id;
 use diverge_sdk::shared::containers::dependencies::Template;
-use diverge_sdk::shared::containers::fuse_mount;
 use diverge_sdk::shared::containers::request::{Image, Which};
 use diverge_sdk::shared::permission::Grant;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
@@ -71,8 +67,6 @@ pub(crate) trait Family: Send + Sync + 'static {
     fn transferred() -> Option<Vec<u8>>;
     /// A transfer channel's error.
     fn transfer_error(error: &Error) -> Option<Vec<u8>>;
-    /// A mount asked for while the container runs: made, or why not.
-    fn fuse_mount(frame: &fuse_mount::response::Frame) -> Option<Vec<u8>>;
 }
 
 /// What the two scopes that deploy supply besides: how their container
@@ -106,32 +100,16 @@ pub(crate) trait Runs: Family {
 
     /// The proxy's ask on the begin scope, as this family's frame to
     /// the caller — or [`None`] for one that is not carried as it
-    /// came: a database connection or a daemon connection, which this
+    /// came: a database connection or a civilization connection, which this
     /// end re-asks under an id of its own, see [`Own`]; and one the
     /// family's wire has no frame for, which a proxy of that family
     /// never opens.
     fn relayed<'a>(ask: &'a Ask) -> Option<Self::Ask<'a>>;
 
-    /// A mount's ask, as this family's frame to the caller, with the
-    /// caller's id for the mount put back in front of it.
-    fn fuse<'a>(mount_id: &'a str, ask: &'a MountAsk) -> Self::Ask<'a>;
-
     /// The container's id, on channel `0`: with `name`, a tool
     /// container's MCP server's own, which a tool container's id
     /// carries and an agent container's has none of.
     fn id(id: &Id, name: Option<&str>) -> Option<Vec<u8>>;
-    /// The run refused for a volume an operation has, on channel `0`.
-    fn volume_held(refused: &VolumeHeld) -> Option<Vec<u8>>;
-    /// The run refused for a volume a running container has, on
-    /// channel `0`.
-    fn volume_mounted(refused: &VolumeMounted) -> Option<Vec<u8>>;
-    /// The run refused for a volume a FUSE serve has, on channel `0`.
-    fn volume_fuse_served(refused: &VolumeFuseServed) -> Option<Vec<u8>>;
-    /// The run refused for a volume of a mode the provider does not
-    /// mount, on channel `0`.
-    fn volume_mount_unsupported(refused: &VolumeMountUnsupported) -> Option<Vec<u8>>;
-    /// The run refused for a volume in another mode, on channel `0`.
-    fn volume_mode(refused: &VolumeMode) -> Option<Vec<u8>>;
     /// The run refused because the provider runs no containers, on
     /// channel `0`.
     fn unsupported() -> Option<Vec<u8>>;
@@ -147,9 +125,9 @@ pub(crate) enum Opened<E> {
     Cancel,
     /// The container's tree, watched.
     Filetree,
-    /// A daemon connection the proxy announced, by an id of this
+    /// A civilization connection the proxy announced, by an id of this
     /// end's own.
-    Daemon(u32),
+    Civilization(u32),
     /// One file, read.
     Read(Vec<String>),
     /// One file, written.
@@ -171,8 +149,6 @@ pub(crate) enum Opened<E> {
     /// The caller's half of a database connection, by the id this end
     /// minted.
     Postgres(u32),
-    /// One more FUSE mount, made while the container runs.
-    FuseMount(fuse_mount::request::Request),
     /// One command, run in the container, its output streamed.
     Exec(diverge_sdk::shared::containers::exec::request::Request),
     /// Start a terminal the provider holds.

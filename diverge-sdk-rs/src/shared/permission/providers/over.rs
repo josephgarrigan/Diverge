@@ -5,39 +5,36 @@ use serde::{Deserialize, Serialize};
 /// The actions over providers' records, which a grant reaches as far
 /// as its `within` says: the providers whose records the `within`
 /// reaches, by their tags. Snake case on the wire: `"get"`, `"list"`,
-/// `"read"`, `"edit"`, `"delete"`, `"enable"`, `"disable"`. What is done
-/// through them to the daemons connected to them is the
-/// [`providers_daemons`](crate::shared::permission::providers_daemons)
-/// grant's.
+/// `"read"`, `"edit"`, `"delete"`, `"enable"`, `"disable"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Over {
     /// Read one, as
-    /// [`providers::get`](crate::daemon::endpoints::providers::get) does.
+    /// [`providers::get`](crate::civilization::endpoints::providers::get) does.
     Get,
     /// List them, as
-    /// [`providers::list`](crate::daemon::endpoints::providers::list)
+    /// [`providers::list`](crate::civilization::endpoints::providers::list)
     /// does; the list sends what the grant reaches.
     List,
     /// Ask them for images — whether one can be supplied, and its
     /// manifests, blobs, proof and DIVERGE.md — as
-    /// [`images::read`](crate::daemon::endpoints::images::read) does; the
-    /// daemon asks only the providers the grant reaches.
+    /// [`images::read`](crate::civilization::endpoints::images::read) does; the
+    /// civilization asks only the providers the grant reaches.
     Read,
     /// Change one, as
-    /// [`providers::edit`](crate::daemon::endpoints::providers::edit) does.
+    /// [`providers::edit`](crate::civilization::endpoints::providers::edit) does.
     Edit,
     /// Delete one, as
-    /// [`providers::delete`](crate::daemon::endpoints::providers::delete)
+    /// [`providers::delete`](crate::civilization::endpoints::providers::delete)
     /// does.
     Delete,
     /// Enable one, as
-    /// [`providers::enable`](crate::daemon::endpoints::providers::enable)
+    /// [`providers::enable`](crate::civilization::endpoints::providers::enable)
     /// does.
     Enable,
     /// Disable one, its runs taken down, as
-    /// [`providers::disable`](crate::daemon::endpoints::providers::disable)
+    /// [`providers::disable`](crate::civilization::endpoints::providers::disable)
     /// does.
     Disable,
 }

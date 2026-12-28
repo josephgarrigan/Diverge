@@ -23,11 +23,11 @@ use super::{Error, POLL, Program, http, port, say};
 ///   for.
 /// - Then, every 200 ms, the lock is probed until it is free. The
 ///   program lets its lock go last, after the whole of its teardown
-///   — for the daemon, every run stopped, every dial ended and the
+///   — for the civilization, every run stopped, every dial ended and the
 ///   Postgres it started shut down; for the provider, every session
-///   closed, every container and mount swept — so the lock free is
+///   closed, every container swept — so the lock free is
 ///   the completion, and `stopped <word>` is printed on it. The
-///   program's own document is never consulted: the daemon stops the
+///   program's own document is never consulted: the civilization stops the
 ///   Postgres it started, and the CLI need not know it had one.
 pub async fn stop(root: &Path, program: Program) -> Result<(), Error> {
     let lock = program.lock(root);

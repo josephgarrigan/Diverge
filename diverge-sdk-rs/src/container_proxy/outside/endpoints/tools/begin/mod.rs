@@ -20,7 +20,7 @@
 //! # Channels go both ways here
 //!
 //! The proxy opens them for everything the container asks of the world
-//! outside — its database connections, its daemon connection, its
+//! outside — its database connections, its civilization connection, its
 //! tool calls outward. The server opens them for the
 //! image's DIVERGE.md, for the family's own exchange — the five MCP
 //! exchanges into the container's server — and for its half of each

@@ -11,6 +11,7 @@ from .handle import SendError
 from .registration import Registration, Registry
 from .router import Router
 from .scope import Scope
+from .traffic import Traffic
 
 __all__ = ["SocketHandle"]
 
@@ -43,6 +44,12 @@ class SocketHandle:
     5. A cancel's own channel is answered by its finish alone, read by
        nobody.
 
+    Beside the sends: what the connection has carried, how many scopes
+    are open on it, and its close (`traffic`, `open_scopes` and
+    `close`). None of the three waits on anything, a write that is slow
+    to leave least of all: that is exactly when a connection is asked
+    what it carries, and told to close.
+
     The Rust's `WeakHandle` has no counterpart: a Python reference keeps
     nothing open, and the connection ends at `close` or at its peer's."""
 
@@ -60,18 +67,36 @@ class SocketHandle:
         cancels, and the router, whose `run` the caller runs and whose
         end is the connection's end. What `dial` does after the
         handshake, and what a client that was dialled into does after
-        `handshake.accept`."""
+        `handshake.accept`.
+
+        Every frame this end sends goes out through the handle, the
+        credits its readers owe among them, so each is counted where it
+        passes (see `traffic.Traffic`)."""
 
         def post(scope: int, channel: int, kind: Kind) -> None:
             # A credit lost to a connection that is closing is nothing:
             # the connection is over for every stream it would have paced.
             try:
-                connection.send(client_frame.encode(client_frame.Credit(scope, channel, int(kind))))
-            except Exception:
+                handle._write(client_frame.Credit(scope, channel, int(kind)))
+            except SendError:
                 return
 
         registry = Registry(post)
-        return SocketHandle(connection, registry, protocol), Router(connection, registry)
+        handle = SocketHandle(connection, registry, protocol)
+        return handle, Router(connection, registry)
+
+    def traffic(self) -> Traffic:
+        """What the connection has carried since it was opened: see
+        `traffic.Traffic`. Read as it stands: a write that is slow to
+        leave does not hold this up."""
+        return self._registry.meter.traffic()
+
+    def open_scopes(self) -> int:
+        """How many scopes this end has open on the connection: each
+        counted from the request that opens it until its finish is read.
+        None is a connection nothing is being answered on: one that may
+        be closed and lose nothing. Read as it stands."""
+        return self._registry.meter.scopes()
 
     def _mint_scope(self) -> int:
         while True:
@@ -88,14 +113,23 @@ class SocketHandle:
                 return counter
 
     def _write(self, frame: client_frame.ClientFrame) -> None:
+        """One frame out: where every frame this end sends passes, and
+        where it is counted, once the connection has taken it."""
+        # A connection that was closed takes nothing: refused as one that
+        # ended refuses a frame.
+        if self._registry.closing:
+            raise SendError("connection")
         try:
-            self._connection.send(client_frame.encode(frame))
+            data = client_frame.encode(frame)
+            self._connection.send(data)
         except Exception as cause:
             raise SendError("connection") from cause
+        self._registry.meter.wrote(len(data))
 
     async def send_request(self, payload: bytes) -> Scope:
         scope = self._mint_scope()
         entry = self._registry.open(scope, self._protocol(payload))
+        self._registry.meter.opened()
         # Rule 1.
         cancel = entry.cancels.of_scope()
         if cancel is not None:
@@ -104,6 +138,7 @@ class SocketHandle:
             self._write(client_frame.Request(scope, payload))
         except SendError:
             self._registry.close_scope(scope)
+            self._registry.meter.closed()
             raise
         return Scope(scope, entry.response_receiver, entry.request_receiver)
 
@@ -216,7 +251,29 @@ class SocketHandle:
             await window.over()
 
     def close(self) -> None:
-        """Close the connection; every scope on it is over."""
+        """Close the connection, whoever else holds this handle. The
+        rules:
+
+        1. **It waits on nothing.** The word is said at once: the router
+           reads nothing more and returns, and every send from then on
+           is refused as a connection that ended refuses one.
+        2. **The socket goes behind what was sent.** Every frame the
+           connection had taken leaves first, and the transport closes
+           after the last of them, as `Connection.close` says; nothing
+           here waits for that.
+        3. **Whatever was open on it ends as on a connection lost**, at
+           once: every receiver ends and every window ends. Nothing is
+           finished or cancelled first: a caller that means to end what
+           it opened does so before it closes.
+        4. **Once.** A second close changes nothing."""
+        # Rule 4.
+        if self._registry.closing:
+            return
+        # Rule 1.
+        self._registry.closing = True
+        # Rule 3.
+        self._registry.close_all()
+        # Rule 2.
         self._connection.close()
 
 

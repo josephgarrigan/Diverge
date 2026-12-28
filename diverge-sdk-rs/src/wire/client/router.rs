@@ -3,14 +3,17 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::pin::pin;
+use std::sync::Arc;
 
 use futures_util::StreamExt as _;
 use futures_util::future::{self, Either};
 use futures_util::stream::SplitStream;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::sync::watch;
 
 use super::handle::WeakHandle;
 use super::registration::Registration;
+use super::traffic::Meter;
 use crate::wire::connection::Connection;
 use crate::wire::credit::{self, Ended, Filer, Kind, Post, Window};
 use crate::wire::frame::server::ServerFrame;
@@ -111,6 +114,12 @@ pub struct Router {
     /// being let go of, and the handle that sends both; taken by
     /// [`run`](Self::run).
     outbox: Option<(UnboundedReceiver<Post>, WeakHandle)>,
+    /// The connection's counters, shared with its handle: see
+    /// [`Meter`].
+    meter: Arc<Meter>,
+    /// `true` once the handle was told to close the connection: the
+    /// router returns.
+    closing: watch::Receiver<bool>,
 }
 
 /// One open scope.
@@ -149,6 +158,8 @@ impl Router {
         windows_sender: UnboundedSender<(u32, u32, Window)>,
         outbox: UnboundedReceiver<Post>,
         handle: WeakHandle,
+        meter: Arc<Meter>,
+        closing: watch::Receiver<bool>,
     ) -> Self {
         Router {
             stream,
@@ -157,6 +168,8 @@ impl Router {
             closed_sender,
             windows_sender,
             outbox: Some((outbox, handle)),
+            meter,
+            closing,
         }
     }
 
@@ -182,23 +195,27 @@ impl Router {
     pub async fn run(mut self) -> Result<(), InvalidAuthorize> {
         let (outbox, handle) = self.outbox.take().expect("a router runs once");
         let closed = self.closed_sender.clone();
-        let read = pin!(self.read());
-        // The pump ends when it can send no more; the router goes on
-        // reading until its handles are gone (rule 4).
-        let pump = pin!(async move {
-            pump(outbox, handle).await;
-            std::future::pending::<()>().await;
-        });
-        let gone = pin!(closed.closed());
-        match future::select(read, future::select(pump, gone)).await {
-            Either::Left((ended, _)) => ended,
-            Either::Right(_) => Ok(()),
-        }
-    }
-
-    /// The loop itself, ending every window when it ends.
-    async fn read(&mut self) -> Result<(), InvalidAuthorize> {
-        let ended = self.route().await;
+        let mut closing = self.closing.clone();
+        let ended = {
+            let read = pin!(self.route());
+            // The pump ends when it can send no more; the router goes
+            // on reading until its handles are gone (rule 4), or the
+            // connection is closed.
+            let pump = pin!(async move {
+                pump(outbox, handle).await;
+                std::future::pending::<()>().await;
+            });
+            let gone = pin!(closed.closed());
+            let told = pin!(async move {
+                let _ = closing.wait_for(|closed| *closed).await;
+            });
+            match future::select(read, future::select(pump, future::select(gone, told))).await {
+                Either::Left((ended, _)) => ended,
+                Either::Right(_) => Ok(()),
+            }
+        };
+        // However it ended, every window under it ends: a send that
+        // waits for room on a connection that is over returns.
         for entry in self.scopes.values() {
             entry.end(Ended::Connection);
         }
@@ -208,6 +225,7 @@ impl Router {
     async fn route(&mut self) -> Result<(), InvalidAuthorize> {
         while let Some(received) = self.stream.next().await {
             let Ok(bytes) = received else { continue };
+            self.meter.read(bytes.len());
             // Decoded for its header alone; what is forwarded is
             // `bytes`, whole and untouched.
             let Ok(frame) = ServerFrame::decode(&bytes) else { continue };
@@ -294,6 +312,7 @@ impl Router {
     fn close_scope(&mut self, scope: u32) {
         if let Some(entry) = self.scopes.remove(&scope) {
             entry.end(Ended::Scope);
+            self.meter.closed();
             let _ = self.closed_sender.send((scope, None));
         }
     }

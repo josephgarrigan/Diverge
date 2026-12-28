@@ -9,9 +9,9 @@ use tokio::sync::oneshot;
 /// enqueue channel is answered.
 pub enum Fate {
     /// The agent's program has it: the `/run` it started answered
-    /// `2xx`, or the `/enqueue` that carried it to the loop in flight
-    /// answered `204`. A structured decision is only ever the first:
-    /// the `/run` it alone started answered `2xx`.
+    /// `2xx`, or the `/enqueue` that carried it to the run in flight
+    /// answered `204` — a chat run's or the program's own for chat, a
+    /// decision's for a structured decision.
     Delivered,
     /// The agent's server refused it, or no loop could start on it:
     /// its own words.
@@ -41,7 +41,8 @@ pub struct Batch {
 
 impl Batch {
     /// Whether the batch is a structured decision: what is handed
-    /// over alone, to a program that is idle.
+    /// over alone — by a `/run` of its own, or by `/enqueue` to a run a
+    /// decision started — and joins no other run.
     pub fn is_decision(&self) -> bool {
         matches!(self.item, Item::StructuredDecisions(_))
     }

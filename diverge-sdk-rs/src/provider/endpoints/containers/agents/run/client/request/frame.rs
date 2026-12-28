@@ -7,7 +7,7 @@ use crate::shared::containers::request::Container;
 /// Ask a provider to create an agent container.
 ///
 /// A [`Container`] and nothing else: the image, the limits, the
-/// mounts, the arguments. What makes it an agent container rather
+/// arguments. What makes it an agent container rather
 /// than the other kind is not in the request — it is the image, and
 /// it is what the caller does on the channels once it runs: a message
 /// for the agent, and its conversation on the scope's own main stream.
@@ -32,9 +32,8 @@ pub struct Frame(
 const TAG: u8 = 0;
 
 /// JSON, matching [`images::read`](crate::provider::endpoints::images::read)
-/// rather than the postcard [`volumes`](crate::provider::endpoints::volumes)
-/// uses. One of these is sent per container rather than per
-/// filesystem event, so there is no throughput to optimize for — and
+/// rather than the postcard the image Store's requests use. One of
+/// these is sent per container, so there is no throughput to optimize for — and
 /// it names an image the same way a read scope does, which is reason
 /// enough for the two to look alike on the wire. The arguments being
 /// a [`Value`](serde_json::Value) settles it besides: a value cannot

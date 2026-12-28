@@ -1,5 +1,5 @@
 //! What a provider's server asks of the proxy inside a container:
-//! the eleven scopes, and the tag table that names them.
+//! the nine scopes, and the tag table that names them.
 //!
 //! Each of these is one SCOPE — a request that opens one, whatever
 //! channels either side needs inside it, and the answer that comes
@@ -9,11 +9,11 @@
 //! |-----|---------|
 //! | `0` | [`agents::begin`] |
 //! | `1` | [`tools::begin`] |
-//! | `2` | [`fuse::mount`] |
+//! | `2` | unused |
 //! | `3` | [`filesystem::tree`] |
 //! | `4` | [`filesystem::read`] |
 //! | `5` | [`filesystem::write`] |
-//! | `6` | [`filesystem::fuse_serve`] |
+//! | `6` | unused |
 //! | `7` | [`exec`] |
 //! | `8` | [`terminal`] |
 //! | `9` | [`frontend`] |
@@ -22,13 +22,11 @@
 //! Eleven. A `begin` leads, one per family, because it is the server's
 //! first act on every connection: the scope the proxy's own asks ride —
 //! the container's database connections, an agent
-//! container's tool calls outward, a tool container's daemon
+//! container's tool calls outward, a tool container's civilization
 //! connection — and the family's own exchanges with
-//! it. A mount is a scope because the asks a mount makes ride it, and a
-//! tree is one because it does not end by itself. A read and a write
-//! are scopes because each is a stream of its own. A FUSE serve is one
-//! because the asks the server makes of a subtree ride it, for as
-//! long as the server wants them answered. An exec is one because a
+//! it. A tree is a scope because it does not end by itself. A read and a write
+//! are scopes because each is a stream of its own.
+//! An exec is one because a
 //! command's output is a stream, and a cancel kills it. A terminal is
 //! one because a shell's output is a stream its input rides beside.
 //! A frontend request is one because an HTTP body streams both ways,
@@ -45,9 +43,8 @@
 //! # The order the server opens them in
 //!
 //! `begin` first, before anything else, and exactly once — carrying
-//! the arguments. Then every FUSE mount, each its own scope, and
-//! every one answered before the next step. Then
-//! trees, reads, writes, serves, execs and the family's own exchanges, as
+//! the arguments. Then
+//! trees, reads, writes, execs and the family's own exchanges, as
 //! the server pleases, in parallel and in any order.
 //! A channel on `begin` is opened, by either side, only after its
 //! [`Begun`](agents::begin::server::response::Frame::Begun) has
@@ -73,6 +70,5 @@ pub mod api;
 pub mod exec;
 pub mod filesystem;
 pub mod frontend;
-pub mod fuse;
 pub mod terminal;
 pub mod tools;

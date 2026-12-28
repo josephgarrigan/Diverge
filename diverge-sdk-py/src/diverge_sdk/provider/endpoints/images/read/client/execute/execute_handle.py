@@ -43,21 +43,21 @@ it does not say); `closed`, the connection ended before the finish."""
 
 @dataclass(frozen=True, slots=True)
 class Held:
-    """More platforms found: a daemon's held, after its first."""
+    """More platforms found: a civilization's held, after its first."""
 
     held: list[str]
 
 
 More: TypeAlias = Held | Literal["settled"] | End
 """What a read scope says on its main stream after its first held: more
-platforms found (`Held`); `settled`, a daemon looking no further, the
+platforms found (`Held`); `settled`, a civilization looking no further, the
 scope staying open to be asked on; or the scope's `End`."""
 
 _HELD = 0
 """The tag a held leads with on a read scope's main stream, a provider's
-and a daemon's alike."""
+and a civilization's alike."""
 _SETTLED = 4
-"""The tag a daemon's settled is, on its read scope's main stream."""
+"""The tag a civilization's settled is, on its read scope's main stream."""
 
 _PLATFORMS: TypeAdapter[list[str]] = TypeAdapter(list[str])
 
@@ -93,7 +93,7 @@ class ExecuteHandle:
     @property
     def platforms(self) -> list[str]:
         """The platforms the first held carried: all a provider can
-        supply, or the first a daemon found."""
+        supply, or the first a civilization found."""
         return self._platforms
 
     @property
@@ -104,7 +104,7 @@ class ExecuteHandle:
     async def more(self) -> More:
         """What the scope says next on its main stream. The rules:
 
-        1. **A daemon's scope goes on.** After its first held a daemon
+        1. **A civilization's scope goes on.** After its first held a civilization
            sends a held for each source it finds that adds platforms,
            carrying those and no other, then exactly one settled: each is
            one `More`.
@@ -143,7 +143,7 @@ class ExecuteHandle:
         return end
 
     async def enough(self) -> None:
-        """Ask a daemon's scope to look no further. Nothing but the
+        """Ask a civilization's scope to look no further. Nothing but the
         finish answers on the channel this opens."""
         await self._open("enough")
 
@@ -247,7 +247,7 @@ class ExecuteHandle:
         """The scope's end: the finish, after the cancel, the provider
         ending the scope on its own, or the connection going first. The
         held was read by `execute`; anything else that arrives before the
-        finish (a daemon's later helds and its settled, where nobody read
+        finish (a civilization's later helds and its settled, where nobody read
         them with `more`) is passed over. Resolves once, and answers the
         same way again after."""
         async with self._lock:

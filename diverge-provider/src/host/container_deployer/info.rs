@@ -65,7 +65,7 @@ pub(super) async fn read_file(deployer: &ContainerDeployer, client_identity: &Id
 /// Rules 3 to 6, of the image with `id`, which the store holds.
 async fn read_from(deployer: &ContainerDeployer, id: &str, file: &str) -> Result<ImageInfo, Error> {
     let name = format!("diverge-info-{}", uuid::Uuid::new_v4());
-    let dir = deployer.mounts_dir.parent().unwrap_or(&deployer.mounts_dir).join("info").join(&name);
+    let dir = deployer.run_dir.join("info").join(&name);
     tokio::fs::create_dir_all(&dir).await?;
     let read = copy_out(deployer, id, &name, &dir, file).await;
     let _ = tokio::fs::remove_dir_all(&dir).await;

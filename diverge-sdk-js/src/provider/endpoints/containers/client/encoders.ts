@@ -12,8 +12,8 @@ import type { Error } from "../../../../shared/error.js";
  * Postgres dial declined, a write ended without its content.
  */
 export interface Encoders {
-  /** The caller's half of a daemon connection, by the id the provider announced: the family's own channel request. */
-  readonly daemon_half: (connectionId: number) => Uint8Array | undefined;
+  /** The caller's half of a civilization connection, by the id the provider announced: the family's own channel request. */
+  readonly civilization_half: (connectionId: number) => Uint8Array | undefined;
   /** The caller's half of a database connection: the family's `postgres` channel request. */
   readonly postgres_half: (connectionId: number) => Uint8Array | undefined;
   /** One piece of a write's content: the family's `write_bytes` `body` channel response. */

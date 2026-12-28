@@ -5,7 +5,7 @@ use std::fmt;
 
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
-use crate::shared::containers::{daemon, postgres};
+use crate::shared::containers::{civilization, postgres};
 use crate::shared::mcp;
 
 /// What the proxy asks the server for once an agent container
@@ -22,16 +22,14 @@ use crate::shared::mcp;
 /// | `3` | [`McpCallTool`](Self::McpCallTool) |
 /// | `4` | [`McpReadResource`](Self::McpReadResource) |
 /// | `5` | [`McpNotifications`](Self::McpNotifications) |
-/// | `6` | [`Daemon`](Self::Daemon) |
+/// | `6` | [`Civilization`](Self::Civilization) |
 ///
 /// Seven: everything an agent container asks of the world outside —
 /// its database connections, its tool calls outward to the caller's
-/// MCP servers, its daemon connection — which the server relays to
+/// MCP servers, its civilization connection — which the server relays to
 /// the caller as the provider protocol's own channel requests. A
 /// tool container's begin has the first and the last, and no tool
 /// call outward.
-/// The fuse asks are not here; each rides the scope of the mount it
-/// belongs to.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
     /// The proxy's half of a database connection the container's
@@ -57,16 +55,16 @@ pub enum Frame {
     McpReadResource(mcp::read_resource::request::Request),
     /// Everything they say on their own account. Tag `5`.
     McpNotifications(mcp::notifications::request::Request),
-    /// A daemon connection the program opened, by the id the proxy
+    /// A civilization connection the program opened, by the id the proxy
     /// minted. Tag `6`.
     ///
     /// This half is the proxy's own. What comes back on it is
-    /// everything the DAEMON says, as
-    /// [`daemon::server::Frame`](crate::shared::containers::daemon::server::Frame)s;
+    /// everything the CIVILIZATION says, as
+    /// [`civilization::server::Frame`](crate::shared::containers::civilization::server::Frame)s;
     /// its finish is the connection closed, and an empty finish is the
     /// connection declined. See
-    /// [`daemon`](crate::shared::containers::daemon) for the pair.
-    Daemon(daemon::request::Daemon),
+    /// [`civilization`](crate::shared::containers::civilization) for the pair.
+    Civilization(civilization::request::Civilization),
 }
 
 /// Tag for [`Frame::Postgres`].
@@ -87,8 +85,8 @@ const MCP_READ_RESOURCE: u8 = 4;
 /// Tag for [`Frame::McpNotifications`].
 const MCP_NOTIFICATIONS: u8 = 5;
 
-/// Tag for [`Frame::Daemon`].
-const DAEMON: u8 = 6;
+/// Tag for [`Frame::Civilization`].
+const CIVILIZATION: u8 = 6;
 
 impl Encode for Frame {
     /// The JSON failure from the asks that are JSON; everything else
@@ -123,8 +121,8 @@ impl Encode for Frame {
                 out.extend_from_slice(&[MCP_NOTIFICATIONS]);
                 request.encode(out).map_err(|error| match error {})
             }
-            Frame::Daemon(request) => {
-                out.extend_from_slice(&[DAEMON]);
+            Frame::Civilization(request) => {
+                out.extend_from_slice(&[CIVILIZATION]);
                 request.encode(out).map_err(|error| match error {})
             }
         }
@@ -186,9 +184,9 @@ impl Decode<'_> for Frame {
                 mcp::notifications::request::Request::decode(rest)
                     .unwrap_or_else(|error| match error {}),
             )),
-            DAEMON => daemon::request::Daemon::decode(rest)
-                .map(Frame::Daemon)
-                .map_err(FrameError::Daemon),
+            CIVILIZATION => civilization::request::Civilization::decode(rest)
+                .map(Frame::Civilization)
+                .map_err(FrameError::Civilization),
             tag => Err(FrameError::UnknownTag(tag)),
         }
     }
@@ -208,8 +206,8 @@ pub enum FrameError {
     /// One variant for five tags, because they fail the same way and
     /// the tag already said which was meant.
     McpParams(serde_json::Error),
-    /// The daemon connection's id was not four bytes.
-    Daemon(daemon::request::DaemonError),
+    /// The civilization connection's id was not four bytes.
+    Civilization(civilization::request::CivilizationError),
 }
 
 impl fmt::Display for FrameError {
@@ -225,7 +223,7 @@ impl fmt::Display for FrameError {
             FrameError::McpParams(error) => {
                 write!(f, "mcp request params did not parse: {error}")
             }
-            FrameError::Daemon(error) => write!(f, "{error}"),
+            FrameError::Civilization(error) => write!(f, "{error}"),
         }
     }
 }
@@ -235,7 +233,7 @@ impl std::error::Error for FrameError {
         match self {
             FrameError::McpParams(error) => Some(error),
             FrameError::Postgres(error) => Some(error),
-            FrameError::Daemon(error) => Some(error),
+            FrameError::Civilization(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }
     }

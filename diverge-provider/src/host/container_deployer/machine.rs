@@ -19,8 +19,8 @@ use crate::host::tools::podman;
 ///
 /// A setting is changed with the machine stopped, as podman requires,
 /// and the machine started after. A share is not a setting: a machine
-/// on macOS that does not see every directory of `shares` — a store
-/// or a fixed volume added since it was made — is stopped, removed
+/// on macOS that does not see every directory of `shares` — the provider's
+/// directory or the executable's, moved since it was made — is stopped, removed
 /// and made again seeing them, which empties its image cache and
 /// drops any image loaded into it by hand, to be loaded again. A
 /// machine whose SSH key is not under `storage` — the key is kept in

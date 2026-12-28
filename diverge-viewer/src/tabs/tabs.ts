@@ -1,6 +1,6 @@
-// The tab strip: one tab per daemon the window shows, along its top, in
-// HTML over the canvas — Home, our own daemon, first, then every daemon
-// opened from a daemon's sheet, each its own board by the route to it.
+// The tab strip: one tab per civilization the window shows, along its top, in
+// HTML over the canvas — Home, our own civilization, first, then every civilization
+// opened from a civilization's sheet, each its own board by the route to it.
 
 import type * as Phaser from "phaser";
 import type { Route } from "../lib/wire";
@@ -35,7 +35,7 @@ type Tab = { key: string } & Opening;
  * 2. Home is the first tab and has no ✕; every other is named by the
  *    names along its route (`A › B`), its route's IDs its tooltip, and
  *    has a ✕. The tab shown (`ACTIVE`, Home at the start) is lit.
- * 3. A daemon's sheet asks for a tab (`OPEN`): a route that has one
+ * 3. A civilization's sheet asks for a tab (`OPEN`): a route that has one
  *    already is switched to; else its board is added — a `Board` keyed
  *    by its route (`keyOf`), given its `Opening` — and shown, the board
  *    shown before put to sleep as a switch does, and the UI scene
@@ -88,7 +88,7 @@ export function tabs(game: Phaser.Game): void {
       return made;
     };
     strip.replaceChildren(
-      tab(HOME, "Home", "Our own daemon", null),
+      tab(HOME, "Home", "Our own civilization", null),
       ...opened.map((t) => tab(t.key, t.labels.join(" › "), t.route.join(" › "), () => close(t))),
     );
   };
@@ -106,7 +106,7 @@ export function tabs(game: Phaser.Game): void {
     const key = keyOf(opening.route);
     if (opened.some((t) => t.key === key)) return show(key);
     opened.push({ key, ...opening });
-    // The requests made of us on the daemon it shows are listened for, for as long as it is open.
+    // The requests made of us on the civilization it shows are listened for, for as long as it is open.
     listen(key, opening.labels.join(" › "), opening.route);
     game.scene.sleep(shown());
     game.registry.set(ACTIVE, key);
@@ -128,11 +128,11 @@ export function tabs(game: Phaser.Game): void {
   game.events.on(OPEN, open);
   // Rule 6.
   followed((board, link) => {
-    if (board !== HOME && !opened.some((t) => t.key === board)) return notice("The daemon that link is on has no tab open.");
+    if (board !== HOME && !opened.some((t) => t.key === board)) return notice("The civilization that link is on has no tab open.");
     show(board);
     game.events.emit(GO, { board, link } satisfies Going);
   });
-  // Home's, on our own daemon, from the start.
+  // Home's, on our own civilization, from the start.
   listen(HOME, "Home", []);
   draw();
 }

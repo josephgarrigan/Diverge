@@ -1,11 +1,9 @@
 """Asking a provider how much the caller may still use.
 
-One question, one answer: a client asks, a provider says five numbers
-of bytes (the room for a new volume, the room in the client image
-store, the memory and the overlay disk a container run could still
-reserve, and the overlay a FUSE serve of an ephemeral volume could) and
-the scope finishes. Shaped as `info` is: an empty request, one JSON
-response, no failure defined.
+One question, one answer: a client asks, a provider says three numbers of bytes
+(the room in the client image store, and the memory and the overlay disk a
+container run could still reserve) and the scope finishes. Shaped as `info` is:
+an empty request, one JSON response, no failure defined.
 
 Each number is the most of its resource THIS CALLER could use up as of
 the instant the provider answers, as the provider allots it. The

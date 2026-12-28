@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::daemon::endpoints::postgres::compartments::Kind;
+use crate::civilization::endpoints::postgres::compartments::Kind;
 use crate::shared::containers::request::{Image, Which};
 
 /// What the program is handed once: the `arguments` of the request

@@ -48,9 +48,9 @@ pub struct ExecuteHandle {
 /// what [`more`](ExecuteHandle::more) reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum More {
-    /// More platforms found: a daemon's held, after its first.
+    /// More platforms found: a civilization's held, after its first.
     Held(Vec<String>),
-    /// A daemon looks no further: nothing more is found on this scope,
+    /// A civilization looks no further: nothing more is found on this scope,
     /// which stays open to be asked on.
     Settled,
     /// The scope ended.
@@ -58,10 +58,10 @@ pub enum More {
 }
 
 /// The tag a held leads with on a read scope's main stream, a
-/// provider's and a daemon's alike.
+/// provider's and a civilization's alike.
 const HELD: u8 = 0;
 
-/// The tag a daemon's settled is, on its read scope's main stream.
+/// The tag a civilization's settled is, on its read scope's main stream.
 const SETTLED: u8 = 4;
 
 /// One channel request of this scope, as its bytes.
@@ -82,14 +82,14 @@ impl ExecuteHandle {
     }
 
     /// The platforms the first held carried: all a provider can
-    /// supply, or the first a daemon found.
+    /// supply, or the first a civilization found.
     pub fn platforms(&self) -> &[String] {
         &self.platforms
     }
 
     /// What the scope says next on its main stream. The rules:
     ///
-    /// 1. **A daemon's scope goes on.** After its first held a daemon
+    /// 1. **A civilization's scope goes on.** After its first held a civilization
     ///    sends a held for each source it finds that adds platforms,
     ///    carrying those and no other, then exactly one settled: each
     ///    is one [`More`].
@@ -120,7 +120,7 @@ impl ExecuteHandle {
         More::End(End::Closed)
     }
 
-    /// Ask a daemon's scope to look no further: see
+    /// Ask a civilization's scope to look no further: see
     /// [`Enough`](channel_request::Frame::Enough). Nothing but the
     /// finish answers on the channel this opens.
     pub async fn enough(&self) -> Result<(), OpenError> {
@@ -228,7 +228,7 @@ impl ExecuteHandle {
     /// The scope's end: the finish, after the cancel, the provider
     /// ending the scope on its own, or the connection going first. The
     /// held was read by [`execute`](super::execute); anything else that
-    /// arrives before the finish — a daemon's later helds and its
+    /// arrives before the finish — a civilization's later helds and its
     /// settled, where nobody read them with [`more`](Self::more) — is
     /// passed over. Resolves once and answers the same way
     /// again after.

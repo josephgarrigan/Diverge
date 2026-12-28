@@ -36,15 +36,11 @@ class AttachVariant(Strict):
     the templates they reach and the agents they reach,
     `{"actions":["attach"],"within":...,"agents":...}`. The rules:
 
-    1. **One grant carries both reaches.** It allows an edit of an
-       agent's `tools` only where it reaches both the template added or
-       taken and the agent. Two grants, one reaching the template and
+    1. **One grant carries both reaches.** It allows an attach or a detach
+       only where it reaches both the template and the agent. Two grants, one reaching the template and
        another the agent, allow nothing together.
-    2. **It is the whole of what such an edit takes.** No `edit` over the
-       agent is asked beside it, and no other grant over the template.
-    3. **Another daemon's tool has no template here.** It is reached
-       where `within` is `"any"` or lists its template's id, never by a
-       tag."""
+    2. **It is the whole of what either takes.** No grant over the
+       agent is asked beside it, and no other grant over the template."""
 
     actions: list[Attach]
     """`attach`, `detach`, or both."""

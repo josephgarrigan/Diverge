@@ -30,7 +30,7 @@ export function attest_request(params: { _meta?: Meta | undefined }, attestation
 }
 
 /**
- * The value of the `diverge.network` header the daemon sets on a
+ * The value of the `diverge.network` header the civilization sets on a
  * frontend request and on an API request: the caller as JSON, every
  * character outside ASCII written as a `\uXXXX` escape (a surrogate
  * pair beyond the basic plane, each half its own), so the value is a

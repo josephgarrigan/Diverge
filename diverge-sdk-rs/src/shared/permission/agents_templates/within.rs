@@ -22,7 +22,7 @@ use crate::shared::permission::Tags;
 ///
 /// # `attached` is the templates of the agents that have the tool
 ///
-/// A word no grant of the daemon's own has: it names nothing and
+/// A word no grant of the civilization's own has: it names nothing and
 /// reaches the agent templates on the other side from the container
 /// that holds the grant. The rules:
 ///

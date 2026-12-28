@@ -47,7 +47,7 @@ to pyright, so a wrong relative-import depth would type-check and fail
 only at run time. Hidden, the children are what the `TYPE_CHECKING`
 import names, and nothing else.
 
-A consumer writes `diverge_sdk.daemon.endpoints.info.client.execute(...)`
+A consumer writes `diverge_sdk.civilization.endpoints.info.client.execute(...)`
 or imports the module it wants.
 
 ## A Rust type is a pydantic model
@@ -118,7 +118,7 @@ is no per-frame error class.
 
 ## An endpoint is a package of functions
 
-`daemon/endpoints/<family>/<request>/`, as the Rust has it, and the same
+`civilization/endpoints/<family>/<request>/`, as the Rust has it, and the same
 under `provider/endpoints/` and `container_proxy/outside/endpoints/`:
 
 - `client/request/frame.py`: the request `Frame`, its `TAG`, `encode`,
@@ -126,7 +126,7 @@ under `provider/endpoints/` and `container_proxy/outside/endpoints/`:
 - `client/channel_request/frame.py` where the request has channels.
 - `client/execute.py` (or `client/execute/` where the Rust's is a
   directory): `async def execute(handle, request)`, over
-  `daemon.client`'s shapes: a one-shot returns the response `Frame`, a
+  `civilization.client`'s shapes: a one-shot returns the response `Frame`, a
   stream returns an async iterator (and its cancel where the Rust has
   one), a channelled scope returns a handle object. The handle is
   `diverge_sdk.wire.client.handle.Handle`, a protocol both makers
@@ -134,7 +134,7 @@ under `provider/endpoints/` and `container_proxy/outside/endpoints/`:
 - `server/response/frame.py`: the response `Frame` in its JSON form, its
   tags, `encode` and `decode`.
 - Every directory has an `__init__.py` barrel, lazy as above.
-- `daemon/endpoints/info/` is the pattern: copy its shape.
+- `civilization/endpoints/info/` is the pattern: copy its shape.
 
 ## Errors
 

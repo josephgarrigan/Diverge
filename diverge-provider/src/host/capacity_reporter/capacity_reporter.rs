@@ -4,72 +4,50 @@ use diverge_sdk::shared::Identity;
 use std::sync::Arc;
 
 use diverge_sdk::provider::endpoints::capacity::server::response::Frame;
-use futures_util::future;
 
 use super::Error;
-use crate::host::Limit;
 use crate::host::container_deployer::ContainerDeployer;
 use crate::host::image_manager::Store;
-use crate::host::volume_manager::VolumeManager;
 use crate::protocol::capacity_reporter;
-use crate::protocol::volume_manager;
 
-/// The host's capacity reporter: the volumes' largest store room,
-/// the Store's room, the deployer's two caps and the ephemeral FUSE
-/// serves' cap, each as of now.
+/// The host's capacity reporter: the Store's room and the deployer's
+/// two caps, each as of now.
 #[derive(Debug)]
 pub struct CapacityReporter {
-    /// The volumes, whose stores hold the room for a new one.
-    volumes: Arc<VolumeManager>,
     /// The Store; `None` where the configuration has
     /// none, and then its room is `0`.
     store: Option<Arc<Store>>,
     /// The deployer, whose caps hold the memory and the overlay room;
     /// `None` where the provider uses no podman, and then each is `0`.
     deployer: Option<Arc<ContainerDeployer>>,
-    /// The ephemeral FUSE serves' cap, `volumes.ephemeral_fuse`'s
-    /// capacity: `0` where the configuration has none.
-    fuse_disk: Arc<Limit>,
 }
 
 impl CapacityReporter {
-    /// A reporter over the volumes, the Store if there
-    /// is one, and the deployer.
-    pub fn new(volumes: Arc<VolumeManager>, store: Option<Arc<Store>>, deployer: Option<Arc<ContainerDeployer>>, fuse_disk: Arc<Limit>) -> Self {
-        CapacityReporter { volumes, store, deployer, fuse_disk }
+    /// A reporter over the Store and the deployer, each where there is
+    /// one.
+    pub fn new(store: Option<Arc<Store>>, deployer: Option<Arc<ContainerDeployer>>) -> Self {
+        CapacityReporter { store, deployer }
     }
 }
 
 impl capacity_reporter::CapacityReporter for CapacityReporter {
     type Error = Error;
 
-    /// The four numbers, the two stores measured beside each other:
-    /// `volumes_disk` is what `volumes::create_capacity` answers, the
-    /// most room any one store has; `images_disk` is the store's
+    /// The three numbers: `images_disk` is the store's
     /// capacity less what its ownerships hold, or `0` with no Store;
     /// the container numbers are what remains of the two caps, each
-    /// `0` on a provider that runs no containers; `fuse_disk` is what
-    /// remains of the ephemeral FUSE serves' cap, `0` on a provider
-    /// that serves none. The
+    /// `0` on a provider that runs no containers. The
     /// identity narrows nothing: this host allots every caller the
     /// whole of the room.
-    async fn capacity(&self, client_identity: &Identity) -> Result<Frame, Error> {
-        let (volumes_disk, images_disk) = future::join(
-            volume_manager::VolumeManager::create_capacity(&*self.volumes, client_identity),
-            async {
-                match &self.store {
-                    Some(store) => store.room().await,
-                    None => Ok(0),
-                }
-            },
-        )
-        .await;
+    async fn capacity(&self, _: &Identity) -> Result<Frame, Error> {
+        let images_disk = match &self.store {
+            Some(store) => store.room().await.map_err(Error::Images)?,
+            None => 0,
+        };
         Ok(Frame {
-            volumes_disk: volumes_disk.map_err(Error::Volumes)?,
-            images_disk: images_disk.map_err(Error::Images)?,
+            images_disk,
             container_memory: self.deployer.as_ref().map_or(0, |deployer| deployer.memory_room()),
             container_disk: self.deployer.as_ref().map_or(0, |deployer| deployer.disk_room()),
-            fuse_disk: self.fuse_disk.room(),
         })
     }
 }

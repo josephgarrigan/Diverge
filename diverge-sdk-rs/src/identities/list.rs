@@ -4,14 +4,14 @@ use std::io;
 use std::path::Path;
 
 use super::encode::decode;
-use super::{Error, Identities, Name};
+use super::{Error, Files, Name};
 
-impl Identities {
+impl Files {
     /// Every identity, by issuer and then subject, as the folders and
     /// the files are named: a folder or a `.json` file whose name
     /// the encoding did not make is passed over, and so are the
     /// locks and the staging files. No token is read.
-    pub async fn list(&self) -> Result<Vec<Name>, Error> {
+    pub(super) async fn names(&self) -> Result<Vec<Name>, Error> {
         let mut names = Vec::new();
         for (issuer, folder) in entries(&self.folder).await? {
             for (file, _) in entries(&folder).await? {

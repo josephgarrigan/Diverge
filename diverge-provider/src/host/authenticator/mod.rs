@@ -21,21 +21,17 @@
 //!    A peer
 //!    the provider dialled, exactly when it is the identity that
 //!    `outgoing` entry names. Neither list has a say over the other's
-//!    connections. Either way, no connection may hold the identity
-//!    now.
-//! 4. **Holding.** Accepting a peer takes its identity, [`Peers`], for
-//!    the connection: a held identity is not a valid authentication,
-//!    so a second connection under it is closed in the handshake. A
-//!    handshake that fails after accepting gives it back, and so does
-//!    the connection's end, through
-//!    [`release`](ProviderAuthenticator::release). The provider's own
-//!    identity is never held.
+//!    connections.
+//! 4. **Holding nothing.** A handshake takes nothing that another
+//!    connection has: an identity is served over as many connections
+//!    as it makes, each by itself, and a connection's end is that
+//!    connection's alone. Which of an identity's connections are its
+//!    own now is the identity's to say, after the handshake, by its
+//!    [generation](crate::protocol::generations::Generations).
 //!
 //! Its own files are flattened into it, so everything is named
 //! through this module and not through the file it lives in.
 
 mod authenticator;
-mod peers;
 
 pub use authenticator::*;
-pub use peers::*;

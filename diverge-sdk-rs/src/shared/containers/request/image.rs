@@ -30,8 +30,8 @@ use super::Reference;
 ///
 /// A provider looks in the caller's own Store first, by digest alone —
 /// the images the caller
-/// [built](crate::provider::endpoints::images::build) or
-/// [pushed](crate::provider::endpoints::images::push) on it, and no
+/// [pushed](crate::provider::endpoints::images::push) to it or
+/// [merged](crate::provider::endpoints::images::merge) on it, and no
 /// other caller's. Failing that it asks any referenced registry its
 /// own policy lists, with the credential it holds for it, and ignores
 /// a reference naming one it does not; and failing that it takes the

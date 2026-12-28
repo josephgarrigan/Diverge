@@ -9,19 +9,14 @@
 // | `OciStore`       | whether the caller holds an image, under what name, its manifests and blobs, and the proof that it holds it |
 // | `Registrar`      | the container's registration: its dependencies run, the permissions it holds |
 // | `PostgresDialer` | the container's database connections |
-// | `Daemon`         | the frames of the container's daemon connection |
+// | `Civilization`         | the frames of the container's civilization connection |
 // | `McpServer`      | the container's tool calls outward |
-// | `FuseServer`     | the files and directories mounted live |
 //
-// And one apart from a container's run: an `Acceptor` takes the
-// daemon connections other daemons open through the provider. Each
-// answers in the wire's own vocabulary — an absence is the empty
+// Each answers in the wire's own vocabulary — an absence is the empty
 // finish, a refusal the frame that says so.
 
-export * from "./acceptor.js";
 export * from "./answerers.js";
-export * from "./daemon.js";
-export * from "./fuse_server.js";
+export * from "./civilization.js";
 export * from "./mcp_server.js";
 export * from "./oci_store.js";
 export * from "./postgres_dialer.js";

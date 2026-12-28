@@ -1,0 +1,24 @@
+// Naming an agent or a tool.
+//
+// Every request that acts on an agent of the caller's — a delete, an
+// edit, a message, a logs read, a tag, an untag — names it one of two
+// ways, and the caller chooses which on each request. By its NAME, as
+// its create gave it, if it gave one: the name names the agent now,
+// and is free again once that one is deleted. Or by its TEMPLATE and
+// its INDEX, the number its list item carries among all ever made from
+// that template: the pair names it once and for all, is given to
+// nothing else ever, and names it still after it is deleted — when a
+// request naming it that way finds nothing. These are the variants of
+// `Agent`, one JSON object each, told apart by their members:
+// `{"name":…}`, `{"template":…,"index":…}`. An object carrying members
+// of both is malformed. A name is optional, so the once-and-for-all
+// form is the one that always works: an agent made with no name is
+// reached by it and no other way.
+//
+// A tool has no name. It is named by `Tool`: the TEMPLATE it was
+// made from, by id, and its `Owner` — the agent it is for, named
+// either way, or nobody in particular — `{"template":…,"owner":…}`.
+
+export * from "./agent.js";
+export * from "./owner.js";
+export * from "./tool.js";

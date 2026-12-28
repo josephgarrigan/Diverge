@@ -10,7 +10,7 @@
 // opens a scope and answers its number; `wire_channel_request(scope,
 // payload, responses)` opens a channel in it and answers the
 // channel's number; `wire_channel_response(scope, channel, payload)`
-// answers a channel the daemon opened; `wire_channel_response_finish
+// answers a channel the civilization opened; `wire_channel_response_finish
 // (scope, channel)` ends that answer. Each is one thin call on the
 // Rust handle, and every payload is written as given. The page
 // attaches `onmessage` to every channel before it invokes the
@@ -74,7 +74,7 @@ import type { SendErrorKind } from "../client/error.js";
 export const WIRE_REQUEST = "wire_request";
 /** `(scope, payload, responses) -> channel`: open a channel in it. */
 export const WIRE_CHANNEL_REQUEST = "wire_channel_request";
-/** `(scope, channel, payload)`: answer a channel the daemon opened. */
+/** `(scope, channel, payload)`: answer a channel the civilization opened. */
 export const WIRE_CHANNEL_RESPONSE = "wire_channel_response";
 /** `(scope, channel)`: end that answer. */
 export const WIRE_CHANNEL_RESPONSE_FINISH = "wire_channel_response_finish";

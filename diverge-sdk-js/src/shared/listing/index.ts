@@ -1,6 +1,6 @@
 // A list stream, and the list a consumer keeps from it.
 //
-// Every list of the daemon's is a stream: an initial listing, each
+// Every list of the civilization's is a stream: an initial listing, each
 // item as added and then the word that the listing is whole, and
 // from then on each item come to be listed, listed still but
 // differing, or listed no more, until the client cancels. What such

@@ -1,0 +1,24 @@
+"""Who made a thing: the client, an agent, or a tool.
+
+Everything the civilization holds for a caller (an agent, a tool, a template
+of either kind) was made by somebody: by the client itself, over an
+endpoint, or by an agent or a tool of the client's, through the civilization.
+Every list item carries that one maker as its `creator`, a `Creator`; a
+user part of a message carries the one that sent it as its `sender`, the
+same shape. Only the direct maker is carried: the maker's own maker is
+on the maker's list item, and the lineage is read one item at a time,
+as far back as it goes, to the client.
+
+A creator is named once and for all, so that what it made still says so
+after the creator is deleted and after its name is given to another: an
+`Agent` by its template and its index, a `Tool` by its template and
+whose it is, the `Client` by its identity. An agent's name is carried
+beside, when its create gave one.
+
+Every list narrows by creator: a request naming creators matches what
+was made by any one of them, directly."""
+
+from .agent import *  # noqa: F403
+from .client import *  # noqa: F403
+from .tool import *  # noqa: F403
+from .creator import *  # noqa: F403

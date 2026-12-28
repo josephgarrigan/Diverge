@@ -4,7 +4,7 @@ import type { Handle } from "../../../../../../../wire/client/handle.js";
 import { ChannelStream } from "../../../../../../../provider/endpoints/containers/client/channel_stream.js";
 import { OpenError } from "../../../../../../../provider/endpoints/containers/client/error.js";
 import { unary } from "../../../../../../../provider/endpoints/containers/client/unary.js";
-import * as daemon_client from "../../../../../../../shared/containers/daemon/client/frame.js";
+import * as civilization_client from "../../../../../../../shared/containers/civilization/client/frame.js";
 import type * as enqueue from "../../../../../../../shared/containers/enqueue/request/request.js";
 import * as enqueue_response from "../../../../../../../shared/containers/enqueue/response/frame.js";
 import * as channel_request from "../channel_request/frame.js";
@@ -14,7 +14,7 @@ import * as channel_request from "../channel_request/frame.js";
  *
  * Every channel the server may open on it is a method here — a
  * message for the agent, the server's half of a database connection
- * and of a daemon connection — and so is answering a channel the
+ * and of a civilization connection — and so is answering a channel the
  * proxy opened, by the proxy's own channel number. Copies share the
  * scope.
  *
@@ -41,8 +41,8 @@ export class ExecuteHandle {
    * with its fate, every message's alike, whenever that is known;
    * nothing times it out. The request is whole: its `index` among the
    * scope's enqueues, and its item — a batch of chat messages, or one
-   * structured decision, which waits for the agent to be idle and
-   * starts a run of its own.
+   * structured decision, which starts a run of its own or joins an open
+   * one a decision started, and waits for any other run to end.
    */
   enqueue(request: enqueue.Request): Promise<enqueue_response.Frame> {
     return unary<enqueue_response.Frame, never>(this.#handle, this.#scope, channel_request.encode({ enqueue: request }), (payload) => ({
@@ -51,14 +51,14 @@ export class ExecuteHandle {
   }
 
   /**
-   * The server's half of a daemon connection the proxy announced,
+   * The server's half of a civilization connection the proxy announced,
    * quoting the id the proxy minted: what comes back is every client
    * frame the program sent on it, until the finish, which is the
-   * program's socket ended. See `shared.containers.daemon`.
+   * program's socket ended. See `shared.containers.civilization`.
    */
-  async daemon(connectionId: number): Promise<ChannelStream<daemon_client.Owned, never>> {
-    const channel = await this.#open(channel_request.encode({ daemon: { connection_id: connectionId } }));
-    return new ChannelStream<daemon_client.Owned, never>(channel.responseReceiver, (payload) => ({ item: daemon_client.decode(payload) }));
+  async civilization(connectionId: number): Promise<ChannelStream<civilization_client.Owned, never>> {
+    const channel = await this.#open(channel_request.encode({ civilization: { connection_id: connectionId } }));
+    return new ChannelStream<civilization_client.Owned, never>(channel.responseReceiver, (payload) => ({ item: civilization_client.decode(payload) }));
   }
 
   /**

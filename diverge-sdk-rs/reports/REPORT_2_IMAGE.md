@@ -1,4 +1,4 @@
-# Image prompt: the daemon's ACL, and doing things through other agents
+# Image prompt: the civilization's ACL, and doing things through other agents
 
 An image prompt for one picture of the access-control system in
 report 2. The primary subject is delegation: an agent's own tools are
@@ -26,7 +26,7 @@ the first two made from the same template, the third from another.
 A thin grey line runs from each node up to the template card it was
 made from. Each node has a
 small locked panel bolted to its side, like a riveted plate, labelled
-`daemon_tools`, holding a short list of tiny icons: a list glyph, an
+`civilization_tools`, holding a short list of tiny icons: a list glyph, an
 envelope, a scroll, a plus, a trash can, a pencil, a tag. On each
 agent only SOME of the icons are lit; the rest are dim. A small
 padlock and the words "set at create, for life" sit under every
@@ -37,7 +37,7 @@ plate: the tools are hard-coded, nobody edits them later.
   envelope icon is drawn larger than the others.
 - `3f9a…#2`, made from the SAME template, has a different set lit:
   the envelope and the plus (`agents_create`). A small note between
-  the two reads "same template, different daemon_tools: the tools
+  the two reads "same template, different civilization_tools: the tools
   are the create's, not the template's".
 - `b17c…#1` has the trash can (`agents_delete`) and the tag
   (`agents_tag`) lit, and no envelope at all.
@@ -85,7 +85,7 @@ labelled `agent templates`, one `tool templates`, each card showing a
 `type` ribbon (`agent` or `tool`), an image name, two small bars for
 memory and disk, and a hash printed along the bottom edge in
 monospace, `sha256: 3f9a…`. A note on the stack: "hashed; tags and
-daemon_tools live outside the hash". Thin grey lines run from a card
+civilization_tools live outside the hash". Thin grey lines run from a card
 to each agent made from it, and the `count` on the breadcrumb ties
 back to that card. One card carries two small tag chips to show
 templates are tagged too.
@@ -95,7 +95,7 @@ nodes labelled `tools`, each with a small MCP plug symbol. Two are
 plugged by short warm lines into `b17c…#1` and `3f9a…#2`, labelled
 `attach`. One tool node is drawn with a hollow outline and a distant
 dotted line leaving the picture, labelled `connected`, with the note
-"somebody else's container: holds no daemon_tools, is never a
+"somebody else's container: holds no civilization_tools, is never a
 creator". Below the tools, a small shelf of document icons labelled
 `resources`, each with a hash, with a thin line from one document to
 an agent, labelled `fuse`.
@@ -109,7 +109,7 @@ item a small icon with a label**, in this order:
    tool; as a grant, the jq program is a test: truthy passes".
 3. A pair of name cards, `reference`: "`{name}` reaches it now;
    `{template, count}` reaches it once and for all".
-4. A padlock on a plate, `daemon_tools`: "29 tools, one per endpoint
+4. A padlock on a plate, `civilization_tools`: "29 tools, one per endpoint
    but `connect`; filters, booleans for creates and upload, `any` or
    `only` for tags and resources".
 5. A breadcrumb strip, `creator`: "client first, maker last; lists

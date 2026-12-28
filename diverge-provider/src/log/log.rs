@@ -26,7 +26,7 @@ const FILES: usize = 8;
 ///    every request a connection opens, by its tag — the byte the
 ///    protocol names its endpoints by — and never its body, so no
 ///    argument and no file's bytes are written, but for a `capacity`,
-///    which every daemon asks every ten seconds and is left out;
+///    which every civilization asks every ten seconds and is left out;
 ///    and a connection's end, with how long it lasted. No channel
 ///    request, no response and no payload is written.
 /// 2. **Where.** Under `logs/` in the provider's own directory, in a

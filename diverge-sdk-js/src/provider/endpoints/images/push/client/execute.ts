@@ -69,7 +69,7 @@ export async function execute(handle: Handle, frame: request.Frame, store: OciSt
  *
  * What `execute` runs for the scope it opens, public for a caller
  * that opened the push's scope itself and wants its asks answered
- * from a store all the same: a daemon.
+ * from a store all the same: a civilization.
  */
 export async function serve(requests: Receiver<Uint8Array>, handle: Handle, scope: number, image: Image, store: OciStore): Promise<void> {
   for await (const bytes of requests) {

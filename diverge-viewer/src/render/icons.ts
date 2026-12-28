@@ -19,17 +19,16 @@ export const tileShape = (): Phaser.Geom.Polygon => new Phaser.Geom.Polygon(corn
 const WHITE = 0xffffff;
 
 /**
- * Make the eight textures, `CELL` square: the entity's hex filled to its
+ * Make the seven textures, `CELL` square: the entity's hex filled to its
  * edges in its kind's colour, lit along its upper sides, darkened along
  * its lower ones, and outlined in ink, with a white glyph — a smiley
  * face for an account, a robot's head for an agent, a hammer for a
- * tool that is nobody's in particular, a chain's two links for another
- * daemon's tool, a gear for an agent's own tool — the three on the one
- * tool colour — a drum for a volume, a server rack for
- * a provider, a globe for a daemon.
+ * tool that is nobody's in particular, a gear for an agent's own tool
+ * — the two on the one tool colour — a server
+ * rack for a provider, a globe for a civilization.
  */
 export function makeIcons(scene: Phaser.Scene): void {
-  const forms: Form[] = ["account", "agent", "template_tool", "daemon_tool", "agent_tool", "volume", "provider", "daemon"];
+  const forms: Form[] = ["account", "agent", "template_tool", "agent_tool", "provider", "civilization"];
   const c = CELL / 2;
   const at = (radius: number) => corners(radius).map((p) => new Phaser.Math.Vector2(c + p.x, c + p.y));
   const outer = at(SIZE - 1);
@@ -96,12 +95,6 @@ const glyph: Record<Form, (g: Phaser.GameObjects.Graphics, c: number) => void> =
     ]);
     g.fillPoints(head, true);
   },
-  daemon_tool: (g, c) => {
-    g.lineStyle(3, WHITE, 1);
-    const link = (dx: number, dy: number) => g.strokePoints(rotated(c + dx, c + dy, -Math.PI / 4, [[-6, -3.5], [6, -3.5], [6, 3.5], [-6, 3.5]]), true);
-    link(-3.5, 3.5);
-    link(3.5, -3.5);
-  },
   agent_tool: (g, c) => {
     const points: Phaser.Math.Vector2[] = [];
     const teeth = 8;
@@ -116,17 +109,6 @@ const glyph: Record<Form, (g: Phaser.GameObjects.Graphics, c: number) => void> =
     g.fillCircle(c, c, 3.2);
   },
 
-  volume: (g, c) => {
-    g.fillStyle(WHITE, 1);
-    g.fillRect(c - 8, c - 6, 16, 12);
-    g.fillEllipse(c, c + 6, 16, 6);
-    g.fillEllipse(c, c - 6, 16, 6);
-    g.lineStyle(1.4, KIND.volume, 1);
-    g.strokeEllipse(c, c - 6, 16, 6);
-    g.beginPath();
-    g.arc(c, c, 8, 0.1 * Math.PI, 0.9 * Math.PI);
-    g.strokePath();
-  },
   provider: (g, c) => {
     const units = [-7, 0, 7];
     g.fillStyle(WHITE, 1);
@@ -137,7 +119,7 @@ const glyph: Record<Form, (g: Phaser.GameObjects.Graphics, c: number) => void> =
       g.fillCircle(c + 5, c + dy, 1.3);
     }
   },
-  daemon: (g, c) => {
+  civilization: (g, c) => {
     g.lineStyle(1.8, WHITE, 1);
     g.strokeCircle(c, c, 9);
     g.strokeEllipse(c, c, 8, 18);

@@ -16,7 +16,7 @@ use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 ///
 /// One per provider that exposes, shared across every connection's
 /// [`handle`](super::handle::handle), as the
-/// [`Acceptors`](super::acceptors::Acceptors) are. A provider that
+/// [`Directory`](super::directory::Directory) is. A provider that
 /// does not expose has none, which is how the two handlers know to
 /// answer `Unsupported`.
 ///

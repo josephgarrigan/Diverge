@@ -2,7 +2,7 @@
 
 use std::convert::Infallible;
 
-use super::{agents, api, exec, filesystem, frontend, fuse, terminal, tools};
+use super::{agents, api, exec, filesystem, frontend, terminal, tools};
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
 
@@ -33,16 +33,12 @@ pub enum ClientRequest<'a> {
     AgentsBegin(agents::begin::client::request::Frame),
     /// Tag `1`. Begin the server's work on a tool container.
     ToolsBegin(tools::begin::client::request::Frame),
-    /// Tag `2`. Make one FUSE mount.
-    FuseMount(fuse::mount::client::request::Frame),
     /// Tag `3`. Watch the container's tree.
     FilesystemTree(filesystem::tree::client::request::Frame),
     /// Tag `4`. Read one file out of the container.
     FilesystemRead(filesystem::read::client::request::Frame),
     /// Tag `5`. Write one file into the container.
     FilesystemWrite(filesystem::write::client::request::Frame),
-    /// Tag `6`. Serve a subtree of the container live.
-    FilesystemFuseServe(filesystem::fuse_serve::client::request::Frame),
     /// Tag `7`. Run one command in the container, its output streamed.
     Exec(exec::client::request::Frame),
     /// Tag `8`. An interactive shell in the container, on a terminal.
@@ -61,7 +57,7 @@ pub enum ClientRequest<'a> {
     /// # It is answered, not dropped
     ///
     /// The proxy finishes the scope over it, with nothing in front:
-    /// eleven scopes have eleven error vocabularies, and an invalid request
+    /// nine scopes have nine error vocabularies, and an invalid request
     /// names none of them — where a finish with nothing before it is
     /// already what the wire means by a request that could not be
     /// served. Which is the point all the same: a server that sent
@@ -73,8 +69,8 @@ pub enum ClientRequest<'a> {
     /// The proxy has the bytes and can ask the specific request to
     /// decode them, which answers precisely: an unknown tag, a body
     /// that would not parse, or nothing at all. Storing a reason here
-    /// would mean this type choosing which of eleven error vocabularies
-    /// to speak, and choosing wrong for ten of them.
+    /// would mean this type choosing which of nine error vocabularies
+    /// to speak, and choosing wrong for eight of them.
     Invalid(&'a [u8]),
 }
 
@@ -90,11 +86,9 @@ impl Encode for ClientRequest<'_> {
         match self {
             ClientRequest::AgentsBegin(frame) => frame.encode(out),
             ClientRequest::ToolsBegin(frame) => frame.encode(out),
-            ClientRequest::FuseMount(frame) => frame.encode(out),
             ClientRequest::FilesystemTree(frame) => frame.encode(out),
             ClientRequest::FilesystemRead(frame) => frame.encode(out),
             ClientRequest::FilesystemWrite(frame) => frame.encode(out),
-            ClientRequest::FilesystemFuseServe(frame) => frame.encode(out),
             ClientRequest::Exec(frame) => frame.encode(out),
             ClientRequest::Terminal(frame) => frame.encode(out),
             ClientRequest::Frontend(frame) => frame.encode(out),
@@ -129,9 +123,6 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
             1 => tools::begin::client::request::Frame::decode(bytes)
                 .map(ClientRequest::ToolsBegin)
                 .ok(),
-            2 => fuse::mount::client::request::Frame::decode(bytes)
-                .map(ClientRequest::FuseMount)
-                .ok(),
             3 => filesystem::tree::client::request::Frame::decode(bytes)
                 .map(ClientRequest::FilesystemTree)
                 .ok(),
@@ -140,9 +131,6 @@ impl<'a> Decode<'a> for ClientRequest<'a> {
                 .ok(),
             5 => filesystem::write::client::request::Frame::decode(bytes)
                 .map(ClientRequest::FilesystemWrite)
-                .ok(),
-            6 => filesystem::fuse_serve::client::request::Frame::decode(bytes)
-                .map(ClientRequest::FilesystemFuseServe)
                 .ok(),
             7 => exec::client::request::Frame::decode(bytes)
                 .map(ClientRequest::Exec)
@@ -184,7 +172,6 @@ pub fn cancels(payload: &[u8]) -> crate::wire::cancel::Cancels {
         1 => tools::begin::client::channel_request::CANCELS,
         3 => filesystem::tree::client::channel_request::CANCELS,
         4 => filesystem::read::client::channel_request::CANCELS,
-        6 => filesystem::fuse_serve::client::channel_request::CANCELS,
         7 => exec::client::channel_request::CANCELS,
         8 => terminal::client::channel_request::CANCELS,
         9 => frontend::client::channel_request::CANCELS,

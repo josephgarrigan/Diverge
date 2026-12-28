@@ -1,0 +1,73 @@
+//! The records: what the civilization holds, in the database it serves.
+//!
+//! Every durable thing the civilization knows — its accounts, their roles,
+//! the grants of those roles, who made what and when — is a row in
+//! the schema `diverge` of the one Postgres the civilization runs on, the
+//! same one its containers are served from. [`Store`] is the pool and
+//! the one way to begin a transaction; [`apply`] is the DDL, applied
+//! at every start and harmless when it has been. Nothing is seeded: a
+//! database with no account admits no client. [`accounts`] — each an
+//! `(issuer, subject)` — [`roles`], [`agents_templates`],
+//! [`tools_templates`] — made by hand, or by an agent's program
+//! declaring one — [`agents`] and [`tools`] — one per template and
+//! owner, each with the agents that have
+//! it, declared or listed — are the records of each kind;
+//! [`events`] the graph of who sent what to
+//! whom through the civilization;
+//! loaded whole and written whole; [`image_info`] what the civilization
+//! has learnt of each image's `/.diverge/DIVERGE.md`, by digest; [`hash`] is the one id that is a
+//! hash; [`counters`] is the once-and-for-all
+//! index of a container; [`in_use`] is what containers hold —
+//! templates, accounts, remote civilizations — as the records
+//! say; [`of_account`]
+//! is what an account may do, read fresh for every request; [`tags`]
+//! is the one way a set of tags is kept; the ids are [`AccountId`],
+//! [`RoleId`], [`AgentId`] and [`ToolId`], so
+//! that an
+//! id of one kind is never handed to a query of another.
+//!
+//! # Whole or not at all
+//!
+//! Every request that writes runs inside one transaction that is
+//! committed only on the answer that says it was done; dropping the
+//! transaction on any other path is the rollback, which is how
+//! "nothing changed" is kept without a word of code per answer. The
+//! database's own constraints — one account per identity, one role
+//! per name, a role held by no account before
+//! it is dropped — are the answers `Exists`, `InUse` and the like, read
+//! back from the violation rather than checked ahead of it, so that
+//! two requests racing each other cannot both win.
+//!
+//! Its own files are flattened into it, so everything is named
+//! through this module and not through the file it lives in.
+
+mod error;
+mod grants;
+mod id;
+mod schema;
+mod store;
+
+pub use error::*;
+pub use grants::*;
+pub use id::*;
+pub use schema::*;
+pub use store::*;
+
+pub mod accounts;
+pub mod agents;
+pub mod agents_templates;
+pub mod counters;
+pub mod civilizations;
+pub mod events;
+pub mod hash;
+pub mod identities;
+pub mod image_icons;
+pub mod image_info;
+pub mod in_use;
+pub mod postgres_compartments;
+pub mod providers;
+pub mod requests;
+pub mod roles;
+pub mod tags;
+pub mod tools;
+pub mod tools_templates;

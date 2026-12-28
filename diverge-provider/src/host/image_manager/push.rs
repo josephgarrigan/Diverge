@@ -217,7 +217,6 @@ impl Job {
         let meta = Meta {
             bytes: self.store.image_bytes(digest, &platforms).await,
             created: now(),
-            containerfile: None,
             manifest_platforms: planned.named.clone(),
             platforms,
             references: Vec::new(),

@@ -1,14 +1,14 @@
 //! `diverge run images delete`: deleting one image in a Store of the
-//! daemon's, or some of its platforms, as
-//! [`delete`](diverge_sdk::daemon::endpoints::images::delete) states
+//! civilization's, or some of its platforms, as
+//! [`delete`](diverge_sdk::civilization::endpoints::images::delete) states
 //! it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::images::delete::{client::request, server::response};
+use diverge_sdk::civilization::endpoints::images::delete::{client::request, server::response};
 
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
-/// Deleting one image in a Store of the daemon's, or some of its
+/// Deleting one image in a Store of the civilization's, or some of its
 /// platforms.
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
@@ -16,7 +16,7 @@ pub struct Arguments {
     /// What the request carries, as a JSON object: see
     /// [`request::Frame`] — the provider, the digest, and the
     /// `platforms` to delete of the image, which absent is the whole
-    /// image; `relay` among its members has another daemon serve it.
+    /// image; `relay` among its members has another civilization serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// What is beneath the request: `request-schema`, the JSON Schema

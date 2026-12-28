@@ -2,8 +2,7 @@
 //!
 //! [`Container`] is the whole of asking for one: an [`Image`] — a
 //! digest, and the [`Reference`]s under which its bytes may be fetched
-//! — the limits, the mounts — a [`VolumeMount`] for a volume the provider
-//! offers, a [`FuseMount`] for what the caller serves live — and the
+//! — the limits, and the
 //! arguments the image is handed once. Every run in
 //! [`containers`](crate::provider::endpoints::containers) sends one of these
 //! and nothing more; what differs between the kinds is said later,
@@ -15,15 +14,11 @@
 //! be the thing this crate spends its exceptions avoiding.
 
 mod container;
-mod fuse_mount;
 mod image;
 mod reference;
-mod volume_mount;
 mod which;
 
 pub use container::*;
-pub use fuse_mount::*;
 pub use image::*;
 pub use reference::*;
-pub use volume_mount::*;
 pub use which::*;

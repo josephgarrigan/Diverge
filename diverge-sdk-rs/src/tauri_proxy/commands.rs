@@ -12,7 +12,7 @@ use crate::wire::proxy::{Refusal, WireStatus, forward};
 
 /// Open a scope with `payload` — a whole request payload, tag and all
 /// — and answer its number. Every frame the scope receives is
-/// forwarded on `responses`, and every request the daemon opens in it
+/// forwarded on `responses`, and every request the civilization opens in it
 /// on `requests`, each one whole, header included; each channel ends
 /// with one empty message when its receiver closes.
 #[tauri::command]
@@ -38,7 +38,7 @@ pub async fn wire_channel_request(proxy: State<'_, TauriProxy>, scope: u32, payl
     Ok(channel.channel)
 }
 
-/// Answer, with `payload`, on a channel the daemon opened in `scope`.
+/// Answer, with `payload`, on a channel the civilization opened in `scope`.
 #[tauri::command]
 pub async fn wire_channel_response(proxy: State<'_, TauriProxy>, scope: u32, channel: u32, payload: Vec<u8>) -> Result<(), Refusal> {
     let link = proxy.link();
@@ -46,7 +46,7 @@ pub async fn wire_channel_response(proxy: State<'_, TauriProxy>, scope: u32, cha
     link.sent(handle.send_channel_response(scope, channel, &payload).await).await
 }
 
-/// End an answer on a channel the daemon opened in `scope`.
+/// End an answer on a channel the civilization opened in `scope`.
 #[tauri::command]
 pub async fn wire_channel_response_finish(proxy: State<'_, TauriProxy>, scope: u32, channel: u32) -> Result<(), Refusal> {
     let link = proxy.link();
@@ -88,7 +88,7 @@ pub async fn wire_took(proxy: State<'_, TauriProxy>, channel: u32) -> Result<(),
 /// request's own for a scope's responses, the channel's own for a
 /// channel that has one, and nothing for a scope's requests or a
 /// channel with none (see [`cancel`](crate::wire::cancel)). The
-/// daemon ends what was cancelled where the cancel arrives.
+/// civilization ends what was cancelled where the cancel arrives.
 #[tauri::command]
 pub async fn wire_dropped(proxy: State<'_, TauriProxy>, channel: u32) -> Result<(), Refusal> {
     if let Some(took) = proxy.pumps().lock().await.remove(&channel) {

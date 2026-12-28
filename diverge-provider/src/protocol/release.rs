@@ -3,7 +3,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
-/// Something held that must be given back — a volume's hold, a
+/// Something held that must be given back — a
 /// container to stop, a directory entry to take out — as the future
 /// that gives it back, run exactly once.
 ///

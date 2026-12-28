@@ -8,16 +8,16 @@ use crate::config;
 /// The port `program` listens on, on this host, which is where a
 /// `stop` is put.
 ///
-/// - The daemon's is the port of the daemon `cli.yaml` names as its
+/// - The civilization's is the port of the civilization `cli.yaml` names as its
 ///   default — the document read as every command reads it, see
-///   [`config`] — since the daemon on the root is the one the CLI
+///   [`config`] — since the civilization on the root is the one the CLI
 ///   dials by default. The address is `ws://<host>:<port>/`, or
 ///   `<host>:<port>` with no scheme, the host `127.0.0.1`,
 ///   `localhost` or `::1`: a stop is honoured only from this host, so
 ///   an address that names another is [`Error::NotLocal`] rather than
 ///   a request that would be refused. A port that is absent is the
-///   daemon's own default,
-///   [`DEFAULT_PORT`](diverge_sdk::daemon::DEFAULT_PORT), and one that
+///   civilization's own default,
+///   [`DEFAULT_PORT`](diverge_sdk::civilization::DEFAULT_PORT), and one that
 ///   is not a number is [`Error::Address`].
 /// - The provider's is `port` in `<root>/provider.yaml`, read as the
 ///   provider reads it — the default when there is no file — through
@@ -29,15 +29,15 @@ use crate::config;
 ///   loopback port it hears its stop on; settings the viewer would
 ///   refuse are [`Error::Viewer`].
 ///
-/// `daemon.yaml` is never consulted: the daemon's own port is in
-/// `cli.yaml`, where the CLI dials it, and the Postgres a daemon
-/// started is the daemon's to stop.
+/// `civilization.yaml` is never consulted: the civilization's own port is in
+/// `cli.yaml`, where the CLI dials it, and the Postgres a civilization
+/// started is the civilization's to stop.
 pub async fn port(root: &Path, program: Program) -> Result<u16, Error> {
     match program {
-        Program::Daemon => {
+        Program::Civilization => {
             let config = config::load(root).await?;
-            let (_, selected) = config::daemon(&config, None)?;
-            daemon(&selected.address)
+            let (_, selected) = config::civilization(&config, None)?;
+            civilization(&selected.address)
         }
         Program::Provider => {
             let config = diverge_provider::config::load(root)
@@ -54,8 +54,8 @@ pub async fn port(root: &Path, program: Program) -> Result<u16, Error> {
     }
 }
 
-/// The port in a daemon's `address`, as the rules above state.
-fn daemon(address: &str) -> Result<u16, Error> {
+/// The port in a civilization's `address`, as the rules above state.
+fn civilization(address: &str) -> Result<u16, Error> {
     let rest = match address.split_once("://") {
         Some((_, rest)) => rest,
         None => address,
@@ -66,7 +66,7 @@ fn daemon(address: &str) -> Result<u16, Error> {
         return Err(Error::NotLocal(address.to_string()));
     }
     match port {
-        None => Ok(diverge_sdk::daemon::DEFAULT_PORT),
+        None => Ok(diverge_sdk::civilization::DEFAULT_PORT),
         Some(port) => port
             .parse()
             .map_err(|_| Error::Address(address.to_string())),

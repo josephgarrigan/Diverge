@@ -88,7 +88,7 @@ pub async fn handle<O, D>(
     D: ContainerDeployer + Send + Sync + 'static,
     D::Error: Into<Error>,
 {
-    if capabilities.images.store.is_none() && capabilities.images.registries.is_empty() {
+    if !capabilities.images.store && capabilities.images.registries.is_empty() {
         refuse(scope, &response::Frame::Unsupported).await;
         return;
     }

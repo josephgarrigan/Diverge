@@ -15,7 +15,7 @@ use crate::shared::permission::{Reach};
 #[derive(schemars::JsonSchema)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum Permission {
-    /// Over the daemon's Stores: the [`Action`]s held, reaching every
+    /// Over the civilization's Stores: the [`Action`]s held, reaching every
     /// provider's, or only those of the providers whose records the
     /// [`Tags`](crate::shared::permission::Tags) let through, read as a test.
     Over {

@@ -1,6 +1,7 @@
 //! One setting of a program's document, read or written by itself:
-//! what every such command shares, and the daemon's own — its port,
-//! its idle seconds, its administrators, its identity, its Postgres.
+//! what every such command shares, and the civilization's own — its port,
+//! its idle seconds, its administrators, its identity, its Postgres,
+//! its connections.
 //! The provider's are [`provider`](super::provider)'s.
 //!
 //! # The rules every setting keeps
@@ -19,28 +20,29 @@
 //!   the list already has; a `delete` takes the index, and refuses one
 //!   the list does not reach.
 
+use std::num::{NonZeroU32, NonZeroU64};
 use std::path::Path;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::io::AsyncWriteExt as _;
 
-use diverge_daemon::config;
-use diverge_daemon::config::Config;
+use diverge_civilization::config;
+use diverge_civilization::config::Config;
 use diverge_sdk::file_lock;
 use diverge_sdk::shared;
 
 use super::Error;
-use crate::arguments::{Admins, Identity, IdleSeconds, Port, Postgres, PostgresKind};
+use crate::arguments::{Admins, Connections, Count, FilesystemIdentities, Identity, IdleSeconds, PerSecond, Port, Postgres, PostgresKind};
 use crate::document::{self, Which};
 use crate::lifecycle::{self, Program};
 
-/// `diverge daemon port get|set`: see [`number`] and [`set`].
+/// `diverge civilization port get|set`: see [`number`] and [`set`].
 pub async fn port(root: &Path, action: Port) -> Result<(), Error> {
     match action {
-        Port::Get => number(read::<Config>(root, Which::Daemon).await?.port.into()).await,
+        Port::Get => number(read::<Config>(root, Which::Civilization).await?.port.into()).await,
         Port::Set { value } => {
-            daemon(root, |config| {
+            civilization(root, |config| {
                 config.port = value;
                 Ok(())
             })
@@ -49,12 +51,12 @@ pub async fn port(root: &Path, action: Port) -> Result<(), Error> {
     }
 }
 
-/// `diverge daemon idle_seconds get|set`: see [`number`] and [`set`].
+/// `diverge civilization idle_seconds get|set`: see [`number`] and [`set`].
 pub async fn idle_seconds(root: &Path, action: IdleSeconds) -> Result<(), Error> {
     match action {
-        IdleSeconds::Get => number(read::<Config>(root, Which::Daemon).await?.idle_seconds).await,
+        IdleSeconds::Get => number(read::<Config>(root, Which::Civilization).await?.idle_seconds).await,
         IdleSeconds::Set { value } => {
-            daemon(root, |config| {
+            civilization(root, |config| {
                 config.idle_seconds = value;
                 Ok(())
             })
@@ -63,19 +65,34 @@ pub async fn idle_seconds(root: &Path, action: IdleSeconds) -> Result<(), Error>
     }
 }
 
-/// `diverge daemon admins get|add|delete`: the list of identities
-/// `admins`, by the rules of [`identities`], [`add`] and [`delete`].
-pub async fn admins(root: &Path, action: Admins) -> Result<(), Error> {
+/// `diverge civilization filesystem_identities get|set`: whether the
+/// civilization uses the root's identities besides its database's.
+pub async fn filesystem_identities(root: &Path, action: FilesystemIdentities) -> Result<(), Error> {
     match action {
-        Admins::Get => identities(&read::<Config>(root, Which::Daemon).await?.admins).await,
-        Admins::Add { issuer, subject } => {
-            daemon(root, |config| add("admins", &mut config.admins, shared::Identity { issuer, subject })).await
+        FilesystemIdentities::Get => line(&read::<Config>(root, Which::Civilization).await?.filesystem_identities).await,
+        FilesystemIdentities::Set { value } => {
+            civilization(root, |config| {
+                config.filesystem_identities = value;
+                Ok(())
+            })
+            .await
         }
-        Admins::Delete { index } => daemon(root, |config| delete("admins", &mut config.admins, index)).await,
     }
 }
 
-/// `diverge daemon identity get|set`, by these rules:
+/// `diverge civilization admins get|add|delete`: the list of identities
+/// `admins`, by the rules of [`identities`], [`add`] and [`delete`].
+pub async fn admins(root: &Path, action: Admins) -> Result<(), Error> {
+    match action {
+        Admins::Get => identities(&read::<Config>(root, Which::Civilization).await?.admins).await,
+        Admins::Add { issuer, subject } => {
+            civilization(root, |config| add("admins", &mut config.admins, shared::Identity { issuer, subject })).await
+        }
+        Admins::Delete { index } => civilization(root, |config| delete("admins", &mut config.admins, index)).await,
+    }
+}
+
+/// `diverge civilization identity get|set`, by these rules:
 ///
 /// - A `get` prints the identity as one JSON line,
 ///   `{"issuer":"…","subject":"…"}`, or `null` where the document has
@@ -85,12 +102,12 @@ pub async fn admins(root: &Path, action: Admins) -> Result<(), Error> {
 ///   `identity` may be absent, and no `set` makes it so: an identity
 ///   is taken out of the file by hand.
 /// - Whether the identity is signed in on the root is not asked here;
-///   the daemon finds that at its start.
+///   the civilization finds that at its start.
 pub async fn identity(root: &Path, action: Identity) -> Result<(), Error> {
     match action {
-        Identity::Get => line(&read::<Config>(root, Which::Daemon).await?.identity).await,
+        Identity::Get => line(&read::<Config>(root, Which::Civilization).await?.identity).await,
         Identity::Set { issuer, subject } => {
-            daemon(root, |config| {
+            civilization(root, |config| {
                 config.identity = Some(shared::Identity { issuer, subject });
                 Ok(())
             })
@@ -99,7 +116,7 @@ pub async fn identity(root: &Path, action: Identity) -> Result<(), Error> {
     }
 }
 
-/// `diverge daemon postgres get|set`, by these rules:
+/// `diverge civilization postgres get|set`, by these rules:
 ///
 /// - A `get` prints which database as one JSON line: for the local
 ///   kind `{"kind":"local","max_connections":…}`; for the remote kind
@@ -114,12 +131,12 @@ pub async fn identity(root: &Path, action: Identity) -> Result<(), Error> {
 ///   default, whatever the document had; `set remote` without
 ///   `--password` writes no password, whatever the document had.
 /// - `set remote` requires `--url`. The URL is written as given, and
-///   is not dialled or parsed here; the daemon finds a wrong one at
+///   is not dialled or parsed here; the civilization finds a wrong one at
 ///   its start.
 pub async fn postgres(root: &Path, action: Postgres) -> Result<(), Error> {
     match action {
         Postgres::Get => {
-            let config = read::<Config>(root, Which::Daemon).await?;
+            let config = read::<Config>(root, Which::Civilization).await?;
             line(&match &config.postgres {
                 config::Postgres::Local { max_connections } => {
                     serde_json::json!({"kind": "local", "max_connections": max_connections})
@@ -131,7 +148,7 @@ pub async fn postgres(root: &Path, action: Postgres) -> Result<(), Error> {
             .await
         }
         Postgres::Set(kind) => {
-            daemon(root, |config| {
+            civilization(root, |config| {
                 config.postgres = match kind {
                     PostgresKind::Local { max_connections: Some(max_connections) } => {
                         config::Postgres::Local { max_connections }
@@ -146,9 +163,82 @@ pub async fn postgres(root: &Path, action: Postgres) -> Result<(), Error> {
     }
 }
 
-/// A write to the daemon's document: see [`set`].
-async fn daemon(root: &Path, change: impl FnOnce(&mut Config) -> Result<(), Error>) -> Result<(), Error> {
-    set(root, Program::Daemon, Which::Daemon, change).await
+/// `diverge civilization connections <member> get|set`, by these rules:
+///
+/// - Each of the section's six members — `min`, `max`, `frames_in`,
+///   `frames_out`, `bytes_in`, `bytes_out` — is its own command, read
+///   and written by itself: a `set` writes that member and leaves the
+///   other five as they are.
+/// - A `get` prints the number the civilization would run with: the default
+///   where the document leaves the member out. `max get` prints the
+///   most connections a pool opens, which is `min` where `max` is
+///   written less.
+/// - A `set` takes `1` or more: `0` is no value of any member, and
+///   the command line refuses it before anything is read.
+/// - `max set` takes a number less than `min`, and writes it as
+///   given: it is no error, and means `min`.
+pub async fn connections(root: &Path, action: Connections) -> Result<(), Error> {
+    match action {
+        Connections::Min(action) => count(root, action, |connections| connections.min, |connections, value| connections.min = value).await,
+        Connections::Max(action) => count(root, action, config::Connections::most, |connections, value| connections.max = value).await,
+        Connections::FramesIn(action) => {
+            per_second(root, action, |connections| connections.frames_in, |connections, value| connections.frames_in = value).await
+        }
+        Connections::FramesOut(action) => {
+            per_second(root, action, |connections| connections.frames_out, |connections, value| connections.frames_out = value).await
+        }
+        Connections::BytesIn(action) => {
+            per_second(root, action, |connections| connections.bytes_in, |connections, value| connections.bytes_in = value).await
+        }
+        Connections::BytesOut(action) => {
+            per_second(root, action, |connections| connections.bytes_out, |connections, value| connections.bytes_out = value).await
+        }
+    }
+}
+
+/// One number of connections of the civilization's `connections`, read by
+/// `get` or written by `set`: see [`connections`].
+async fn count(
+    root: &Path,
+    action: Count,
+    get: impl FnOnce(&config::Connections) -> NonZeroU32,
+    set: impl FnOnce(&mut config::Connections, NonZeroU32),
+) -> Result<(), Error> {
+    match action {
+        Count::Get => number(get(&read::<Config>(root, Which::Civilization).await?.connections).get().into()).await,
+        Count::Set { value } => {
+            civilization(root, |config| {
+                set(&mut config.connections, value);
+                Ok(())
+            })
+            .await
+        }
+    }
+}
+
+/// One target of the civilization's `connections`, a number for a second,
+/// read by `get` or written by `set`: see [`connections`].
+async fn per_second(
+    root: &Path,
+    action: PerSecond,
+    get: impl FnOnce(&config::Connections) -> NonZeroU64,
+    set: impl FnOnce(&mut config::Connections, NonZeroU64),
+) -> Result<(), Error> {
+    match action {
+        PerSecond::Get => number(get(&read::<Config>(root, Which::Civilization).await?.connections).get()).await,
+        PerSecond::Set { value } => {
+            civilization(root, |config| {
+                set(&mut config.connections, value);
+                Ok(())
+            })
+            .await
+        }
+    }
+}
+
+/// A write to the civilization's document: see [`set`].
+async fn civilization(root: &Path, change: impl FnOnce(&mut Config) -> Result<(), Error>) -> Result<(), Error> {
+    set(root, Program::Civilization, Which::Civilization, change).await
 }
 
 /// The document `which` names at `root`, as its program's own type

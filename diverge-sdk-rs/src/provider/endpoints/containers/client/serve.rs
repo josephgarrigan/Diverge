@@ -7,7 +7,7 @@ use super::answer;
 use super::{Ask, Encoders, Writes};
 use crate::wire::client::handle::Handle;
 use crate::provider::client::{
-    Answerers, Daemon, FuseServer, McpServer, OciStore, PostgresDialer, Registrar,
+    Answerers, Civilization, McpServer, OciStore, PostgresDialer, Registrar,
 };
 use crate::shared::containers::request::Image;
 use crate::wire::frame;
@@ -29,22 +29,21 @@ use crate::wire::frame;
 /// several can be in flight at once: answers may be given in any
 /// order, and an agent making several calls at once is the ordinary
 /// case.
-pub(crate) async fn serve<O, T, P, D, M, F>(
+pub(crate) async fn serve<O, T, P, D, M>(
     mut requests: crate::wire::credit::Receiver,
     handle: Handle,
     scope: u32,
     image: Arc<Image>,
     writes: Arc<Writes>,
-    answerers: Answerers<O, T, P, D, M, F>,
+    answerers: Answerers<O, T, P, D, M>,
     decode: fn(&[u8]) -> Option<Ask>,
     encoders: Encoders,
 ) where
     O: OciStore + 'static,
     T: Registrar + 'static,
     P: PostgresDialer + 'static,
-    D: Daemon + 'static,
+    D: Civilization + 'static,
     M: McpServer + 'static,
-    F: FuseServer + 'static,
 {
     while let Some(bytes) = requests.recv().await {
         let Ok(frame::server::ServerFrame::ChannelRequest { channel, payload, .. }) =

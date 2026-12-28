@@ -1,10 +1,10 @@
-//! Why a `_meta` is not what the daemon attests.
+//! Why a `_meta` is not what the civilization attests.
 
 use std::fmt;
 
 use crate::shared::mcp::KEY;
 
-/// A `_meta` read as what the daemon attests, and found otherwise.
+/// A `_meta` read as what the civilization attests, and found otherwise.
 #[derive(Debug)]
 pub enum Error {
     /// [`KEY`] is not there.

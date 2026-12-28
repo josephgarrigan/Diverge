@@ -14,12 +14,13 @@ class Decision(Model):
     """One structured decision: the key, the content, and the
     questions. It is one type from the caller to the agent's program:
     an enqueue carries it, and so does the run the proxy starts with it
-    inside the container."""
+    inside the container, or the program's own enqueue."""
 
     key: str
     """The caller's handle on the decision: what the chunk that marks
-    its start carries back, so the log credits its sender. Not read by
-    the provider or the proxy, which carry it and nothing else."""
+    its start carries back, so the log credits its sender, and what its
+    answer carries, so the log matches the two. Not read by the provider
+    or the proxy, which carry it and nothing else."""
     content: ContentBlocks
     """The prompt's content, in order, as a chat message's is."""
     questions: list[Question]

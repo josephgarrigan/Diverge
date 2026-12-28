@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from diverge_sdk._model import Strict
-from diverge_sdk.daemon.endpoints.postgres.compartments.compartment import Compartment
+from diverge_sdk.civilization.endpoints.postgres.compartments.compartment import Compartment
 
 __all__ = ["Listed"]
 

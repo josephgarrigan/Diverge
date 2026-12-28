@@ -8,15 +8,11 @@
 //! returns, so the steps are ordered and every one of them is undone
 //! when a later one fails: the container's `disk` and `memory` are
 //! taken from the two caps the configuration sets, and refused when
-//! the running set would pass one; then, beside each other, every
-//! volume mount is resolved through the
-//! [`VolumeManager`](crate::host::volume_manager::VolumeManager) and, for a
-//! stored volume, loop-mounted on a directory of the provider's,
-//! while the image is found, pulled unless the store has it, and the
+//! the running set would pass one; then the image is found, pulled
+//! unless the store has it, and the
 //! image cache measured and trimmed; then the
 //! container is started with the proxy binary bound in, port `14979`
-//! published to a loopback port podman picks, `/dev/fuse` and the
-//! privilege to mount, and no environment but the request's; the
+//! published to a loopback port podman picks, and no environment but the request's; the
 //! proxy is started inside it with `podman exec` and the deploy waits
 //! until it answers on the published port.
 //!
@@ -49,12 +45,11 @@
 //! invocation is told so; the deployer brings it to what the
 //! configuration says before anything else is asked of podman: made
 //! if there is none, podman inside it as root, on macOS its memory
-//! the configured `memory` and its view every directory a mount
-//! needs — each store, each fixed volume, the provider's directory
+//! the configured `memory` and its view the provider's directory
 //! and the executable's, since a machine there sees `$HOME` and what
 //! it was made with and nothing else, where WSL on Windows mounts
-//! every drive — and running. A machine on macOS that does not see a
-//! directory the configuration has since named is remade seeing it,
+//! every drive — and running. A machine on macOS that does not see one
+//! of the two is remade seeing it,
 //! which empties its image cache and drops any image loaded into it
 //! by hand. A changed storage path is a fresh machine under the new
 //! one, and the machine under the old path is left as it was, for
@@ -112,7 +107,7 @@
 //! [`ContainerDeployer`] is the deployer, [`Container`] a container it
 //! started, [`Error`] what a deploy fails with. [`Limit`](crate::host::Limit) is one cap
 //! with a count against it, [`Images`] the image cache's bookkeeping,
-//! `source` the three places an image is taken from, and `deploy`, `mounts`,
+//! `source` the three places an image is taken from, and `deploy`,
 //! `root` on Linux and `machine` and `tunnel` on the hosts with a
 //! machine the steps.
 //!
@@ -127,11 +122,11 @@ mod images;
 mod info;
 #[cfg(not(target_os = "linux"))]
 mod machine;
-mod mounts;
 #[cfg(target_os = "linux")]
 mod root;
 mod shared;
 mod source;
+mod tool_path;
 #[cfg(not(target_os = "linux"))]
 mod tunnel;
 mod version;
@@ -140,8 +135,8 @@ pub use container::*;
 pub use container_deployer::*;
 pub use error::*;
 pub use images::*;
-pub use mounts::{descend, tool_path};
 pub use shared::*;
 pub use source::*;
+pub use tool_path::tool_path;
 #[cfg(not(target_os = "linux"))]
 pub use tunnel::*;

@@ -17,9 +17,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// # Times are unsigned seconds
 ///
-/// The same representation
-/// [`Volume::created`](crate::provider::endpoints::volumes::list::server::response::Volume::created)
-/// uses, and unsigned for the same reason: nothing a provider offers
+/// Unsigned, because nothing in a container
 /// predates 1970, and a signed field's negative half would exist to
 /// represent a state that never occurs. `Option` here is about
 /// availability rather than sign — a filesystem that records no birth

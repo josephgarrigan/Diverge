@@ -26,8 +26,7 @@ use serde::{Deserialize, Serialize};
 pub enum Scope {
     /// One tool per agent: the tool deployed for one agent is
     /// its own, and two agents' tools of this image are two
-    /// containers. The one scope under which a lazy tool mounts the
-    /// agent's files.
+    /// containers.
     Instance,
     /// One tool per tool template: every agent that
     /// has a tool of that template, from whatever agent template,

@@ -2,14 +2,11 @@
 // window wherever its camera looks, so its edge is never seen.
 
 import * as Phaser from "phaser";
+import { BOLD, STEP } from "../grid/cells";
 import { density } from "../lib/density";
 import { field, gridLine } from "../grid/palette";
 import { makeTextures } from "../grid/textures";
 import { ACTIVE } from "./status";
-
-/** The world's pixels between fine lines, and how many steps apart the bold ones are. */
-const STEP = 40;
-const BOLD = 5;
 
 /** Fine lines closer than `FADE_FROM` of the page's pixels start to fade, and are gone at `FADE_TO`. */
 const FADE_FROM = 24;

@@ -16,9 +16,9 @@ use serde::{Deserialize, Serialize};
 /// | score | `{"probabilities": [0.1, 0.2, …]}` |
 ///
 /// Probabilities, and nothing made of them: an agent's program names
-/// no winning option and states no score. Both are the daemon's to
+/// no winning option and states no score. Both are the civilization's to
 /// compute when it keeps the answer in the agent's log: see
-/// [`agent_log::Answer`](crate::daemon::agent_log::Answer).
+/// [`agent_log::Answer`](crate::civilization::agent_log::Answer).
 ///
 /// Every number is a [`Decimal`], written as a JSON number and never
 /// as a string, as this crate's `rust_decimal` writes one

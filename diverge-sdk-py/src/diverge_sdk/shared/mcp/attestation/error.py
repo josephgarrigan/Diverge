@@ -1,4 +1,4 @@
-"""Why a `_meta` is not what the daemon attests."""
+"""Why a `_meta` is not what the civilization attests."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ ErrorKind = Literal["missing", "invalid"]
 
 
 class Error(Exception):
-    """A `_meta` read as what the daemon attests, and found otherwise:
+    """A `_meta` read as what the civilization attests, and found otherwise:
     `missing`, `KEY` is not there; `invalid`, `KEY` is there and its
     value is not the attestation the reader is for (the other side's
     kind, or not the type at all), with pydantic's error as the

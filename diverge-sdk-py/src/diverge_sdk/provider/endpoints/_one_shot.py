@@ -13,8 +13,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Generic, TypeAlias, TypeVar
 
-from diverge_sdk.daemon.client import one_shot
-from diverge_sdk.daemon.client.error import OneShotError
+from diverge_sdk.civilization.client import one_shot
+from diverge_sdk.civilization.client.error import OneShotError
 from diverge_sdk.wire.client.handle import Handle
 from diverge_sdk.wire.decode import Decode
 from diverge_sdk.wire.encode import Encode
@@ -30,8 +30,8 @@ class ExecuteError(Exception):
     """A one-answer exchange that did not succeed: the machinery's
     kinds, a one-answer exchange's (`send`, `request`, `closed`,
     `frame`, `unanswered`, `misrouted`, `response`), or one of the
-    endpoint's own refusals (`mounted`, `held`, `unsupported`, a
-    `provider` carrying the provider's error, and the like), whose value
+    endpoint's own refusals (`in_use`, `unsupported`, a `provider`
+    carrying the provider's error, and the like), whose value
     is `refusal`."""
 
     kind: str

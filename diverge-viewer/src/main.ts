@@ -1,8 +1,8 @@
 // The page: one Phaser game filling the window. The backdrop scene
 // draws the endless grid beneath; the board scene draws every entity
 // over it; the UI scene takes the keys. The outliner floats over the
-// board in HTML, and the tab strip along the top adds a board per daemon
-// opened, and switches among them. The daemon is reached through
+// board in HTML, and the tab strip along the top adds a board per civilization
+// opened, and switches among them. The civilization is reached through
 // `lib/wire.ts` once there is something to show. (The hex map's scenes,
 // `Sea` and `World`, are kept beside them.) The game draws in the screen's
 // own pixels, so the board is sharp on any screen (`lib/density.ts`).

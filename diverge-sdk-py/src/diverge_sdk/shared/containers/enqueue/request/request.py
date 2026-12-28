@@ -71,9 +71,13 @@ start on it. Nothing withdraws a batch once sent.
 **The order is the batch's.** Nothing reorders the messages: the
 program joins them in order, as one user turn.
 
-**Chat, or a decision.** A decision is not queued onto a running loop:
-it waits until the agent's program is idle and starts a run of its
-own, and while that run is open nothing else is handed over.
+**Chat, or a decision.** The two never share a run. A decision with no
+run open starts one of its own; with a run a decision started open, it
+is queued onto it, as chat is onto a chat run, and the agent's program
+answers it beside the others, several at once where it can and in any
+order; with any other run open, it waits for that run to end. Chat
+waits in the same way for a run a decision started. Neither passes what
+is ahead of it.
 
 **The index.** A caller numbers its requests on one run scope from
 `0`, one more each, chat and decisions alike, and the proxy hands the

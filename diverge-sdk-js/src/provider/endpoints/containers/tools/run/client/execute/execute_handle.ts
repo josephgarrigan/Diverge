@@ -15,8 +15,6 @@ import type { Content } from "../../../../client/writes.js";
 import type * as exec from "../../../../../../../shared/containers/exec/request/request.js";
 import type * as frontend_output from "../../../../../../../shared/containers/frontend/output/frame.js";
 import type { Head } from "../../../../../../../shared/containers/frontend/request/head.js";
-import type { Kind } from "../../../../../../../shared/containers/fuse/entry.js";
-import type * as fuse_mount from "../../../../../../../shared/containers/fuse_mount/response/frame.js";
 import type { Open } from "../../../../../../../shared/containers/terminal/open/open.js";
 import type * as output from "../../../../../../../shared/containers/terminal/output.js";
 import type * as usage from "../../../../../../../shared/containers/usage/response/frame.js";
@@ -193,16 +191,6 @@ export class ExecuteHandle {
    */
   transfer(path: string[], id: string, destination: string[]): Promise<void> {
     return this.#scoped.unary(asking<Refusal>({ transfer: { path, id, destination } }), Transfer);
-  }
-
-  /**
-   * One more file or directory served into the container at
-   * `containerPath`, under `id`, while it runs: the provider's one
-   * answer — made, or why not — once the proxy has answered, and
-   * before any ask of the id. The mount lives until the run ends.
-   */
-  fuseMount(containerPath: string[], id: string, kind: Kind): Promise<fuse_mount.Frame> {
-    return this.#scoped.unary(asking<never>({ fuse_mount: { container_path: containerPath, id, kind } }), answered.FuseMount);
   }
 
   /** `tools/list`, in `session`'s MCP session. */

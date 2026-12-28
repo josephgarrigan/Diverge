@@ -20,7 +20,7 @@ from diverge_sdk.wire.client.handle import Handle
 from .. import ask as asks
 from ..encoders import Encoders
 from ..writes import Writes
-from . import daemon, fuse, mcp, oci, postgres, registration, write
+from . import civilization, mcp, oci, postgres, registration, write
 from .send import Stop, finish
 
 __all__ = ["answer", "answer_oci"]
@@ -71,8 +71,8 @@ async def _dispatch(
         return await write.write(handle, scope, channel, ask.write_id, writes, encoders)
     if isinstance(ask, asks.Postgres):
         return await postgres.postgres(handle, scope, channel, ask.connect, answerers.postgres, encoders)
-    if isinstance(ask, asks.Daemon):
-        return await daemon.daemon(handle, scope, channel, ask.connection_id, answerers.daemon, encoders)
+    if isinstance(ask, asks.Civilization):
+        return await civilization.civilization(handle, scope, channel, ask.connection_id, answerers.civilization, encoders)
     if isinstance(ask, asks.McpListTools):
         return await mcp.list_tools(handle, scope, channel, ask.params, answerers.mcp)
     if isinstance(ask, asks.McpListResources):
@@ -81,25 +81,7 @@ async def _dispatch(
         return await mcp.call_tool(handle, scope, channel, ask.params, answerers.mcp)
     if isinstance(ask, asks.McpReadResource):
         return await mcp.read_resource(handle, scope, channel, ask.params, answerers.mcp)
-    if isinstance(ask, asks.McpNotifications):
-        return await mcp.notifications(handle, scope, channel, answerers.mcp)
-    if isinstance(ask, asks.FuseRead):
-        return await fuse.read(handle, scope, channel, ask.id, ask.path, ask.offset, ask.length, answerers.fuse)
-    if isinstance(ask, asks.FuseWrite):
-        return await fuse.write(handle, scope, channel, ask.id, ask.path, ask.offset, ask.bytes, answerers.fuse)
-    if isinstance(ask, asks.FuseList):
-        return await fuse.list(handle, scope, channel, ask.id, ask.path, answerers.fuse)
-    if isinstance(ask, asks.FuseRemove):
-        return await fuse.remove(handle, scope, channel, ask.id, ask.path, answerers.fuse)
-    if isinstance(ask, asks.FuseRename):
-        return await fuse.rename(handle, scope, channel, ask.id, ask.from_, ask.to, answerers.fuse)
-    if isinstance(ask, asks.FuseMkdir):
-        return await fuse.mkdir(handle, scope, channel, ask.id, ask.path, answerers.fuse)
-    if isinstance(ask, asks.FuseStat):
-        return await fuse.stat(handle, scope, channel, ask.id, ask.path, answerers.fuse)
-    if isinstance(ask, asks.FuseTruncate):
-        return await fuse.truncate(handle, scope, channel, ask.id, ask.path, ask.size, answerers.fuse)
-    return await fuse.setattr(handle, scope, channel, ask.id, ask.path, ask.attrs, answerers.fuse)
+    return await mcp.notifications(handle, scope, channel, answerers.mcp)
 
 
 async def answer_oci(handle: Handle, scope: int, channel: int, ask: asks.Ask, image: Image, store: OciStore) -> None:

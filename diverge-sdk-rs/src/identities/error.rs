@@ -26,7 +26,10 @@ pub enum Error {
         /// What was wrong.
         source: serde_json::Error,
     },
-    /// There is no such identity on this host.
+    /// A storage that is no file — see [`Storage`](super::Storage) —
+    /// could not be read or written.
+    Storage(Box<dyn std::error::Error + Send + Sync>),
+    /// There is no such identity here.
     Missing(Name),
     /// An issuer could not be reached, or its answer read.
     Http(reqwest::Error),
@@ -112,7 +115,8 @@ impl fmt::Display for Error {
             Error::Io { path, source } => write!(f, "`{}` could not be used: {source}", path.display()),
             Error::Lock(error) => write!(f, "an identity's lock could not be taken: {error}"),
             Error::Json { path, source } => write!(f, "`{}` is not an identity: {source}", path.display()),
-            Error::Missing(name) => write!(f, "there is no identity {name} on this host"),
+            Error::Storage(error) => write!(f, "the identities could not be read or written: {error}"),
+            Error::Missing(name) => write!(f, "there is no identity {name} signed in here"),
             Error::Http(error) => write!(f, "the issuer could not be asked: {error}"),
             Error::Discovery(why) => write!(f, "the issuer's discovery document is not usable: {why}"),
             Error::Issuer(issuer) => write!(f, "`{issuer}` is not an https issuer, nor an http one on this host"),
@@ -150,6 +154,7 @@ impl std::error::Error for Error {
             Error::Lock(error) => Some(error),
             Error::Json { source, .. } => Some(source),
             Error::Http(error) => Some(error),
+            Error::Storage(error) => Some(&**error),
             _ => None,
         }
     }

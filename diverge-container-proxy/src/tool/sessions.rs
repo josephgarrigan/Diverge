@@ -13,7 +13,8 @@ use super::Session;
 /// [`key`](diverge_sdk::shared::mcp::session::key). The rules:
 ///
 /// 1. A caller's first exchange makes its session, not yet dialled;
-///    every exchange after finds the same one.
+///    every exchange after finds the same one, and tells it who the
+///    caller is as that exchange names it ([`Session::says`]).
 /// 2. [`close`](Self::close) removes a session by its key, and closes
 ///    it: its client cancelled, nothing dialled on it again. A holder
 ///    still in an exchange finishes it on the client it holds; a
@@ -38,6 +39,7 @@ impl Sessions {
         let key = session::key(caller);
         let mut map = self.map.lock().await;
         if let Some(session) = map.get(&key) {
+            session.says(caller);
             return Arc::clone(session);
         }
         // Held only by the map, under the map's lock, so nothing can

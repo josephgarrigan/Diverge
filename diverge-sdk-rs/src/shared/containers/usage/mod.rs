@@ -20,7 +20,6 @@
 //!   wanted — file cache — and one that does counts less than the
 //!   container's own accounting shows.
 //! - **Disk** is what the container has written to its own writable
-//!   layer: not its image, and not a volume mounted into it, an
-//!   ephemeral one's layer included.
+//!   layer: not its image.
 
 pub mod response;

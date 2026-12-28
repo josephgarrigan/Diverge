@@ -30,8 +30,6 @@ function words(outcome: Outcome, direction: "down" | "up"): string | null {
       return "not found";
     case "forbidden":
       return "this account may not";
-    case "held":
-      return "in use by a running container, or another transfer";
     case "exists":
       return `already there: ${outcome.path}`;
     case "failed":
@@ -66,9 +64,9 @@ class Strip {
 
   /**
    * Start a transfer and show it: `begin` is handed the progress to
-   * tell and starts the transfer; `after` hears how it ended.
+   * tell and starts the transfer.
    */
-  start(name: string, direction: "down" | "up", total: number | null, begin: (progress: (moved: number) => void) => Running, after?: (outcome: Outcome) => void): void {
+  start(name: string, direction: "down" | "up", total: number | null, begin: (progress: (moved: number) => void) => Running):  void {
     const line = document.createElement("div");
     line.className = "transfer";
     const label = document.createElement("span");
@@ -108,7 +106,6 @@ class Strip {
     void running.ended.then((outcome) => {
       over = true;
       exit.title = "Dismiss";
-      after?.(outcome);
       const told = words(outcome, direction);
       if (told === null) return remove();
       said.textContent = told;

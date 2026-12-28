@@ -13,7 +13,7 @@ use crate::cluster;
 use crate::install;
 use crate::postmaster;
 
-/// Run the cluster under `<root>/daemon/postgres/`, its postmaster
+/// Run the cluster under `<root>/civilization/postgres/`, its postmaster
 /// accepting `max_connections` at once, until a shutdown line, a
 /// signal, or the postmaster's own exit.
 ///
@@ -25,7 +25,7 @@ use crate::postmaster;
 /// wait. A shutdown line or a signal stops the postmaster fast and is
 /// `Ok`; the postmaster exiting on its own is [`Error::Exited`].
 pub async fn run(root: PathBuf, max_connections: u32) -> Result<(), Error> {
-    let dir = root.join("daemon").join("postgres");
+    let dir = root.join("civilization").join("postgres");
     tokio::fs::create_dir_all(&dir).await.map_err(Error::Directory)?;
     let bin = dir.join("bin");
     let binaries = install::ensure(&bin).await?;

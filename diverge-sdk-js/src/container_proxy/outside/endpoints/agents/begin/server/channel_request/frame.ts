@@ -3,7 +3,7 @@
 
 import { DecodeError, splitTag } from "../../../../../../../wire/decode.js";
 import { tagged } from "../../../../../../../wire/encode.js";
-import * as daemon from "../../../../../../../shared/containers/daemon/request/daemon.js";
+import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
 import * as connect from "../../../../../../../shared/containers/postgres/request/connect.js";
 import * as call_tool from "../../../../../../../shared/mcp/call_tool/request/request.js";
 import * as list_resources from "../../../../../../../shared/mcp/list_resources/request/request.js";
@@ -24,15 +24,13 @@ import * as read_resource from "../../../../../../../shared/mcp/read_resource/re
  * | `3` | `mcp_call_tool`: run one of their tools |
  * | `4` | `mcp_read_resource`: read one of their resources |
  * | `5` | `mcp_notifications`: everything they say on their own account |
- * | `6` | `daemon`: a daemon connection the program opened, by the id the proxy minted — the proxy's half, on which comes everything the DAEMON says; its finish is the connection closed, an empty finish the connection declined |
+ * | `6` | `civilization`: a civilization connection the program opened, by the id the proxy minted — the proxy's half, on which comes everything the CIVILIZATION says; its finish is the connection closed, an empty finish the connection declined |
  *
- * Seven: everything an agent container asks of the world outside —
- * its database connections, its tool calls outward to the caller's
- * MCP servers, its daemon connection — which the server relays to the
- * caller as the provider protocol's own channel requests. A tool
- * container's begin has the first and the last, and no tool call
- * outward. The fuse asks are not here; each rides the scope of the
- * mount it belongs to.
+ * Seven: everything an agent container asks of the world outside — its
+ * database connections, its tool calls outward to the caller's MCP servers,
+ * its civilization connection — which the server relays to the caller as
+ * the provider protocol's own channel requests. A tool container's begin
+ * has the first and the last, and no tool call outward.
  */
 export type Frame =
   | { readonly postgres: connect.Connect }
@@ -41,7 +39,7 @@ export type Frame =
   | { readonly mcp_call_tool: call_tool.Request }
   | { readonly mcp_read_resource: read_resource.Request }
   | "mcp_notifications"
-  | { readonly daemon: daemon.Daemon };
+  | { readonly civilization: civilization.Civilization };
 
 const POSTGRES = 0;
 const MCP_LIST_TOOLS = 1;
@@ -49,7 +47,7 @@ const MCP_LIST_RESOURCES = 2;
 const MCP_CALL_TOOL = 3;
 const MCP_READ_RESOURCE = 4;
 const MCP_NOTIFICATIONS = 5;
-const DAEMON = 6;
+const CIVILIZATION = 6;
 
 /** The tag, then the ask's own bytes. */
 export function encode(frame: Frame): Uint8Array {
@@ -59,8 +57,8 @@ export function encode(frame: Frame): Uint8Array {
   if ("postgres" in frame) {
     return tagged(POSTGRES, connect.encodeConnect(frame.postgres));
   }
-  if ("daemon" in frame) {
-    return tagged(DAEMON, daemon.encode(frame.daemon));
+  if ("civilization" in frame) {
+    return tagged(CIVILIZATION, civilization.encode(frame.civilization));
   }
   if ("mcp_list_tools" in frame) {
     return tagged(MCP_LIST_TOOLS, list_tools.encode(frame.mcp_list_tools));
@@ -99,8 +97,8 @@ export function decode(bytes: Uint8Array): Frame {
       return { mcp_read_resource: params(() => read_resource.decode(rest)) };
     case MCP_NOTIFICATIONS:
       return "mcp_notifications";
-    case DAEMON:
-      return { daemon: daemon.decode(rest) };
+    case CIVILIZATION:
+      return { civilization: civilization.decode(rest) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

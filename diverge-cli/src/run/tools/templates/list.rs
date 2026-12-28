@@ -1,10 +1,10 @@
 //! `diverge run tools templates list`: listing a caller's
 //! templates, as
-//! [`list`](diverge_sdk::daemon::endpoints::tools::templates::list)
+//! [`list`](diverge_sdk::civilization::endpoints::tools::templates::list)
 //! states it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::tools::templates::list::{
+use diverge_sdk::civilization::endpoints::tools::templates::list::{
     client::request, server::response,
 };
 
@@ -15,7 +15,7 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another daemon
+    /// [`request::Frame`]; `relay` among its members has another civilization
     /// serve it. Its member `arguments` is required: `true` has each
     /// template shown with its arguments, which takes the `arguments`
     /// grant over it, and `false` has it shown without them.

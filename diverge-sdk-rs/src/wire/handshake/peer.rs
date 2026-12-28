@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 /// subject, as its [`Authenticator`](super::Authenticator) verified
 /// them.
 ///
-/// The one identity of every party: a daemon's account, a provider a
-/// daemon is connected to, a daemon a provider serves. On the wire, as
+/// The one identity of every party: a civilization's account, a provider a
+/// civilization is connected to, a civilization a provider serves. On the wire, as
 /// JSON, `{"issuer": …, "subject": …}`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]

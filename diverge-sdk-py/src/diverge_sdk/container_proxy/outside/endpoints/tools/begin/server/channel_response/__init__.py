@@ -1,6 +1,6 @@
 """The answers the proxy sends on the channels the server opened.
 
-`daemon` is what the program sent on a daemon connection, `postgres` is
+`civilization` is what the program sent on a civilization connection, `postgres` is
 what the container's driver wrote on a database connection. The five
 `mcp_*` are what the container's own MCP server answered (the family's
 own, each the shape `shared.mcp` defines) and `mcp_close_session` what
@@ -12,7 +12,7 @@ from diverge_sdk._lazy import submodules
 
 if TYPE_CHECKING:
     from . import (
-        daemon as daemon,
+        civilization as civilization,
         mcp_call_tool as mcp_call_tool,
         mcp_close_session as mcp_close_session,
         mcp_list_resources as mcp_list_resources,
@@ -23,4 +23,4 @@ if TYPE_CHECKING:
     )
 
 if not TYPE_CHECKING:
-    __getattr__, __dir__ = submodules(__name__, ("daemon", "mcp_call_tool", "mcp_close_session", "mcp_list_resources", "mcp_list_tools", "mcp_notifications", "mcp_read_resource", "postgres"))
+    __getattr__, __dir__ = submodules(__name__, ("civilization", "mcp_call_tool", "mcp_close_session", "mcp_list_resources", "mcp_list_tools", "mcp_notifications", "mcp_read_resource", "postgres"))

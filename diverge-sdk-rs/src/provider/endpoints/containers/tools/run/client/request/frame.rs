@@ -7,7 +7,7 @@ use crate::shared::containers::request::Container;
 /// Ask a provider to create a tool container.
 ///
 /// A [`Container`] and nothing else: the image, the limits, the
-/// mounts, the arguments. What makes it a tool container rather than
+/// arguments. What makes it a tool container rather than
 /// the other kind is not in the request — it is the image, and it is
 /// what the caller does on the channels once it runs: the five MCP
 /// exchanges in [`shared::mcp`](crate::shared::mcp), into the server
@@ -33,9 +33,8 @@ pub struct Frame(
 const TAG: u8 = 1;
 
 /// JSON, matching [`images::read`](crate::provider::endpoints::images::read)
-/// rather than the postcard [`volumes`](crate::provider::endpoints::volumes)
-/// uses. One of these is sent per container rather than per
-/// filesystem event, so there is no throughput to optimize for — and
+/// rather than the postcard the image Store's requests use. One of
+/// these is sent per container, so there is no throughput to optimize for — and
 /// it names an image the same way a read scope does, which is reason
 /// enough for the two to look alike on the wire. The arguments being
 /// a [`Value`](serde_json::Value) settles it besides: a value cannot

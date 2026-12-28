@@ -1,8 +1,8 @@
-# Report 1: templates and resources in the daemon protocol
+# Report 1: templates and resources in the civilization protocol
 
 Covers the seven commits of 2026-09-30 and 2026-10-01 on
 `p2p-provider-binary`, `57b71317d` through `6ab52a61d`, all in
-`diverge-sdk-rs/src/daemon`. The uncommitted tag and grant work is
+`diverge-sdk-rs/src/civilization`. The uncommitted tag and grant work is
 not covered.
 
 | commit | what |
@@ -12,7 +12,7 @@ not covered.
 | `3db587f61` | a template names no provider; the pin moves to the agent's create |
 | `c56c3acc0` | resource mounts split into file and directory; the mode is an enum |
 | `6781ff250` | tool templates at tags 16–18, typed `"agent"` / `"tool"`, one shared definition; `tools::create` names one; resources shift to 19–21 |
-| `bc791d060` | the shared template shape moves from `endpoints::template` to `daemon::template` |
+| `bc791d060` | the shared template shape moves from `endpoints::template` to `civilization::template` |
 | `6ab52a61d` | one doc link follows the move |
 
 ## 1. Agent templates (`57b71317d`)
@@ -40,16 +40,16 @@ the create names it by id.
 ## 2. Resources (`6e476d184`)
 
 A resource is a file or a directory the caller uploads once and the
-daemon holds by its hash, served over FUSE into every agent made from
-a template that mounts it. The daemon serves these mounts itself, on
+civilization holds by its hash, served over FUSE into every agent made from
+a template that mounts it. The civilization serves these mounts itself, on
 the agent's run scope, as the caller's FUSE server; no provider
 volume stands behind them.
 
 - `resources::upload`: request tagged `kind`, `File` or
-  `Directory { files }` (a manifest). The daemon asks for each file's
+  `Directory { files }` (a manifest). The civilization asks for each file's
   bytes on a server channel, `Content { path: Option<String> }`; the
   client answers on the provider protocol's `volumes::write` client
-  channel response shape, in chunks of at most 2 MiB. Answers
+  channel response shape, in chunks of at most 64 KiB. Answers
   `Uploaded(id)`, `Exists(id)`, `Error`.
 - `resources::list`: streams each resource's id and kind.
 - `resources::delete`: `{ id }`; refused while any agent mounts it.
@@ -63,10 +63,10 @@ volume stands behind them.
 ## 3. No provider on a template (`3db587f61`)
 
 A template is meant to travel: handed from one caller to another and
-hashed the same anywhere. A provider is one daemon's acquaintance, so
+hashed the same anywhere. A provider is one civilization's acquaintance, so
 the pin leaves the template. `agents::create` gains
 `provider: Option<Provider>`, the one provider the agent runs on with
-the volumes it mounts there; absent, the daemon chooses and mounts
+the volumes it mounts there; absent, the civilization chooses and mounts
 nothing. `agents::edit` wording follows.
 
 ## 4. Resource mounts, typed (`c56c3acc0`)
@@ -107,8 +107,8 @@ one shape.
 
 The shared vocabulary — `Template`, `ResourceMode`,
 `ResourceFileMount`, `ResourceDirectoryMount` — serves nothing
-itself, so it moved from `daemon::endpoints::template` to
-`daemon::template`, a sibling of `endpoints`. Every path and doc link
+itself, so it moved from `civilization::endpoints::template` to
+`civilization::template`, a sibling of `endpoints`. Every path and doc link
 follows; the aliases still resolve to it.
 
 ## The tag table at `6ab52a61d`
@@ -126,5 +126,5 @@ follows; the aliases still resolve to it.
 Every commit passed `cargo check -p diverge-sdk` and
 `cargo doc --no-deps -p diverge-sdk` with zero warnings, plus a
 throwaway round-trip example asserting the tag values and the JSON
-shapes, deleted after. Nothing was run live; the daemon SDK is
-protocol-only, and no daemon binary exists yet.
+shapes, deleted after. Nothing was run live; the civilization SDK is
+protocol-only, and no civilization binary exists yet.

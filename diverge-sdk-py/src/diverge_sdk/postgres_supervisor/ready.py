@@ -17,7 +17,7 @@ class Ready(Model):
     url: str
     """Where the cluster is and how to reach it as its superuser:
     `postgresql://postgres:<password>@127.0.0.1:<port>`, the password
-    percent-encoded, and no database named -- the daemon names its
+    percent-encoded, and no database named -- the civilization names its
     own."""
 
     @classmethod

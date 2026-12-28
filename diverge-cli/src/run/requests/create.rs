@@ -1,10 +1,10 @@
 //! `diverge run requests create`: a request made of others, waited on
 //! to its answer, as
-//! [`create`](diverge_sdk::daemon::endpoints::requests::create) states
+//! [`create`](diverge_sdk::civilization::endpoints::requests::create) states
 //! it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::requests::create::{client::request, server::response};
+use diverge_sdk::civilization::endpoints::requests::create::{client::request, server::response};
 
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
@@ -14,10 +14,12 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
     /// [`request::Frame`] — `request`, content blocks as a chat
-    /// message's are, which every listener is sent as they are; and `to`, whom it is made of: the
+    /// message's are, which every party it is made of lists as they are; `respondable`, required, whether it
+    /// takes an answer: `true`, the first answer ends it, or `false`, it takes none and stands until
+    /// this command is ended; and `to`, whom it is made of: the
     /// string `all`, or `{"only": {…}}` naming accounts, agents
     /// and tools, each by itself or by a tag; `relay`
-    /// among its members has another daemon serve it.
+    /// among its members has another civilization serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// What is beneath the request: `request-schema`, the JSON Schema
@@ -28,11 +30,12 @@ pub struct Arguments {
 }
 
 /// The request put, and every answer printed as it comes, to the
-/// daemon's finish: `created`, with the request's id; a `delivered`
-/// for each listener sent it, as each is; then `responded`, the answer
-/// and who gave it — or the one line that refuses it. The command
-/// waits for as long as nobody answers; ending it takes the request
-/// back from everyone it was sent to.
+/// civilization's finish: `created`, with the request's id; then `responded`,
+/// the answer and who gave it — or the one line that refuses it. The
+/// command waits for as long as nobody answers; ending it takes the
+/// request back, out of every list. A request that takes no
+/// answer prints no `responded`, and is over only when the command
+/// is ended.
 pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitter) -> Result<(), Error> {
     match arguments.below {
         Some(Below::RequestSchema(_)) => {

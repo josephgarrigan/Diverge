@@ -1,6 +1,6 @@
 """Grants over providers.
 
-The daemon's providers are its records, each one provider it works with.
+The civilization's providers are its records, each one provider it works with.
 What a grant may ask over them, in the shapes `permission` states:
 `Make`, the action that records one; `Over`, the actions over the
 records - reading, listing, asking them for images, changing, deleting,

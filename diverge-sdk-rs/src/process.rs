@@ -1,6 +1,6 @@
 //! How a Diverge program spawns another, so that nobody sees a window.
 //!
-//! The daemon, the provider and the Postgres supervisor are services:
+//! The civilization, the provider and the Postgres supervisor are services:
 //! started detached from any console, running until they are stopped,
 //! showing nothing. Every program one of them runs — podman, `ssh`,
 //! `postgres`, `initdb`, `pg_isready`, `pg_ctl`, a hook, the

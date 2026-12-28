@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum Make {
     /// Make a template, as
-    /// [`agents::templates::create`](crate::daemon::endpoints::agents::templates::create)
+    /// [`agents::templates::create`](crate::civilization::endpoints::agents::templates::create)
     /// does.
     Create,
 }

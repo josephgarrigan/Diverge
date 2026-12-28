@@ -1,10 +1,10 @@
 //! `diverge run postgres compartments connect`: one SQL command run in a
 //! compartment, over the connection
-//! [`connect`](diverge_sdk::daemon::endpoints::postgres::compartments::connect)
+//! [`connect`](diverge_sdk::civilization::endpoints::postgres::compartments::connect)
 //! states.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::postgres::compartments::connect::{client::execute, client::request, server::response};
+use diverge_sdk::civilization::endpoints::postgres::compartments::connect::{client::execute, client::request, server::response};
 use futures_util::StreamExt as _;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -19,7 +19,7 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
     /// [`request::Frame`] — which compartment; `relay` among its members
-    /// has another daemon serve it.
+    /// has another civilization serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// The SQL to run, as the compartment's role: one command, or
@@ -50,7 +50,7 @@ pub enum Line {
     Notice(Map<String, Value>),
     /// An error. The database's has `severity`, `code` — its SQLSTATE —
     /// and `message` among its fields, and ends the command it was
-    /// raised in; the daemon's own is the error it answered with, and
+    /// raised in; the civilization's own is the error it answered with, and
     /// there was no connection.
     Error(Value),
     /// What the compartment would be of is not there, and it is on no
@@ -71,7 +71,7 @@ pub enum Line {
 ///    an error an `error`, wherever it comes.
 /// 4. Ready again, the command is over: the session is ended and the
 ///    connection closed, and this command ends.
-/// 5. An answer that is no bytes — not found, forbidden, the daemon's
+/// 5. An answer that is no bytes — not found, forbidden, the civilization's
 ///    error — is its own line, and the scope's finish ends this
 ///    command, as it does wherever it comes.
 pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitter) -> Result<(), Error> {

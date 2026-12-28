@@ -1,6 +1,5 @@
 //! One cap, and the count against it: what the deployer keeps the
-//! running containers under, and the volumes keep the ephemeral
-//! serves under beside them.
+//! running containers under.
 
 use std::sync::Arc;
 
@@ -10,15 +9,13 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 /// take are counted in these, which is what lets a take of many
 /// gibibytes be one acquire — a semaphore counts in permits, and
 /// takes at most `u32::MAX` of them at once — and costs nothing a
-/// container or a scratch file could notice, since both are measured
+/// container could notice, since it is measured
 /// in whole pages anyway.
 const UNIT: u64 = 4096;
 
 /// A ceiling in BYTES and how much of it is held: `memory` against
 /// the running containers' `memory`, and `container_overlay_disk`
-/// against the running containers' `disk` and every ephemeral
-/// FUSE serve's `overlay_disk` together, since a FUSE serve's scratch lives
-/// beside the containers' overlays. A take is a [`Held`], and the
+/// against the running containers' `disk`. A take is a [`Held`], and the
 /// bytes go back when it is dropped — by whoever held it, however it
 /// ended — so nothing has to remember to give.
 #[derive(Debug)]

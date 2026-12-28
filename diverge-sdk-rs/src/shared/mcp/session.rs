@@ -1,13 +1,20 @@
 //! Which MCP session an exchange toward a tool container belongs to.
 //!
 //! A tool container's proxy holds one MCP session to the container's
-//! server per caller: each opened by an `initialize` whose `_meta`
+//! server per caller: each dialled on the protocol version
+//! `2026-07-28`, by a `server/discover` and with no `initialize`, or
+//! else on `2025-11-25` — for a server that answers no
+//! `server/discover`, and for one whose notifications travel only on
+//! a `2025-11-25` session's stream — by an `initialize` whose `_meta`
 //! carries the caller under [`KEY`](super::KEY), so the server knows
-//! from the session's first message who is on the other end, and
-//! whatever the server sends on a session — a notification — reaches
-//! that caller alone. So every exchange the caller's side sends toward
-//! a tool container names its session: the
-//! [`Caller`], as the daemon attests it.
+//! from that session's first message who is on the other end. On
+//! either, every request and every notification the session sends —
+//! its `server/discover`, its `subscriptions/listen`, the four
+//! exchanges, its notifications — carries the caller under the key,
+//! and whatever the server sends on a session — a notification —
+//! reaches that caller alone. So every exchange the caller's side
+//! sends toward a tool container names its session: the
+//! [`Caller`], as the civilization attests it.
 //!
 //! The rules:
 //!
@@ -18,24 +25,22 @@
 //! 2. Two callers are one session when their [`key`]s are one: an
 //!    agent by its template and its index, a client by its issuer, its
 //!    subject and its scope, a tool by its template, its
-//!    owner and its scope — one connect scope, one
-//!    session. The image
+//!    owner and its scope — one scope, one session. The image
 //!    and the name are not the session's, so an agent renamed keeps its
 //!    session.
 //! 3. Only the exchanges toward a tool container carry a session. An
-//!    agent container's own asks, which reach the daemon and not a
+//!    agent container's own asks, which reach the civilization and not a
 //!    tool, carry the bare request as before.
 //! 4. A session ends when its caller's side closes it
-//!    ([`close_session`]): when the one connect scope a client's or a
-//!    tool's session was minted for ends, and when the agent a session
-//!    belongs to is deleted — an agent's connect scope ending closes
-//!    nothing, since the session is the agent's and not the scope's.
+//!    ([`close_session`]): when the agent a session belongs to is
+//!    deleted. An agent's connect scope ending closes nothing, since
+//!    the session is the agent's and not the scope's.
 //!    The proxy holds the session no longer.
 
 use serde::Deserialize;
 
 use super::attestation::{Caller, Tool};
-use crate::daemon::key::Owner;
+use crate::civilization::key::Owner;
 use super::{call_tool, close_session, list_resources, list_tools, notifications, read_resource};
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
@@ -58,13 +63,6 @@ pub fn key(caller: &Caller) -> String {
         Caller::Tool { tool: Tool { template, owner, .. }, scope } => match owner {
             Owner::Agent(agent) => format!("tool:{template}:agent:{}:{}:{scope}", agent.template, agent.index),
             Owner::Template => format!("tool:{template}:template:{scope}"),
-            // Another daemon's tool calls no tool here, and is never a
-            // caller; its key is its own all the same.
-            Owner::Daemon(remote) => format!(
-                "tool:{template}:daemon:{}:{}:{scope}",
-                remote.daemon.0,
-                remote.route.iter().map(|hop| hop.0.to_string()).collect::<Vec<_>>().join("."),
-            ),
         },
     }
 }

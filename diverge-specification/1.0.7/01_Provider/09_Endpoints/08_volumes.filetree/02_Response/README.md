@@ -1,0 +1,78 @@
+---
+summary: 'The server sends exactly one response, whose payload begins with the byte 0 followed by the tree in the postcard wire format, a varint count of nodes followed by that many nodes; is the byte 1, 2 or 3 alone when a running container, a FUSE serve or an operation holds the volume; is the byte 4 alone when the server keeps no volume; or begins with the byte 5 followed by an error as one JSON value; and the response finish follows it.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/volumes/filetree/server/response/frame.rs
+---
+
+The server sends exactly one response on the scope. The response
+finish follows the response, and no frame follows the finish.
+
+```text
+[0][tree, postcard …]    the tree
+[1]                      not walked: a running container holds the volume
+[2]                      not walked: a FUSE serve holds the volume
+[3]                      not walked: another operation holds the volume
+[4]                      not walked: the server keeps no volume
+[5][error JSON …]        not walked
+```
+
+- **The sequence.** Exactly one response precedes the response
+  finish, and nothing follows the finish. A response finish that no
+  response precedes states that the request was not served, as
+  [Endpoints](../../) provides.
+- **The tree.** A payload whose first byte is `0` carries the tree
+  after that byte, running to the end of the payload: a varint count
+  followed by that many nodes, in the encoding the postcard reading
+  of [Notation](../../#notation) provides. A node is one of the
+  three variants the
+  [filetree](../../01_containers.agents.run/03_Client%20Channels/02_Filetree/02_Response/)
+  channel defines, `File`, `Directory` or `Symlink`, in the form that
+  page states, with these determinations. Every `Directory` has
+  `changes` `0`: nothing watches the volume, and no change is sent. A
+  `Symlink` is the link itself, never followed, and its `path` is the
+  target of the link as components relative to the root of the
+  volume. `created_at` and `modified_at` are what the volume records,
+  absent where it records none. The count `0` is an empty directory,
+  and the payload is exactly the one byte `0`.
+- **Paths.** Every `name` is the name of a node in its directory. The
+  directory the request named has no node of its own: the tree
+  carries its entries.
+- **The refusals, and their order.** The server decides the bytes
+  `1`, `2` and `3` in the order [Capabilities](../../../06_Capabilities/#the-hold)
+  states for an operation, the first rule that applies deciding. On
+  a server that keeps no volume, the byte `4` is the only response,
+  sent before anything is looked up. Every refusal states that the
+  tree was not sent and that nothing changed. A client ignores every
+  byte that follows the byte `1`, `2`, `3` or `4`.
+- **Mounted.** A payload that is the byte `1` and nothing else states
+  that a running container of the client holds the volume at the
+  time of the request.
+- **FUSE served.** A payload that is the byte `2` and nothing else
+  states that a [volumes.fuse_serve](../../09_volumes.fuse_serve/)
+  of the client holds the volume at the time of the request.
+- **Held.** A payload that is the byte `3` and nothing else states
+  that the volume is under a [volumes.stat](../../05_volumes.stat/),
+  a [volumes.read](../../06_volumes.read/), a
+  [volumes.write](../../07_volumes.write/), another
+  `volumes.filetree`, a [volumes.edit](../../13_volumes.edit/) or
+  a [volumes.delete](../../14_volumes.delete/) at the time of the
+  request.
+- **Unsupported.** A payload that is the byte `4` and nothing else
+  states that the server holds out none of the three mode objects
+  and keeps no volume, as [Capabilities](../../../06_Capabilities/#the-volume-modes)
+  provides.
+- **The error.** A payload whose first byte is `5` carries an error
+  after that byte, running to the end of the payload. The error is
+  exactly one JSON value, in the form defined on the
+  [volumes.list response](../../04_volumes.list/02_Response/) page.
+  This revision prescribes nothing about its content.
+- **Malformed.** A payload with no byte, a payload whose first byte
+  is none of `0` to `5`, a payload whose bytes after `0` do not
+  decode as the tree, and a payload whose bytes after `5` are not one
+  JSON value are malformed.
+
+The response is defined by `diverge-sdk-rs/src/provider/endpoints/volumes/filetree/server/response/frame.rs`:
+
+```rust
+{{ frame }}
+```

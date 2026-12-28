@@ -71,8 +71,8 @@ pub trait Authenticator: Send + Sync {
     fn verify<'a>(&'a self, token: &'a str, address: IpAddr) -> BoxFuture<'a, Result<Judged, String>>;
 
     /// The handshake failed after [`verify`](Self::verify) accepted
-    /// `peer`: whatever this end took for `peer` in accepting it — a
-    /// lock that one connection at a time may hold — is let go. Called
+    /// `peer`: whatever this end took for `peer` in accepting it, where
+    /// an authenticator takes anything, is let go. Called
     /// at most once per handshake, and only after `verify` answered
     /// `Ok`; a handshake that completes never calls it, and what
     /// `verify` took is then the caller's to let go when the connection

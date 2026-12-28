@@ -1,4 +1,4 @@
-//! What brings an identity onto the host.
+//! What brings an identity to the civilization.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Make {
-    /// Sign in an identity not on the host yet, as
-    /// [`identities::login`](crate::daemon::endpoints::identities::login)
+    /// Sign in an identity the civilization does not have yet, as
+    /// [`identities::login`](crate::civilization::endpoints::identities::login)
     /// does.
     Login,
 }

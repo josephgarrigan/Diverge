@@ -14,7 +14,7 @@ T = TypeVar("T")
 
 class Only(Protocol):
     """What a `Within` may hold as its `T`, and what of it a `within`
-    refuses. The rules, which are the daemon's for every grant's reach:
+    refuses. The rules, which are the civilization's for every grant's reach:
 
     1. **A grant reaches all, exactly these, or by tags, and never two
        of them.** `"any"` is all. A `T` that names records reaches

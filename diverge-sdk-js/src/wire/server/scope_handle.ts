@@ -248,7 +248,7 @@ export class ScopeHandle {
     this.#send({ kind: "channel_response_finish", scope: this.scope, channel });
   }
 
-  /** Whether the client took every response sent on the scope: `true` once the response stream has room again, `false` once the scope is over (`Window.ready`). */
+  /** Whether the client took every response sent on the scope: `true` once the response stream has all its room again, `false` once the scope is over (`Window.ready`). */
   responseTaken(): Promise<boolean> {
     return this.#responses.ready();
   }

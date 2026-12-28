@@ -1,4 +1,4 @@
-//! The identity's file.
+//! What an identity holds, and its file.
 
 use std::io;
 
@@ -11,39 +11,47 @@ use super::oauth::Tokens;
 use super::{Error, Name, Token};
 use crate::wire::frame::auth::THUMBPRINT_LEN;
 
-/// Everything an identity's file holds: who it is, how it refreshes,
-/// and the tokens it holds now. No type outside this module has it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Record {
+/// Everything of an identity but its key: who it is, how it refreshes,
+/// and the tokens it holds now. It is the identity's file, and what any
+/// other [`Storage`](super::Storage) keeps; nothing but a storage has a
+/// use for it. Its `Debug` prints whose it is and no token.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Record {
     /// The issuer identifier.
-    pub(super) issuer: String,
+    pub issuer: String,
     /// The subject.
-    pub(super) subject: String,
+    pub subject: String,
     /// The client the identity signed in through.
-    pub(super) client_id: String,
+    pub client_id: String,
     /// The issuer's token endpoint, from its discovery document at the
     /// login.
-    pub(super) token_endpoint: String,
+    pub token_endpoint: String,
     /// The scope granted.
-    pub(super) scope: String,
+    pub scope: String,
     /// The audience asked for at the login, asked again at every
     /// refresh.
-    pub(super) resource: Option<String>,
+    pub resource: Option<String>,
     /// The refresh token: the newest the issuer answered.
-    pub(super) refresh_token: String,
+    pub refresh_token: String,
     /// The access token.
-    pub(super) access_token: String,
+    pub access_token: String,
     /// When the access token expires, in seconds since the Unix epoch.
-    pub(super) access_expires: i64,
+    pub access_expires: i64,
     /// The ID token, where the issuer answered one.
-    pub(super) id_token: Option<String>,
+    pub id_token: Option<String>,
     /// When the ID token expires.
-    pub(super) id_expires: Option<i64>,
+    pub id_expires: Option<i64>,
+}
+
+impl std::fmt::Debug for Record {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Record").field("issuer", &self.issuer).field("subject", &self.subject).finish_non_exhaustive()
+    }
 }
 
 impl Record {
     /// The identity it is.
-    pub(super) fn name(&self) -> Name {
+    pub fn name(&self) -> Name {
         Name { issuer: self.issuer.clone(), subject: self.subject.clone() }
     }
 

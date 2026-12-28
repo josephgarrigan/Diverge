@@ -3,21 +3,19 @@
 //! One program beside every container's own entrypoint, speaking the
 //! SDK's [`container_proxy_endpoints`] wire with the provider's
 //! server over ONE WebSocket, dialled once on `14979` for the
-//! container's life. On it the server opens scopes — the begin, each
-//! FUSE mount, every tree, read, write and serve — and the proxy
-//! answers each, a serve being a subtree of the container answered
-//! ask by ask, as a volume serve answers a mount, and watched for as
-//! long as the server wants it; on the begin scope the proxy opens
+//! container's life. On it the server opens scopes — the begin, every
+//! tree, read, write, command and shell — and the proxy
+//! answers each; on the begin scope the proxy opens
 //! channels of its own for
 //! everything the container asks of the world outside: its database
-//! connections, its daemon connections, an agent container's tool
+//! connections, its civilization connections, an agent container's tool
 //! calls outward.
 //!
 //! The program beside the proxy sees none of that. On the loopback
 //! at `80` it finds a fully compliant MCP server at `/mcp` — an agent
 //! container's, a tool container's program being answered that it
-//! makes no tool call outward — and the daemon protocol as a
-//! WebSocket at `/daemon`, either kind of container's; at `81`, `82`
+//! makes no tool call outward — and the civilization protocol as a
+//! WebSocket at `/civilization`, either kind of container's; at `81`, `82`
 //! and `83` a pgwire listener each that is, to its driver, the
 //! container's `instance`, `template` and `image` database. Each of those
 //! becomes one channel on the begin scope, and nothing the program
@@ -38,9 +36,9 @@
 //! tool's first exchange in and last out. It sets
 //! nothing under `_meta` on any MCP exchange it relays, in either
 //! direction, and nothing on any chunk the agent says: who is on
-//! either end is the daemon's to attest, not the proxy's — but for
+//! either end is the civilization's to attest, not the proxy's — but for
 //! the `initialize` of each MCP session it opens to a tool container's
-//! server, which carries the caller the daemon named for that session. For an
+//! server, which carries the caller the civilization named for that session. For an
 //! agent container the proxy is also the loop's keeper: it holds the
 //! queue every enqueue joins, starts a run when none runs and hands
 //! each message to the run in flight when one does, and relays every
@@ -124,7 +122,7 @@ async fn run() {
 
     // The program's side: what the program beside the proxy dials.
     let inside = axum::Router::new()
-        .route("/daemon", axum::routing::any(inside::daemon::serve))
+        .route("/civilization", axum::routing::any(inside::civilization::serve))
         .route("/autonomous", axum::routing::post(inside::autonomous::serve))
         .nest_service("/mcp", mcp)
         .with_state(Arc::clone(&proxy));

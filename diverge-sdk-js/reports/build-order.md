@@ -3,7 +3,7 @@
 The base is on main: the wire, the two handles, the exchange shapes
 one answer, stream, stream with cancel and pending, the filetree and
 listing folds, and the rules in `CLAUDE.md`. What remains is the
-daemon's vocabulary and its one hundred and ten endpoints, plus the
+civilization's vocabulary and its one hundred and ten endpoints, plus the
 two exchange shapes the base does not have, upload and the MCP
 connect scope. This is the order they are built in. Each step is one
 plan session, planned and landed before the next begins; a step
@@ -14,7 +14,7 @@ Every step is done the same way. The types are written against
 response schema is checked against what the CLI prints for it —
 `diverge run <family> <request> request-schema` and
 `response-schema`, which are the SDK's own JSON Schemas — and each
-endpoint is run live against the local daemon as root, its answer
+endpoint is run live against the local civilization as root, its answer
 parsed by its schema. `typecheck` and `build` are clean, the live
 run is recorded in the commit, and the step is committed by
 pathspec and pushed.
@@ -22,14 +22,14 @@ pathspec and pushed.
 ## 1. The vocabulary
 
 What every family's endpoints are made of, none of it an endpoint.
-From `diverge-sdk-rs/src`: `daemon/creator` (who did a thing: a
-client, an agent, a tool), `daemon/reference` (how a record is
+From `diverge-sdk-rs/src`: `civilization/creator` (who did a thing: a
+client, an agent, a tool), `civilization/reference` (how a record is
 named: an account by name or identity, an agent by template and
-index, a tool, a volume by provider and name), `daemon/key` (agent,
-tool, origin, owner — the keys the listing fold uses), `daemon/grant`
+index, a tool, a volume by provider and name), `civilization/key` (agent,
+tool, origin, owner — the keys the listing fold uses), `civilization/grant`
 (every family's actions and the grants over them) with
-`shared/permission`, `daemon/patch` (the JSON Patch operations every
-edit carries), `shared/relay`, `daemon/download` (the chunk: a
+`shared/permission`, `civilization/patch` (the JSON Patch operations every
+edit carries), `shared/relay`, `civilization/download` (the chunk: a
 `u32` big-endian length, the path as JSON, the body raw), and the
 container-facing shapes under `shared/containers` that records
 embed: dependency templates, the info document, the MCP shapes.
@@ -64,14 +64,14 @@ the schemas and by the CLI's JSON Schemas. Live as root: a roles
 list held open saw the role added, changed as accounts took it, and
 removed; an account created with a credential dialled in with the
 key it was answered; edit, tag, untag, filtered lists, `exists`,
-`in_use`, `not_found` all as the Rust states. One daemon bug found
+`in_use`, `not_found` all as the Rust states. One civilization bug found
 and fixed on the way: a held role's delete answered `error` rather
 than `in_use`, since PostgreSQL reports a RESTRICT refusal as
 `23001`, which sqlx does not count as a foreign key violation.
 
 ## 3. The record families without containers
 
-Providers outgoing, incoming and daemons, with daemons' accounts;
+Providers outgoing, incoming and civilizations, with civilizations' accounts;
 vault; postgres; events; and volumes' records — create, get, list,
 delete, edit, tag, untag, stat. Forty-four endpoints, every one a
 shape the base already has. Events is the one list without
@@ -85,12 +85,12 @@ of the seven families folds live and every unary answers.
 wrong by three), the provider-protocol `info` and `capacity`
 answers the provider records embed, and the generator lifted into
 a module every later family drives. One hundred and nine examples
-agree between the schemas and the CLI's. Live, daemon and provider
+agree between the schemas and the CLI's. Live, civilization and provider
 together, with a `provider.yaml` written for the run (one fixed
 credential, one volume store): an outgoing provider added and seen
 connected on a list held open, with its version and capacity; a
 volume created, listed, walked, tagged and deleted; an incoming
-credential's key minted and rotated; a daemon record with an
+credential's key minted and rotated; a civilization record with an
 account; the vault's slots appended, replaced, deleted and refused
 as `last`; the database mode and the two empty lists. The one
 answer not as asked: a volume's resize is the provider's honest
@@ -101,9 +101,9 @@ podman machine; a gap of the machine image, not of the SDK.
 
 The two shapes the base lacks, with volumes as their first user.
 Download is a stream whose item is a chunk or an answer; upload is
-a scope on which the DAEMON opens one channel per file and this side
+a scope on which the CIVILIZATION opens one channel per file and this side
 answers each with content in pieces of at most `CHUNK_SIZE`, then
-finishes it — `daemon/client/upload.ts`, a content source the caller
+finishes it — `civilization/client/upload.ts`, a content source the caller
 supplies. Transfer rides the same request shapes. The filetree is a
 stream of postcard frames, decoded by the codec the base has and
 folded by `Root`. Volumes download, upload, transfer and filetree:
@@ -114,14 +114,14 @@ uploaded from the SDK, its tree watched, and downloaded back
 byte-identical.
 
 **Done 2026-10-20.** The content piece and the provider's write
-content answer at their Rust paths; `daemon/client/upload.ts`, the
-shape where this side answers the channels the daemon opens, each
+content answer at their Rust paths; `civilization/client/upload.ts`, the
+shape where this side answers the channels the civilization opens, each
 file's content from a `Source` the caller supplies; the four
 endpoints, the download's `Item` carrying the chunk's bytes beside
 the JSON-form `Frame`, the filetree's tree decoded from postcard.
 Fifty examples agree between the schemas and the CLI's, the CLI's
 eight file leaves having been mended so that their schema
-subcommands answer without `--path`. Live, daemon and provider
+subcommands answer without `--path`. Live, civilization and provider
 together, thirty-two checks: a file uploaded from a `Uint8Array`
 and a directory from an async iterable whose one piece crossed
 `CHUNK_SIZE`; the tree seen whole and at a subtree, a file's path
@@ -129,8 +129,8 @@ refused as `not_directory`; the directory and the file downloaded
 back byte-identical, the large file in more than one chunk, the
 paths in bytewise order; a directory and a file transferred into a
 second volume and read back identical; a source that refused, and
-one that threw partway, each the daemon's honest error and nothing
-landed. Noted for the daemon, not the SDK: a transfer within one
+one that threw partway, each the civilization's honest error and nothing
+landed. Noted for the civilization, not the SDK: a transfer within one
 volume is answered `held` (the read holds what the write asks
 for), and for a few milliseconds after an errored upload the volume
 is still reported held.
@@ -167,7 +167,7 @@ waiting for that run.
 Twenty-three endpoints, and the last shape: `standalone_tools/connect`
 is a long-lived scope on which THIS side opens channels, one per MCP
 exchange — list tools, list resources, call a tool, read a resource,
-notifications — and a disconnect; `daemon/client/connect.ts`. Also
+notifications — and a disconnect; `civilization/client/connect.ts`. Also
 register, attach and detach of agent instances and templates,
 download, upload, transfer, filetree, and the templates' six.
 
@@ -196,7 +196,7 @@ upload, transfer. Their records are keyed by template id and owner.
 Nothing new in shape; the family closes the table at one hundred
 and ten.
 
-Depends on: step 6. Done when every tag in the daemon's table has
+Depends on: step 6. Done when every tag in the civilization's table has
 its folder, which a count of `endpoints/**/client/request.ts`
 confirms.
 
@@ -221,7 +221,7 @@ promises. Then the first publish: the `diverge` npm org made, the
 README read once more as a stranger would, a release dry run.
 
 Depends on: step 7, and the viewer's port to the current SDK, which
-is its own branch. Done when `@diverge/sdk@1.0.5` is on npm and the
+is its own branch. Done when `@diverge/sdk@1.1.2` is on npm and the
 viewer lists accounts through it.
 
 **Prepared 2026-10-20; not published, by ruling, and the viewer
@@ -247,11 +247,11 @@ MIT.
 **The proxy half, proven 2026-10-22 on the branch
 `viewer-edge-graph`.** The viewer's Rust (`src-tauri/src/wire/`)
 holds one `diverge_sdk::wire::client::Handle`, dialled from
-`viewer.yaml`'s daemon on first use, and implements the four
+`viewer.yaml`'s civilization on first use, and implements the four
 commands as thin calls on it, every whole frame forwarded on a
 `Channel<tauri::ipc::Response>`; the page's handle is
 `wire.proxy.handle({ invoke, channel: () => new Channel() })` and
-nothing in the package changed for it. Run against the live daemon:
+nothing in the package changed for it. Run against the live civilization:
 the rail listed the agents (`agents.list`, folded by `Listing`,
 through to `listed`) and the new-agent screen the templates, both
 through the proxy. Then the contract was made closure-complete

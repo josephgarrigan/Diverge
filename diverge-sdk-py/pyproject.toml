@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "diverge-sdk"
-version = "1.0.5"
+version = "1.1.2"
 description = "The Diverge SDK for Python: every Diverge protocol as pydantic models, the wire's client and server halves, the container proxy from both sides, and a host's identities, accounts and file locks."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 authors = [{ name = "Diverge", email = "admin@diverge.network" }]
-keywords = ["diverge", "sdk", "daemon", "agents", "websocket", "pydantic"]
+keywords = ["diverge", "sdk", "civilization", "agents", "websocket", "pydantic"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",

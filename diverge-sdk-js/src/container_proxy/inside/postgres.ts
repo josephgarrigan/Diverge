@@ -16,7 +16,7 @@
 // wherever the package does.
 
 import { z } from "zod";
-import { name as compartmentName, type Compartment } from "../../daemon/endpoints/postgres/compartments/compartment.js";
+import { name as compartmentName, type Compartment } from "../../civilization/endpoints/postgres/compartments/compartment.js";
 import type { Request } from "./register/request/request.js";
 
 /**
@@ -143,7 +143,7 @@ export function roleError(role: string): RoleError | undefined {
 /**
  * A role's name in Postgres, for the program's SQL — a `GRANT`'s
  * `TO`, a row security policy's — computed from what the container
- * was registered with, as the daemon computes it: `registered`, the
+ * was registered with, as the civilization computes it: `registered`, the
  * registration the program was handed; `scope`, which of its three
  * compartments; and `role`, as a connection's user names it.
  * `POSTGRES_USER` is the compartment's owner, whose name is the
@@ -151,7 +151,7 @@ export function roleError(role: string): RoleError | undefined {
  * and the role's. Both are `[a-z0-9_]`, so the name is written in SQL
  * as it is, unquoted.
  *
- * The compartment is the one the daemon reaches for the scope: by the
+ * The compartment is the one the civilization reaches for the scope: by the
  * registration's `template`, its `index` or `owner`, its `kind`, and
  * its image's digest. Rejects with the `RoleNameError` for what has no
  * name. A promise, as `compartments.name` is: the SHA-256 is Web
@@ -166,7 +166,7 @@ export async function roleName(registered: Request, scope: Scope, role: string):
   return role === POSTGRES_USER ? owner : `${owner}_${role}`;
 }
 
-/** The compartment the daemon reaches for `scope` of the container `registered` names, or the `RoleNameError` `no_instance`. */
+/** The compartment the civilization reaches for `scope` of the container `registered` names, or the `RoleNameError` `no_instance`. */
 function compartmentOf(registered: Request, scope: Scope): Compartment {
   const template = registered.template;
   switch (scope) {
@@ -174,9 +174,8 @@ function compartmentOf(registered: Request, scope: Scope): Compartment {
       if ("index" in registered) {
         return { instance: { agent: { template, index: registered.index } } };
       }
-      // Nobody's in particular has no compartment of its own, and
-      // another daemon's tool registers with that daemon.
-      if (registered.owner === "template" || "daemon" in registered.owner) {
+      // Nobody's in particular has no compartment of its own.
+      if (registered.owner === "template") {
         throw new RoleNameError("no_instance");
       }
       return {

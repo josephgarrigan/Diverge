@@ -2,7 +2,7 @@
 // side opens on one, answering the ones the provider opens, and the
 // main stream's one reader. A unary channel is one answer then the
 // finish; a channel stream is answers to the finish. Both are the
-// provider protocol's, and the daemon's connects borrow them, since
+// provider protocol's, and the civilization's connects borrow them, since
 // their channels are the same channels.
 
 export * as answered from "./answered/index.js";

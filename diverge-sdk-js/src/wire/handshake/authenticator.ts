@@ -61,8 +61,8 @@ export interface Authenticator {
   verify(token: string, address: string): Promise<Judged>;
   /**
    * The handshake failed after `verify` accepted `peer`: whatever this
-   * end took for `peer` in accepting it — a lock one connection at a
-   * time may hold — is let go. Called at most once per handshake, and
+   * end took for `peer` in accepting it, where an authenticator takes
+   * anything, is let go. Called at most once per handshake, and
    * only after `verify` resolved; a handshake that completes never
    * calls it. Absent, nothing is taken and nothing is let go.
    */

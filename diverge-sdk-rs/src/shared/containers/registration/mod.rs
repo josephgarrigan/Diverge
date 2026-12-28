@@ -4,7 +4,7 @@
 //! A container's program answers its registration with two things:
 //! the tools it depends on — each a
 //! [`dependencies::Template`](super::dependencies::Template), an
-//! agent's alone — and the permissions it holds over the daemon, each
+//! agent's alone — and the permissions it holds over the civilization, each
 //! a [`Grant`](crate::shared::permission::Grant), an agent's or a
 //! tool's. The
 //! proxy carries them on the begin's `Begun`;

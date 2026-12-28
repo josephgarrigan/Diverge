@@ -127,13 +127,13 @@ set_toml_package_version() {
 
 # The version a published crate names another crate of the workspace
 # by: `diverge-sdk = { path = "…", version = "=1.0.4" }`. The three
-# that are published beside the SDK, the daemon, the provider and the
+# that are published beside the SDK, the civilization, the provider and the
 # CLI, name what they depend on by its path, for a build here, and by
 # its version, for crates.io, and the version is the release's own.
 set_toml_workspace_dependency_versions() {
   local file="$1"
   inline_substitute "$file" \
-    '^diverge-(sdk|daemon|provider) = \{.*path = ' \
+    '^diverge-(sdk|civilization|provider) = \{.*path = ' \
     'version = "=[^"]+"' \
     "version = \"=$NEW_VERSION\""
 }
@@ -152,25 +152,12 @@ set_package_json_version() {
 # ---------------------------------------------------------------------------
 
 CARGO_TOMLS=(
-  diverge-agents/cc/Cargo.toml
-  diverge-agents/codex/Cargo.toml
-  diverge-agents/hermes/Cargo.toml
-  diverge-agents/lone/Cargo.toml
   diverge-container-proxy/Cargo.toml
-  diverge-agents/openrouter/Cargo.toml
   diverge-sdk-rs/Cargo.toml
   diverge-provider/Cargo.toml
   diverge-postgres/Cargo.toml
-  diverge-daemon/Cargo.toml
+  diverge-civilization/Cargo.toml
   diverge-cli/Cargo.toml
-  diverge-tools/identity-diverge-network/Cargo.toml
-  diverge-examples/agents/human/Cargo.toml
-  diverge-examples/tools/human-desk/Cargo.toml
-  diverge-examples/tools/alarm/Cargo.toml
-  diverge-examples/tools/chat/Cargo.toml
-  diverge-examples/tools/courier/Cargo.toml
-  diverge-examples/tools/memory/Cargo.toml
-  diverge-examples/tools/taskboard/Cargo.toml
   diverge-viewer/src-tauri/Cargo.toml
 )
 
@@ -178,7 +165,7 @@ CARGO_TOMLS=(
 # crates of the workspace it depends on by version too.
 PUBLISHED_CARGO_TOMLS=(
   diverge-provider/Cargo.toml
-  diverge-daemon/Cargo.toml
+  diverge-civilization/Cargo.toml
   diverge-cli/Cargo.toml
 )
 
@@ -201,8 +188,8 @@ LITERALS=(
   diverge-sdk-js/src/container_proxy/inside/mcp_peer.ts
   diverge-sdk-py/src/diverge_sdk/__init__.py
   diverge-sdk-rs/reports/5-active-inactive-local-connection.md
-  diverge-sdk-rs/src/daemon/endpoints/info/server/response/frame.rs
-  diverge-sdk-rs/src/daemon/endpoints/info/server/response/info.rs
+  diverge-sdk-rs/src/civilization/endpoints/info/server/response/frame.rs
+  diverge-sdk-rs/src/civilization/endpoints/info/server/response/info.rs
   diverge-sdk-rs/src/provider/endpoints/info/server/response/frame.rs
   diverge-skills/diverge-logs/SKILL.md
 )

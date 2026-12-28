@@ -11,7 +11,7 @@
 // them, each built on a connection once its `handshake` — each end's
 // token, the connector's first — is done, and sealed — `seal`; and
 // `proxy`, the client held through an app's native side. None of it
-// names an endpoint: the daemon and the provider define their own
+// names an endpoint: the civilization and the provider define their own
 // request vocabularies on top of this and nothing here knows which it
 // is carrying.
 //

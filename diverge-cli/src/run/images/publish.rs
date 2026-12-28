@@ -1,10 +1,10 @@
 //! `diverge run images publish`: one or more images sent to a registry
 //! as one image, as
-//! [`publish`](diverge_sdk::daemon::endpoints::images::publish) states
+//! [`publish`](diverge_sdk::civilization::endpoints::images::publish) states
 //! it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::images::publish::{client::request, server::response};
+use diverge_sdk::civilization::endpoints::images::publish::{client::request, server::response};
 
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
@@ -16,8 +16,8 @@ pub struct Arguments {
     /// [`request::Frame`] — the `images` to publish, each a digest and
     /// the platforms taken of it; the `reference` they go to; the
     /// `tags`; the `credential`; and the `provider` to
-    /// do it on, which absent the daemon picks; `relay` among its
-    /// members has another daemon serve it.
+    /// do it on, which absent the civilization picks; `relay` among its
+    /// members has another civilization serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// What is beneath the request: `request-schema`, the JSON Schema
@@ -28,7 +28,7 @@ pub struct Arguments {
 }
 
 /// The request put, and every answer printed as it comes, to the
-/// daemon's finish: a line for each blob pulled onto the provider, each
+/// civilization's finish: a line for each blob pulled onto the provider, each
 /// group of platforms that landed there, the image merged and each
 /// blob the registry took, then the one line that ends it — the image
 /// published, with its digest and the provider it was done on, or why

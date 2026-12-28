@@ -8,24 +8,20 @@ use diverge_sdk::shared::Identity;
 use diverge_sdk::wire::handshake::{Authenticator, Judged, Peer, Presented};
 use futures_util::future::BoxFuture;
 
-use super::Peers;
-
-/// The provider's own identity, the identities that may dial it, and
-/// which identities a connection holds now — see the [rules](super).
+/// The provider's own identity, and the identities that may dial it —
+/// see the [rules](super).
 #[derive(Debug)]
 pub struct ProviderAuthenticator {
     own: Own,
     incoming: HashSet<Identity>,
     /// The issuers every subject of which may dial the provider.
     issuers: HashSet<String>,
-    peers: Peers,
 }
 
 impl ProviderAuthenticator {
-    /// The provider as `own` presents it, dialled by `incoming`, none
-    /// held.
+    /// The provider as `own` presents it, dialled by `incoming`.
     pub fn new(own: Own, incoming: impl IntoIterator<Item = Identity>) -> ProviderAuthenticator {
-        ProviderAuthenticator { own, incoming: incoming.into_iter().collect(), issuers: HashSet::new(), peers: Peers::default() }
+        ProviderAuthenticator { own, incoming: incoming.into_iter().collect(), issuers: HashSet::new() }
     }
 
     /// This, admitting besides every subject of each of `issuers`: a
@@ -49,11 +45,6 @@ impl ProviderAuthenticator {
     /// answer must be it — rule 3.
     pub fn dialling<'a>(&'a self, identity: &'a Identity) -> Judging<'a> {
         Judging { authenticator: self, dialled: Some(identity) }
-    }
-
-    /// The connection holding `identity` ended: it is let go — rule 4.
-    pub async fn release(&self, identity: &Identity) {
-        self.peers.release(identity).await;
     }
 }
 
@@ -90,14 +81,12 @@ impl Authenticator for Judging<'_> {
             if *peer != claimed {
                 return Err(format!("{peer} is not {claimed}, whom the token claimed"));
             }
-            if !this.peers.take(peer).await {
-                return Err(format!("{peer} is held by another connection"));
-            }
             Ok(judged)
         })
     }
 
-    fn abandon<'a>(&'a self, peer: &'a Peer) -> BoxFuture<'a, ()> {
-        Box::pin(self.authenticator.peers.release(peer))
+    /// Nothing to give back: a handshake holds nothing — rule 4.
+    fn abandon<'a>(&'a self, _peer: &'a Peer) -> BoxFuture<'a, ()> {
+        Box::pin(async {})
     }
 }

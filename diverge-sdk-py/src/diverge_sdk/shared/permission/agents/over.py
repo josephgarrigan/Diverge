@@ -6,15 +6,15 @@ from typing import Literal
 
 __all__ = ["Over"]
 
-Over = Literal["get", "delete", "edit", "message", "logs", "list", "download", "upload", "transfer", "filetree", "exec", "connect", "request", "usage"]
+Over = Literal["get", "delete", "rename", "message", "logs", "list", "download", "upload", "transfer", "filetree", "exec", "connect", "request", "usage"]
 """The actions over agents that exist, which a grant reaches as far as its
-`within` says. Snake case on the wire: `"get"`, `"delete"`, `"edit"`,
+`within` says. Snake case on the wire: `"get"`, `"delete"`, `"rename"`,
 `"message"`, `"logs"`, `"list"`, `"download"`, `"upload"`, `"transfer"`,
 `"filetree"`, `"exec"`, `"connect"`, `"request"`, `"usage"`.
 
 - `get`: Get one, as `agents.get` does.
 - `delete`: Delete one, as `agents.delete` does.
-- `edit`: Change one, as `agents.edit` does.
+- `rename`: Rename one, as `agents.rename` does.
 - `message`: Send one a message, as `agents.message` does.
 - `logs`: Read one's log, as `agents.logs` does.
 - `list`: List them, as `agents.list` does; the list sends what the grant reaches.

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::daemon::key::Owner;
+use crate::civilization::key::Owner;
 
 /// Which of the records made from its
 /// [`template`](super::Container::template) a container is: the

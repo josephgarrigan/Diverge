@@ -15,10 +15,10 @@ use crate::shared::listing::Change;
 /// A listing is a stream kept open. First every image the caller
 /// owns, each as [`Added`](Self::Added); then exactly one
 /// [`Listed`](Self::Listed); then, for the scope's life, an image the
-/// caller builds or pushes as `Added`, one a push holds more
-/// platforms of or a publish adds a reference to as
-/// [`Changed`](Self::Changed), and one it deletes as
-/// [`Removed`](Self::Removed). The finish follows the caller's cancel,
+/// caller builds, pushes or merges as `Added`, one a push holds more
+/// platforms of, a delete that names platforms holds fewer of, or a
+/// publish adds a reference to as [`Changed`](Self::Changed), and one
+/// it deletes whole as [`Removed`](Self::Removed). The finish follows the caller's cancel,
 /// the caller's connection ending, or exactly one
 /// [`Error`](Self::Error), and nothing else: a caller with no image is
 /// listed as `Listed` at once, and watched. A payload leads with one
@@ -42,13 +42,14 @@ pub enum Frame {
     ///
     /// Once per digest while the image is listed: at the opening for
     /// every image the caller owns then, and after it for one the
-    /// caller builds or pushes. Nothing promises an order.
+    /// caller builds, pushes or merges. Nothing promises an order.
     Added(Image),
-    /// An image listed already, of which more platforms are held or
-    /// which has a reference more. Tag `1`.
+    /// An image listed already, of which more platforms are held, or
+    /// fewer, or which has a reference more. Tag `1`.
     ///
-    /// The image as it is now. Its `digest`, `bytes` and `created` are
-    /// what they were: none of them changes.
+    /// The image as it is now. Its `digest` and `created` are what
+    /// they were; its `bytes` is counted again where the platforms
+    /// held of it changed.
     Changed(Image),
     /// An image listed already, gone. Tag `2`.
     ///
@@ -105,7 +106,7 @@ const ERROR: u8 = 5;
 const ALREADY_OPEN: u8 = 6;
 
 /// Two formats, and the tag chooses between them: an image is
-/// postcard, as a volume is in its listing, and the error is JSON,
+/// postcard, and the error is JSON,
 /// since a [`serde_json::Value`] cannot come back out of a format
 /// with no self-description.
 impl Encode for Frame {

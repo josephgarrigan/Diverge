@@ -1,10 +1,10 @@
 //! `diverge run tools filetree`: watching a dependency
 //! tool's container's filesystem, whole, as
-//! [`filetree`](diverge_sdk::daemon::endpoints::tools::filetree)
+//! [`filetree`](diverge_sdk::civilization::endpoints::tools::filetree)
 //! states it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::tools::filetree::{
+use diverge_sdk::civilization::endpoints::tools::filetree::{
     client::request, server::response,
 };
 
@@ -15,7 +15,7 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another daemon
+    /// [`request::Frame`]; `relay` among its members has another civilization
     /// serve it. Absent, `{}`.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,

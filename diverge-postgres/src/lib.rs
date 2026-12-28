@@ -1,6 +1,6 @@
-//! The local Postgres of a Diverge daemon, supervised.
+//! The local Postgres of a Diverge civilization, supervised.
 //!
-//! A daemon in its local mode serves its containers a Postgres it
+//! A civilization in its local mode serves its containers a Postgres it
 //! runs itself. This program is that Postgres: the binaries baked into
 //! it are extracted once into its directory, a cluster is initialized
 //! there once, and every start finds the cluster, stops whatever
@@ -26,11 +26,11 @@
 //! # The directory
 //!
 //! The program is told its root and the cluster's settings as
-//! arguments, `--root <dir>` and `--max-connections <n>`: the daemon
-//! gives both when it starts the program, from its own `daemon.yaml`,
+//! arguments, `--root <dir>` and `--max-connections <n>`: the civilization
+//! gives both when it starts the program, from its own `civilization.yaml`,
 //! and this program reads no document of its own. The cluster lives
-//! under `<root>/daemon/postgres/`, the daemon's own place for it, so
-//! that a supervisor the daemon starts and one started by hand with
+//! under `<root>/civilization/postgres/`, the civilization's own place for it, so
+//! that a supervisor the civilization starts and one started by hand with
 //! the same two arguments are the same cluster. Inside it: `bin/`,
 //! where the binaries are extracted and where EVERY lock file lives,
 //! under `bin/locks/`; `data/`, the cluster, with `data.ready` beside
@@ -44,7 +44,7 @@
 //! [`serve`] the whole, in order, and the stop. The two lines that
 //! cross its stdio are the SDK's
 //! [`postgres_supervisor`](diverge_sdk::postgres_supervisor), so the
-//! daemon that starts it names them from the same place.
+//! civilization that starts it names them from the same place.
 
 /// The PostgreSQL this program carries, as `18.7.0`: the one version
 /// it may be built with — see the crate's `build.rs` — and so the

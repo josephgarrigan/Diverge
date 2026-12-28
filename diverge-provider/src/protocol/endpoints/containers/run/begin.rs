@@ -4,7 +4,7 @@ use diverge_sdk::wire::client::handle::SendError;
 use diverge_sdk::container_proxy::outside::endpoints::agents::begin::client::execute::{Chunks, ExecuteHandle as AgentsBegin};
 use diverge_sdk::container_proxy::outside::client::{Ask, Asks};
 use diverge_sdk::container_proxy::outside::endpoints::tools::begin::client::execute::{Events, ExecuteHandle as ToolsBegin};
-use diverge_sdk::provider::endpoints::containers::client::answered::{Daemon, Postgres};
+use diverge_sdk::provider::endpoints::containers::client::answered::{Civilization, Postgres};
 use diverge_sdk::provider::endpoints::containers::client::{ChannelStream, OpenError};
 use diverge_sdk::shared::containers::dependencies::Template;
 use diverge_sdk::shared::permission::Grant;
@@ -45,12 +45,12 @@ impl Begin {
         }
     }
 
-    /// This end's half of a daemon connection the proxy announced,
+    /// This end's half of a civilization connection the proxy announced,
     /// quoting the proxy's id: either family's begin has the channel.
-    pub(crate) async fn daemon(&self, connection_id: u32) -> Result<ChannelStream<Daemon>, OpenError> {
+    pub(crate) async fn civilization(&self, connection_id: u32) -> Result<ChannelStream<Civilization>, OpenError> {
         match self {
-            Begin::Agents(begin) => begin.daemon(connection_id).await,
-            Begin::Tools(begin) => begin.daemon(connection_id).await,
+            Begin::Agents(begin) => begin.civilization(connection_id).await,
+            Begin::Tools(begin) => begin.civilization(connection_id).await,
         }
     }
 

@@ -16,14 +16,16 @@
 //!    ([`session`](diverge_sdk::shared::mcp::session)), and goes to
 //!    that session's client ([`Sessions`]). A session is made on its
 //!    caller's first exchange of any kind, notifications included, and
-//!    its client dialled then: an `initialize` carrying the caller
-//!    under `_meta`, so the server knows from the session's first
-//!    message who is on the other end.
+//!    its client dialled then: by `server/discover` on the protocol
+//!    version `2026-07-28`, which has no `initialize`, or else by an
+//!    `initialize` on `2025-11-25` carrying the caller under `_meta`;
+//!    on either, every exchange carries the caller, so the server
+//!    knows who is on the other end.
 //! 2. A notifications channel hears what the server sends on its own
 //!    session, and nothing sent on another.
 //! 3. A session lives until it is closed, or until nothing holds it
 //!    and its client is gone ([`Sessions`]' rules); its client is
-//!    re-dialled, with the same `initialize`, when its transport dies,
+//!    re-dialled, in the same way, when its transport dies,
 //!    and a closed session is dialled no more. Nothing else of the
 //!    server's is kept.
 //! 4. A session is closed by its caller's side, on a channel of its
@@ -41,6 +43,7 @@
 //! close, which reaches no server.
 
 mod activity;
+mod attesting;
 mod call_tool;
 mod client;
 mod close_session;
@@ -51,8 +54,10 @@ mod notifications;
 mod read_resource;
 mod session;
 mod sessions;
+mod version;
 
 pub use activity::*;
+pub use attesting::*;
 pub use call_tool::*;
 pub use client::*;
 pub use close_session::*;

@@ -17,13 +17,15 @@ class Image(Model):
     """An image the caller owns in its Store on the provider: one it
     built, pushed or merged there, by its digest.
 
-    `digest` is what it is, and the only way it is named; `bytes` how big
-    it is; and `created` when the caller came to own it. The
-    Containerfile a built one was built from is a `stat` away, and what
-    the image says of itself is in its own `/.diverge/DIVERGE.md`, which
-    a `read` answers. The bytes under a digest never change, so a listing
-    tells an image added and removed, and changed when a push adds
-    platforms to what is held of it, and when a publish adds a reference,
+    `digest` is what it is, and the only way it is named; `bytes` how big it is;
+    `created` when the caller came to own it; `manifest_platforms` the platforms
+    its manifest names; `platforms` those of them the caller holds; and
+    `references` where the caller has published it. That is the whole of what a
+    listing says about one. What the image says of itself is in its own
+    `/.diverge/DIVERGE.md`, which a `read` answers. The bytes under a digest
+    never change, so a listing tells an image added and removed, and changed
+    when a push adds platforms to what is held of it, when a delete that names
+    platforms takes some of them from it, and when a publish adds a reference,
     and for nothing else.
 
     On the wire, postcard, its members in this order."""
@@ -36,8 +38,7 @@ class Image(Model):
     """Its size in BYTES: every blob it reaches and its manifests, as
     the provider counts them against the Store's capacity."""
     created: int = Field(ge=0)
-    """When the caller came to own it (the build, the push or the merge
-    ended) in SECONDS since the Unix epoch."""
+    """When the caller came to own it (the push or the merge ended) in SECONDS since the Unix epoch."""
     manifest_platforms: list[str]
     """The platforms the image's manifest names, in the manifest's
     order: what the digest is for, and never changes."""

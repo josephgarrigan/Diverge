@@ -25,7 +25,7 @@
 //! # Why the SDK
 //!
 //! More than one Diverge program takes turns at a directory — the
-//! Postgres supervisor at its install and its cluster, the daemon and
+//! Postgres supervisor at its install and its cluster, the civilization and
 //! the provider at their root, each the only one on it — and one lock
 //! shape, in one place, is how they agree. Nothing here crosses a wire; it is in this crate because it
 //! is shared, as [`shared`](crate::shared) is.

@@ -10,12 +10,11 @@ use bytes::Bytes;
 
 use diverge_sdk::provider::endpoints::containers::tools::run::client::channel_request;
 use diverge_sdk::provider::endpoints::containers::tools::run::client::channel_response::write_bytes;
-use diverge_sdk::provider::endpoints::containers::tools::run::server::channel_response::{filetree, fuse_mount, read, transfer, write_path};
+use diverge_sdk::provider::endpoints::containers::tools::run::server::channel_response::{filetree, read, transfer, write_path};
 use diverge_sdk::provider::endpoints::containers::tools::run::server::{channel_request as ask, response};
 use diverge_sdk::wire::client::handle::Handle;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::container_proxy::outside::client::Ask;
-use diverge_sdk::container_proxy::outside::endpoints::fuse::mount::client::execute::Ask as MountAsk;
 use diverge_sdk::wire::decode::Decode as _;
 use crate::protocol::endpoints::containers::run::begin::{Begin, Begun};
 use crate::protocol::endpoints::containers::run::family::{Family, Opened, Runs};
@@ -26,12 +25,10 @@ use crate::protocol::endpoints::containers::run::setup::registered;
 use crate::protocol::endpoints::containers::run::{encoded::encoded, render};
 use diverge_sdk::container_proxy::outside::endpoints::tools::begin::client::execute as begin;
 use diverge_sdk::shared;
-use diverge_sdk::shared::containers::response::{
-    Id, VolumeFuseServed, VolumeHeld, VolumeMode, VolumeMountUnsupported, VolumeMounted,
-};
+use diverge_sdk::shared::containers::response::Id;
 use diverge_sdk::shared::permission::Grant;
-use diverge_sdk::shared::containers::{dependencies, fuse, oci, postgres, registration};
-use diverge_sdk::shared::containers::daemon;
+use diverge_sdk::shared::containers::{dependencies, oci, postgres, registration};
+use diverge_sdk::shared::containers::civilization;
 use diverge_sdk::shared::error::Error;
 use diverge_sdk::shared::filetree as tree;
 
@@ -56,9 +53,8 @@ impl Family for Tools {
                 id: request.id,
                 destination: request.destination,
             },
-            channel_request::Frame::Daemon(request) => Opened::Daemon(request.connection_id),
+            channel_request::Frame::Civilization(request) => Opened::Civilization(request.connection_id),
             channel_request::Frame::Postgres(request) => Opened::Postgres(request.connection_id),
-            channel_request::Frame::FuseMount(request) => Opened::FuseMount(request),
             channel_request::Frame::Exec(request) => Opened::Exec(request),
             channel_request::Frame::TerminalOpen(size) => Opened::TerminalOpen(size),
             channel_request::Frame::TerminalAttach(id) => Opened::TerminalAttach(id.id),
@@ -140,10 +136,6 @@ impl Family for Tools {
     fn transfer_error(error: &Error) -> Option<Vec<u8>> {
         encoded(&transfer::Frame::Error(error.clone()))
     }
-
-    fn fuse_mount(frame: &fuse_mount::Frame) -> Option<Vec<u8>> {
-        encoded(frame)
-    }
 }
 
 impl Runs for Tools {
@@ -193,10 +185,6 @@ impl Runs for Tools {
         }
     }
 
-    fn fuse<'a>(mount_id: &'a str, ask: &'a MountAsk) -> ask::Frame<'a> {
-        fuse(mount_id, ask)
-    }
-
     /// The id, with the name the tool's begin told: a tool's begin
     /// always tells one, so none is an id that is not sent, and the
     /// run ends unanswered.
@@ -206,26 +194,6 @@ impl Runs for Tools {
             source: id.source.clone(),
             name: name?.to_string(),
         }))
-    }
-
-    fn volume_held(refused: &VolumeHeld) -> Option<Vec<u8>> {
-        encoded(&response::Frame::VolumeHeld(refused.clone()))
-    }
-
-    fn volume_mounted(refused: &VolumeMounted) -> Option<Vec<u8>> {
-        encoded(&response::Frame::VolumeMounted(refused.clone()))
-    }
-
-    fn volume_fuse_served(refused: &VolumeFuseServed) -> Option<Vec<u8>> {
-        encoded(&response::Frame::VolumeFuseServed(refused.clone()))
-    }
-
-    fn volume_mount_unsupported(refused: &VolumeMountUnsupported) -> Option<Vec<u8>> {
-        encoded(&response::Frame::VolumeMountUnsupported(refused.clone()))
-    }
-
-    fn volume_mode(refused: &VolumeMode) -> Option<Vec<u8>> {
-        encoded(&response::Frame::VolumeMode(refused.clone()))
     }
 
     fn unsupported() -> Option<Vec<u8>> {
@@ -238,42 +206,17 @@ impl Runs for Tools {
 }
 
 /// The proxy's ask as this family's frame: none, as it came. A
-/// database connection and a daemon connection are re-asked under
+/// database connection and a civilization connection are re-asked under
 /// this end's own id, see `Own`, and a tool call outward is nothing a
 /// tool container's proxy opens, this wire having no frame for one.
 fn relayed(ask: &Ask) -> Option<ask::Frame<'_>> {
     match ask {
-        Ask::Postgres(_) | Ask::Daemon(_) => None,
+        Ask::Postgres(_) | Ask::Civilization(_) => None,
         Ask::McpListTools(_)
         | Ask::McpListResources(_)
         | Ask::McpCallTool(_)
         | Ask::McpReadResource(_)
         | Ask::McpNotifications => None,
-    }
-}
-
-/// A mount's ask as this family's frame, the caller's id in front.
-fn fuse<'a>(id: &'a str, ask: &'a MountAsk) -> ask::Frame<'a> {
-    match ask {
-        MountAsk::Read { path, offset, length } => ask::Frame::FuseRead(fuse::read::request::Request {
-            id,
-            path,
-            offset: *offset,
-            length: *length,
-        }),
-        MountAsk::Write { path, offset, bytes } => ask::Frame::FuseWrite(fuse::write::request::Request {
-            id,
-            path,
-            offset: *offset,
-            bytes,
-        }),
-        MountAsk::List { path } => ask::Frame::FuseList(fuse::Target { id, path }),
-        MountAsk::Remove { path } => ask::Frame::FuseRemove(fuse::Target { id, path }),
-        MountAsk::Rename { from, to } => ask::Frame::FuseRename(fuse::rename::request::Request { id, from, to }),
-        MountAsk::Mkdir { path } => ask::Frame::FuseMkdir(fuse::Target { id, path }),
-        MountAsk::Stat { path } => ask::Frame::FuseStat(fuse::Target { id, path }),
-        MountAsk::Truncate { path, size } => ask::Frame::FuseTruncate(fuse::truncate::request::Request { id, path, size: *size }),
-        MountAsk::Setattr { path, attrs } => ask::Frame::FuseSetattr(fuse::setattr::request::Request { id, path, attrs: *attrs }),
     }
 }
 
@@ -292,7 +235,7 @@ impl<'a> From<Own<'a>> for ask::Frame<'a> {
                 image: image.clone(),
             }),
             Own::OciProve(request) => ask::Frame::OciProve(request.clone()),
-            Own::Daemon(connection_id) => ask::Frame::Daemon(daemon::request::Daemon { connection_id }),
+            Own::Civilization(connection_id) => ask::Frame::Civilization(civilization::request::Civilization { connection_id }),
             Own::Postgres(connection_id, scope) => ask::Frame::Postgres(postgres::request::Connect { connection_id, scope }),
         }
     }

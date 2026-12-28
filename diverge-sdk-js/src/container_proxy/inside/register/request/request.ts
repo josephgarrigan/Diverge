@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { Image } from "../../../../shared/containers/request/image.js";
 import { Which } from "../../../../shared/containers/request/which.js";
-import { Kind } from "../../../../daemon/endpoints/postgres/compartments/compartment.js";
+import { Kind } from "../../../../civilization/endpoints/postgres/compartments/compartment.js";
 
 /**
  * What the program is handed once: the `arguments` of the request that

@@ -3,38 +3,38 @@
 //! - The ROOT is `--config <dir>`, else `DIVERGE_CONFIG`, else
 //!   `.diverge` under the home directory, made if absent — see
 //!   [`root`]. It is what every Diverge program does.
-//!   A `daemon start` or a `provider start` hands this root to the
+//!   A `civilization start` or a `provider start` hands this root to the
 //!   program it spawns as `--config <root>`, so the program runs on
 //!   the root the CLI found — see [`lifecycle`](crate::lifecycle).
 //! - `<root>/cli.yaml` is read if present; absent means the built-in
 //!   default, [`Config::default`]. No other name is looked for — see
 //!   [`load`].
-//! - The document is [`Config`]: `daemons`, by name, each a
-//!   [`Daemon`] — its `address`, its own `identity` where the CLI is to
+//! - The document is [`Config`]: `civilizations`, by name, each a
+//!   [`Civilization`] — its `address`, its own `identity` where the CLI is to
 //!   hold it to one, its `accounts` by name, each an
 //!   [`Account`]: the `issuer` and `subject` of one of the root's
-//!   identities, the account the daemon admits — and its `default`
-//!   account, where it has one — and the `default` daemon. A key the document does not have is
+//!   identities, the account the civilization admits — and its `default`
+//!   account, where it has one — and the `default` civilization. A key the document does not have is
 //!   refused, so a misspelled setting is refused rather than ignored.
-//! - [`select`] picks the daemon and the account a run is: the ones
+//! - [`select`] picks the civilization and the account a run is: the ones
 //!   `run` names, else the defaults, each refused by name when the
 //!   document has no such one, and an account refused when none is
-//!   named and the daemon has no default; [`daemon`] picks the daemon
+//!   named and the civilization has no default; [`civilization`] picks the civilization
 //!   alone.
 //!
 //! ```yaml
 //! default: local
-//! daemons:
+//! civilizations:
 //!   local:
 //!     address: ws://127.0.0.1:14980/
 //! ```
 //!
-//! That document is the built-in default, word for word: the daemon
+//! That document is the built-in default, word for word: the civilization
 //! on this host at its own default port, with no account, since a
-//! fresh daemon admits no one. An account is added beside it:
+//! fresh civilization admits no one. An account is added beside it:
 //!
 //! ```yaml
-//! daemons:
+//! civilizations:
 //!   local:
 //!     address: ws://127.0.0.1:14980/
 //!     default: me
@@ -50,7 +50,7 @@
 
 mod account;
 mod config;
-mod daemon;
+mod civilization;
 mod error;
 mod load;
 mod root;
@@ -59,7 +59,7 @@ mod viewer;
 
 pub use account::*;
 pub use config::*;
-pub use daemon::*;
+pub use civilization::*;
 pub use error::*;
 pub use load::*;
 pub use root::*;

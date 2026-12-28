@@ -1,20 +1,21 @@
-"""One frame ahead: how a reader keeps its sender from outrunning it.
+"""`AHEAD` frames ahead: how a reader keeps its sender from outrunning it.
 
 Every stream on a connection (a scope's responses, a scope's channel
 requests, a channel's responses, in either direction) is paced by its
 reader. The rules:
 
-1. Every stream opens with room for exactly one frame.
+1. Every stream opens with room for exactly `AHEAD` frames.
 2. A sender sends a response, a channel request or a channel response
    only while it has room, and sending spends it. Without room the send
    waits (`Window.take`); only that stream waits, and the connection
    carries every other one meanwhile.
 3. A finish needs no room and never waits: a reader's queue holds at
-   most one frame and the finish behind it (`DEPTH`).
+   most `AHEAD` frames and the finish behind them (`DEPTH`).
 4. The reader gives room back (`Kind.RESPONSES`, `Kind.REQUESTS`) when
    its consumer TAKES a frame off the queue, not when the frame is
-   filed. One frame is being worked on while the next waits; that is
-   the whole of "one ahead". A credit says that and nothing else.
+   filed, one credit for each frame taken. One frame is being worked on
+   while up to `AHEAD` more wait; that is the whole of "ahead". A credit
+   says that and nothing else.
 5. A reader that reads no more sends nothing for it: its stream stays
    open, and its sender holds no room. What stops a sender is a cancel
    (see `wire.cancel`), which is a frame of the thing it stops, and
@@ -30,12 +31,14 @@ reader. The rules:
    waiting on one returns (`Ended`).
 9. Opening a scope is not paced: a server reads requests as its session
    yields them.
-10. A sender may wait for its room to come back without spending it
-    (`Window.ready`): room back is every frame it sent on the stream
-    taken by the reader's consumer (rule 4), the receipt.
+10. A sender may wait for all its room to come back without spending
+    any (`Window.ready`): all of it back, `AHEAD` again, is every frame
+    it sent on the stream taken by the reader's consumer (rule 4), the
+    receipt.
 
-Which bounds memory, everywhere: what can sit in a queue is one frame
-and one finish per stream, and a frame is at most `CHUNK_SIZE` and its
+Which bounds memory, everywhere: what can sit in a queue is `AHEAD`
+frames and one finish per stream, beside the one its consumer is
+working on, and a frame of content is at most `CHUNK_SIZE` and its
 header.
 
 In one event loop the Rust's channels are plain calls: a `Receiver` is
@@ -51,6 +54,8 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from enum import IntEnum
 from typing import Generic, Literal, TypeAlias, TypeVar
+
+from diverge_sdk import AHEAD
 
 from .frame.kind import CHANNEL_RESPONSE_FINISH, RESPONSE_FINISH
 
@@ -73,9 +78,9 @@ __all__ = [
 
 T = TypeVar("T")
 
-DEPTH = 2
-"""How many frames a reader's queue holds: one frame, and its finish
-(rule 3)."""
+DEPTH = AHEAD + 1
+"""How many frames a reader's queue holds: `AHEAD` frames, and the
+finish (rule 3)."""
 
 
 class Kind(IntEnum):
@@ -150,12 +155,13 @@ reader cancelled it, the scope or the one channel."""
 
 class Window:
     """One outgoing stream's room, shared by whoever sends on it and
-    whoever routes its credits. Opens with room for one frame (rule 1)."""
+    whoever routes its credits. Opens with room for `AHEAD` frames (rule
+    1)."""
 
     __slots__ = ("_room", "_ended", "_waiting")
 
     def __init__(self) -> None:
-        self._room = 1
+        self._room = AHEAD
         self._ended: Ended | None = None
         self._waiting: list[asyncio.Future[None]] = []
 
@@ -187,14 +193,14 @@ class Window:
             await self._changed()
 
     async def ready(self) -> bool:
-        """Wait for room without spending it (rule 10): `True` once the
-        stream has room, every frame sent on it taken, and `False` once
-        the stream ended (rule 8), which outranks room as it does in
-        `take`."""
+        """Wait for all the room to come back without spending any (rule
+        10): `True` once the stream has `AHEAD` again, every frame sent on
+        it taken, and `False` once the stream ended (rule 8), which
+        outranks room as it does in `take`."""
         while True:
             if self._ended is not None:
                 return False
-            if self._room > 0:
+            if self._room >= AHEAD:
                 return True
             await self._changed()
 
@@ -239,8 +245,8 @@ class Receiver(Generic[T]):
 
     1. Every item a consumer takes, from the queue or handed straight to
        a reader already waiting, is told to `took`. That is what gives
-       the far end room for one more, so what the queue holds is one
-       item ahead of its reader and no more (`depth`).
+       the far end room for one more, so what the queue holds is at most
+       `AHEAD` items ahead of its reader (`depth`).
     2. The stream is over for the reader once it takes the finish, or
        the end.
     3. `close` reads nothing more: the queue is emptied and closed, and

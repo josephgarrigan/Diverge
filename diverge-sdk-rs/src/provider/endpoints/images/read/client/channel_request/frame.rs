@@ -10,8 +10,9 @@ use crate::wire::encode::{Encode, Writer};
 /// answered held: three of the asks of
 /// [`oci`](crate::shared::containers::oci) — the same request bodies
 /// and the same answers as on a run, each over the scope's image —
-/// the cancel that ends the scope, the image's own document, and its
-/// three icons.
+/// the cancel that ends the scope, the image's own document, its
+/// three icons, the word to look no further, and the cancel of one
+/// blob.
 ///
 /// | tag | asks for |
 /// |-----|----------|
@@ -90,7 +91,7 @@ pub enum Frame {
     Icon64,
     /// Look no further. Tag `8`.
     ///
-    /// Carries nothing — the variant is bare. It is a daemon's read
+    /// Carries nothing — the variant is bare. It is a civilization's read
     /// scope that looks on after its first answer, finding platforms
     /// source by source: asked this, it stops looking, lets go of
     /// every source it has not kept, and settles the scope with what
@@ -151,8 +152,9 @@ const OCI_BLOB_CANCEL: u8 = 9;
 /// a blob.
 pub const CANCELS: crate::wire::cancel::Cancels = crate::wire::cancel::Cancels::scope(CANCEL).with_channels(&[(OCI_BLOB, OCI_BLOB_CANCEL)]);
 
-/// A tag, then the ask's own JSON; the cancel, the info and the three
-/// icons are the tag alone.
+/// A tag, then the ask's own JSON; the cancel, the info, the three
+/// icons and the enough are the tag alone, and a blob's cancel is the
+/// tag and the channel's number.
 impl Encode for Frame {
     /// The ordinary JSON failure, from the three variants that have
     /// one. A lone tag byte cannot fail.
@@ -205,8 +207,9 @@ impl Encode for Frame {
 }
 
 impl Decode<'_> for Frame {
-    /// Three ways to fail: nothing, a tag that is none of the nine, or
-    /// an ask that did not parse.
+    /// Four ways to fail: nothing, a tag that is none of the ten, an
+    /// ask that did not parse, or a blob's cancel that holds no channel
+    /// number.
     type Error = FrameError;
 
     fn decode(bytes: &[u8]) -> Result<Self, Self::Error> {
@@ -232,7 +235,7 @@ impl Decode<'_> for Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's nine.
+    /// A tag that is none of this frame's ten.
     UnknownTag(u8),
     /// An ask did not parse.
     Oci(serde_json::Error),

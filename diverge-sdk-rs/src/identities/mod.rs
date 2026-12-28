@@ -1,5 +1,5 @@
-//! The host's OpenID Connect identities: one file each, signed in,
-//! kept fresh.
+//! OpenID Connect identities, signed in, kept fresh: a host's, one file
+//! each, or a program's own, wherever its [`Storage`] keeps them.
 //!
 //! An identity is one subject at one issuer, signed in once and then
 //! kept signed in by its refresh token. Every Diverge program on a
@@ -12,6 +12,10 @@
 //!     alice.key                       its key on this host
 //!     alice.lock                      its lock
 //! ```
+//!
+//! A program that keeps identities elsewhere implements [`Storage`], and
+//! has [`Identities`] over it: rules 1 to 3 are the files', and every
+//! other is every storage's.
 //!
 //! The rules:
 //!
@@ -61,9 +65,10 @@
 //!    key spends: its refusal is [`Error::Rekeyed`], and the identity
 //!    signs in again.
 //! 6. **Login.** [`login`](Identities::login) names the identity it
-//!    signs in, takes its `.lock` before anything else, and holds it
+//!    signs in, takes the storage's one login of it before anything
+//!    else — for a file, its `.lock` — and holds it
 //!    until the login ends, approved or not — a second login of the
-//!    same identity, and every reader of it, waits its turn;
+//!    same identity, and every reader of a file, waits its turn;
 //!    [`try_login`](Identities::try_login) waits for no one, and is
 //!    [`Error::Held`] at once while another holds it. It is
 //!    OAuth's device authorization grant, RFC 8628, as a public
@@ -97,7 +102,7 @@
 //!
 //! 10. **A program's own side.** [`Own`] is a program's one identity
 //!     — the one it answers as — and its verifying cache: what a
-//!     daemon's or a provider's handshake is built on.
+//!     civilization's or a provider's handshake is built on.
 //!
 //! 11. **A client's side.** [`Presenter`] is one identity presented,
 //!     and the other end's token verified and held to its key — and to
@@ -105,8 +110,8 @@
 //!     a program that dials as one identity and admits nobody — a
 //!     command line — makes its handshake with.
 //! [`Token`] is a token handed out: it has no way out but
-//! [`expose`](Token::expose), and its memory is zeroed on drop. The
-//! file's own record has no public type at all.
+//! [`expose`](Token::expose), and its memory is zeroed on drop. A
+//! [`Record`] and a [`Key`]'s seed are for a [`Storage`] alone.
 //!
 //! Its own files are flattened into it, so everything is named
 //! through this module and not through the file it lives in.
@@ -115,6 +120,7 @@ mod claims;
 mod discovery;
 mod encode;
 mod error;
+mod files;
 mod fresh;
 mod identities;
 mod key;
@@ -129,11 +135,13 @@ mod proof;
 mod record;
 mod refresh;
 mod remove;
+mod storage;
 mod token;
 
 pub mod verify;
 
 pub use error::*;
+pub use files::*;
 pub use identities::*;
 pub use key::Key;
 pub use login::*;
@@ -141,5 +149,7 @@ pub use name::*;
 pub use own::*;
 pub use path_name::*;
 pub use presenter::*;
+pub use record::Record;
+pub use storage::*;
 pub use token::*;
 pub use verify::*;

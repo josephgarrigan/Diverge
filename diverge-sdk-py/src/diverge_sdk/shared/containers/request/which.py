@@ -7,7 +7,7 @@ from typing import Annotated
 from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Strict
-from diverge_sdk.daemon.key.owner import Owner
+from diverge_sdk.civilization.key.owner import Owner
 
 __all__ = ["Which", "WHICH", "Index", "OwnerVariant"]
 

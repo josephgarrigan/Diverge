@@ -2,10 +2,11 @@
 //! one structured decision, or on nothing, the program's own.
 //!
 //! The proxy sends the [`request::Request`] JSON once the arguments
-//! are registered and no loop runs: every message it holds, in
-//! order — joined by the program into the loop's first user
-//! turn, exactly as an [`enqueue`](super::enqueue) is — or one
-//! decision, or, where the program asked for a run of its own by
+//! are registered and no loop runs: the chat messages at the head of
+//! its queue, in order — joined by the program into the loop's first
+//! user turn, exactly as an [`enqueue`](super::enqueue) is — or the
+//! one decision there, which more decisions join by enqueue while the
+//! run is open, or, where the program asked for a run of its own by
 //! [`autonomous`](crate::container_proxy::inside::Client::autonomous), nothing. A `2xx` is the loop as it happens:
 //! `text/event-stream`, every `data:` one `AgenticLoopChunk` JSON,
 //! which the proxy relays to the provider verbatim, and the stream's

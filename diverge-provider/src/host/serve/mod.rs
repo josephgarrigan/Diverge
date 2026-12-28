@@ -7,22 +7,24 @@
 //! this module owns both ends of the socket. [`listen`] accepts a
 //! WebSocket upgrade at any path on the configured port, on every
 //! interface, and each upgrade is one connection whose mutual
-//! handshake the provider answers as the connectee — one connection
-//! per identity, [`Peers`](crate::host::authenticator::Peers), a
-//! second being refused in the handshake; [`dial`] connects
+//! handshake the provider answers as the connectee — an identity
+//! served over as many connections as it makes, each by itself,
+//! and those of a generation before ended when it states a newer:
+//! [`Generations`](crate::protocol::generations::Generations);
+//! [`dial`] connects
 //! to one peer of `outgoing`, makes the handshake as the connector from
 //! the peer's issuer, serves the connection for as long as it lasts,
 //! and dials
 //! again five seconds after it ends or fails, for the provider's
 //! life. [`Provider`] is what every connection is served with — the
-//! deployer, the volumes, the image manager, the registry, and the
+//! deployer, the image manager, the registry, and the
 //! one directory of running containers and one registry of accepting
-//! daemons — built once by
+//! civilizations — built once by
 //! [`Provider::start`]; [`run`] builds it, listens and dials, waits
 //! for Ctrl-C or SIGTERM — or for [`stop`], a loopback `POST /stop`
 //! on the same port, the one plain HTTP request the provider
 //! answers — and stops: the listener drained, every session dropped,
-//! the dials ended, every container and loop mount of this provider
+//! the dials ended, every container of this provider
 //! swept away, and the registry and the tunnel gone with the
 //! provider. [`Error`]
 //! is why the provider could not start or could not listen, the one

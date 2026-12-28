@@ -5,28 +5,24 @@ use std::sync::Arc;
 
 use futures_util::{future, stream};
 
-use super::{Build, Error, Publish, Push, Served, Store, build, merge, publish, push, resolve};
+use super::{Error, Publish, Push, Served, Store, merge, publish, push, resolve};
 use crate::host::container_deployer::ContainerDeployer;
 use crate::host::image_registry::Digest;
 use crate::host::registry_client::RegistryClient;
 use crate::host::tools::podman;
-use crate::host::volume_manager::VolumeManager;
-use crate::protocol::context::Context;
 use crate::protocol::image_manager;
 use crate::protocol::image_source::ImageSource;
 use crate::protocol::oci_store;
-use crate::protocol::progress::{Merging, Progress, Publishing, Pushing};
+use crate::protocol::progress::{Merging, Publishing, Pushing};
 use diverge_sdk::provider::endpoints::images::delete::server::response::Deletion;
 use diverge_sdk::provider::endpoints::images::list::server::response::Image;
 use diverge_sdk::provider::endpoints::images::merge::client::request::Part;
 use diverge_sdk::provider::endpoints::images::publish::client::request::Credential;
-use diverge_sdk::provider::endpoints::images::stat::server::response::Stat;
 use diverge_sdk::shared::containers::request::Image as Wanted;
 use diverge_sdk::shared::containers::request::Reference;
 
 /// This provider's image manager: the Store, the blob store an image
-/// a registry serves is brought through, the volumes a build reads its
-/// context from, the deployer a build and a delete reach the cache
+/// a registry serves is brought through, the deployer a delete reaches the cache
 /// through, and the registry client a push and a pull fetch with.
 ///
 /// It is the provider's [`OciStore`](oci_store::OciStore) as well as
@@ -41,10 +37,7 @@ pub struct ImageManager {
     /// with no room, which an image a registry serves is brought
     /// through for a pull.
     blobs: Arc<Store>,
-    /// The volumes, for a build's context.
-    volumes: Arc<VolumeManager>,
-    /// The deployer: its mounts directory, auth file and registry
-    /// port for a build, its cache for a delete's in-use answer.
+    /// The deployer: its cache, for a delete's in-use answer.
     /// `None` where the provider uses no podman, which is a provider
     /// with no Store: nothing here that needs it is reached.
     deployer: Option<Arc<ContainerDeployer>>,
@@ -54,18 +47,16 @@ pub struct ImageManager {
 
 impl ImageManager {
     /// A manager over `store` and the blob store `blobs`, with the
-    /// volumes, the deployer and the registry client.
+    /// deployer and the registry client.
     pub fn new(
         store: Option<Arc<Store>>,
         blobs: Arc<Store>,
-        volumes: Arc<VolumeManager>,
         deployer: Option<Arc<ContainerDeployer>>,
         registries: Arc<RegistryClient>,
     ) -> Self {
         ImageManager {
             store,
             blobs,
-            volumes,
             deployer,
             registries,
         }
@@ -80,38 +71,6 @@ impl image_manager::ImageManager for ImageManager {
         match &self.store {
             Some(store) => store.list(client_identity).await,
             None => Ok(Vec::new()),
-        }
-    }
-
-    /// The identity's record of `digest`, with its Containerfile. A
-    /// digest that does not parse is owned by nobody.
-    async fn stat(&self, client_identity: &Identity, digest: &str) -> Result<Option<Stat>, Error> {
-        let (Some(store), Some(parsed)) = (&self.store, Digest::parse(digest)) else {
-            return Ok(None);
-        };
-        let Some(meta) = store.owned(client_identity, &parsed).await? else {
-            return Ok(None);
-        };
-        Ok(Some(Stat {
-            image: meta.image(&parsed),
-            containerfile: meta.containerfile,
-        }))
-    }
-
-    type Build = Build;
-
-    /// The build, on a task of its own; with no Store, the one error.
-    async fn build(&self, client_identity: &Identity, containerfile: &str, context: Option<&Context>) -> Self::Build {
-        match (&self.store, &self.deployer) {
-            (Some(store), Some(deployer)) => build(
-                Arc::clone(store),
-                Arc::clone(&self.volumes),
-                Arc::clone(deployer),
-                client_identity,
-                containerfile,
-                context,
-            ),
-            _ => Box::pin(stream::once(future::ready(Err::<Progress, Error>(Error::Absent)))),
         }
     }
 

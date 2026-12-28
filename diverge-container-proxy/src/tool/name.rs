@@ -4,12 +4,15 @@ use diverge_sdk::shared::error::Error;
 use diverge_sdk::shared::mcp::prefix::fold;
 use rmcp::model::{ClientConfig, ClientResult, ServerNotification, ServerRequest};
 use rmcp::service::{NotificationContext, RequestContext, ServiceExt as _};
+use rmcp::model::ProtocolVersion;
 use rmcp::transport::StreamableHttpClientTransport;
+use rmcp::{ClientLifecycleMode, serve_client_with_lifecycle};
 use rmcp::{ErrorData, RoleClient, Service};
 
-use super::url;
+use super::{url, version};
 
-/// The server's `serverInfo.name`, as it answers one `initialize`.
+/// The server's `serverInfo.name`, as it answers a `server/discover` on
+/// 2026-07-28, or else one `initialize`.
 ///
 /// The rules:
 ///
@@ -29,14 +32,32 @@ use super::url;
 /// 4. **It is told as the server said it.** Unfolded: whoever merges
 ///    the list folds it.
 pub async fn name() -> Result<String, Error> {
-    let client = Asker
-        .serve(StreamableHttpClientTransport::from_uri(url()))
-        .await
-        .map_err(|error| refusal(format!("the server did not answer `initialize`: {error}")))?;
-    let name = client
-        .peer_info()
-        .and_then(|info| info.server_info.as_ref().map(|server| server.name.clone()));
-    client.cancellation_token().cancel();
+    let modern = serve_client_with_lifecycle(
+        Asker,
+        StreamableHttpClientTransport::from_uri(url()),
+        ClientLifecycleMode::Discover { preferred_versions: vec![ProtocolVersion::V_2026_07_28] },
+    )
+    .await
+    .ok()
+    .and_then(|client| {
+        let name = client.peer_info().and_then(|info| info.server_info.as_ref().map(|server| server.name.clone()));
+        client.cancellation_token().cancel();
+        name
+    });
+    let name = match modern {
+        Some(name) => Some(name),
+        None => {
+            let client = Asker
+                .serve(StreamableHttpClientTransport::from_uri(url()))
+                .await
+                .map_err(|error| refusal(format!("the server did not answer `initialize`: {error}")))?;
+            let name = client
+                .peer_info()
+                .and_then(|info| info.server_info.as_ref().map(|server| server.name.clone()));
+            client.cancellation_token().cancel();
+            name
+        }
+    };
     let name = name.ok_or_else(|| refusal("the server's `initialize` answer carries no `serverInfo`".to_string()))?;
     if fold(&name).is_none() {
         return Err(refusal(format!(
@@ -83,6 +104,6 @@ impl Service<RoleClient> for Asker {
 
     /// The `initialize` it opens with: nothing under `_meta`.
     fn get_info(&self) -> ClientConfig {
-        ClientConfig::default()
+        ClientConfig::default().with_protocol_version(version::LEGACY)
     }
 }

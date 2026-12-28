@@ -7,14 +7,9 @@ from typing import Literal, TypeAlias
 
 from diverge_sdk.provider.client.answerers import Answerers
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.shared.containers.daemon.request.daemon import Daemon as DaemonRequest
+from diverge_sdk.shared.containers.civilization.request.civilization import Civilization as CivilizationRequest
 from diverge_sdk.shared.containers.postgres.request.postgres import Postgres as PostgresRequest
 from diverge_sdk.shared.containers.response.id import Id
-from diverge_sdk.shared.containers.response.volume_fuse_served import VolumeFuseServed
-from diverge_sdk.shared.containers.response.volume_held import VolumeHeld
-from diverge_sdk.shared.containers.response.volume_mode import VolumeMode
-from diverge_sdk.shared.containers.response.volume_mount_unsupported import VolumeMountUnsupported
-from diverge_sdk.shared.containers.response.volume_mounted import VolumeMounted
 from diverge_sdk.wire.client.handle import Handle
 from diverge_sdk.wire.frame import server as server_frame
 from diverge_sdk.wire.frame.error import FrameError
@@ -42,11 +37,6 @@ ExecuteErrorKind: TypeAlias = Literal[
     "unanswered",
     "misrouted",
     "response",
-    "volume_held",
-    "volume_mounted",
-    "volume_fuse_served",
-    "volume_mount_unsupported",
-    "volume_mode",
     "unsupported",
     "proof_failed",
     "provider",
@@ -65,24 +55,9 @@ class ExecuteError(Exception):
     `misrouted`, a frame arrived that does not belong on the main stream;
     `response`, the response frame did not parse. The cause is beneath.
 
-    The last eight are the provider saying so itself, and they are the
-    only ones that mean the exchange worked, `refusal` carrying the
-    refusal where it has a body:
+    The last three are the provider saying so itself, and they are the
+    only ones that mean the exchange worked:
 
-    - `volume_held`: the named volume is under a stat, a read, a write, a
-      filetree, an edit or a delete. Nothing was fetched and nothing was
-      deployed; wait for that to end, or name another volume, and ask
-      again.
-    - `volume_mounted`: a running container has the named volume, and the
-      provider mounts a volume of its mode once; stop that container, or
-      name another volume, and ask again.
-    - `volume_fuse_served`: a FUSE serve has the named volume, and the
-      provider does not mount a volume of its mode beside one.
-    - `volume_mount_unsupported`: the provider does not mount a volume of
-      the named volume's mode; edit the volume's mode, or ask another
-      provider.
-    - `volume_mode`: the named volume is not in the mode the mount means
-      it to have; edit the volume or the mount, and ask again.
     - `unsupported`: the provider runs no containers (its `containers`
       capability is `false`); ask another provider.
     - `proof_failed`: the provider took the image from this caller, and
@@ -94,30 +69,20 @@ class ExecuteError(Exception):
 
     kind: ExecuteErrorKind
     """Which."""
-    refusal: VolumeHeld | VolumeMounted | VolumeFuseServed | VolumeMountUnsupported | VolumeMode | None
-    """The volume refusal, on the five `volume_` kinds."""
     error: shared_error.Error
     """The provider's error, on `provider`."""
 
     def __init__(
         self,
         kind: ExecuteErrorKind,
-        refusal: VolumeHeld | VolumeMounted | VolumeFuseServed | VolumeMountUnsupported | VolumeMode | None = None,
         error: shared_error.Error = None,
     ) -> None:
-        super().__init__(_says(kind, refusal))
+        super().__init__(_says(kind))
         self.kind = kind
-        self.refusal = refusal
         self.error = error
 
 
-def _says(
-    kind: ExecuteErrorKind,
-    refusal: VolumeHeld | VolumeMounted | VolumeFuseServed | VolumeMountUnsupported | VolumeMode | None,
-) -> str:
-    name = "" if refusal is None else refusal.name
-    if kind == "volume_mode" and isinstance(refusal, VolumeMode):
-        return f"the volume `{name}` is in mode `{refusal.mode}`, not the mode the mount names"
+def _says(kind: ExecuteErrorKind) -> str:
     return {
         "send": "the request never went out",
         "request": "agents run request did not serialize",
@@ -126,11 +91,6 @@ def _says(
         "unanswered": "the run finished without an answer",
         "misrouted": "a frame arrived that does not belong on the main stream",
         "response": "agents run answer did not parse",
-        "volume_held": f"the volume `{name}` is under a stat, a read, a write, a filetree, an edit or a delete",
-        "volume_mounted": f"a running container has the volume `{name}`, and the provider mounts a volume of its mode once",
-        "volume_fuse_served": f"a FUSE serve has the volume `{name}`, and the provider does not mount a volume of its mode beside one",
-        "volume_mount_unsupported": f"the provider does not mount a volume of the mode the volume `{name}` is in",
-        "volume_mode": f"the volume `{name}` is not in the mode the mount names",
         "unsupported": "the provider runs no containers",
         "proof_failed": "the caller did not prove it holds the image",
         "provider": "the provider could not run the container",
@@ -156,15 +116,13 @@ async def execute(
 
     # The serving task starts before the first frame is read
 
-    The provider asks before it answers: the image's manifest and blobs,
-    the container's registration (its dependencies deployed, its
-    permissions held) and the FUSE mounts' first reads are all channels it
-    opens on the scope before it sends the id. A run that read the id
-    first and served the channels after would wait for an id the provider
-    is waiting on it to earn, and neither would move. So the serving task
-    starts right after the request goes out; a refusal ends it with the
-    scope, since the router closes the scope's request stream with the
-    scope.
+    The provider asks before it answers: the image's manifest and blobs, and the
+    container's registration (its dependencies deployed, its permissions held),
+    are all channels it opens on the scope before it sends the id. A run that
+    read the id first and served the channels after would wait for an id the
+    provider is waiting on it to earn, and neither would move. So the serving
+    task starts right after the request goes out; a refusal ends it with the
+    scope, since the router closes the scope's request stream with the scope.
 
     # What comes back, and what does not
 
@@ -240,16 +198,6 @@ async def execute(
         return frame.id, ExecuteHandle(scoped), ExecuteStream(scoped)
     # A refusal: only the finish follows it, and nothing is cancelled.
     receiver.disarm()
-    if isinstance(frame, response.VolumeHeldVariant):
-        raise ExecuteError("volume_held", refusal=frame.volume_held)
-    if isinstance(frame, response.VolumeMountedVariant):
-        raise ExecuteError("volume_mounted", refusal=frame.volume_mounted)
-    if isinstance(frame, response.VolumeFuseServedVariant):
-        raise ExecuteError("volume_fuse_served", refusal=frame.volume_fuse_served)
-    if isinstance(frame, response.VolumeMountUnsupportedVariant):
-        raise ExecuteError("volume_mount_unsupported", refusal=frame.volume_mount_unsupported)
-    if isinstance(frame, response.VolumeModeVariant):
-        raise ExecuteError("volume_mode", refusal=frame.volume_mode)
     if isinstance(frame, response.ErrorVariant):
         raise ExecuteError("provider", error=frame.error)
     if frame == "unsupported":
@@ -280,9 +228,9 @@ def _decode_ask(payload: bytes) -> asks.Ask | None:
     return asks.of(frame)
 
 
-def _daemon_half(connection_id: int) -> bytes | None:
+def _civilization_half(connection_id: int) -> bytes | None:
     return encoded(
-        channel_request.encode, channel_request.Daemon(daemon=DaemonRequest(connection_id=connection_id))
+        channel_request.encode, channel_request.Civilization(civilization=CivilizationRequest(connection_id=connection_id))
     )
 
 
@@ -301,7 +249,7 @@ def _write_error(error: shared_error.Error) -> bytes | None:
 
 
 _ENCODERS = Encoders(
-    daemon_half=_daemon_half,
+    civilization_half=_civilization_half,
     postgres_half=_postgres_half,
     write_body=_write_body,
     write_error=_write_error,

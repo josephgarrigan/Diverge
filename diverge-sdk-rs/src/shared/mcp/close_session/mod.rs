@@ -14,8 +14,7 @@
 //!    [`Closed`](response::Frame::Closed) all the same, since the
 //!    caller has asked for a state that already holds.
 //! 4. The caller's side asks it when the session is over on its side —
-//!    the one connect scope a client's session was minted for has
-//!    ended, or the agent a session belongs to is deleted — so a tool
+//!    the agent a session belongs to is deleted — so a tool
 //!    container's proxy holds no session for a caller that will never
 //!    use it again.
 //!
@@ -24,8 +23,8 @@
 //! Because nothing else says it. A session is opened by its first
 //! exchange, and every exchange after it is one more use; the end of
 //! the caller is not an exchange with the server at all, and the
-//! proxy, which never sees a connect scope, cannot tell a caller that
-//! is gone from one that is quiet.
+//! proxy, which never sees the caller go, cannot tell a caller that is
+//! gone from one that is quiet.
 
 pub mod request;
 pub mod response;

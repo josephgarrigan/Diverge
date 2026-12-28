@@ -103,8 +103,8 @@ pub struct Session {
     ///
     /// # Bounded, and why nothing here waits
     ///
-    /// Every queue holds one frame ahead of its reader and the finish
-    /// behind it (see [`credit`]), so filing a frame is a push that
+    /// Every queue holds at most [`AHEAD`](crate::AHEAD) frames ahead of
+    /// its reader and the finish behind them (see [`credit`]), so filing a frame is a push that
     /// always fits: the client sends only into room this end's reader
     /// gave it. [`poll_next`](Stream::poll_next) never waits on a
     /// consumer, and a frame that finds no room broke the rule and ends

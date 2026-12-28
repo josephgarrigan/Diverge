@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from diverge_sdk.daemon.client import one_shot
+from diverge_sdk.civilization.client import one_shot
 from diverge_sdk.wire.client.handle import Handle
 
 from ..server import response

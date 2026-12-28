@@ -4,7 +4,7 @@
 
 `--lang ts` (the default) compares `diverge-sdk-js`, `--lang py`
 compares `diverge-sdk-py`. `prefix` narrows to the modules under it,
-e.g. `provider/endpoints/volumes`; a third argument `v` lists every
+e.g. `provider/endpoints/images`; a third argument `v` lists every
 missing item by module.
 
 A Rust item's module is the path of `pub mod`s leading to the file that

@@ -1,11 +1,11 @@
-//! The `daemon`, `provider` and `viewer` commands: the program on
+//! The `civilization`, `provider` and `viewer` commands: the program on
 //! this host started, or stopped. The viewer is started and stopped
-//! as the other two are, with the daemon and the account its start
+//! as the other two are, with the civilization and the account its start
 //! names handed on to it, and its stop put to the loopback port its
 //! own settings name.
 //!
-//! `diverge daemon start|stop`, `diverge provider start|stop`: the
-//! [`Program`] is the daemon's or the provider's own binary beside
+//! `diverge civilization start|stop`, `diverge provider start|stop`: the
+//! [`Program`] is the civilization's or the provider's own binary beside
 //! this one, and the root is the CLI's, handed to the program as
 //! `--config <root>` so that both run on the one root this command
 //! found.
@@ -23,10 +23,10 @@
 //!   `stop` is not [`stop`] — and ends
 //!   once the root's lock is free, polling it every 200 ms: the
 //!   server's close is the accept and the lock let go is the
-//!   completion, the whole of the program's teardown. The daemon's
-//!   port is the default daemon's in `cli.yaml`, which must be on
+//!   completion, the whole of the program's teardown. The civilization's
+//!   port is the default civilization's in `cli.yaml`, which must be on
 //!   this host; the provider's is `provider.yaml`'s, read as the
-//!   provider reads it — see [`port`]. `daemon.yaml` is never
+//!   provider reads it — see [`port`]. `civilization.yaml` is never
 //!   consulted.
 //!
 //! Neither command takes an account or an identity: the route is

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 /// What [`root`](super::root), [`load`](super::load) and
 /// [`select`](super::select) fail with: the host, the filesystem, the
-/// file's own content, or a daemon or an account the document does
+/// file's own content, or a civilization or an account the document does
 /// not have.
 #[derive(Debug)]
 pub enum Error {
@@ -28,14 +28,14 @@ pub enum Error {
         /// Where in it, and what was wrong.
         source: serde_path_to_error::Error<serde_yaml_ng::Error>,
     },
-    /// No daemon of the document has the name.
-    NoDaemon(String),
-    /// No account was named, and the daemon has no default.
+    /// No civilization of the document has the name.
+    NoCivilization(String),
+    /// No account was named, and the civilization has no default.
     NoDefaultAccount(String),
-    /// No account of the daemon has the name.
+    /// No account of the civilization has the name.
     NoAccount {
-        /// The daemon.
-        daemon: String,
+        /// The civilization.
+        civilization: String,
         /// The account.
         account: String,
     },
@@ -51,12 +51,12 @@ impl fmt::Display for Error {
             Error::Parse { path, source } => {
                 write!(f, "`{}` could not be read: {source}", path.display())
             }
-            Error::NoDaemon(name) => write!(f, "no daemon is named `{name}`"),
-            Error::NoDefaultAccount(daemon) => {
-                write!(f, "no account was named, and the daemon `{daemon}` has no default")
+            Error::NoCivilization(name) => write!(f, "no civilization is named `{name}`"),
+            Error::NoDefaultAccount(civilization) => {
+                write!(f, "no account was named, and the civilization `{civilization}` has no default")
             }
-            Error::NoAccount { daemon, account } => {
-                write!(f, "the daemon `{daemon}` has no account named `{account}`")
+            Error::NoAccount { civilization, account } => {
+                write!(f, "the civilization `{civilization}` has no account named `{account}`")
             }
         }
     }
@@ -65,7 +65,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::Home | Error::NoDaemon(_) | Error::NoDefaultAccount(_) | Error::NoAccount { .. } => None,
+            Error::Home | Error::NoCivilization(_) | Error::NoDefaultAccount(_) | Error::NoAccount { .. } => None,
             Error::Io { source, .. } => Some(source),
             Error::Parse { source, .. } => Some(source),
         }

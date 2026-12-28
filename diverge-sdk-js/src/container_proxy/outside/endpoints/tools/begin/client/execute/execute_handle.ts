@@ -11,7 +11,7 @@ import type { Handle } from "../../../../../../../wire/client/handle.js";
 import { ChannelStream } from "../../../../../../../provider/endpoints/containers/client/channel_stream.js";
 import { OpenError } from "../../../../../../../provider/endpoints/containers/client/error.js";
 import { unary } from "../../../../../../../provider/endpoints/containers/client/unary.js";
-import * as daemon_client from "../../../../../../../shared/containers/daemon/client/frame.js";
+import * as civilization_client from "../../../../../../../shared/containers/civilization/client/frame.js";
 import type { Caller } from "../../../../../../../shared/mcp/attestation/caller.js";
 import type * as call_tool from "../../../../../../../shared/mcp/call_tool/request/request.js";
 import * as call_tool_response from "../../../../../../../shared/mcp/call_tool/response/frame.js";
@@ -34,7 +34,7 @@ import * as channel_request from "../channel_request/frame.js";
  * Every channel the server may open on it is a method here — the five
  * MCP exchanges into the container's server, the close of a caller's
  * MCP session, the server's half of a database connection and of a
- * daemon connection — and so is answering a channel the proxy opened,
+ * civilization connection — and so is answering a channel the proxy opened,
  * by the proxy's own channel number. Copies share the scope, which is
  * how a connector's exchanges ride the runner's begin.
  *
@@ -116,14 +116,14 @@ export class ExecuteHandle {
   }
 
   /**
-   * The server's half of a daemon connection the proxy announced,
+   * The server's half of a civilization connection the proxy announced,
    * quoting the id the proxy minted: what comes back is every client
    * frame the program sent on it, until the finish, which is the
-   * program's socket ended. See `shared.containers.daemon`.
+   * program's socket ended. See `shared.containers.civilization`.
    */
-  async daemon(connectionId: number): Promise<ChannelStream<daemon_client.Owned, never>> {
-    const channel = await this.#open(channel_request.encode({ daemon: { connection_id: connectionId } }));
-    return new ChannelStream<daemon_client.Owned, never>(channel.responseReceiver, (payload) => ({ item: daemon_client.decode(payload) }));
+  async civilization(connectionId: number): Promise<ChannelStream<civilization_client.Owned, never>> {
+    const channel = await this.#open(channel_request.encode({ civilization: { connection_id: connectionId } }));
+    return new ChannelStream<civilization_client.Owned, never>(channel.responseReceiver, (payload) => ({ item: civilization_client.decode(payload) }));
   }
 
   /**

@@ -1,13 +1,13 @@
 //! One SQL command over a Postgres connection: what this end writes,
 //! and what the database says, read.
 //!
-//! The connection is the daemon's
-//! [`compartments::connect`](diverge_sdk::daemon::endpoints::postgres::compartments::connect):
+//! The connection is the civilization's
+//! [`compartments::connect`](diverge_sdk::civilization::endpoints::postgres::compartments::connect):
 //! the PostgreSQL frontend and backend protocol, version 3, as bytes.
 //! This is the little of it one command needs. The rules:
 //!
 //! 1. **This end opens with a startup message**, naming no user and no
-//!    database — the daemon reads neither — and `client_encoding` as
+//!    database — the civilization reads neither — and `client_encoding` as
 //!    `UTF8`.
 //! 2. **The command goes as one simple `Query`**, so everything comes
 //!    back as text, and several statements in one command are run in

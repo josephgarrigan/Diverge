@@ -2,7 +2,7 @@
 
 /**
  * The port the proxy listens for the program on, inside the container:
- * its HTTP surface — the daemon, the MCP server — on the loopback,
+ * its HTTP surface — the civilization, the MCP server — on the loopback,
  * never published. The proxy binds it; this package dials it; one copy
  * of the number.
  */

@@ -8,20 +8,17 @@ use super::execute_handle::ExecuteHandle;
 use super::ExecuteStream;
 use crate::wire::client::handle::{Handle, SendError};
 use crate::provider::client::{
-    Answerers, Daemon, FuseServer, McpServer, OciStore, PostgresDialer, Registrar,
+    Answerers, Civilization, McpServer, OciStore, PostgresDialer, Registrar,
 };
 use crate::wire::decode::Decode as _;
 use crate::wire::encode::{Encode, Writer};
 use crate::provider::endpoints::containers::tools::run::server;
 use crate::provider::endpoints::containers::client::{Ask, Encoders, Scoped, Writes, encoded, serve};
 use crate::wire::frame;
-use crate::shared::containers::daemon;
+use crate::shared::containers::civilization;
 use crate::shared::containers::postgres;
 use crate::provider::endpoints::containers::tools::run::server::response::Id;
 use crate::shared::containers::write_bytes;
-use crate::shared::containers::response::{
-    VolumeFuseServed, VolumeHeld, VolumeMode, VolumeMountUnsupported, VolumeMounted,
-};
 use crate::shared::error::Error;
 
 /// Run a tool container, and hold it.
@@ -38,7 +35,7 @@ use crate::shared::error::Error;
 ///
 /// The provider asks before it answers: the image's manifest and
 /// blobs, the container's registration — its permissions
-/// held — and the FUSE mounts' first reads are all channels it opens
+/// held — are all channels it opens
 /// on the scope before it sends the id. A run that read the id first
 /// and served the channels after would wait for an id the provider
 /// is waiting on it to earn, and neither would move. So the serving
@@ -65,18 +62,17 @@ use crate::shared::error::Error;
 /// the serving task goes on answering the provider's asks until the
 /// scope's request stream ends, which the router closes with the
 /// scope.
-pub async fn execute<O, T, P, D, M, F>(
+pub async fn execute<O, T, P, D, M>(
     handle: &Handle,
     request: &request::Frame,
-    answerers: Answerers<O, T, P, D, M, F>,
+    answerers: Answerers<O, T, P, D, M>,
 ) -> Result<(Id, ExecuteHandle, ExecuteStream), ExecuteError>
 where
     O: OciStore + 'static,
     T: Registrar + 'static,
     P: PostgresDialer + 'static,
-    D: Daemon + 'static,
+    D: Civilization + 'static,
     M: McpServer + 'static,
-    F: FuseServer + 'static,
 {
     let mut payload = Vec::new();
     request
@@ -123,21 +119,6 @@ where
     };
     let id = match frame {
         server::response::Frame::Id(id) => id,
-        server::response::Frame::VolumeHeld(refused) => {
-            return Err(ExecuteError::VolumeHeld(refused));
-        }
-        server::response::Frame::VolumeMounted(refused) => {
-            return Err(ExecuteError::VolumeMounted(refused));
-        }
-        server::response::Frame::VolumeFuseServed(refused) => {
-            return Err(ExecuteError::VolumeFuseServed(refused));
-        }
-        server::response::Frame::VolumeMountUnsupported(refused) => {
-            return Err(ExecuteError::VolumeMountUnsupported(refused));
-        }
-        server::response::Frame::VolumeMode(refused) => {
-            return Err(ExecuteError::VolumeMode(refused));
-        }
         server::response::Frame::Unsupported => return Err(ExecuteError::Unsupported),
         server::response::Frame::ProofFailed => return Err(ExecuteError::ProofFailed),
         server::response::Frame::Error(error) => return Err(ExecuteError::Provider(error)),
@@ -168,14 +149,14 @@ fn decode_ask(payload: &[u8]) -> Option<Ask> {
 
 /// This family's frames, for the shared answers.
 const ENCODERS: Encoders = Encoders {
-    daemon_half,
+    civilization_half,
     postgres_half,
     write_body,
     write_error,
 };
 
-fn daemon_half(connection_id: u32) -> Option<Vec<u8>> {
-    encoded(&channel_request::Frame::Daemon(daemon::request::Daemon { connection_id }))
+fn civilization_half(connection_id: u32) -> Option<Vec<u8>> {
+    encoded(&channel_request::Frame::Civilization(civilization::request::Civilization { connection_id }))
 }
 
 fn postgres_half(connection_id: u32) -> Option<Vec<u8>> {
@@ -193,10 +174,8 @@ fn write_error(error: &Error) -> Option<Vec<u8>> {
 /// A run that never started.
 ///
 /// Seven of these are this end's view of something going wrong. The
-/// last eight are the provider saying so itself, and they are the
-/// only ones that mean the exchange worked: a volume the request
-/// named is held, mounted, FUSE served, of a mode the provider does
-/// not mount, or not in the mode its mount names; the provider runs
+/// last three are the provider saying so itself, and they are the
+/// only ones that mean the exchange worked: the provider runs
 /// no containers; the caller did not prove it holds the image it
 /// supplied; or the provider could not run the container.
 #[derive(Debug)]
@@ -216,30 +195,6 @@ pub enum ExecuteError {
     Misrouted,
     /// The response frame did not parse.
     Response(server::response::FrameError),
-    /// The provider refused the run: the named volume is under a
-    /// stat, a read, a write, a filetree, an edit or a delete.
-    /// Nothing was fetched and nothing was deployed; wait for that to
-    /// end, or name another volume, and ask again.
-    VolumeHeld(VolumeHeld),
-    /// The provider refused the run: a running container has the
-    /// named volume, and the provider mounts a volume of its mode
-    /// once. Nothing was fetched and nothing was deployed; stop that
-    /// container, or name another volume, and ask again.
-    VolumeMounted(VolumeMounted),
-    /// The provider refused the run: a FUSE serve has the named
-    /// volume, and the provider does not mount a volume of its mode
-    /// beside one. Nothing was fetched and nothing was deployed; stop
-    /// that FUSE serve, or name another volume, and ask again.
-    VolumeFuseServed(VolumeFuseServed),
-    /// The provider refused the run: it does not mount a volume of
-    /// the named volume's mode. Nothing was fetched and nothing was
-    /// deployed; edit the volume's mode, or ask another provider.
-    VolumeMountUnsupported(VolumeMountUnsupported),
-    /// The provider refused the run: the named volume is not in the
-    /// mode the mount means it to have. Nothing was fetched and
-    /// nothing was deployed; edit the volume or the mount, and ask
-    /// again.
-    VolumeMode(VolumeMode),
     /// The provider refused the run: it runs no containers — its
     /// `containers` capability is `false`. Nothing was fetched and
     /// nothing was deployed; ask another provider.
@@ -266,31 +221,6 @@ impl fmt::Display for ExecuteError {
                 f.write_str("a frame arrived that does not belong on the main stream")
             }
             ExecuteError::Response(error) => write!(f, "tools run answer did not parse: {error}"),
-            ExecuteError::VolumeHeld(refused) => write!(
-                f,
-                "the volume `{}` is under a stat, a read, a write, a filetree, an edit or a delete",
-                refused.name
-            ),
-            ExecuteError::VolumeMounted(refused) => write!(
-                f,
-                "a running container has the volume `{}`, and the provider mounts a volume of its mode once",
-                refused.name
-            ),
-            ExecuteError::VolumeFuseServed(refused) => write!(
-                f,
-                "a FUSE serve has the volume `{}`, and the provider does not mount a volume of its mode beside one",
-                refused.name
-            ),
-            ExecuteError::VolumeMountUnsupported(refused) => write!(
-                f,
-                "the provider does not mount a volume of the mode the volume `{}` is in",
-                refused.name
-            ),
-            ExecuteError::VolumeMode(refused) => write!(
-                f,
-                "the volume `{}` is in mode `{:?}`, not the mode the mount names",
-                refused.name, refused.mode
-            ),
             ExecuteError::Unsupported => f.write_str("the provider runs no containers"),
             ExecuteError::ProofFailed => f.write_str("the caller did not prove it holds the image"),
             ExecuteError::Provider(_) => f.write_str("the provider could not run the container"),
@@ -311,11 +241,6 @@ impl std::error::Error for ExecuteError {
             ExecuteError::Closed
             | ExecuteError::Unanswered
             | ExecuteError::Misrouted
-            | ExecuteError::VolumeHeld(_)
-            | ExecuteError::VolumeMounted(_)
-            | ExecuteError::VolumeFuseServed(_)
-            | ExecuteError::VolumeMountUnsupported(_)
-            | ExecuteError::VolumeMode(_)
             | ExecuteError::Unsupported
             | ExecuteError::ProofFailed
             | ExecuteError::Provider(_) => None,

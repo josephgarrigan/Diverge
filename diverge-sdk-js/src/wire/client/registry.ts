@@ -3,6 +3,7 @@
 import type { Cancels } from "../cancel.js";
 import { Window, finishes, receiver, type Ended, type Kind } from "../credit.js";
 import type { Receiver } from "./receiver.js";
+import { Meter } from "./traffic.js";
 
 export { finishes };
 
@@ -39,11 +40,20 @@ export type Post = (scope: number, channel: number, kind: Kind) => void;
  * removing the scope and every channel inside it, and ending its
  * windows — which is also what makes a number free to mint again.
  * Shared between the two halves directly: in one thread, a map is the
- * channel the Rust sends its `Registration`s and closures over.
+ * channel the Rust sends its `Registration`s and closures over. What
+ * else the two halves share is here with it: the connection's
+ * counters, and the word that it is being closed.
  */
 export class Registry {
   readonly #scopes = new Map<number, Entry>();
   readonly #post: Post;
+  /** The connection's counters: see `Meter`. */
+  readonly meter = new Meter();
+  /**
+   * `true` once the connection is being closed (see
+   * `SocketHandle.close`): what the router and every send stop at.
+   */
+  closing = false;
 
   constructor(post: Post) {
     this.#post = post;

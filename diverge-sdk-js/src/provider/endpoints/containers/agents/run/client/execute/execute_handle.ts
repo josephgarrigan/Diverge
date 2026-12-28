@@ -5,11 +5,9 @@ import type { ChannelStream } from "../../../../client/channel_stream.js";
 import { OpenError, UnaryError } from "../../../../client/error.js";
 import type { Scoped } from "../../../../client/scoped.js";
 import type { Content } from "../../../../client/writes.js";
-import type { Kind } from "../../../../../../../shared/containers/fuse/entry.js";
 import type * as enqueue from "../../../../../../../shared/containers/enqueue/request/request.js";
 import type * as enqueue_response from "../../../../../../../shared/containers/enqueue/response/frame.js";
 import type * as exec from "../../../../../../../shared/containers/exec/request/request.js";
-import type * as fuse_mount from "../../../../../../../shared/containers/fuse_mount/response/frame.js";
 import type { Open } from "../../../../../../../shared/containers/terminal/open/open.js";
 import type * as output from "../../../../../../../shared/containers/terminal/output.js";
 import type * as usage from "../../../../../../../shared/containers/usage/response/frame.js";
@@ -44,7 +42,7 @@ function asking<R>(frame: channel_request.Frame): Uint8Array {
  *
  * Every channel a caller may open into an agent container is a method
  * here: the tree watched, a file read or written or copied, a command
- * run, a terminal, one more mount made, the container's usage, the
+ * run, a terminal, the container's usage, the
  * queue's one verb, and the cancel. What the agent says is not: it is
  * the `ExecuteStream` `execute` handed back beside this. Each opens
  * its own channel, so several may be in flight at once. Copies share
@@ -173,19 +171,10 @@ export class ExecuteHandle {
    *
    * The request is whole: its `index` among the scope's enqueues, and
    * its item — a batch of chat messages, or one structured decision,
-   * which waits for the agent to be idle and starts a run of its own.
+   * which starts a run of its own or joins an open one a decision
+   * started, and waits for any other run to end.
    */
   enqueue(request: enqueue.Request): Promise<enqueue_response.Frame> {
     return this.#scoped.unary(asking<never>({ enqueue: request }), answered.Enqueue);
-  }
-
-  /**
-   * One more file or directory served into the container at
-   * `container_path`, under `id`, while it runs: the provider's one
-   * answer — made, or why not — once the proxy has answered, and before
-   * any ask of the id. The mount lives until the run ends.
-   */
-  fuseMount(container_path: readonly string[], id: string, kind: Kind): Promise<fuse_mount.Frame> {
-    return this.#scoped.unary(asking<never>({ fuse_mount: { container_path: [...container_path], id, kind } }), answered.FuseMount);
   }
 }

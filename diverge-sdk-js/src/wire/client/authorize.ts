@@ -9,7 +9,7 @@ const UNSPECIFIED = "0.0.0.0";
 
 /**
  * The handshake from the end that dialled — `handshake.connect`, the
- * daemon's address being unspecified, since the platform's socket
+ * civilization's address being unspecified, since the platform's socket
  * never says it — with the socket closed on every failure: a failed
  * handshake is a close and nothing else, in either direction. The
  * router starts only once this resolves, so no auth frame ever

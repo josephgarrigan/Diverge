@@ -17,7 +17,10 @@
 //! accepts it onto its own queue: the turn in flight always runs to
 //! completion, and the agent takes the batch at a seam of its own
 //! choosing. Nothing about this interrupts anything,
-//! ever. What the agent says, either way, rides the run scope's own
+//! ever. A structured decision is handed over the same way, by its
+//! own kind's rule: it starts a run, or joins one a decision started,
+//! and waits for any other — see [`request::Request`]. What the agent
+//! says, either way, rides the run scope's own
 //! main stream — see
 //! [`agents::run::server::response`](crate::provider::endpoints::containers::agents::run::server::response)
 //! — and no channel carries it.

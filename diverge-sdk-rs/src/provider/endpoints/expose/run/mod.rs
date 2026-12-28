@@ -70,7 +70,7 @@
 //! # A request
 //!
 //! Each HTTP request is a pair of channels on the scope, as a
-//! container program's [daemon connection](crate::shared::containers::daemon)
+//! container program's [civilization connection](crate::shared::containers::civilization)
 //! is. The rules:
 //!
 //! 1. **The provider's half.** The provider opens one channel per

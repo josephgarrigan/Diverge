@@ -8,7 +8,7 @@ use tokio::sync::{Mutex, oneshot};
 /// server to open its half, quoting the id, and is handed the
 /// channel it did.
 ///
-/// One of these per KIND of pair — a Postgres connection and a daemon
+/// One of these per KIND of pair — a Postgres connection and a civilization
 /// connection are announced on different channels and number
 /// independently — so that an id of one kind never resolves a waiter
 /// of the other.

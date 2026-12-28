@@ -13,14 +13,14 @@
 //! on the stack as it is polled: the largest of them, the requests
 //! over agents, overflowed it. So the command runs on a thread of its
 //! own, whose stack is [`STACK`], and the runtime's workers have the
-//! same, as the daemon's have.
+//! same, as the civilization's have.
 
 use clap::Parser as _;
 use diverge_cli::arguments::Arguments;
 use diverge_cli::cli;
 
 /// The stack a command runs on, and each of the runtime's workers
-/// has: sixteen mebibytes, the daemon's own figure. The memory is
+/// has: sixteen mebibytes, the civilization's own figure. The memory is
 /// reserved, not used, until a stack grows into it.
 const STACK: usize = 16 * 1024 * 1024;
 

@@ -1,0 +1,7 @@
+"""Untag request data.
+
+What a caller hands the civilization to take tags off a template: its id and
+the tags, and nothing else. There is nothing to establish and nothing to
+resume, which is why this is one type and not a module of them."""
+
+from .frame import *  # noqa: F403

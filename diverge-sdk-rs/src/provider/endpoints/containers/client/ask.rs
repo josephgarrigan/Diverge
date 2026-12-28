@@ -1,10 +1,8 @@
 //! One ask a run scope's provider makes, owned.
 
-use bytes::Bytes;
 use rmcp::model::{CallToolRequestParams, PaginatedRequestParams, ReadResourceRequestParams};
 
 use crate::provider::endpoints::containers::{agents, tools};
-use crate::shared::containers::fuse::Attrs;
 use crate::shared::containers::{oci, postgres};
 use crate::shared::containers::request::Image;
 use crate::shared::containers::dependencies::Template;
@@ -16,7 +14,7 @@ use crate::shared::permission::Grant;
 /// The two families' `server::channel_request::Frame`s carry the same
 /// asks with the same payloads, each family less what its container
 /// never asks — the agents family has the five MCP exchanges outward,
-/// which a tool container never makes; both have the daemon
+/// which a tool container never makes; both have the civilization
 /// connection, and both the registration,
 /// a tool's with no dependencies in it — and borrow from the frame
 /// they were decoded from; this is the one owned form both convert
@@ -53,9 +51,9 @@ pub enum Ask {
     /// provider minted, and the scope the container's driver
     /// dialled.
     Postgres(postgres::request::Connect),
-    /// A daemon connection the container's program opened, by the id
+    /// A civilization connection the container's program opened, by the id
     /// the provider minted.
-    Daemon(u32),
+    Civilization(u32),
     /// `tools/list`.
     McpListTools(Option<PaginatedRequestParams>),
     /// `resources/list`.
@@ -66,26 +64,6 @@ pub enum Ask {
     McpReadResource(ReadResourceRequestParams),
     /// The servers' notifications, for as long as the channel lives.
     McpNotifications,
-    /// A piece of a mounted file read: the mount's id, the path, the
-    /// offset, the length.
-    FuseRead(String, String, u64, u32),
-    /// A piece of a mounted file written in place: the id, the path,
-    /// the offset, the bytes.
-    FuseWrite(String, String, u64, Bytes),
-    /// A mounted directory listed: the id, the path.
-    FuseList(String, String),
-    /// A mounted entry removed: the id, the path.
-    FuseRemove(String, String),
-    /// A mounted entry renamed: the id, from, to.
-    FuseRename(String, String, String),
-    /// A mounted directory made: the id, the path.
-    FuseMkdir(String, String),
-    /// A mounted entry described: the id, the path.
-    FuseStat(String, String),
-    /// A mounted file cut or extended: the id, the path, the size.
-    FuseTruncate(String, String, u64),
-    /// A mounted entry's attributes set: the id, the path, which.
-    FuseSetattr(String, String, Attrs),
 }
 
 impl From<agents::run::server::channel_request::Frame<'_>> for Ask {
@@ -103,41 +81,12 @@ impl From<agents::run::server::channel_request::Frame<'_>> for Ask {
             },
             Frame::Write(request) => Ask::Write(request.write_id),
             Frame::Postgres(request) => Ask::Postgres(request),
-            Frame::Daemon(request) => Ask::Daemon(request.connection_id),
+            Frame::Civilization(request) => Ask::Civilization(request.connection_id),
             Frame::McpListTools(request) => Ask::McpListTools(request.0),
             Frame::McpListResources(request) => Ask::McpListResources(request.0),
             Frame::McpCallTool(request) => Ask::McpCallTool(request.0),
             Frame::McpReadResource(request) => Ask::McpReadResource(request.0),
             Frame::McpNotifications(_) => Ask::McpNotifications,
-            Frame::FuseRead(request) => Ask::FuseRead(
-                request.id.to_string(),
-                request.path.to_string(),
-                request.offset,
-                request.length,
-            ),
-            Frame::FuseWrite(request) => Ask::FuseWrite(
-                request.id.to_string(),
-                request.path.to_string(),
-                request.offset,
-                Bytes::copy_from_slice(request.bytes),
-            ),
-            Frame::FuseList(target) => Ask::FuseList(target.id.to_string(), target.path.to_string()),
-            Frame::FuseRemove(target) => {
-                Ask::FuseRemove(target.id.to_string(), target.path.to_string())
-            }
-            Frame::FuseRename(request) => Ask::FuseRename(
-                request.id.to_string(),
-                request.from.to_string(),
-                request.to.to_string(),
-            ),
-            Frame::FuseMkdir(target) => Ask::FuseMkdir(target.id.to_string(), target.path.to_string()),
-            Frame::FuseStat(target) => Ask::FuseStat(target.id.to_string(), target.path.to_string()),
-            Frame::FuseTruncate(request) => {
-                Ask::FuseTruncate(request.id.to_string(), request.path.to_string(), request.size)
-            }
-            Frame::FuseSetattr(request) => {
-                Ask::FuseSetattr(request.id.to_string(), request.path.to_string(), request.attrs)
-            }
         }
     }
 }
@@ -157,36 +106,7 @@ impl From<tools::run::server::channel_request::Frame<'_>> for Ask {
             },
             Frame::Write(request) => Ask::Write(request.write_id),
             Frame::Postgres(request) => Ask::Postgres(request),
-            Frame::Daemon(request) => Ask::Daemon(request.connection_id),
-            Frame::FuseRead(request) => Ask::FuseRead(
-                request.id.to_string(),
-                request.path.to_string(),
-                request.offset,
-                request.length,
-            ),
-            Frame::FuseWrite(request) => Ask::FuseWrite(
-                request.id.to_string(),
-                request.path.to_string(),
-                request.offset,
-                Bytes::copy_from_slice(request.bytes),
-            ),
-            Frame::FuseList(target) => Ask::FuseList(target.id.to_string(), target.path.to_string()),
-            Frame::FuseRemove(target) => {
-                Ask::FuseRemove(target.id.to_string(), target.path.to_string())
-            }
-            Frame::FuseRename(request) => Ask::FuseRename(
-                request.id.to_string(),
-                request.from.to_string(),
-                request.to.to_string(),
-            ),
-            Frame::FuseMkdir(target) => Ask::FuseMkdir(target.id.to_string(), target.path.to_string()),
-            Frame::FuseStat(target) => Ask::FuseStat(target.id.to_string(), target.path.to_string()),
-            Frame::FuseTruncate(request) => {
-                Ask::FuseTruncate(request.id.to_string(), request.path.to_string(), request.size)
-            }
-            Frame::FuseSetattr(request) => {
-                Ask::FuseSetattr(request.id.to_string(), request.path.to_string(), request.attrs)
-            }
+            Frame::Civilization(request) => Ask::Civilization(request.connection_id),
         }
     }
 }

@@ -37,7 +37,7 @@ use crate::wire::encode::{Encode, Writer};
 /// with the arguments and the template, so that a program knows
 /// which image it runs as, and reads it for nothing else: it sets
 /// nothing under `_meta` on what it relays — who is on either end of
-/// a tool call is the daemon's to attest, see
+/// a tool call is the civilization's to attest, see
 /// [`shared::mcp`](crate::shared::mcp).
 ///
 /// # Once, and first

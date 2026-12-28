@@ -86,8 +86,8 @@ class Authenticator(Protocol):
 
     async def abandon(self, peer: Peer) -> None:
         """The handshake failed after `verify` accepted `peer`: whatever
-        this end took for `peer` in accepting it (a lock one connection
-        at a time may hold) is let go. Called at most once per handshake,
+        this end took for `peer` in accepting it, where an authenticator
+        takes anything, is let go. Called at most once per handshake,
         and only after `verify` returned; a handshake that completes
         never calls it. An authenticator that takes nothing does
         nothing here; one that subclasses this protocol inherits that."""

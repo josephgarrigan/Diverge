@@ -93,8 +93,7 @@
 }
 .sheet .fill,
 .sheet .exit,
-.sheet .frontend .bar button,
-.sheet .files .again {
+.sheet .frontend .bar button {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -112,11 +111,9 @@
 :root:not([data-input="keys"]) .sheet .fill:hover,
 :root:not([data-input="keys"]) .sheet .exit:hover,
 :root:not([data-input="keys"]) .sheet .frontend .bar button:hover,
-:root:not([data-input="keys"]) .sheet .files .again:hover,
 .sheet .fill:focus-visible,
 .sheet .exit:focus-visible,
-.sheet .frontend .bar button:focus-visible,
-.sheet .files .again:focus-visible {
+.sheet .frontend .bar button:focus-visible {
   border-color: var(--line-hover);
 }
 
@@ -201,13 +198,13 @@
   background: var(--bg);
 }
 
-/* Rule 10: the daemon tab, its one button, which opens the daemon's own tab of the window: the action that goes ahead. */
-.sheet .daemon {
+/* Rule 10: the civilization tab, its one button, which opens the civilization's own tab of the window: the action that goes ahead. */
+.sheet .civilization {
   flex: 1;
   min-height: 0;
   padding: var(--space-4);
 }
-.sheet .daemon[hidden] {
+.sheet .civilization[hidden] {
   display: none;
 }
 
@@ -221,6 +218,39 @@
 }
 .sheet .capacity[hidden] {
   display: none;
+}
+/* Rule 15: a head that does not scroll — whose template, and its id — over the template as JSON, scrolled from its top; a line of the pane's own above the JSON, or in its place. */
+.sheet .template {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  user-select: text;
+}
+.sheet .template-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+.sheet .template-kind { flex: none; color: var(--accent); font-weight: 600; }
+.sheet .template-id { min-width: 0; overflow-wrap: anywhere; color: var(--text-2); font-family: var(--font-mono); font-size: var(--text-mono); }
+.sheet .template-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+.sheet .template[hidden] {
+  display: none;
+}
+.sheet .template .note {
+  margin: 0 0 var(--space-3);
+  color: var(--text-3);
+  font-size: var(--text-xs);
 }
 .sheet .capacity .note,
 .sheet .capacity .none {
@@ -258,8 +288,8 @@
   color: var(--text-3);
 }
 
-/* The primary button: open the daemon, send. The accent filled, lighter under the mouse. */
-.sheet .daemon button,
+/* The primary button: open the civilization, send. The accent filled, lighter under the mouse. */
+.sheet .civilization button,
 .sheet .composer .send {
   flex: none;
   height: var(--control);
@@ -272,9 +302,9 @@
   line-height: 1.2;
   cursor: pointer;
 }
-:root:not([data-input="keys"]) .sheet .daemon button:hover,
+:root:not([data-input="keys"]) .sheet .civilization button:hover,
 :root:not([data-input="keys"]) .sheet .composer .send:hover:not(:disabled),
-.sheet .daemon button:focus-visible,
+.sheet .civilization button:focus-visible,
 .sheet .composer .send:focus-visible {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
@@ -402,8 +432,232 @@
 .sheet .capacity,
 .sheet .frontend .where,
 .transfers .what,
-.transfers .said { user-select: text; }
+.transfers .said,
+.sheet .db-name,
+.sheet .db-editor,
+.sheet .db-results { user-select: text; }
 .sheet .files button { user-select: none; }
+
+/* A compartment's tab: its head, then its tree beside the editor, the bar under it and the answer under that. Everything in the viewer's roles. */
+.sheet .database {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sheet .database[hidden] { display: none; }
+.sheet .db-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+.sheet .db-scope { color: var(--accent); font-weight: 600; }
+.sheet .db-name { color: var(--text-2); font-family: var(--font-mono); font-size: var(--text-mono); }
+.sheet .db-shared { color: var(--text-3); }
+.sheet .db-state { margin-left: auto; color: var(--text-3); }
+.sheet .db-state.bad { color: var(--bad); }
+.sheet .db-head button,
+.sheet .db-bar button,
+.sheet .db-pager button {
+  height: var(--hit-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  background: none;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+:root:not([data-input="keys"]) .sheet .db-head button:hover,
+:root:not([data-input="keys"]) .sheet .db-bar button:hover,
+:root:not([data-input="keys"]) .sheet .db-pager button:hover,
+.sheet .db-head button:focus-visible,
+.sheet .db-bar button:focus-visible,
+.sheet .db-pager button:focus-visible { border-color: var(--line-hover); color: var(--text); }
+.sheet .db-bar button.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sheet .db-bar button.go:hover { background: var(--accent-hover); }
+.sheet .db-bar button:disabled,
+.sheet .db-pager button:disabled { opacity: 0.5; }
+.sheet .db-bar button[hidden] { display: none; }
+.sheet .db-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--db-tree, 220px) minmax(0, 1fr);
+}
+/* The two dividers, each a grip a few pixels wide over its line, lit with the accent under the mouse and while dragged. */
+.sheet .db-vsplit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 7px;
+  margin-left: -4px;
+  cursor: col-resize;
+}
+.sheet .db-hsplit {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  height: 7px;
+  margin: -4px 0 -3px;
+  cursor: row-resize;
+}
+:root:not([data-input="keys"]) .sheet .db-vsplit:hover,
+.sheet .db-vsplit.dragging { background: linear-gradient(to right, transparent 3px, var(--accent) 3px, var(--accent) 4px, transparent 4px); }
+:root:not([data-input="keys"]) .sheet .db-hsplit:hover,
+.sheet .db-hsplit.dragging { background: linear-gradient(to bottom, transparent 3px, var(--accent) 3px, var(--accent) 4px, transparent 4px); }
+.sheet .db-tree {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: var(--space-2);
+  border-right: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+.sheet .db-schema > summary,
+.sheet .db-relation {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit-min);
+  cursor: pointer;
+}
+.sheet .db-schema > summary { font-weight: 600; }
+.sheet .db-relation { padding-left: var(--space-3); }
+/* A schema's head and a relation's row light under the mouse, as something to press. */
+:root:not([data-input="keys"]) .sheet .db-schema > summary:hover,
+:root:not([data-input="keys"]) .sheet .db-relation:hover,
+.sheet .db-relation:focus-visible { background: var(--surface-3); }
+.sheet .db-count,
+.sheet .db-about,
+.sheet .db-type {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+.sheet .db-relname {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sheet .db-empty { margin: 0; padding-left: var(--space-3); color: var(--text-3); font-style: italic; }
+.sheet .db-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.sheet .db-editor {
+  flex: 0 0 38%;
+  min-height: 80px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+.sheet .db-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.sheet .db-status {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet .db-status.bad { color: var(--bad); }
+.sheet .db-readonly {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+/* The answer's whole area on the editor's ground, before any answer too. */
+.sheet .db-results {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--bg);
+}
+/* The rows scroll; the pager under them stays. */
+.sheet .db-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--bg);
+}
+/* Separate borders, none apart, so the head's line stays with it as it sticks; at least the whole width, the last column taking what is
+   left, so the head and its line run all the way across. */
+.sheet .db-results table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+}
+.sheet .db-results .db-fill { cursor: default; }
+.sheet .db-results th {
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--surface);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet .db-results th .db-type { display: block; margin: 0; }
+/* A column's head sorts by it; the pager turns the pages. */
+.sheet .db-results th { cursor: pointer; }
+:root:not([data-input="keys"]) .sheet .db-results th:not(.db-fill):hover { background: var(--surface-3); color: var(--text); }
+.sheet .db-pager {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line-strong);
+  background: var(--surface);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.sheet .db-results td {
+  overflow: hidden;
+  padding: 2px var(--space-2);
+  border-bottom: 1px solid var(--line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet .db-results td.number { text-align: right; }
+/* A value in its column's type's colour, as the editor colours SQL: numbers and booleans as its numbers, text as its strings; NULL grey,
+   in capitals. */
+.sheet .db-results td.number,
+.sheet .db-results td.bool { color: var(--tool); }
+.sheet .db-results td.text { color: var(--notice); }
+.sheet .db-results td.null { color: var(--text-3); font-style: italic; text-transform: uppercase; }
+.sheet .db-error { padding: var(--space-3); color: var(--bad); }
+.sheet .db-error p { margin: 0 0 var(--space-1); }
 /* While the history comes in, held at the bottom. */
 .sheet .body.loading {
   overflow-y: hidden;
@@ -433,6 +687,8 @@
 .sheet .message.agent .label,
 .sheet .message.account .label { color: var(--accent); }
 .sheet .message.tool .label { color: var(--text-2); }
+/* A user message nobody is on record as having sent: the label is the sheet's own word and no sender's name, so it is quiet and set in italics. After the families' rule, which it overrides. */
+.sheet .message.anonymous .label { color: var(--text-2); font-style: italic; }
 .sheet .message.error .label,
 .sheet .message.failed .label { color: var(--bad); }
 .sheet .message.failed .blocks {
@@ -452,6 +708,56 @@
   padding-left: var(--space-2);
   border-left: 1px solid var(--line);
 }
+
+/* A section: a run of commands, errors or notifications within one stretch of time, with when it began, each a card closed until opened. Sections stand where every message stands, no further in: their colour is on the label and the cards; their edge is every message's. Errors take the danger roles; notifications the notice, the theme's heads-up yellow. */
+.sheet .message.section.commands .label { color: var(--accent); }
+.sheet .message.section.decisions .label { color: var(--decision); }
+.sheet .message.section.errors .label { color: var(--bad); }
+.sheet .call.error {
+  border-color: var(--line-bad);
+  background: var(--bad-soft);
+}
+.sheet .call.error > summary { color: var(--text); }
+.sheet .call.error .status { color: var(--bad); font-weight: 700; }
+.sheet .call.error .call-name,
+.sheet .call.notification .call-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet .call.error[open] .call-name,
+.sheet .call.notification[open] .call-name { white-space: normal; }
+/* How many times in a row the log kept the error: after its words, in the danger colour, never cut. */
+.sheet .call.error .count {
+  flex: none;
+  margin-left: auto;
+  color: var(--bad);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.sheet .message.section.notifications .label { color: var(--notice); }
+.sheet .call.notification {
+  border-color: var(--line-notice);
+  background: var(--notice-soft);
+}
+.sheet .call.notification > summary { color: var(--text); }
+.sheet .call.notification .status { color: var(--notice); font-weight: 700; }
+.sheet .call.notification.failed {
+  border-color: var(--line-bad);
+  background: var(--bad-soft);
+}
+.sheet .call.notification.failed .status { color: var(--bad); font-weight: 700; }
+/* What a notification says, beneath its line, as a call's answer is beneath it. */
+.sheet .call.notification .said {
+  margin: var(--space-1) var(--space-2) var(--space-2) var(--space-5);
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  max-height: 300px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sheet .call.notification.failed .said { color: var(--bad); }
 
 /* Text, rendered: headings from the type scale, code in wells on the ground, links the accent. */
 .sheet .text {
@@ -592,12 +898,144 @@
 .sheet .response[hidden] { display: none; }
 .sheet .args:empty { display: none; }
 
+/* A card's mark drawn as an icon, in its status's colour: a tool call's wrench, a command's prompt, a notification's bell. */
+.sheet .call.tool .status,
+.sheet .call.command .status,
+.sheet .call.notification .status {
+  display: inline-flex;
+  width: auto;
+}
+.sheet .call.tool .status,
+.sheet .call.command .status { color: var(--text-2); }
+.sheet .call.notification .status { color: var(--notice); }
+.sheet .call.notification.failed .status { color: var(--bad); }
+.sheet .call .icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A command: a prompt, grey when the civilization let it through, bad when it refused. */
+.sheet .call.command.done .status { color: var(--text-2); }
+.sheet .call.command.failed .status { color: var(--bad); }
+
+/* A tool call: a wrench and the tool's slate mark it out from the plain cards of commands and reads. The wrench is dim and breathes while the call runs, slate once answered, bad when it failed. Closed, the line says what was asked and what came back; opened, the arguments and the result. */
+.sheet .call.tool {
+  border-color: var(--line-tool);
+  background: var(--tool-soft);
+}
+.sheet .call.tool.failed { border-color: var(--line-bad); }
+.sheet .call.tool:not(.done):not(.failed) .status {
+  color: var(--text-3);
+  animation: working 1.2s ease-in-out infinite;
+}
+@keyframes working {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet .call.tool:not(.done):not(.failed) .status { animation: none; }
+}
+.sheet .call.tool.done .status { color: var(--tool); }
+.sheet .call.tool.failed .status { color: var(--bad); }
+.sheet .call.tool .call-name {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+}
+.sheet .call.tool .server { color: var(--text-3); }
+.sheet .call.tool .asked,
+.sheet .call.tool .answered {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.sheet .call.tool .asked { flex: 1 1 auto; }
+.sheet .call.tool .answered {
+  flex: 0 1 auto;
+  max-width: 40%;
+}
+.sheet .call.tool[open] .asked,
+.sheet .call.tool[open] .answered { display: none; }
+.sheet .call.tool .args::before { content: "arguments"; }
+.sheet .call.tool .response::before { content: "result"; }
+.sheet .call.command .args::before { content: "request"; }
+
+/* A structured decision: a rank and the decision's muted green mark it out, as a tool call's slate does. The rank is dim until answered, green once it is. Closed, the line says who asked, what, and what came back; opened, the content and each question, and the answers beneath. */
+.sheet .call.decision {
+  border-color: var(--line-decision);
+  background: var(--decision-soft);
+}
+.sheet .call.decision .status {
+  display: inline-flex;
+  width: auto;
+  color: var(--text-3);
+}
+.sheet .call.decision.done .status { color: var(--decision); }
+.sheet .call.decision .call-name { flex: none; }
+.sheet .call.decision .asked,
+.sheet .call.decision .answered {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+.sheet .call.decision .asked { flex: 1 1 auto; }
+.sheet .call.decision .answered {
+  flex: 0 1 auto;
+  max-width: 40%;
+}
+.sheet .call.decision[open] .asked,
+.sheet .call.decision[open] .answered { display: none; }
+.sheet .call.decision .args::before { content: "decision"; }
+.sheet .call.decision .response::before { content: "answers"; }
+.sheet .decision-question { margin-top: var(--space-2); }
+.sheet .decision-question ul,
+.sheet .decision-question ol { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
+.sheet .decision-head {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+}
+.sheet .decision-answer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+.sheet .decision-of {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+/* Answers no decision shown asked for: alone in the section, on the decision's colours, as a tool response with no call is a message of its own. */
+.sheet .section > .blocks > .decision-answers {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line-decision);
+  background: var(--decision-soft);
+}
+
 .sheet .json {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--text-mono);
 }
+/* A block's pieces, each in a colour of the theme: a key the accent, a string green, a number yellow, `true`, `false` and `null` the theme's own mark, and the brackets, commas and colons quiet. */
+.sheet .json .key { color: var(--accent); }
+.sheet .json .string { color: var(--ok); }
+.sheet .json .number { color: var(--notice); }
+.sheet .json .word { color: var(--here); }
+.sheet .json .mark { color: var(--text-3); }
+/* Where what holds a block is red for having failed — a failed call's response, a failed message — the block is that red whole: the failure is what it says first. */
+.sheet .call.failed .response .json span,
+.sheet .message.failed .blocks .json span { color: inherit; }
 /* Inside the arguments the size is set already; set again it would shrink twice. */
 .sheet .args .json { font-size: inherit; }
 .sheet .media {

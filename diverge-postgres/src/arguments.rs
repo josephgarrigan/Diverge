@@ -7,8 +7,8 @@ use std::path::PathBuf;
 
 /// The two arguments, both required and each given once:
 /// `--root <dir>`, the root the cluster lives under at
-/// `<root>/daemon/postgres/`, and `--max-connections <n>`, the most
-/// connections the postmaster accepts at once. The daemon gives both
+/// `<root>/civilization/postgres/`, and `--max-connections <n>`, the most
+/// connections the postmaster accepts at once. The civilization gives both
 /// when it starts the program; a start by hand gives the same two.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Arguments {

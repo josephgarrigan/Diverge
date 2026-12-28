@@ -18,9 +18,10 @@ use crate::wire::credit::Receiver;
 ///
 /// # Read it or drop it
 ///
-/// [`response_receiver`](Self::response_receiver) holds one frame ahead
-/// of its reader, and the client sends the next only when this end has
-/// taken the last (see [`credit`](crate::wire::credit)). Dropping this
+/// [`response_receiver`](Self::response_receiver) holds at most
+/// [`AHEAD`](crate::AHEAD) frames ahead of its reader, and the client
+/// sends another only into the room this end made by taking one (see
+/// [`credit`](crate::wire::credit)). Dropping this
 /// sends the client nothing — no server cancels what its client
 /// answers, see [`cancel`](crate::wire::cancel) — and what the client
 /// still sends on the channel is discarded where it lands.

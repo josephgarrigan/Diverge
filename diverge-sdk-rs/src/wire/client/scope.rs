@@ -16,7 +16,7 @@ use crate::wire::credit::Receiver;
 /// scope.
 ///
 /// [`request_receiver`](Self::request_receiver) is the server asking
-/// for something inside this scope — serving an image, running a daemon
+/// for something inside this scope — serving an image, running a civilization
 /// frame, proxying Postgres. There may be none, and there may be more
 /// of them than answers.
 ///
@@ -26,10 +26,10 @@ use crate::wire::credit::Receiver;
 ///
 /// # Reading paces the server
 ///
-/// Each receiver holds one frame ahead of its reader and no more: the
-/// server sends the next only when this end has taken the last (see
-/// [`credit`](crate::wire::credit)). A caller that stops reading stalls
-/// that stream alone.
+/// Each receiver holds at most [`AHEAD`](crate::AHEAD) frames ahead of
+/// its reader: the server sends another only into the room this end
+/// made by taking one (see [`credit`](crate::wire::credit)). A caller
+/// that stops reading stalls that stream alone.
 ///
 /// # Letting go
 ///

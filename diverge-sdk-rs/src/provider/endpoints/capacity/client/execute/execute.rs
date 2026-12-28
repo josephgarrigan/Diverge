@@ -9,7 +9,7 @@ use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
 use crate::wire::frame;
 
-/// Ask a provider how much the caller may still use: the four numbers
+/// Ask a provider how much the caller may still use: the five numbers
 /// of [`response::Frame`].
 ///
 /// # It takes no request

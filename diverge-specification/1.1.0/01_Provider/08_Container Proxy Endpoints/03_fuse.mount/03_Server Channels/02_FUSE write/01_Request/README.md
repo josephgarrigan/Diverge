@@ -1,0 +1,29 @@
+---
+summary: 'The payload of the channel request: the tag byte 1 and the request of the channel.'
+files:
+  frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/fuse/mount/server/channel_request/frame.rs
+  write: diverge-sdk-rs/src/container_proxy/outside/endpoints/fuse/mount/server/channel_request/write.rs
+---
+
+```text
+[1][path_len: u16, big-endian][path …][offset: u64, big-endian][bytes …]
+```
+
+- **The path.** UTF-8, `/`-separated, with no leading `/`; empty is
+  the mount itself. Where the path is the last thing in the payload
+  it runs to the end of the payload; where bytes or a second path
+  follow it, a two-byte length precedes it.
+- **`offset` and the bytes.** The piece to land: the bytes run to the end of the payload and land at `offset` bytes into the file, in place; the file is made if absent, and extended with zero bytes to the offset if shorter. The bytes are at most `CHUNK_SIZE` long.
+- **A file mount.** For a mount of kind `file`, the path is empty.
+
+The channel request is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/fuse/mount/server/channel_request/frame.rs`:
+
+```rust
+{{ frame }}
+```
+
+and by `diverge-sdk-rs/src/container_proxy/outside/endpoints/fuse/mount/server/channel_request/write.rs`:
+
+```rust
+{{ write }}
+```

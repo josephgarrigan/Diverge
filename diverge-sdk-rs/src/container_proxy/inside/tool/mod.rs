@@ -36,10 +36,12 @@
 //! # The server names itself
 //!
 //! Once the registration is answered the proxy asks the server who it
-//! is: one `initialize`, carrying no caller, whose answer's
-//! `serverInfo.name` is told on the begin's answer, and that session
-//! is closed. It is the name the tool's MCP tools, resources and
-//! prompts are merged under in an agent's list — see
+//! is: one `server/discover` on the protocol version `2026-07-28`, or
+//! else — the server answers none, or its answer carries no name — one
+//! `initialize` on `2025-11-25`, neither carrying a caller. The
+//! answer's `serverInfo.name` is told on the begin's answer, and each
+//! session opened to ask is closed. It is the name the tool's MCP
+//! tools are merged under in an agent's list — see
 //! [`prefix`](crate::shared::mcp::prefix). A program serves MCP by the
 //! time it answers its registration, and its server names itself: an
 //! answer with no name, or with a name the fold leaves nothing of, is

@@ -13,13 +13,13 @@ import { WireStatus } from "./status.js";
 import type { Transport } from "./transport.js";
 
 /** What the link says when the connection ended under it. */
-const ENDED = "the connection to the daemon ended";
+const ENDED = "the connection to the civilization ended";
 
 /** The link as it stands: not yet dialled since made or reset; up, with the number of the dial that made it; or down, with the reason. */
 type State = { readonly kind: "idle" } | { readonly kind: "up"; readonly handle: SocketHandle; readonly dialled: number } | { readonly kind: "down"; readonly message: string };
 
 /**
- * A daemon's address, the authenticator its handshake is made with,
+ * A civilization's address, the authenticator its handshake is made with,
  * and the one connection to it, as a native side holds it for a page
  * that speaks through the proxy — an Electron main process, a Node
  * host for a webview. Every dial presents a token the authenticator
@@ -57,7 +57,7 @@ export class Link {
   /** Told when the link goes down from up, and at every reset: what the redial waits on. */
   #changed: Array<() => void> = [];
 
-  /** A link to the daemon at `address`, its handshake made through `authenticator`, not yet dialled, redialling as `redial` says — `DEFAULT_PAUSE` seconds unless told. */
+  /** A link to the civilization at `address`, its handshake made through `authenticator`, not yet dialled, redialling as `redial` says — `DEFAULT_PAUSE` seconds unless told. */
   constructor(address: string, authenticator: Authenticator, protocol: Protocol, redial: Redial = DEFAULT_PAUSE) {
     this.#address = address;
     this.#authenticator = authenticator;
@@ -236,7 +236,7 @@ function refused(message: string): Refusal {
 }
 
 /**
- * The page's side of `wire_status`: how the app's link to the daemon
+ * The page's side of `wire_status`: how the app's link to the civilization
  * stands. When nothing has been dialled since the link was made or
  * reset, the app's native side dials first, so this is also how a page
  * connects; a link that is down stays down, and this never redials it.

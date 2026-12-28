@@ -1,6 +1,6 @@
-//! The Tauri commands that let a page speak to a daemon.
+//! The Tauri commands that let a page speak to a civilization.
 //!
-//! A Tauri app whose page uses the TypeScript SDK holds the daemon's
+//! A Tauri app whose page uses the TypeScript SDK holds the civilization's
 //! connection on its native side and lets the page speak through it:
 //! the page's handle is `wire.proxy.handle(transport)`, and every send
 //! it makes is one of the commands here. This module is the whole of

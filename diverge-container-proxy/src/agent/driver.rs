@@ -11,17 +11,21 @@ use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::shared::containers::enqueue::request::{Item, Message};
 use diverge_sdk::shared::error::Error;
 use tokio::sync::{mpsc, oneshot};
+use tokio::task::AbortHandle;
 
 use super::{Batch, Cmd, Fate, Outcome, run};
 use crate::proxy::Proxy;
 
-/// The batches handed to the loop in flight — one `/enqueue` on the
+/// The batches handed to the run in flight — one `/enqueue` on the
 /// wire — and not yet answered.
 struct Delivering {
     /// The batches on the wire, in the order the queue held them.
     batches: Vec<Batch>,
     /// The `/enqueue` that carries them: its outcome, to come.
     outcome: oneshot::Receiver<Outcome>,
+    /// The task making the call: aborted, the call is let go — rule 4
+    /// of [`drive`].
+    call: AbortHandle,
 }
 
 /// What a run was started on, which is what may join it.
@@ -29,7 +33,8 @@ struct Delivering {
 enum Mode {
     /// Chat messages: a loop, which chat messages join by `/enqueue`.
     Chat,
-    /// One structured decision: nothing joins it, chat or decision.
+    /// One structured decision: decisions join it by `/enqueue`, one
+    /// at a time; chat never does.
     Decision,
     /// Nothing, the program's own run: chat messages join it by
     /// `/enqueue`, as they join a chat run.
@@ -63,15 +68,15 @@ enum Run {
 /// 4. What is sent is the head of the queue, by what the head is. A
 ///    run of chat batches at the head, as far as the first structured
 ///    decision, is sent whole and joined — in a `/run`, or in an
-///    `/enqueue` to a chat run — every batch's messages in order,
-///    which the agent's server takes as one user turn. A structured
-///    decision at the head is sent alone, in a `/run` of its own, and
-///    only to a program with no run open: it waits for the run in
-///    flight to end, whatever that run was started on.
-/// 5. While a structured decision's run is open nothing is sent:
-///    no chat batch joins it and no decision follows it until it has
-///    ended. So a decision is handed over after everything before it
-///    has finished, and finishes before anything after it starts.
+///    `/enqueue` to a chat run or the program's own — every batch's
+///    messages in order, which the agent's server takes as one user
+///    turn. A structured decision at the head is sent alone: in a
+///    `/run` of its own with no run open, or in an `/enqueue` to an
+///    open run a decision started.
+/// 5. Chat and decisions never share a run. A decision at the head
+///    waits for a chat run, or the program's own, to end; chat at the
+///    head waits for a run a decision started to end. Nothing passes
+///    the head: what is behind it waits with it.
 /// 6. At most one call carrying messages is on the wire — a `/run` or
 ///    an `/enqueue` — so the agent's server receives every batch in
 ///    order, and batches that come back are never overtaken by a
@@ -132,7 +137,12 @@ pub fn driver(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>) -> mpsc::UnboundedSend
 ///    `/run` starts on them. `Refused` answers every batch with the
 ///    error.
 /// 4. The loop's end makes the run idle and open to batches again,
-///    in the step that writes `Inactive`.
+///    in the step that writes `Inactive`. An `/enqueue` still on the
+///    wire was the ended loop's: an outcome already in is taken as
+///    rule 3 takes it; otherwise the call is let go — a program that
+///    held it, and ended its loop, is answered by nobody — and its
+///    batches go back to the front, as `Returned` puts them, for the
+///    next `/run`. An answer the program sends after it is not read.
 /// 5. The program's ask for a run of its own is kept until a run
 ///    starts on it: one ask, however many times it is made before.
 ///
@@ -144,7 +154,9 @@ pub fn driver(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>) -> mpsc::UnboundedSend
 /// `{"type":"autonomous"}`; else on the chat batches at the head,
 /// joined; with a chat run or a run of the program's own open and
 /// not closed, one `/enqueue` of the chat batches at the head, where
-/// there are any; and nothing while a decision's run is open. That is what closes the race between a batch
+/// there are any; with a decision's run open and not closed, one
+/// `/enqueue` of the decision at the head, where there is one; and
+/// nothing while a run is starting. That is what closes the race between a batch
 /// and the loop's end: a loop ending before its batch's `409` leaves
 /// the batch on the wire — and nothing launched — until the outcome
 /// puts it back at the front of the queue, and the next post-step
@@ -218,8 +230,20 @@ async fn drive(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, mut commands: mpsc::U
                 ended = None;
                 driver.run = Run::Idle;
                 driver.closed = false;
+                // Rule 4: the call still on the wire was the ended
+                // loop's.
+                if let Some(mut delivering) = driver.delivering.take() {
+                    let outcome = match delivering.outcome.try_recv() {
+                        Ok(outcome) => outcome,
+                        Err(_) => {
+                            delivering.call.abort();
+                            Outcome::Returned
+                        }
+                    };
+                    settle(&mut driver, delivering.batches, outcome);
+                }
                 // Sent on a task of its own: the main stream is paced
-                // by the daemon's reading (see `credit`), and the
+                // by the civilization's reading (see `credit`), and the
                 // driver waiting on it would hold every
                 // enqueue behind it. Order holds: the relay's last
                 // frame went before `ended` fired, and the next loop's
@@ -233,31 +257,8 @@ async fn drive(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, mut commands: mpsc::U
                 let Some(Delivering { batches, .. }) = driver.delivering.take() else {
                     continue;
                 };
-                match outcome.unwrap_or(Outcome::Returned) {
-                    Outcome::Delivered => {
-                        for batch in batches {
-                            let _ = batch.fate.send(Fate::Delivered);
-                        }
-                    }
-                    Outcome::Refused(error) => {
-                        for batch in batches {
-                            let _ = batch.fate.send(Fate::Error(error.clone()));
-                        }
-                    }
-                    Outcome::Returned => {
-                        // Nothing more for this loop: the next starts
-                        // on the batches. A loop that has ended already
-                        // is not closed: the flag is the loop in flight's,
-                        // and would otherwise shut the next one.
-                        driver.closed = matches!(driver.run, Run::Active(_));
-                        // Back at the front, in the order they held:
-                        // the last first, so the first ends up first,
-                        // ahead of anything that came after them.
-                        for batch in batches.into_iter().rev() {
-                            driver.queue.push_front(batch);
-                        }
-                    }
-                }
+                // Rule 3.
+                settle(&mut driver, batches, outcome.unwrap_or(Outcome::Returned));
             },
         }
 
@@ -292,20 +293,59 @@ async fn drive(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, mut commands: mpsc::U
                         }
                     }
                 }
-                // Invariant 4: a chat run, or a run of the program's
-                // own, takes the chat batches at the head, and a
-                // decision there waits for its end.
+                // Invariants 4 and 5: a chat run, or a run of the
+                // program's own, takes the chat batches at the head,
+                // and a decision there waits for its end.
                 Run::Active(Mode::Chat | Mode::Autonomous) if !driver.closed => {
                     let batches = chats(&mut driver.queue);
                     if !batches.is_empty() {
-                        driver.delivering = Some(Delivering {
-                            outcome: super::deliver(Arc::clone(&proxy), messages(&batches)),
-                            batches,
-                        });
+                        let (outcome, call) = super::deliver(Arc::clone(&proxy), Item::Chat { messages: messages(&batches) });
+                        driver.delivering = Some(Delivering { batches, outcome, call });
                     }
                 }
-                // Invariant 5: a decision's run takes nothing.
+                // Invariants 4 and 5: a decision's run takes the
+                // decision at the head, alone, and chat there waits
+                // for its end.
+                Run::Active(Mode::Decision) if !driver.closed => {
+                    if driver.queue.front().is_some_and(Batch::is_decision)
+                        && let Some(batch) = driver.queue.pop_front()
+                    {
+                        let (outcome, call) = super::deliver(Arc::clone(&proxy), batch.item.clone());
+                        driver.delivering = Some(Delivering { batches: vec![batch], outcome, call });
+                    }
+                }
+                // A run starting takes nothing yet, and a closed one
+                // nothing more.
                 Run::Starting(..) | Run::Active(_) => {}
+            }
+        }
+    }
+}
+
+/// Rule 3: the batches of one `/enqueue`, settled by its outcome.
+fn settle(driver: &mut Driver, batches: Vec<Batch>, outcome: Outcome) {
+    match outcome {
+        Outcome::Delivered => {
+            for batch in batches {
+                let _ = batch.fate.send(Fate::Delivered);
+            }
+        }
+        Outcome::Refused(error) => {
+            for batch in batches {
+                let _ = batch.fate.send(Fate::Error(error.clone()));
+            }
+        }
+        Outcome::Returned => {
+            // Nothing more for this loop: the next starts on the
+            // batches. A loop that has ended already is not closed: the
+            // flag is the loop in flight's, and would otherwise shut the
+            // next one.
+            driver.closed = matches!(driver.run, Run::Active(_));
+            // Back at the front, in the order they held: the last
+            // first, so the first ends up first, ahead of anything that
+            // came after them.
+            for batch in batches.into_iter().rev() {
+                driver.queue.push_front(batch);
             }
         }
     }

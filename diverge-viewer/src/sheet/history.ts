@@ -2,7 +2,7 @@
 // ones a batch at a time as the reader goes up, and every new one as
 // it comes.
 
-import type { daemon } from "@diverge/sdk";
+import type { civilization } from "@diverge/sdk";
 import type { Route } from "../lib/wire";
 import type { Subject } from "../world/model";
 import { type Entry, type Following, follow, older } from "./log";
@@ -19,10 +19,13 @@ const NEAR = 48;
  * A batch is then `BATCH` entries there is something to see of, or
  * that close a message.
  */
-const UNDRAWN: daemon.endpoints.logs.client.request.Types = { exclude: ["active", "inactive"] };
+const UNDRAWN: civilization.endpoints.logs.client.request.Types = { exclude: ["active", "inactive"] };
 
-/** What draws a log: a `Fold` or a `ToolFold`, taking its items in order. */
-export type Drawn<I> = { push(item: I): void; note(text: string): void; dispose(): void };
+/**
+ * What draws a log: a `Fold` or a `ToolFold`, taking its items in order,
+ * and an item sent again drawn in place where it can be (`again`).
+ */
+export type Drawn<I> = { push(item: I): void; again(item: I): boolean; note(text: string): void; dispose(): void };
 
 /** What a `History` is made with. */
 export type Reading<I> = {
@@ -82,6 +85,11 @@ export type Reading<I> = {
  *    batch was on its way is among those held, and is drawn with them.
  * 9. **Stopped, nothing more is done**: a batch that comes after
  *    `stop` is dropped.
+ * 10. **An entry sent again takes its place.** The civilization sends an
+ *    error again each time it counts it, under the same `logs_index`:
+ *    the entry held is replaced, and drawn in place (`Drawn.again`), or
+ *    the whole log drawn again where it cannot be (rule 8). It is not
+ *    a new entry: it counts toward no batch, and is not told to `seen`.
  */
 export class History<I extends { logs_index: number }> {
   private held: I[] = [];
@@ -115,6 +123,8 @@ export class History<I extends { logs_index: number }> {
       (entry) => {
         const item = reading.unwrap(entry);
         if (!item) return;
+        // Rule 10.
+        if (this.again(item)) return;
         if (!this.live) this.opening += 1;
         this.held.push(item);
         this.drawn.push(item);
@@ -213,6 +223,21 @@ export class History<I extends { logs_index: number }> {
     // Rule 6.
     this.settle(drew ? was : 0);
     if (!drew && this.more) void this.older();
+  }
+
+  /** Rule 10: whether `item` is an entry held, sent again; if so it is put in its place and drawn. */
+  private again(item: I): boolean {
+    const latest = this.held[this.held.length - 1];
+    if (latest === undefined || item.logs_index > latest.logs_index) return false;
+    for (let at = this.held.length - 1; at >= 0; at -= 1) {
+      const held = this.held[at];
+      if (held === undefined || held.logs_index < item.logs_index) return false;
+      if (held.logs_index !== item.logs_index) continue;
+      this.held[at] = item;
+      if (!this.drawn.again(item)) this.redraw();
+      return true;
+    }
+    return false;
   }
 
   /** Rules 7 and 8: every entry held, drawn again from the first. */

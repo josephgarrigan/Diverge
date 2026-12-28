@@ -1,12 +1,12 @@
-//! `diverge run images read`: whether the daemon can supply an image, and,
+//! `diverge run images read`: whether the civilization can supply an image, and,
 //! where it can, one ask of it — its DIVERGE.md, a manifest, a blob, or
-//! the proof — as [`read`](diverge_sdk::daemon::endpoints::images::read)
+//! the proof — as [`read`](diverge_sdk::civilization::endpoints::images::read)
 //! states it.
 
 use std::path::PathBuf;
 
 use clap::{ArgGroup, Args};
-use diverge_sdk::daemon::endpoints::images::read::{client::execute, client::request, server::response};
+use diverge_sdk::civilization::endpoints::images::read::{client::execute, client::request, server::response};
 use diverge_sdk::provider::endpoints::containers::client::UnaryError;
 use diverge_sdk::shared::containers::icon;
 use diverge_sdk::shared::containers::info::Document;
@@ -17,7 +17,7 @@ use tokio::io::AsyncWriteExt as _;
 
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema};
 
-/// Whether the daemon can supply an image, and one ask of it where it
+/// Whether the civilization can supply an image, and one ask of it where it
 /// can.
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
@@ -25,8 +25,8 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
     /// [`request::Frame`] — the image, the `platforms` wanted of it,
-    /// and the remote daemons not to ask; `relay` among its members
-    /// has another daemon serve it.
+    /// and the remote civilizations not to ask; `relay` among its members
+    /// has another civilization serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// Once held, the image's DIVERGE.md, printed parsed: its name, the
@@ -81,7 +81,7 @@ pub enum Icon {
     Png64,
 }
 
-/// What the leaf prints, one line each: the daemon's answer first, and
+/// What the leaf prints, one line each: the civilization's answer first, and
 /// — when it is `held` and an ask was given — the ask's answer.
 /// Untagged, so the line is the one or the other as it is: `"held"`,
 /// `{"error":…}`, `{"info":…}`, `"missing"`, `"too_large"`, `{"media_type":…,"body":…}`,
@@ -89,7 +89,7 @@ pub enum Icon {
 #[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Line {
-    /// The daemon's answer to whether it can supply the image.
+    /// The civilization's answer to whether it can supply the image.
     Answer(response::Frame),
     /// The image's DIVERGE.md asked for, parsed.
     Info {
@@ -146,10 +146,10 @@ pub enum Missing {
 }
 
 /// The request put and its answer printed; where it is `held`, every
-/// `held` after it printed as the daemon finds more platforms, to its
+/// `held` after it printed as the civilization finds more platforms, to its
 /// `settled`; then the one ask given put and its answer printed, and
 /// the scope cancelled and waited to its end. The ask waits for the
-/// `settled`, so that it is put to every source the daemon found.
+/// `settled`, so that it is put to every source the civilization found.
 pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitter) -> Result<(), Error> {
     match arguments.below {
         Some(Below::RequestSchema(_)) => {
@@ -166,7 +166,7 @@ pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitte
         Ok(held) => held,
         Err(execute::ExecuteError::NotFound) => return emit(emitter, Line::Answer(response::Frame::NotFound)).await,
         Err(execute::ExecuteError::Forbidden) => return emit(emitter, Line::Answer(response::Frame::Forbidden)).await,
-        Err(execute::ExecuteError::Daemon(error)) => {
+        Err(execute::ExecuteError::Civilization(error)) => {
             return emit(emitter, Line::Answer(response::Frame::Error(error))).await;
         }
         Err(execute::ExecuteError::Closed | execute::ExecuteError::Send(_)) => return Err(Error::Rejected),

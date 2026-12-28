@@ -70,7 +70,7 @@ the caller. The rules:
 # A request
 
 Each HTTP request is a pair of channels on the scope, as a
-container program's daemon connection
+container program's civilization connection
 is. The rules:
 
 1. **The provider's half.** The provider opens one channel per

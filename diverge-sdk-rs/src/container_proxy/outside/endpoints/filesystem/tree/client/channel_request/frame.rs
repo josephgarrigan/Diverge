@@ -31,7 +31,7 @@ use crate::wire::encode::{Encode, Writer};
 /// # What it adds over closing the connection
 ///
 /// Closing the connection ends the container. This ends one
-/// subscription and nothing else: the other trees, the mounts, the
+/// subscription and nothing else: the other trees, the
 /// begin scope and everything on it go on.
 ///
 /// # What it does not do

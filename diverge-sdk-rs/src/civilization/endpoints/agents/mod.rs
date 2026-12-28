@@ -1,0 +1,52 @@
+//! Agents: what the civilization runs on a caller's behalf, and names.
+//!
+//! An agent is an agent container the civilization spawns on a provider
+//! the civilization chooses, from what the [`create`] names: a
+//! [`template`](templates), which is the image, the limits and the
+//! arguments, held by its hash — the
+//! civilization's one [`template`](crate::civilization::template) shape, typed
+//! `"agent"`. The civilization holds it under a
+//! name of the caller's choosing. The name is how the caller reaches
+//! the agent after: one name, one agent, for as long as the agent
+//! exists.
+//!
+//! [`templates`] holds what agents are made from; [`create`] spawns an
+//! agent under a name from one; [`delete`] removes one by name;
+//! [`rename`] changes one's name; [`attach`] gives one a tool, which
+//! its record lists from then on, and [`detach`] takes tools off; [`message`] sends one a message
+//! — what one said and what was said to it is
+//! read by [`logs`](super::logs); [`get`] answers one as a list would; [`list`] lists them,
+//! narrowed, with their tags; [`tag`] and [`untag`] change one's tags;
+//! [`filetree`] watches one's container whole; [`download`] sends the
+//! client a file or a directory out of one's container, [`upload`] puts
+//! files into it, and [`transfer`] copies out of it into another agent
+//! or a tool, the bytes never reaching the client; [`connect`] runs MCP
+//! exchanges as one, as its own container would. The MCP servers an
+//! agent calls are [`tools`](super::tools): those its program declares
+//! at its registration, and those its record lists.
+//!
+//! [`memory_usage`] and [`disk_usage`] ask how much memory, and how
+//! much of its own disk, one's container is using now: see
+//! [`usage`](crate::civilization::usage).
+
+pub mod attach;
+pub mod connect;
+pub mod create;
+pub mod delete;
+pub mod detach;
+
+pub mod download;
+pub mod exec;
+pub mod filetree;
+pub mod get;
+pub mod list;
+pub mod message;
+pub mod rename;
+pub mod tag;
+pub mod templates;
+pub mod terminal;
+pub mod transfer;
+pub mod untag;
+pub mod upload;
+pub mod memory_usage;
+pub mod disk_usage;

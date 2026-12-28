@@ -3,7 +3,7 @@
 
 import { DecodeError, splitTag } from "../../../../../../../wire/decode.js";
 import { tagged } from "../../../../../../../wire/encode.js";
-import * as daemon from "../../../../../../../shared/containers/daemon/request/daemon.js";
+import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
 import * as enqueue from "../../../../../../../shared/containers/enqueue/request/request.js";
 import * as postgres from "../../../../../../../shared/containers/postgres/request/postgres.js";
 
@@ -19,7 +19,7 @@ import * as postgres from "../../../../../../../shared/containers/postgres/reque
  * | `2` | `enqueue`: a batch of messages for the agent, in order — starting a loop when none runs, joining its queue when one does — answered once with the batch's fate, then the finish |
  * | `3` | unused |
  * | `4` | unused |
- * | `5` | `daemon`: the server's half of a daemon connection the program opened, by the id the proxy announced; what comes back is everything the PROGRAM sends, its finish the program's socket ended |
+ * | `5` | `civilization`: the server's half of a civilization connection the program opened, by the id the proxy announced; what comes back is everything the PROGRAM sends, its finish the program's socket ended |
  *
  * The first two tags are the same in both begin scopes — the second
  * unused in each — so a reader of one is a reader of both. All of
@@ -30,11 +30,11 @@ import * as postgres from "../../../../../../../shared/containers/postgres/reque
 export type Frame =
   | { readonly postgres: postgres.Postgres }
   | { readonly enqueue: enqueue.Request }
-  | { readonly daemon: daemon.Daemon };
+  | { readonly civilization: civilization.Civilization };
 
 const POSTGRES = 0;
 const ENQUEUE = 2;
-const DAEMON = 5;
+const CIVILIZATION = 5;
 
 /** The tag, then the ask's own bytes. */
 export function encode(frame: Frame): Uint8Array {
@@ -44,7 +44,7 @@ export function encode(frame: Frame): Uint8Array {
   if ("enqueue" in frame) {
     return tagged(ENQUEUE, enqueue.encode(frame.enqueue));
   }
-  return tagged(DAEMON, daemon.encode(frame.daemon));
+  return tagged(CIVILIZATION, civilization.encode(frame.civilization));
 }
 
 /** An ask out of its payload; a tag that names none is `unexpected_tag`. */
@@ -59,8 +59,8 @@ export function decode(bytes: Uint8Array): Frame {
       } catch (cause) {
         throw cause instanceof DecodeError ? cause : new DecodeError("body", undefined, cause);
       }
-    case DAEMON:
-      return { daemon: daemon.decode(rest) };
+    case CIVILIZATION:
+      return { civilization: civilization.decode(rest) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

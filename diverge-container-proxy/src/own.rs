@@ -2,7 +2,7 @@
 //! outside, in whichever family's frame the begin scope speaks.
 
 use diverge_sdk::container_proxy::outside::endpoints::{agents, tools};
-use diverge_sdk::shared::containers::{daemon, postgres};
+use diverge_sdk::shared::containers::{civilization, postgres};
 use diverge_sdk::shared::mcp;
 
 use crate::begin::Family;
@@ -19,9 +19,9 @@ pub enum Own {
     /// The proxy's half of a database connection the driver opened,
     /// and the scope whose listener it dialled.
     Postgres(postgres::request::Connect),
-    /// Announce a daemon connection the program opened, by an id the
+    /// Announce a civilization connection the program opened, by an id the
     /// proxy minted. Either kind of container's.
-    Daemon(daemon::request::Daemon),
+    Civilization(civilization::request::Civilization),
     /// What tools the caller's servers have. An agent container's
     /// alone, as the four after it are.
     McpListTools(mcp::list_tools::request::Request),
@@ -53,7 +53,7 @@ fn agents_frame(own: Own) -> Option<agents::begin::server::channel_request::Fram
     use agents::begin::server::channel_request::Frame;
     Some(match own {
         Own::Postgres(request) => Frame::Postgres(request),
-        Own::Daemon(request) => Frame::Daemon(request),
+        Own::Civilization(request) => Frame::Civilization(request),
         Own::McpListTools(request) => Frame::McpListTools(request),
         Own::McpListResources(request) => Frame::McpListResources(request),
         Own::McpCallTool(request) => Frame::McpCallTool(request),
@@ -68,7 +68,7 @@ fn tools_frame(own: Own) -> Option<tools::begin::server::channel_request::Frame>
     use tools::begin::server::channel_request::Frame;
     Some(match own {
         Own::Postgres(request) => Frame::Postgres(request),
-        Own::Daemon(request) => Frame::Daemon(request),
+        Own::Civilization(request) => Frame::Civilization(request),
         Own::McpListTools(_)
         | Own::McpListResources(_)
         | Own::McpCallTool(_)

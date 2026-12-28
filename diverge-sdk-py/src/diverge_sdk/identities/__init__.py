@@ -68,7 +68,7 @@ The rules, the Rust's:
    as `resource`, RFC 8707's, asked again at every refresh.
 9. **Verifying another end's access token** is `KeySets.verify` -- see
    `verify` for its own rules.
-10. **A program's own side** is `Own`: what a daemon's or a provider's
+10. **A program's own side** is `Own`: what a civilization's or a provider's
     handshake is built on.
 11. **A client's side** is `Presenter`: one identity presented, and the
     other end's token verified and held to its key -- a

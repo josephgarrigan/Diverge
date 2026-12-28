@@ -34,7 +34,7 @@ import { Listed } from "./listed.js";
  *
  * # `attached` is the agents that have the tool
  *
- * A word no grant of the daemon's own has: it names nothing and
+ * A word no grant of the civilization's own has: it names nothing and
  * reaches the records on the other side from the container that
  * holds the grant. Over agents, that is the agents that have the
  * tool that holds the grant, judged at every request, whether or not
@@ -56,20 +56,20 @@ import { Listed } from "./listed.js";
  * only if another grant reaches it (`attached`, once it has the
  * tool). What a tool asks for that must reach agents before any of
  * them has it: to look one up, list them, or send one its first
- * message. The daemon judges it as its own grant over agents whose
+ * message. The civilization judges it as its own grant over agents whose
  * filter is `{"active": "never"}`.
  *
  * # `{"agents":[…]}` is exactly the agents listed
  *
  * The one form that names anything, and it names agents only: each a
- * `Key`, the template and index that are one agent's on the daemon
+ * `Key`, the template and index that are one agent's on the civilization
  * holding it. It reaches those agents and no other, whatever their
  * tags, their tools or their activity, judged at every request; one
  * that does not exist, or no longer does, is reached by nothing.
  * What a tool asks for whose arguments are themselves a list of
  * agents — the program declares, at its registration, the agents its
- * arguments gave it, and is held to them. The list is one daemon's:
- * an index is counted by the daemon that made the agent, so a
+ * arguments gave it, and is held to them. The list is one civilization's:
+ * an index is counted by the civilization that made the agent, so a
  * declaration that lists agents is computed from the arguments at
  * every registration and is never a constant of the image. An empty
  * list reaches nothing.

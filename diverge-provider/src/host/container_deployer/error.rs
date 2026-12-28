@@ -12,7 +12,6 @@ use crate::host::image_manager;
 use crate::host::image_registry;
 use crate::host::tools;
 use crate::host::tools::podman;
-use crate::host::volume_manager;
 
 /// What [`ContainerDeployer`](super::ContainerDeployer) fails with:
 /// a request refused before anything ran, a tool that refused, or
@@ -45,25 +44,11 @@ pub enum Error {
     /// The provider's registry could not mint a token.
     Registry(image_registry::Error),
     /// What is reserved of `container_overlay_disk` would pass it with
-    /// this run's `disk` and its ephemeral mounts' `overlay_disk`.
+    /// this run's `disk`.
     Disk,
-    /// A mount states an `overlay_disk` and its volume is not
-    /// ephemeral, or states none and its volume is: by the volume's
-    /// name.
-    Overlay(String),
     /// The running containers' `memory` would pass `memory` with this
     /// one.
     Memory,
-    /// No volume by this name for the identity.
-    Volume(String),
-    /// The volume manager could not look a volume up.
-    Volumes(volume_manager::Error),
-    /// A mount path refused, and why: the root, a component that is
-    /// not a name, two mounts at one path, or one path inside
-    /// another.
-    Path(String),
-    /// A volume's image could not be loop-mounted.
-    Mount(tools::Error),
     /// The image could not be pulled.
     Pull(tools::Error),
     /// The image store is over `image_cache_disk` with this image in
@@ -126,13 +111,8 @@ impl fmt::Display for Error {
             Error::ProofFailed => f.write_str("the caller did not prove that it holds the image"),
             Error::Store(error) => write!(f, "the Store could not be used: {error}"),
             Error::Registry(error) => write!(f, "the registry could not serve the pull: {error}"),
-            Error::Disk => write!(f, "the provider's overlay disk has no room for the run's disk and its ephemeral mounts"),
-            Error::Overlay(name) => write!(f, "the mount of the volume `{name}` states an `overlay_disk` exactly when the volume is ephemeral"),
+            Error::Disk => write!(f, "the provider's overlay disk has no room for the run's disk"),
             Error::Memory => write!(f, "the running containers have the provider's memory"),
-            Error::Volume(name) => write!(f, "no volume named `{name}`"),
-            Error::Volumes(error) => write!(f, "the volume could not be looked up: {error}"),
-            Error::Path(why) => write!(f, "a mount path is refused: {why}"),
-            Error::Mount(error) => write!(f, "the volume could not be mounted: {error}"),
             Error::Pull(error) => write!(f, "the image could not be pulled: {error}"),
             Error::ImageCache => write!(f, "the image cache is full"),
             Error::Run(error) => write!(f, "the container could not be started: {error}"),
@@ -181,12 +161,7 @@ impl std::error::Error for Error {
             Error::Store(error) => Some(error),
             Error::Registry(error) => Some(error),
             Error::Disk => None,
-            Error::Overlay(_) => None,
             Error::Memory => None,
-            Error::Volume(_) => None,
-            Error::Volumes(error) => Some(error),
-            Error::Path(_) => None,
-            Error::Mount(error) => Some(error),
             Error::Pull(error) => Some(error),
             Error::ImageCache => None,
             Error::Run(error) => Some(error),
@@ -211,16 +186,10 @@ impl From<io::Error> for Error {
     }
 }
 
-impl From<volume_manager::Error> for Error {
-    fn from(error: volume_manager::Error) -> Self {
-        Error::Volumes(error)
-    }
-}
-
 /// What the protocol puts on the wire for one of these.
 ///
 /// ```json
-/// {"kind":"disk","error":"the running containers have the provider's disk"}
+/// {"kind":"disk","error":"the provider's overlay disk has no room for the run's disk"}
 /// ```
 impl From<Error> for error::Error {
     fn from(error: Error) -> Self {
@@ -232,12 +201,7 @@ impl From<Error> for error::Error {
             Error::Store(_) => "store",
             Error::Registry(_) => "registry",
             Error::Disk => "disk",
-            Error::Overlay(_) => "overlay_disk",
             Error::Memory => "memory",
-            Error::Volume(_) => "volume",
-            Error::Volumes(_) => "volumes",
-            Error::Path(_) => "path",
-            Error::Mount(_) => "mount",
             Error::Pull(_) => "pull",
             Error::ImageCache => "image_cache",
             Error::Run(_) => "run",

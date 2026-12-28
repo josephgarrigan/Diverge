@@ -1,9 +1,9 @@
 //! `diverge run images merge`: one or more images made one image in
-//! the daemon's Store on a provider, as
-//! [`merge`](diverge_sdk::daemon::endpoints::images::merge) states it.
+//! the civilization's Store on a provider, as
+//! [`merge`](diverge_sdk::civilization::endpoints::images::merge) states it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::images::merge::{client::request, server::response};
+use diverge_sdk::civilization::endpoints::images::merge::{client::request, server::response};
 
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
@@ -15,7 +15,7 @@ pub struct Arguments {
     /// [`request::Frame`] — the `provider` the image is made on; the
     /// and the `images` to merge, each a digest and the platforms
     /// taken of it; `relay` among
-    /// its members has another daemon serve it.
+    /// its members has another civilization serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// What is beneath the request: `request-schema`, the JSON Schema
@@ -26,7 +26,7 @@ pub struct Arguments {
 }
 
 /// The request put, and every answer printed as it comes, to the
-/// daemon's finish: a line for each blob pulled onto the provider and
+/// civilization's finish: a line for each blob pulled onto the provider and
 /// each group of platforms that landed there, then the one line that
 /// ends it — the image merged, with its digest, or why it was not. The
 /// stream ends by itself, so nothing here cuts it.

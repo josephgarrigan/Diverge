@@ -1,11 +1,11 @@
-//! Start, or stop: what `diverge daemon` and `diverge provider` each
+//! Start, or stop: what `diverge civilization` and `diverge provider` each
 //! take beside `config`.
 
 use clap::Subcommand;
 
 /// The two things done to a program on this host: see
 /// [`lifecycle`](crate::lifecycle) for each in full. The program is
-/// the daemon's or the provider's own binary beside this one, run on
+/// the civilization's or the provider's own binary beside this one, run on
 /// the CLI's root.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Subcommand)]
 pub enum Lifecycle {

@@ -1,6 +1,6 @@
 """The frame-level client: the half that mints scopes and channels.
 
-What a caller of the daemon or the provider protocol holds, and what a
+What a caller of the civilization or the provider protocol holds, and what a
 provider holds toward every container's proxy. One connection: its
 handshake first (the connection's, not this half's: either end may be
 the connector), then split in two. `router` is the read loop: frames off
@@ -10,9 +10,12 @@ hold of; `handle.Handle` is what every endpoint takes, the four sends,
 so that nothing above this line knows which it holds. `registration` is
 where the two halves meet: in one event loop, a registry both share is
 the queue the Rust sends its registrations over. `dial` is the whole of
-it for a daemon: the socket, the handshake as its connector, the split,
-and the router's run. `scope` and `channel` are what a handle hands
-back.
+it for a civilization: the socket, the handshake as its connector, the split,
+and the router's run. `traffic` is what a connection has carried, as its
+handle counts it: the frames and the bytes each way, and the scopes open
+on it; what whoever keeps several connections to one peer chooses among
+them by, and knows an unused one by. `scope` and `channel` are what a
+handle hands back.
 
 Every queue here is one frame ahead of its reader, which paces the far
 end (see `wire.credit`). The obligation on a caller is therefore sharp:
@@ -48,9 +51,10 @@ if TYPE_CHECKING:
         router as router,
         scope as scope,
         socket_handle as socket_handle,
+        traffic as traffic,
     )
 
 if not TYPE_CHECKING:
     __getattr__, __dir__ = submodules(
-        __name__, ("channel", "dial", "handle", "registration", "router", "scope", "socket_handle")
+        __name__, ("channel", "dial", "handle", "registration", "router", "scope", "socket_handle", "traffic")
     )

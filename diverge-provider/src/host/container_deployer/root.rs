@@ -4,9 +4,8 @@
 use super::Error;
 
 /// The provider must be root on Linux: podman is run from its own
-/// account, and what a deploy does — a volume image loop-mounted,
-/// a store under `storage_path`, `/dev/fuse` handed to a container
-/// with the privilege to mount, a container's disk kept by quota —
+/// account, and what a deploy does — a store
+/// under `storage_path`, a container's disk kept by quota —
 /// is root's. Read from the kernel's own account of this process,
 /// `/proc/self/status`, whose `Uid:` line holds the real, effective,
 /// saved and filesystem ids; the effective one is what podman runs

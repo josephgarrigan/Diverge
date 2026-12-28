@@ -1,0 +1,30 @@
+---
+summary: 'The sequence of channel responses that answers the channel, what ends it, and what a finish with nothing before it means.'
+files:
+  postgres_frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/tools/begin/server/channel_response/postgres/frame.rs
+  response_frame: diverge-sdk-rs/src/shared/containers/postgres/response/frame.rs
+---
+
+```text
+[bytes …]      zero or more, what the driver wrote
+```
+
+- **The sequence.** Zero or more channel responses, each the bytes
+  the driver wrote, verbatim, with no tag and no header, in the order
+  written; a message of the PostgreSQL wire protocol may span several
+  channel responses and several may share one. The channel response
+  finish follows when the driver's socket ends. A channel response
+  finish that no channel response precedes states that the id names
+  no connection whose half is open.
+
+The channel response is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/tools/begin/server/channel_response/postgres/frame.rs`:
+
+```rust
+{{ postgres_frame }}
+```
+
+and by `diverge-sdk-rs/src/shared/containers/postgres/response/frame.rs`:
+
+```rust
+{{ response_frame }}
+```

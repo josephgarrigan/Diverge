@@ -9,7 +9,7 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 
 /// How long the link waits by default before it dials again: as long as
-/// the daemon waits before it dials a provider again.
+/// the civilization waits before it dials a provider again.
 pub const DEFAULT_PAUSE: Duration = Duration::from_secs(5);
 
 /// Whether a [`Link`](super::Link) dials again by itself after its

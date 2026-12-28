@@ -6,7 +6,7 @@ use std::fmt;
 
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
-use crate::shared::containers::{daemon, postgres};
+use crate::shared::containers::{civilization, postgres};
 
 /// What the proxy asks the server for once a tool container
 /// has begun.
@@ -17,16 +17,15 @@ use crate::shared::containers::{daemon, postgres};
 /// | tag | asks for |
 /// |-----|----------|
 /// | `0` | [`Postgres`](Self::Postgres) |
-/// | `1` | [`Daemon`](Self::Daemon) |
+/// | `1` | [`Civilization`](Self::Civilization) |
 ///
 /// Two: everything a tool container asks of the world outside — its
-/// database connections, its daemon connection — which the server
+/// database connections, its civilization connection — which the server
 /// relays to the caller as the provider protocol's own channel
 /// requests. No tool call outward: a tool container makes none, and
 /// a proxy serving one answers its program's MCP client with an
 /// error; an agent container's begin has those asks beside these
-/// two. The fuse asks are not here; each rides the scope of
-/// the mount it belongs to.
+/// two.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
     /// The proxy's half of a database connection the container's
@@ -38,23 +37,23 @@ pub enum Frame {
     /// this one with nothing before it. See
     /// [`postgres`](crate::shared::containers::postgres).
     Postgres(postgres::request::Connect),
-    /// A daemon connection the program opened, by the id the proxy
+    /// A civilization connection the program opened, by the id the proxy
     /// minted. Tag `1`.
     ///
     /// This half is the proxy's own. What comes back on it is
-    /// everything the DAEMON says, as
-    /// [`daemon::server::Frame`](crate::shared::containers::daemon::server::Frame)s;
+    /// everything the CIVILIZATION says, as
+    /// [`civilization::server::Frame`](crate::shared::containers::civilization::server::Frame)s;
     /// its finish is the connection closed, and an empty finish is the
     /// connection declined. See
-    /// [`daemon`](crate::shared::containers::daemon) for the pair.
-    Daemon(daemon::request::Daemon),
+    /// [`civilization`](crate::shared::containers::civilization) for the pair.
+    Civilization(civilization::request::Civilization),
 }
 
 /// Tag for [`Frame::Postgres`].
 const POSTGRES: u8 = 0;
 
-/// Tag for [`Frame::Daemon`].
-const DAEMON: u8 = 1;
+/// Tag for [`Frame::Civilization`].
+const CIVILIZATION: u8 = 1;
 
 impl Encode for Frame {
     /// [`Infallible`]: both asks are an id, bytes copied.
@@ -66,8 +65,8 @@ impl Encode for Frame {
                 out.extend_from_slice(&[POSTGRES]);
                 request.encode(out)
             }
-            Frame::Daemon(request) => {
-                out.extend_from_slice(&[DAEMON]);
+            Frame::Civilization(request) => {
+                out.extend_from_slice(&[CIVILIZATION]);
                 request.encode(out)
             }
         }
@@ -84,9 +83,9 @@ impl Decode<'_> for Frame {
             POSTGRES => postgres::request::Connect::decode(rest)
                 .map(Frame::Postgres)
                 .map_err(FrameError::Postgres),
-            DAEMON => daemon::request::Daemon::decode(rest)
-                .map(Frame::Daemon)
-                .map_err(FrameError::Daemon),
+            CIVILIZATION => civilization::request::Civilization::decode(rest)
+                .map(Frame::Civilization)
+                .map_err(FrameError::Civilization),
             tag => Err(FrameError::UnknownTag(tag)),
         }
     }
@@ -101,8 +100,8 @@ pub enum FrameError {
     UnknownTag(u8),
     /// The connection id was not four bytes.
     Postgres(postgres::request::ConnectError),
-    /// The daemon connection's id was not four bytes.
-    Daemon(daemon::request::DaemonError),
+    /// The civilization connection's id was not four bytes.
+    Civilization(civilization::request::CivilizationError),
 }
 
 impl fmt::Display for FrameError {
@@ -115,7 +114,7 @@ impl fmt::Display for FrameError {
                 write!(f, "unknown tools begin channel request tag {tag}")
             }
             FrameError::Postgres(error) => write!(f, "{error}"),
-            FrameError::Daemon(error) => write!(f, "{error}"),
+            FrameError::Civilization(error) => write!(f, "{error}"),
         }
     }
 }
@@ -123,7 +122,7 @@ impl fmt::Display for FrameError {
 impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            FrameError::Daemon(error) => Some(error),
+            FrameError::Civilization(error) => Some(error),
             FrameError::Postgres(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }

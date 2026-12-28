@@ -1,7 +1,7 @@
 // The compartments a grant lists.
 
 import { z } from "zod";
-import { Compartment } from "../../../daemon/endpoints/postgres/compartments/compartment.js";
+import { Compartment } from "../../../civilization/endpoints/postgres/compartments/compartment.js";
 
 /**
  * Exactly the compartments listed, as a grant's `within` names them:

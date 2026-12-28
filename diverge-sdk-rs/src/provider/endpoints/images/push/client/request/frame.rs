@@ -33,7 +33,8 @@ use crate::wire::encode::{Encode, Writer};
 /// [`Unavailable`](crate::provider::endpoints::images::push::server::response::Frame::Unavailable),
 /// [`ProofFailed`](crate::provider::endpoints::images::push::server::response::Frame::ProofFailed),
 /// [`Malformed`](crate::provider::endpoints::images::push::server::response::Frame::Malformed),
-/// [`Unsupported`](crate::provider::endpoints::images::push::server::response::Frame::Unsupported)
+/// [`Unsupported`](crate::provider::endpoints::images::push::server::response::Frame::Unsupported),
+/// [`PlatformNotFound`](crate::provider::endpoints::images::push::server::response::Frame::PlatformNotFound)
 /// and [`Error`](crate::provider::endpoints::images::push::server::response::Frame::Error),
 /// then the finish.
 ///

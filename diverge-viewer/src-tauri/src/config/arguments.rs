@@ -6,21 +6,21 @@ use std::path::PathBuf;
 use super::Error;
 
 /// The arguments after the program's name: where the root is, and
-/// which daemon is dialled as which account.
+/// which civilization is dialled as which account.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Arguments {
     /// `--config <dir>`: the root. Absent, see [`root`](super::root).
     pub config: Option<PathBuf>,
-    /// `--daemon <name>`: the daemon to dial, by its name in the
-    /// settings. Absent, the default daemon.
-    pub daemon: Option<String>,
+    /// `--civilization <name>`: the civilization to dial, by its name in the
+    /// settings. Absent, the default civilization.
+    pub civilization: Option<String>,
     /// `--account <name>`: the account to dial it as, by its name
-    /// under the daemon. Absent, the daemon's default account.
+    /// under the civilization. Absent, the civilization's default account.
     pub account: Option<String>,
 }
 
 /// `args` — the arguments after the program's name — read. Each of
-/// `--config <dir>`, `--daemon <name>` and `--account <name>` may be
+/// `--config <dir>`, `--civilization <name>` and `--account <name>` may be
 /// given once, in any order. Any other argument, one given twice, or
 /// one with nothing after it, is [`Error::Arguments`].
 pub fn arguments(args: impl Iterator<Item = OsString>) -> Result<Arguments, Error> {
@@ -30,7 +30,7 @@ pub fn arguments(args: impl Iterator<Item = OsString>) -> Result<Arguments, Erro
         let said = arg.to_string_lossy().into_owned();
         let taken = match said.as_str() {
             "--config" => read.config.is_some(),
-            "--daemon" => read.daemon.is_some(),
+            "--civilization" => read.civilization.is_some(),
             "--account" => read.account.is_some(),
             _ => true,
         };
@@ -39,7 +39,7 @@ pub fn arguments(args: impl Iterator<Item = OsString>) -> Result<Arguments, Erro
         };
         match said.as_str() {
             "--config" => read.config = Some(PathBuf::from(value)),
-            "--daemon" => read.daemon = Some(value.to_string_lossy().into_owned()),
+            "--civilization" => read.civilization = Some(value.to_string_lossy().into_owned()),
             _ => read.account = Some(value.to_string_lossy().into_owned()),
         }
     }

@@ -24,21 +24,7 @@ __all__ = [
 ClientRequestKind = Literal[
     "containers_agents_run",
     "containers_tools_run",
-    "containers_fuse_serve",
-    "volumes_list",
-    "volumes_stat",
-    "volumes_read",
-    "volumes_write",
-    "volumes_filetree",
-    "volumes_fuse_serve",
-    "volumes_create_capacity",
-    "volumes_create",
-    "volumes_edit_capacity",
-    "volumes_edit",
-    "volumes_delete",
     "images_list",
-    "images_stat",
-    "images_build",
     "images_push",
     "images_merge",
     "images_publish",
@@ -46,42 +32,39 @@ ClientRequestKind = Literal[
     "images_read",
     "info",
     "capacity",
-    "daemons_accept",
-    "daemons_connect",
-    "daemons_list",
-    "daemons_listen",
-    "daemons_message",
-    "daemons_announce",
+    "generation",
     "expose_url",
     "expose_run",
     "invalid",
 ]
 """A request's kind: the Rust variant's name in snake case, one per
-tag, in tag order, and `invalid`."""
+request, in tag order, and `invalid`."""
 
 ClientRequestEncodeErrorKind = Literal["json", "postcard"]
 """Which encoding a request failed in."""
 
 _Format = Literal["json", "postcard"] | None
 
-_TABLE: tuple[tuple[ClientRequestKind, str, _Format, bool], ...] = (
+_Row = tuple[ClientRequestKind, str, _Format, bool]
+
+_TABLE: tuple[_Row | None, ...] = (
     ("containers_agents_run", "containers.agents.run", "json", True),
     ("containers_tools_run", "containers.tools.run", "json", True),
-    ("containers_fuse_serve", "containers.fuse_serve", "json", True),
-    ("volumes_list", "volumes.list", None, True),
-    ("volumes_stat", "volumes.stat", "postcard", False),
-    ("volumes_read", "volumes.read", "postcard", True),
-    ("volumes_write", "volumes.write", "postcard", True),
-    ("volumes_filetree", "volumes.filetree", "postcard", True),
-    ("volumes_fuse_serve", "volumes.fuse_serve", "postcard", True),
-    ("volumes_create_capacity", "volumes.create_capacity", None, False),
-    ("volumes_create", "volumes.create", "postcard", False),
-    ("volumes_edit_capacity", "volumes.edit_capacity", "postcard", False),
-    ("volumes_edit", "volumes.edit", "postcard", False),
-    ("volumes_delete", "volumes.delete", "postcard", False),
+    None,  # `2`: unused
+    None,  # `3`: unused
+    None,  # `4`: unused
+    None,  # `5`: unused
+    None,  # `6`: unused
+    None,  # `7`: unused
+    None,  # `8`: unused
+    None,  # `9`: unused
+    None,  # `10`: unused
+    None,  # `11`: unused
+    None,  # `12`: unused
+    None,  # `13`: unused
     ("images_list", "images.list", None, True),
-    ("images_stat", "images.stat", "postcard", False),
-    ("images_build", "images.build", "postcard", True),
+    None,  # `15`: unused
+    None,  # `16`: unused
     ("images_push", "images.push", "json", True),
     ("images_merge", "images.merge", "postcard", False),
     ("images_publish", "images.publish", "postcard", True),
@@ -89,23 +72,41 @@ _TABLE: tuple[tuple[ClientRequestKind, str, _Format, bool], ...] = (
     ("images_read", "images.read", "json", True),
     ("info", "info", None, False),
     ("capacity", "capacity", None, False),
-    ("daemons_accept", "daemons.accept", None, True),
-    ("daemons_connect", "daemons.connect", "json", True),
-    ("daemons_list", "daemons.list", None, True),
-    ("daemons_listen", "daemons.listen", None, True),
-    ("daemons_message", "daemons.message", "postcard", True),
-    ("daemons_announce", "daemons.announce", None, True),
+    ("generation", "generation", "json", False),
+    None,  # `25`: unused
+    None,  # `26`: unused
+    None,  # `27`: unused
+    None,  # `28`: unused
+    None,  # `29`: unused
     ("expose_url", "expose.url", None, False),
     ("expose_run", "expose.run", "json", True),
 )
 """The table: by tag, the kind, the request's package beneath
 `provider.endpoints`, the encoding its request is written in (`None`
-for one that has nothing to encode, or is its text's own bytes), and
-whether it has a `client.channel_request` whose `CANCELS` says what is
-cancelled. The modules are imported when a row is first used, so
-decoding one request builds no other's models."""
+for one that has nothing to encode), and whether it has a
+`client.channel_request` whose `CANCELS` says what is cancelled. The
+modules are imported when a row is first used, so decoding one request
+builds no other's models. The rules:
 
-_KINDS: dict[str, int] = {kind: tag for tag, (kind, _, _, _) in enumerate(_TABLE)}
+1. **A row's position is its tag.** Nothing else states the value, so
+   no row is ever moved.
+2. **An unused value is a row of `None`.** It holds the position, so
+   every row after it keeps its tag, and a payload that leads with it
+   is no request: `2` through `13`, `15`, `16` and `25` through `29` are
+   unused, see the table in `provider.endpoints`.
+3. **A request added takes the lowest `None` row**, before one past
+   the last."""
+
+_KINDS: dict[str, _Row] = {row[0]: row for row in _TABLE if row is not None}
+"""Each request's row, by its kind."""
+
+
+def _row(payload: bytes) -> _Row | None:
+    """The row of the request a payload leads with: `None` for an empty
+    payload, a tag past the table, and an unused value alike."""
+    if not payload or payload[0] >= len(_TABLE):
+        return None
+    return _TABLE[payload[0]]
 
 
 def _module(path: str, side: str) -> ModuleType:
@@ -129,9 +130,10 @@ class ClientRequest:
     `invalid` rather than a failure, so a server always has a request to
     answer and a malformed one is a scope like any other. A server
     finishes the scope over it with nothing in front, which every
-    executor reads as its own `unanswered`. It carries no reason: a
-    server that wants one has the bytes and can ask the specific
-    request to decode them."""
+    executor reads as its own `unanswered`: thirteen endpoints have
+    thirteen error vocabularies, and an invalid request names none
+    of them. It carries no reason: a server that wants one has the bytes
+    and can ask the specific request to decode them."""
 
     kind: ClientRequestKind
     """Which request."""
@@ -141,9 +143,10 @@ class ClientRequest:
 
 class ClientRequestEncodeError(Exception):
     """A request that could not be written. Named for the encoding rather
-    than for the request, because twenty-two requests share two of them
-    and a kind per request would be twenty-two names that mean the same
-    failure. The encoder's own error is its cause."""
+    than for the request, because nine requests share two of them
+    and a kind per request would be nine names that mean the same
+    failure (nine, because the other four use neither: they have
+    nothing to encode). The encoder's own error is its cause."""
 
     kind: ClientRequestEncodeErrorKind
     """Which."""
@@ -154,10 +157,13 @@ class ClientRequestEncodeError(Exception):
 
 
 def encode(request: ClientRequest) -> bytes:
-    """The request's own payload; `invalid`'s bytes as they arrived."""
+    """The request's own payload; `invalid`'s bytes as they arrived.
+    Two ways to fail, because thirteen requests use two encodings
+    between them, and four of the thirteen use neither: they have
+    nothing to encode."""
     if request.kind == "invalid":
         return bytes(request.frame)
-    _, path, form, _ = _TABLE[_KINDS[request.kind]]
+    _, path, form, _ = _KINDS[request.kind]
     module = _module(path, "request")
     try:
         return module.encode(request.frame)
@@ -170,10 +176,12 @@ def encode(request: ClientRequest) -> bytes:
 def decode(data: bytes) -> ClientRequest:
     """Dispatch on the tag, and fall back to `invalid` rather than
     refusing. Each request is handed the WHOLE payload, tag included,
-    because each checks its own tag."""
-    if not data or data[0] >= len(_TABLE):
+    because each checks its own tag. An unused value, `25` through
+    `29`, is `invalid` as a tag past the table is."""
+    row = _row(data)
+    if row is None:
         return ClientRequest("invalid", bytes(data))
-    kind, path, _, _ = _TABLE[data[0]]
+    kind, path, _, _ = row
     try:
         return ClientRequest(kind, _module(path, "request").decode(data))
     except Exception:
@@ -191,9 +199,10 @@ def cancels(payload: bytes) -> cancel.Cancels:
        the `CANCELS` beside its frame, and this names it.
     3. Every other request (one that answers once, an unknown tag, an
        empty payload) has nothing that is cancelled."""
-    if not payload or payload[0] >= len(_TABLE):
+    row = _row(payload)
+    if row is None:
         return cancel.NONE
-    _, path, _, channelled = _TABLE[payload[0]]
+    _, path, _, channelled = row
     if not channelled:
         return cancel.NONE
     table: cancel.Cancels = _module(path, "channel_request").CANCELS

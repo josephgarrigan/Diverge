@@ -1,12 +1,18 @@
 """Which MCP session an exchange toward a tool container belongs to.
 
 A tool container's proxy holds one MCP session to the container's
-server per caller: each opened by an `initialize` whose `_meta` carries
-the caller under `KEY`, so the server knows from the session's first
-message who is on the other end, and whatever the server sends on a
-session (a notification) reaches that caller alone. So every exchange
-the caller's side sends toward a tool container names its session: the
-`Caller`, as the daemon attests it.
+server per caller: each dialled on the protocol version `2026-07-28`,
+by a `server/discover` and with no `initialize`, or else on
+`2025-11-25` (for a server that answers no `server/discover`, and for
+one whose notifications travel only on a `2025-11-25` session's
+stream) by an `initialize` whose `_meta` carries the caller under
+`KEY`, so the server knows from that session's first message who is on
+the other end. On either, every request and every notification the
+session sends (its `server/discover`, its `subscriptions/listen`, the
+four exchanges, its notifications) carries the caller under the key, and whatever the server sends on a session (a
+notification) reaches that caller alone. So every exchange the
+caller's side sends toward a tool container names its session: the
+`Caller`, as the civilization attests it.
 
 The rules:
 
@@ -17,14 +23,14 @@ The rules:
 2. Two callers are one session when their `key`s are one: an agent by
    its template and its index, a client by its issuer, its subject and
    its scope, a tool by its template, its owner and its scope (one
-   connect scope, one session). The image and the
+   scope, one session). The image and the
    name are not the session's, so an agent renamed keeps its session.
 3. Only the exchanges toward a tool container carry a session. An agent
-   container's own asks, which reach the daemon and not a tool, carry
+   container's own asks, which reach the civilization and not a tool, carry
    the bare request as before.
 4. A session ends when its caller's side closes it (`close_session`):
-   when the one connect scope a client's or a tool's session was minted
-   for ends, and when the agent a session belongs to is deleted. The
+   when the one frontend or API scope a client's or a tool's session
+   was minted for ends, and when the agent a session belongs to is deleted. The
    proxy holds the session no longer.
 """
 
@@ -37,8 +43,6 @@ from typing import Any, Generic, TypeVar
 
 from pydantic import ValidationError
 
-from diverge_sdk.daemon.endpoints.daemons.id import parse as daemon_id
-from diverge_sdk.daemon.key.owner import AgentVariant as OwnerAgent
 from diverge_sdk.wire.decode import DecodeError, json_of
 
 from .attestation.caller import CALLER, AgentVariant, Client, Public, ToolVariant
@@ -79,8 +83,7 @@ class Sessioned(Generic[R]):
 
 
 def key(caller: _Caller) -> str:
-    """Rule 2: the session's identity. A daemon's ID is written as the
-    64-bit number it spells, in decimal, as the Rust writes it."""
+    """Rule 2: the session's identity."""
     if isinstance(caller, AgentVariant):
         return f"agent:{caller.template}:{caller.index}"
     if isinstance(caller, Client):
@@ -91,13 +94,7 @@ def key(caller: _Caller) -> str:
     owner = tool.owner
     if isinstance(owner, str):
         return f"tool:{tool.template}:template:{scope}"
-    if isinstance(owner, OwnerAgent):
-        return f"tool:{tool.template}:agent:{owner.agent.template}:{owner.agent.index}:{scope}"
-    # Another daemon's tool calls no tool here, and is never a caller;
-    # its key is its own all the same.
-    remote = owner.daemon
-    route = ".".join(str(daemon_id(hop)) for hop in remote.route)
-    return f"tool:{tool.template}:daemon:{daemon_id(remote.daemon)}:{route}:{scope}"
+    return f"tool:{tool.template}:agent:{owner.agent.template}:{owner.agent.index}:{scope}"
 
 
 @dataclass(frozen=True)

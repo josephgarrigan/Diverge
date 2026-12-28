@@ -7,7 +7,7 @@
 //! its requests — is [`run`](crate::run)'s. No program's document
 //! is worked on whole: each is configured one setting at a time, each
 //! setting a command of its own that reads it or writes it by
-//! itself. The daemon is a [`Daemon`] and the provider a [`Server`],
+//! itself. The civilization is a [`Civilization`] and the provider a [`Server`],
 //! each also started or stopped by a [`Lifecycle`]; the viewer is a
 //! [`Viewer`]; and the CLI's own document is an [`Own`]. The host's
 //! OpenID Connect identities are [`Identities`], and its accounts at
@@ -18,7 +18,7 @@
 
 mod arguments;
 mod command;
-mod daemon;
+mod civilization;
 mod identities;
 mod identity_diverge_network;
 mod lifecycle;
@@ -29,7 +29,7 @@ mod viewer;
 
 pub use arguments::*;
 pub use command::*;
-pub use daemon::*;
+pub use civilization::*;
 pub use identities::*;
 pub use identity_diverge_network::*;
 pub use lifecycle::*;

@@ -1,9 +1,9 @@
-//! Pushing an image into the caller's Store, without building it.
+//! Pushing an image into the caller's Store.
 //!
 //! A caller names an image — its digest, and the references under
 //! which its bytes may be fetched;
 //! the provider takes the image, keeps its own copy, and the caller
-//! owns it in its Store from then on, as it owns one it built.
+//! owns it in its Store from then on.
 //!
 //! # Where the image comes from, in order
 //!

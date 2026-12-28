@@ -35,37 +35,38 @@
 //! # Who is on the other side, under `_meta`
 //!
 //! A container never addresses one server over another: it sees its
-//! proxy, and the caller merges its servers into one list, each tool's
-//! names under the name its own server gives itself — see [`prefix`]. So the
+//! proxy, and the caller merges its servers into one list, the names
+//! of each tool's tools under the name its own server gives itself —
+//! see [`prefix`]. So the
 //! caller says who is which, under one `_meta` key — [`KEY`],
 //! `diverge.network` — whose value is one object tagged `kind`, the
 //! [`Caller`](attestation::Caller) on a request and the
 //! [`Tool`](attestation::Tool) on an answer, set by [`attest`]; and
-//! the one that says so is the daemon. On the four requests an
-//! agent's program sends outward the daemon sets the caller — `kind`
+//! the one that says so is the civilization. On the four requests an
+//! agent's program sends outward the civilization sets the caller — `kind`
 //! `agent`: the agent's image, template, index and name — on the
 //! params before it forwards the call, so a tool container that
-//! receives it knows which agent is calling; and on the four an
-//! outside client puts over a connect, the serving daemon sets the
-//! caller too — `kind` `client`: the identity it established at the
-//! handshake, and nothing the client said of itself — before the
-//! exchange reaches the tool. On what
-//! a tool container's own server answers — the result of each of the
-//! four, each tool and each resource of a list, and each notification
-//! — the daemon sets the tool as it relays the answer back, so a
+//! receives it knows which agent is calling. Everything else the tool's server is
+//! sent on a caller's session — its `server/discover` or its
+//! `initialize`, its `subscriptions/listen`, its notifications — the
+//! tool container's proxy stamps with the same caller. On what
+//! a tool container's own server answers — the result of a call and
+//! of a read, each tool and each resource of a list, and each
+//! notification — the civilization sets the tool as it relays the answer
+//! back, so a
 //! program that reads a merged list knows which tool serves each:
 //! `kind` `tool`, with the tool's image, its template and whose it
-//! is — those of a tool another daemon runs as the daemon that
-//! runs it told on the connect, this daemon's stamp replacing that
-//! daemon's, which is not trusted. And on every chunk an agent says,
+//! is. And on every chunk an agent says,
 //! which is not MCP but has the same `_meta` at its top level, the
-//! daemon sets the agent as it keeps the chunk, so a reader of the
-//! log knows which agent spoke. The daemon replaces a value set under
+//! civilization sets the agent as it keeps the chunk, so a reader of the
+//! log knows which agent spoke. The civilization replaces a value set under
 //! the key and leaves every other key as it was sent; the provider's
 //! server sets nothing under `_meta` and relays all of it as sent, and
 //! so does the proxy, but for one thing: the proxy inside a tool
 //! container opens one MCP session to its server per caller, and sets
-//! the caller under the key on that session's `initialize` — see
+//! the caller under the key on the `initialize` of a session it opens
+//! on the protocol version `2025-11-25`, a session on `2026-07-28`
+//! having none — see
 //! [`session`]. The key's form is MCP's own rule for `_meta` names: a
 //! prefix of dotted labels — here the prefix alone. The side that
 //! receives it reads it back as its type through [`attestation`]: a

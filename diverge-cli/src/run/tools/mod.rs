@@ -8,7 +8,6 @@ use clap::Subcommand;
 use crate::run::{Emitter, Error, Target};
 
 pub mod api;
-pub mod connect;
 #[cfg(feature = "host")]
 pub mod download;
 pub mod exec;
@@ -30,10 +29,6 @@ pub mod upload;
 /// The requests over tools.
 #[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
 pub enum Tools {
-    /// Putting one MCP exchange to a tool the daemon runs, on a
-    /// connection held for that exchange.
-    #[command(subcommand)]
-    Connect(connect::Connect),
     /// Downloading a file or a directory out of a tool.
     #[cfg(feature = "host")]
     Download(download::Arguments),
@@ -59,7 +54,7 @@ pub enum Tools {
     /// Putting tags on a tool.
     Tag(tag::Arguments),
     /// Copying a file or a directory out of a tool's
-    /// container into an agent, a tool or a volume,
+    /// container into an agent or a tool,
     /// without the client in between.
     Transfer(transfer::Arguments),
     /// The requests over tool templates.
@@ -79,7 +74,6 @@ pub async fn run(
     emitter: &mut Emitter,
 ) -> Result<(), Error> {
     match command {
-        Tools::Connect(command) => connect::run(command, target, emitter).await,
         #[cfg(feature = "host")]
         Tools::Download(arguments) => download::run(arguments, target, emitter).await,
         Tools::Exec(arguments) => exec::run(arguments, target, emitter).await,

@@ -30,9 +30,8 @@ pub struct Podman {
     /// provider's own registry, which serves what a caller holds, is
     /// not listed here and needs no entry.
     pub registries: Vec<String>,
-    /// The directory podman's data is kept under: the image cache,
-    /// what a container writes over its image, and what holds a
-    /// volume's changes apart when its mode is `ephemeral`. On Linux it
+    /// The directory podman's data is kept under: the image cache
+    /// and what a container writes over its image. On Linux it
     /// is podman's storage root, the `graphroot`: every podman
     /// invocation the provider makes is given it as `--root`, so it
     /// is the whole store the provider sees — an image loaded into

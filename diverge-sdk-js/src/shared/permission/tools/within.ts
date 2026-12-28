@@ -36,7 +36,7 @@ import { Listed } from "./listed.js";
  * 1. **Held by an agent's container**, it reaches the tools the agent
  *    has: those whose templates its latest registration declared and
  *    those its record lists — the tools of its own, the shared ones,
- *    and another daemon's among them.
+ *    and another civilization's among them.
  * 2. **Held by a tool's container**, it reaches nothing: agents have
  *    tools, and no tool has a tool.
  *

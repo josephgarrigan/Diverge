@@ -21,7 +21,7 @@ from diverge_sdk.shared.mcp._json import plain
 from diverge_sdk.wire.client.socket_handle import SocketHandle
 
 from . import autonomous as _autonomous
-from . import daemon as _daemon
+from . import civilization as _civilization
 from .error import Error
 from .mcp import mcp_url
 from .mcp_peer import McpPeer
@@ -36,9 +36,9 @@ class Client:
     """The proxy beside the container, as one client.
 
     Made without a connection and held for the program's life; every
-    feature the proxy carries is a method here: MCP, the daemon, Postgres,
+    feature the proxy carries is a method here: MCP, the civilization, Postgres,
     and an agent container's run of its own.
-    MCP opens its session the first time it is used; the daemon is a
+    MCP opens its session the first time it is used; the civilization is a
     WebSocket the program dials when it asks, and holds as a handle;
     Postgres is the program's own driver dialing the URL the client names.
     There is nothing to connect: `close` (or leaving an `async with`) ends
@@ -111,13 +111,13 @@ class Client:
         cover. Dials the session if none exists yet."""
         return await self._session()
 
-    async def daemon(self) -> SocketHandle:
-        """Dial the daemon through the proxy, and hold the connection.
+    async def civilization(self) -> SocketHandle:
+        """Dial the civilization through the proxy, and hold the connection.
 
-        What comes back is a `wire.client.handle.Handle` of the daemon
+        What comes back is a `wire.client.handle.Handle` of the civilization
         protocol's own wire, on which every endpoint's `client.execute`
-        under `daemon.endpoints` runs as it would for any client: the
-        program mints scopes and channels, the daemon answers, and the
+        under `civilization.endpoints` runs as it would for any client: the
+        program mints scopes and channels, the civilization answers, and the
         proxy carries every frame between them. No credential is presented
         and none is asked for: the connection is served under the
         permissions the container's program declared in its `register`
@@ -129,7 +129,7 @@ class Client:
 
         A program may dial more than once; each connection is its own,
         with scopes of its own."""
-        return await _daemon.dial()
+        return await _civilization.dial()
 
     def postgres_address(self, scope: Scope) -> tuple[str, int]:
         """Where to point the Postgres driver for one of the container's
@@ -161,7 +161,8 @@ class Client:
            `{"type":"autonomous"}`, the agent `active` before its first
            chunk and `inactive` after its last, as every run.
         3. **Messages join it**, enqueued onto it as onto a chat run; a
-           structured decision waits for it to end, as for any run.
+           structured decision waits for it to end, as for any run but
+           one a decision started.
         4. **A structured decision the proxy holds goes first** where both
            are waiting for the agent to be inactive.
         5. **`404` in a tool container**, which runs no loop."""

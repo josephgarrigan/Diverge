@@ -1,15 +1,15 @@
 // The messages sent to agents and not yet in their logs, kept for the
 // page's life whatever sheet is open.
 
-import { daemon } from "@diverge/sdk";
+import { civilization } from "@diverge/sdk";
 import { handle, type Route, relayed } from "../lib/wire";
 import type { Block } from "./attach";
 
 /** An agent, as a request names it. */
-type Agent = daemon.reference.Agent;
+type Agent = civilization.reference.Agent;
 
 /** One item of an agent's log. */
-type Item = daemon.agent_log.ItemWrapper;
+type Item = civilization.agent_log.ItemWrapper;
 
 /**
  * One message in the outbox: its content, and whether it still waits
@@ -30,7 +30,7 @@ const listeners = new Map<string, Set<() => void>>();
 /** The next message's ID. */
 let next = 0;
 
-/** An agent's outbox, by the route to its daemon and its entity key: the same agent at Home and in a tab are two. */
+/** An agent's outbox, by the route to its civilization and its entity key: the same agent at Home and in a tab are two. */
 export const keyOf = (route: Route, agent: string) => `${route.join("/")}\0${agent}`;
 
 /** Tell `key`'s listeners. */
@@ -85,7 +85,7 @@ const words = (error: unknown) => (typeof error === "string" ? error : JSON.stri
  * The rules:
  *
  * 1. `send` puts a message in its agent's outbox, waiting, and asks
- *    the daemon the route reaches to hand it over (`agents message`, a chat),
+ *    the civilization the route reaches to hand it over (`agents message`, a chat),
  *    one request and one answer. Nothing takes a message back.
  * 2. `delivered` — the agent's program accepted it — marks it
  *    delivered: it stays until the log shows it (rule 7), and is
@@ -119,7 +119,7 @@ export const outbox = {
     told(key);
     void (async () => {
       try {
-        const answer = await daemon.endpoints.agents.message.client.execute(handle, { agent, type: "chat", content, ...relayed(route) });
+        const answer = await civilization.endpoints.agents.message.client.execute(handle, { agent, type: "chat", content, ...relayed(route) });
         // Rule 2.
         if (answer === "delivered") return delivered(key, held);
         // Rule 3.
@@ -127,12 +127,12 @@ export const outbox = {
         if (answer === "no_chat") return fail(key, held, "this agent does not take messages");
         // Never the answer to an unwatched chat message; said plainly if one comes.
         if (answer === "no_structured_decisions" || answer === "dropped" || "item" in answer) {
-          return fail(key, held, "the daemon answered what a chat message is never answered");
+          return fail(key, held, "the civilization answered what a chat message is never answered");
         }
         if ("unsupported_modalities" in answer) {
           return fail(key, held, `this agent does not take ${answer.unsupported_modalities.prompt.join(", ")}`);
         }
-        fail(key, held, `the daemon could not deliver it: ${words(answer.error)}`);
+        fail(key, held, `the civilization could not deliver it: ${words(answer.error)}`);
       } catch (error) {
         fail(key, held, error instanceof Error ? error.message : String(error));
       }
@@ -148,7 +148,7 @@ export const outbox = {
   /** Rule 7. */
   seen(key: string, item: Item): void {
     if (!("sender" in item && "key" in item && item.type.startsWith("user_"))) return;
-    if ((item.sender as daemon.creator.Creator).type !== "client") return;
+    if ((item.sender as civilization.creator.Creator).type !== "client") return;
     const part = mark(item);
     const held = boxes.get(key)?.find((m) => m.state !== "failed" && !m.seen && mark(m.content.find((b) => b.type === "text") ?? m.content[0] ?? {}) === part);
     if (!held) return;

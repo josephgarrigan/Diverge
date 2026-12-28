@@ -70,7 +70,7 @@ pub enum Frame {
     /// arguments and answered its registration — as JSON, a
     /// [`Registered`]: the dependencies, a list, empty for a program
     /// that needs none, and the permissions it holds, a list, empty
-    /// for a program that asks the daemon nothing; see
+    /// for a program that asks the civilization nothing; see
     /// [`registration`](crate::shared::containers::registration) for
     /// what the provider does with both. A channel on this scope is
     /// opened only after it.
@@ -88,7 +88,7 @@ pub enum Frame {
     ///
     /// After `Begun`, zero or more, for as long as the connection
     /// lives, each as the agent's server streamed it — the proxy sets
-    /// nothing under its `_meta`; the daemon that keeps it does, see
+    /// nothing under its `_meta`; the civilization that keeps it does, see
     /// [`shared::mcp`](crate::shared::mcp); never before
     /// `Begun`, never outside an [`Active`](Self::Active) and its
     /// [`Inactive`](Self::Inactive), and never after a finish. See

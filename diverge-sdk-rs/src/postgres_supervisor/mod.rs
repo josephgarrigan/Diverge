@@ -1,11 +1,11 @@
 //! The two lines that cross the stdio of `diverge-postgres`: the
 //! ready line out, the shutdown line in.
 //!
-//! `diverge-postgres` is the Postgres a daemon runs beside itself in
-//! its local mode, and the daemon is what starts it. The two speak
+//! `diverge-postgres` is the Postgres a civilization runs beside itself in
+//! its local mode, and the civilization is what starts it. The two speak
 //! through the supervisor's own stdio, one JSON object per line each
 //! way, and these are the objects — here, in the SDK, so that the
-//! supervisor and the daemon name one type each rather than one
+//! supervisor and the civilization name one type each rather than one
 //! another's text, and neither depends on the other's crate.
 //! [`Ready`] goes out on the supervisor's stdout exactly once, when
 //! the postmaster accepts:

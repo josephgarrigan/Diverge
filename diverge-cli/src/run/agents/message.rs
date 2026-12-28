@@ -1,10 +1,10 @@
 //! `diverge run agents message`: asking an agent something — a chat
 //! message, or a structured decision — as
-//! [`message`](diverge_sdk::daemon::endpoints::agents::message) states
+//! [`message`](diverge_sdk::civilization::endpoints::agents::message) states
 //! it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::agents::message::{client::request, server::response};
+use diverge_sdk::civilization::endpoints::agents::message::{client::request, server::response};
 
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
@@ -16,7 +16,7 @@ pub struct Arguments {
     /// What the request carries, as a JSON object: see
     /// [`request::Frame`] — the agent, the `type` and that kind's
     /// members, and `watch`; `relay` among its members has another
-    /// daemon serve it. Absent, `{}`.
+    /// civilization serve it. Absent, `{}`.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// What is beneath the request: `request-schema`, the JSON Schema
@@ -27,7 +27,7 @@ pub struct Arguments {
 }
 
 /// The request put, and every answer printed as it comes, to the
-/// daemon's finish: one line, the request's fate, where it does not
+/// civilization's finish: one line, the request's fate, where it does not
 /// watch; and where it does, a line for each item the agent's log
 /// takes of it, from its echo to the end of its run — or the one line
 /// that it has none. The stream ends by itself either way, so nothing

@@ -1,7 +1,7 @@
 // Asking how much the caller may still use.
 
 import type { Handle } from "../../../../wire/client/handle.js";
-import * as one_shot from "../../../../daemon/client/one_shot.js";
+import * as one_shot from "../../../../civilization/client/one_shot.js";
 import * as request from "./request/index.js";
 import * as response from "../server/response/index.js";
 

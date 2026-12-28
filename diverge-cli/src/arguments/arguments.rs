@@ -8,7 +8,7 @@ use super::Command;
 
 /// The command line: where the configuration is, and what to do.
 #[derive(Debug, Clone, PartialEq, Eq, Parser)]
-#[command(name = "diverge", version, about = "The Diverge daemon's client")]
+#[command(name = "diverge", version, about = "The Diverge civilization's client")]
 pub struct Arguments {
     /// The config root: the directory every setting and signed-in
     /// identity is kept under. Absent,

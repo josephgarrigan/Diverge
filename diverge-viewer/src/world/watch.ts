@@ -1,12 +1,8 @@
-// The world's lists kept open: each entity's live state as it changes,
-// and every volume as it is listed.
+// The world's lists kept open: each entity's live state as it changes.
 
-import { daemon, shared } from "@diverge/sdk";
+import { civilization, shared } from "@diverge/sdk";
 import { handle } from "../lib/wire";
-import { type Live, accountKey, accountLive, activeLive, agentKey, daemonKey, daemonLive, providerKey, providerLive, toolKey } from "./model";
-
-/** One volume, as the volumes list states it. */
-export type Volume = daemon.endpoints.volumes.list.server.response.Volume;
+import { type Live, accountKey, accountLive, activeLive, agentKey, civilizationKey, civilizationLive, providerKey, providerLive, toolKey } from "./model";
 
 /** How long, in milliseconds, before a list that ended is opened again. */
 const AGAIN = 5000;
@@ -14,7 +10,7 @@ const AGAIN = 5000;
 /**
  * What is told of one entity: its key, and its live state, or `null`
  * when it is gone; and, for an agent or a tool, whether its container
- * is up — for an account, a provider or a daemon, whether it is
+ * is up — for an account, a provider or a civilization, whether it is
  * connected.
  */
 type Told = (key: string, live: Live | null, deployed?: boolean) => void;
@@ -111,25 +107,19 @@ function tell<T, F>(spec: Spec<T, F>, told: Told, k: Keeper): void {
 }
 
 /**
- * Watch the accounts, agents, tools, providers and daemons,
- * telling each entity's state as it changes; and the volumes, telling
- * `volume` each one listed, added or changed, and each one removed
- * (`gone`).
+ * Watch the accounts, agents, tools, providers and civilizations,
+ * telling each entity's state as it changes.
  */
-export function watch(told: Told, volume: (item: Volume, gone: boolean) => void): Watching {
+export function watch(told: Told): Watching {
   const k = keeper();
-  const e = daemon.endpoints;
+  const e = civilization.endpoints;
   const deployed = (x: { deployed: boolean }) => x.deployed;
   tell({ open: () => e.accounts.list.client.execute(handle, {}), change: e.accounts.list.server.response.change, key: accountKey, live: accountLive, deployed: (a) => a.connected }, told, k);
   tell({ open: () => e.agents.list.client.execute(handle, {}), change: e.agents.list.server.response.change, key: agentKey, live: activeLive, deployed }, told, k);
-  // Another daemon's tool is deployed while the daemon holds that daemon's connect on it.
   tell({ open: () => e.tools.list.client.execute(handle, { arguments: false }), change: e.tools.list.server.response.change, key: toolKey, live: activeLive, deployed }, told, k);
-  // A provider is lit while the daemon holds a connection it uses: `connected`, and nothing else.
+  // A provider is lit while the civilization holds a connection it uses: `connected`, and nothing else.
   tell({ open: () => e.providers.list.client.execute(handle, {}), change: e.providers.list.server.response.change, key: providerKey, live: providerLive, deployed: (p) => providerLive(p).on }, told, k);
-  // A daemon is lit while the daemon holds a connection to it.
-  tell({ open: () => e.daemons.list.client.execute(handle, {}), change: e.daemons.list.server.response.change, key: daemonKey, live: daemonLive, deployed: (d) => d.connected }, told, k);
-  keep({ open: () => e.volumes.list.client.execute(handle, {}), change: e.volumes.list.server.response.change }, (change) => {
-    if (change.kind !== "listed") volume(change.item, change.kind === "removed");
-  }, k);
+  // A civilization is lit while the civilization holds a connection to it.
+  tell({ open: () => e.civilizations.list.client.execute(handle, {}), change: e.civilizations.list.server.response.change, key: civilizationKey, live: civilizationLive, deployed: (d) => d.connections > 0 }, told, k);
   return k;
 }

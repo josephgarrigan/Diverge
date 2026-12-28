@@ -1,12 +1,12 @@
 // Links in what the viewer draws: `diverge://` URIs, each to one tab
-// of one thing on the daemon the text was shown from.
+// of one thing on the civilization the text was shown from.
 
 import { invoke } from "@tauri-apps/api/core";
-import { daemon } from "@diverge/sdk";
+import { civilization } from "@diverge/sdk";
 import "./links.css";
 
 /** A link, read: the thing and the tab of it. */
-export type Link = daemon.link.Link;
+export type Link = civilization.link.Link;
 
 /** Who follows a link pressed: handed the board it is relative to, by its scene key, and the link. */
 type Follower = (board: string, link: Link) => void;
@@ -28,19 +28,19 @@ const BARE = /diverge:\/\/[A-Za-z0-9\-._~%/]+/g;
  *
  * The rules:
  *
- * 1. Only a string the SDK reads as a link (`daemon.link.parse`) is
+ * 1. Only a string the SDK reads as a link (`civilization.link.parse`) is
  *    one. Anything else is the caller's to draw as it draws every
  *    other link: as words, pressed for nothing.
  * 2. It is a `<span>` with the link in `data-diverge`, never an `<a>`
  *    with an `href`: the page itself never navigates.
- * 3. It names no daemon. Which it is relative to is where it stands:
+ * 3. It names no civilization. Which it is relative to is where it stands:
  *    the nearest element around it with `data-board`, the scene key of
- *    the board whose daemon the text came from — a sheet's, or a
+ *    the board whose civilization the text came from — a sheet's, or a
  *    request's.
  */
 export function linkElement(written: string, words: string): HTMLElement | null {
   // Rule 1.
-  if (!daemon.link.parse(written).ok) return null;
+  if (!civilization.link.parse(written).ok) return null;
   // Rule 2.
   const el = document.createElement("span");
   el.className = "link go";
@@ -98,7 +98,7 @@ export function linkify(into: HTMLElement): void {
   const texts: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node as Text;
-    if (!text.data.includes(daemon.link.PREFIX)) continue;
+    if (!text.data.includes(civilization.link.PREFIX)) continue;
     if (text.parentElement?.closest("pre, [data-diverge]")) continue;
     texts.push(text);
   }
@@ -131,7 +131,7 @@ function pressed(target: EventTarget | null): boolean {
   const written = el?.dataset.diverge;
   const board = el?.closest<HTMLElement>("[data-board]")?.dataset.board;
   if (written === undefined || board === undefined) return false;
-  const parsed = daemon.link.parse(written);
+  const parsed = civilization.link.parse(written);
   if (!parsed.ok) return false;
   for (const follow of followers) follow(board, parsed.link);
   return true;

@@ -1,15 +1,15 @@
-// What the viewer remembers from one run to the next: where nodes
-// were put, what the outliner shows, and how the outliner stands. Kept
-// in the page's own storage.
+// What the viewer remembers from one run to the next: the crossing
+// each node was put on, what the outliner shows, and how the outliner
+// stands. Kept in the page's own storage.
 
 /** Every name kept is under this, so nothing else in the storage is touched. */
 const PREFIX = "diverge-viewer:";
 
 /**
- * What the Home board is kept under: the ID of the daemon the viewer
+ * What the Home board is kept under: the ID of the civilization the viewer
  * was started on, as the account it was started as, which the app
  * computes and hands the page before it runs. A viewer started on
- * another daemon, or as another account, has another. `home` where
+ * another civilization, or as another account, has another. `home` where
  * the app handed none.
  */
 export const HOME_ID: string = (globalThis as { __DIVERGE_HOME__?: string }).__DIVERGE_HOME__ ?? "home";
@@ -78,6 +78,30 @@ export function keep(name: string, value: () => unknown): void {
   const waiting = pending.get(name);
   if (waiting) window.clearTimeout(waiting.timer);
   pending.set(name, { value, timer: window.setTimeout(() => write(name), WAIT) });
+}
+
+/**
+ * Delete every name kept that begins with `prefix`, and any write of
+ * one still waiting. Storage that is not there, or refuses, deletes
+ * nothing: no error reaches the caller.
+ */
+export function forgetAll(prefix: string): void {
+  for (const [name, waiting] of [...pending]) {
+    if (!name.startsWith(prefix)) continue;
+    window.clearTimeout(waiting.timer);
+    pending.delete(name);
+  }
+  for (const name of [...written.keys()]) if (name.startsWith(prefix)) written.delete(name);
+  try {
+    const names: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(PREFIX + prefix)) names.push(key);
+    }
+    for (const key of names) localStorage.removeItem(key);
+  } catch {
+    // Storage that refuses deletes nothing, and the viewer goes on.
+  }
 }
 
 // Rule 3.

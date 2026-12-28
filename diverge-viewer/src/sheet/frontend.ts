@@ -14,9 +14,9 @@ type Opened = { id: number; url: string };
  * The rules:
  *
  * 1. Made, it asks the app's Rust to serve the program's frontend
- *    (`frontend_open`), on the daemon `route` reaches (`relayed`), and
+ *    (`frontend_open`), on the civilization `route` reaches (`relayed`), and
  *    loads the address it answers in a frame filling the pane; every
- *    request the frame makes goes to the program through the daemon, a
+ *    request the frame makes goes to the program through the civilization, a
  *    WebSocket's included.
  * 2. Above the frame, ↻ loads the frontend again from its start, and the
  *    address it is served from stands beside it.

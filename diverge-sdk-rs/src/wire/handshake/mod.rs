@@ -4,8 +4,8 @@
 //!
 //! A connection's **connector** is the end that dialled; its
 //! **connectee**, the end that accepted. Either may be the client half
-//! or the server half — a daemon dials a provider, and a provider dials
-//! a daemon — so the handshake belongs to the
+//! or the server half — a civilization dials a provider, and a provider dials
+//! a civilization — so the handshake belongs to the
 //! [`Connection`](crate::wire::connection::Connection), before the
 //! client's [`Router`](crate::wire::client::router::Router) or the
 //! server's [`Session`](crate::wire::server::session::Session) is built

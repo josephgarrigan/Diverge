@@ -110,7 +110,6 @@ async fn own(store: &Store, client_identity: &Identity, digest: &Digest) -> Resu
     let meta = Meta {
         bytes,
         created: now(),
-        containerfile: None,
         manifest_platforms: platforms.clone(),
         platforms,
         references: Vec::new(),

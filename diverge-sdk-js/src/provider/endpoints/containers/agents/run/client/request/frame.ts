@@ -8,11 +8,11 @@ import { Container } from "../../../../../../../shared/containers/request/contai
 /**
  * Ask a provider to create an agent container.
  *
- * A `Container` and nothing else: the image, the limits, the mounts,
- * the arguments. What makes it an agent container rather than the
- * other kind is not in the request — it is the image, and it is what
- * the caller does on the channels once it runs: a message for the
- * agent, and its conversation on the scope's own main stream.
+ * A `Container` and nothing else: the image, the limits, the arguments. What
+ * makes it an agent container rather than the other kind is not in the request
+ * — it is the image, and it is what the caller does on the channels once it
+ * runs: a message for the agent, and its conversation on the scope's own main
+ * stream.
  */
 export const Frame = Container;
 export type Frame = z.infer<typeof Frame>;

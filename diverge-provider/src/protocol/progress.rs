@@ -1,36 +1,9 @@
-//! What a build or a push says as it goes, and how it ends.
+//! What a push or a publish says as it goes, and how each and a merge
+//! ends.
 
-use diverge_sdk::provider::endpoints::images::build::server::response::{Built, Exists};
 use diverge_sdk::provider::endpoints::images::merge::server::response::Merged;
 use diverge_sdk::provider::endpoints::images::publish::server::response::{Blob as Uploaded, Published};
 use diverge_sdk::provider::endpoints::images::push::server::response::{Blob, Exists as Present, Pushed};
-
-/// One item of a build, as an
-/// [`ImageManager::Build`](super::image_manager::ImageManager::Build)
-/// yields them: a line the build tool wrote, as it wrote it; or, last,
-/// the image built, the word that the caller owns what was built
-/// already, or the word that the Store has no room for it. A build
-/// that failed is the stream's error, after whatever lines it said,
-/// and nothing is owned. The handler sends each as the endpoint's
-/// frame and finishes the scope at the first that ends the build.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Progress {
-    /// A line of the build's output, decoded: a caller shows it to a
-    /// person and does not parse it.
-    Output(String),
-    /// The caller owns the image now, under its digest. Nothing
-    /// follows.
-    Built(Built),
-    /// The build produced a digest the caller owns already: nothing
-    /// changed. Nothing follows.
-    Exists(Exists),
-    /// The Store has no room for the image. Nothing is owned, and
-    /// nothing follows.
-    InsufficientCapacity,
-    /// A platform named is not one the provider builds for. Nothing
-    /// is built, and nothing follows.
-    PlatformUnsupported,
-}
 
 /// One item of a push, as an
 /// [`ImageManager::Push`](super::image_manager::ImageManager::Push)

@@ -239,8 +239,8 @@ pub fn architecture() -> &'static str {
     }
 }
 
-/// The platform this provider runs and builds for, as a platform
-/// string: `linux/<architecture>`.
+/// The platform this provider runs, as a platform string:
+/// `linux/<architecture>`.
 pub fn host() -> String {
     platform::of("linux", architecture(), None)
 }

@@ -1,4 +1,4 @@
-// The prefix a tool's MCP names are merged under.
+// The prefix a tool's MCP tools are merged under.
 
 /**
  * The separator between a prefix and the name the tool itself knows:
@@ -8,9 +8,10 @@ export const SEPARATOR = "_";
 
 /**
  * A tool server's own name — its `serverInfo.name`, as it answered
- * `initialize` — folded to the prefix its tools, resources and
- * prompts are merged under in an agent's list; `null` for a name with
- * nothing left, which names no tool.
+ * `server/discover` or `initialize` — folded to the prefix its tools
+ * are merged under in an agent's list; `null` for a name with nothing
+ * left, which names no tool. Its resources are merged as the server
+ * gave them, under no prefix, and no prompt is merged.
  *
  * The rules:
  *
@@ -47,10 +48,7 @@ export function fold(name: string): string | null {
   return folded.length === 0 ? null : folded;
 }
 
-/**
- * The exposed name of a tool's MCP tool, resource or prompt:
- * `<prefix>_<name>`.
- */
+/** The exposed name of a tool's MCP tool: `<prefix>_<name>`. */
 export function exposed(prefix: string, name: string): string {
   return `${prefix}${SEPARATOR}${name}`;
 }

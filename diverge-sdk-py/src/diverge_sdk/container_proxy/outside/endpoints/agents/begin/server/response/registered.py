@@ -14,7 +14,7 @@ __all__ = ["Registered"]
 class Registered(Model):
     """The program's answer to its registration, as `Begun` carries it:
     the dependencies it declared, each a tool container the caller
-    deploys, and the permissions it holds over the daemon. Both are the
+    deploys, and the permissions it holds over the civilization. Both are the
     container's for its life. The provider carries them to the caller in
     one `registration` ask when either is non-empty, and reads neither."""
 
@@ -22,5 +22,5 @@ class Registered(Model):
     """The dependencies, in the order the program declared them: see
     `shared.containers.dependencies`. Absent when empty."""
     permissions: list[Grant] = Field(default_factory=list[Grant], exclude_if=is_empty)
-    """What the program may ask of the daemon, as grants, in the order it
+    """What the program may ask of the civilization, as grants, in the order it
     declared them: see `shared.permission.Grant`. Absent when empty."""

@@ -1,7 +1,7 @@
 """The frame-level server: the half that is told about scopes and answers
 inside them.
 
-What a daemon or a provider written in this language holds for every
+What a civilization or a provider written in this language holds for every
 connection a client makes. It takes a `Connection` whose handshake is
 done (accepted or dialled, since which end dialled is a fact about the
 transport) and yields the scopes the far end opens, each with the bytes

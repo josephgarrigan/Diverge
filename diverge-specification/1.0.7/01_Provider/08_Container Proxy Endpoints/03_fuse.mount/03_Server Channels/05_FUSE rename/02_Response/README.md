@@ -1,0 +1,27 @@
+---
+summary: 'The sequence of channel responses that answers the channel, what ends it, and what a finish with nothing before it means.'
+files:
+  frame: diverge-sdk-rs/src/shared/containers/fuse/ack/frame.rs
+---
+
+```text
+[0]             ok
+[1][message …]  an error, UTF-8
+[2]             read only: the volume behind the mount is read only
+```
+
+- **The sequence.** Exactly one channel response, ok, read only, or an error, followed
+  by the channel response finish.
+- **The message.** The bytes after the error byte are UTF-8, not JSON.
+- **Read only.** The byte `2` states that the volume behind the
+  mount is read only. The change is refused, and the server reports
+  the operation to the program as a read-only filesystem.
+- **A finish with nothing.** A channel response finish that no
+  channel response precedes states that the client did not serve the
+  ask. The server does not ask again.
+
+The channel response is defined by `diverge-sdk-rs/src/shared/containers/fuse/ack/frame.rs`:
+
+```rust
+{{ frame }}
+```

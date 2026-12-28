@@ -13,10 +13,10 @@ __all__ = ["Agent"]
 
 
 class Agent(Model):
-    """An agent of this daemon's, as the daemon attests it: the `agent`
+    """An agent of this civilization's, as the civilization attests it: the `agent`
     kind of a `Caller`, on the `_meta` of every request its container
     sends outward, and what every chunk it says is stamped with. Its
-    image and its key (`daemon.key.Agent`), flat beside the kind:
+    image and its key (`civilization.key.Agent`), flat beside the kind:
     `"image":{...},"template":...,"index":...,"name":...`. An agent is
     always run from its image, so the image is always here.
 

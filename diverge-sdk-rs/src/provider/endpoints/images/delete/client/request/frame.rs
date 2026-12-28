@@ -47,7 +47,7 @@ use crate::wire::encode::{Encode, Writer};
 ///
 /// One frame destroys the image. Confirmation belongs where a person
 /// is, which is above this. A caller that wants the image again
-/// builds or pushes it again.
+/// builds, pushes or merges it again.
 ///
 /// # An image in use is refused
 ///
@@ -97,8 +97,7 @@ fn distinct<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<Str
 /// at once.
 const TAG: u8 = 20;
 
-/// Postcard, matching [`volumes`](crate::provider::endpoints::volumes) and the
-/// rest of this family's store.
+/// Postcard, as the rest of this family's store.
 impl Encode for Frame {
     /// Postcard's own failure. The tag cannot fail.
     type Error = postcard::Error;

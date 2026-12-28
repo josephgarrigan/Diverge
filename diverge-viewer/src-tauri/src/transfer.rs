@@ -3,10 +3,10 @@
 //!
 //! Both run here, in Rust, over the page's own connection
 //! ([`TauriProxy::link`]), each request along the `relay` the page
-//! gives — the route to the daemon the entity is on, absent for our
+//! gives — the route to the civilization the entity is on, absent for our
 //! own: the bytes go between the disk and the wire
-//! in pieces of at most [`CHUNK_SIZE`](diverge_sdk::CHUNK_SIZE), one
-//! frame ahead of whichever side is slower (see
+//! in pieces of at most [`CHUNK_SIZE`](diverge_sdk::CHUNK_SIZE), at most
+//! [`AHEAD`](diverge_sdk::AHEAD) frames ahead of whichever side is slower (see
 //! [`credit`](diverge_sdk::wire::credit)), and never cross into the
 //! page or sit whole in memory.
 
@@ -16,8 +16,8 @@ use std::pin::Pin;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use diverge_sdk::daemon::endpoints::{agents, tools, volumes};
-use diverge_sdk::daemon::reference;
+use diverge_sdk::civilization::endpoints::{agents, tools};
+use diverge_sdk::civilization::reference;
 use diverge_sdk::shared::error::Error as Refusal;
 use diverge_sdk::shared::relay::Relay;
 use diverge_sdk::tauri_proxy::TauriProxy;
@@ -33,13 +33,12 @@ use tokio::sync::{Mutex, oneshot, watch};
 const TELL: Duration = Duration::from_millis(100);
 
 /// Whose files: the family's own reference, as the page's model names
-/// it — `{"agent":…}`, `{"tool":…}`, `{"volume":…}`.
+/// it — `{"agent":…}`, `{"tool":…}`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Target {
     Agent(reference::Agent),
     Tool(reference::Tool),
-    Volume(reference::Volume),
 }
 
 /// How a transfer ended, as the page reads it.
@@ -55,8 +54,6 @@ pub enum Outcome {
     NotFound,
     /// The account may not.
     Forbidden,
-    /// A running container has the volume, or another transfer is on it.
-    Held,
     /// The folder a directory would be saved as is there already.
     Exists { path: String },
     /// Anything else, in words.
@@ -113,14 +110,14 @@ pub async fn files_cancel(transfers: State<'_, Transfers>, id: u32) -> Result<()
 ///    as a folder of its own name, which must not be there already.
 ///    Closing the dialog is [`Outcome::Cancelled`].
 /// 2. Every chunk is written as it arrives, one file open at a time (a
-///    file's chunks come together); every path the daemon names is
+///    file's chunks come together); every path the civilization names is
 ///    checked to be names, nothing above the folder.
 /// 3. The bytes so far are told on `progress`, at most every [`TELL`].
 /// 4. A file that did not finish is removed; a directory keeps what
 ///    landed.
 /// 5. Cancelling — ✕, or the page starting to load — drops the
 ///    stream, which sends the download's cancel (see
-///    [`cancel`](diverge_sdk::wire::cancel)): the daemon stops where it
+///    [`cancel`](diverge_sdk::wire::cancel)): the civilization stops where it
 ///    arrives.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -206,18 +203,6 @@ async fn chunks(handle: &Handle, files: &Target, relay: &Option<Relay>, path: Ve
                 Err(error) => failed(&error),
             }))
         }
-        Target::Volume(volume) => {
-            use volumes::download::client::{execute, request};
-            let opened = execute::execute(handle, &request::Frame { volume: volume.clone(), path, relay: relay.clone() }).await.map_err(|error| error.to_string())?;
-            Box::pin(opened.map(move |item| match item {
-                Ok(execute::Item::Chunk { path, body }) => Got::Chunk(path, body),
-                Ok(execute::Item::NotFound) => Got::End(Outcome::NotFound),
-                Ok(execute::Item::Held) => Got::End(Outcome::Held),
-                Ok(execute::Item::Forbidden) => Got::End(Outcome::Forbidden),
-                Ok(execute::Item::Error(error)) => failed(&error_words(&error)),
-                Err(error) => failed(&error),
-            }))
-        }
     })
 }
 
@@ -246,7 +231,7 @@ async fn download(handle: &Handle, files: &Target, relay: &Option<Relay>, path: 
                 break Outcome::Failed { why: error.to_string() };
             }
             let Some(local) = local(base, &relative) else {
-                break Outcome::Failed { why: format!("the daemon named a path that is not names: {}", relative.join("/")) };
+                break Outcome::Failed { why: format!("the civilization named a path that is not names: {}", relative.join("/")) };
             };
             if let Some(parent) = local.parent()
                 && let Err(error) = tokio::fs::create_dir_all(parent).await
@@ -302,12 +287,12 @@ fn local(base: &Path, relative: &[String]) -> Option<PathBuf> {
 ///    at `into` and its own name, replacing a file there; a folder, as
 ///    a directory of its own name holding every file beneath it
 ///    (links not followed).
-/// 2. Each file is opened when the daemon asks for it and read in
+/// 2. Each file is opened when the civilization asks for it and read in
 ///    pieces as the wire takes them.
 /// 3. The bytes so far are told on `progress`, at most every [`TELL`].
 /// 4. The first upload that does not land ends the rest, and is the
 ///    outcome. Cancelling — ✕, or the page starting to load — drops
-///    the exchange, which sends the upload's cancel: the daemon stops
+///    the exchange, which sends the upload's cancel: the civilization stops
 ///    where it arrives.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -387,7 +372,7 @@ type Content = Pin<Box<dyn Stream<Item = Result<Bytes, Refusal>> + Send>>;
 /// the files of a directory, `None` for a file.
 async fn upload(handle: &Handle, files: &Target, relay: &Option<Relay>, path: Vec<String>, named: Option<Vec<String>>, from: PathBuf, counter: &watch::Sender<u64>) -> Outcome {
     let counter = counter.clone();
-    // Rule 2: the file the daemon asks for, under what was dropped.
+    // Rule 2: the file the civilization asks for, under what was dropped.
     let source = move |asked: Option<String>| -> Option<Content> {
         let local = match asked {
             None => from.clone(),
@@ -420,21 +405,6 @@ async fn upload(handle: &Handle, files: &Target, relay: &Option<Relay>, path: Ve
             match execute::execute(handle, &request, source).await {
                 Ok(response::Frame::Uploaded) => Outcome::Done { bytes: 0 },
                 Ok(response::Frame::NotFound) => Outcome::NotFound,
-                Ok(response::Frame::Forbidden) => Outcome::Forbidden,
-                Ok(response::Frame::Error(error)) => failed(&error_words(&error)),
-                Err(error) => failed(&error),
-            }
-        }
-        Target::Volume(volume) => {
-            use volumes::upload::{client::execute, client::request, server::response};
-            let request = match named {
-                None => request::Frame::File { volume: volume.clone(), path, relay: relay.clone() },
-                Some(files) => request::Frame::Directory { volume: volume.clone(), path, files, relay: relay.clone() },
-            };
-            match execute::execute(handle, &request, source).await {
-                Ok(response::Frame::Uploaded) => Outcome::Done { bytes: 0 },
-                Ok(response::Frame::NotFound) => Outcome::NotFound,
-                Ok(response::Frame::Held) => Outcome::Held,
                 Ok(response::Frame::Forbidden) => Outcome::Forbidden,
                 Ok(response::Frame::Error(error)) => failed(&error_words(&error)),
                 Err(error) => failed(&error),
@@ -488,7 +458,7 @@ fn refusal(local: &Path, error: &std::io::Error) -> Refusal {
     }))
 }
 
-/// The daemon's error, in words: its JSON as it said it.
+/// The civilization's error, in words: its JSON as it said it.
 fn error_words(error: &Refusal) -> String {
     error.0.to_string()
 }

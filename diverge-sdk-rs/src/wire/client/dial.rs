@@ -1,4 +1,4 @@
-//! A daemon, dialled.
+//! A civilization, dialled.
 
 use std::fmt;
 use std::future::Future;
@@ -12,17 +12,17 @@ use crate::wire::cancel::Protocol;
 use crate::wire::connection::Connection;
 use crate::wire::handshake::{Authenticator, Handshook, Peer, connect};
 
-/// The daemon at `address` dialled, the [`handshake`](crate::wire::handshake)
-/// done as its connector — this end's token presented, the daemon's
+/// The civilization at `address` dialled, the [`handshake`](crate::wire::handshake)
+/// done as its connector — this end's token presented, the civilization's
 /// own verified, both through `authenticator` — and the connection
 /// split, with `protocol` as the table of its requests' cancels (see
 /// [`Handle::open`]): the handle every request
 /// is put on, the router's run — the read loop, not yet running — and
-/// the daemon, verified. The caller spawns the run on its own runtime,
+/// the civilization, verified. The caller spawns the run on its own runtime,
 /// and its completion is the connection's end, however it ended.
 ///
 /// The address is dialled as given when it carries a scheme —
-/// `wss://daemon.example/` — and as `ws://<address>/` otherwise. A
+/// `wss://civilization.example/` — and as `ws://<address>/` otherwise. A
 /// socket that could not be made is [`DialError::Dial`]; a handshake
 /// that did not complete, on either end's word, is
 /// [`DialError::Handshake`].
@@ -45,7 +45,7 @@ pub fn url(address: &str) -> String {
 }
 
 /// The peer's address, off the TCP stream under the WebSocket, for the
-/// authenticator to judge the daemon's token by. The unspecified
+/// authenticator to judge the civilization's token by. The unspecified
 /// address for a stream that will not say.
 fn peer_ip(socket: &WebSocketStream<MaybeTlsStream<TcpStream>>) -> IpAddr {
     match socket.get_ref() {
@@ -62,7 +62,7 @@ pub enum DialError {
     /// nothing listens there, or the WebSocket upgrade was refused.
     Dial(String),
     /// The socket was made and the handshake did not complete: this
-    /// end had no token, the daemon closed, or its answer was not
+    /// end had no token, the civilization closed, or its answer was not
     /// accepted.
     Handshake(String),
 }
@@ -70,7 +70,7 @@ pub enum DialError {
 impl fmt::Display for DialError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DialError::Dial(why) => write!(f, "the daemon could not be dialled: {why}"),
+            DialError::Dial(why) => write!(f, "the civilization could not be dialled: {why}"),
             DialError::Handshake(why) => write!(f, "the handshake did not complete: {why}"),
         }
     }

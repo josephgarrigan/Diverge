@@ -3,13 +3,7 @@
 
 import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
 import { tagged } from "../../../../../../../wire/encode.js";
-import * as daemon from "../../../../../../../shared/containers/daemon/request/daemon.js";
-import * as fuse_read from "../../../../../../../shared/containers/fuse/read/request/request.js";
-import * as fuse_rename from "../../../../../../../shared/containers/fuse/rename/request/request.js";
-import * as fuse_setattr from "../../../../../../../shared/containers/fuse/setattr/request/request.js";
-import * as fuse_truncate from "../../../../../../../shared/containers/fuse/truncate/request/request.js";
-import * as fuse_write from "../../../../../../../shared/containers/fuse/write/request/request.js";
-import * as target from "../../../../../../../shared/containers/fuse/target.js";
+import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
 import * as oci_blob from "../../../../../../../shared/containers/oci/blob/request/request.js";
 import * as oci_has from "../../../../../../../shared/containers/oci/has/request/request.js";
 import * as oci_manifest from "../../../../../../../shared/containers/oci/manifest/request/request.js";
@@ -42,25 +36,17 @@ import * as read_resource from "../../../../../../../shared/mcp/read_resource/re
  * | `8` | `mcp_call_tool`: run one of their tools |
  * | `9` | `mcp_read_resource`: read one of their resources |
  * | `10` | `mcp_notifications`: everything they say on their own account |
- * | `11` | `fuse_read`: a piece of a file the caller mounted live: every `read(2)` of it |
- * | `12` | `fuse_write`: a piece written in place: every `write(2)` |
- * | `13` | `fuse_list`: a directory of a tree the caller mounted live, listed |
- * | `14` | `fuse_remove`: a file or an empty directory of such a tree, removed |
- * | `15` | `fuse_rename`: an entry renamed within such a tree |
- * | `16` | `fuse_mkdir`: a directory made in such a tree |
- * | `17` | `fuse_stat`: what an entry mounted live is: kind, size, mode, owner, group and times, in fifty-seven bytes |
- * | `18` | `fuse_truncate`: a file mounted live set to a length |
- * | `19` | `fuse_setattr`: some attributes of an entry mounted live set: every `chmod(2)`, `chown(2)` and `utimensat(2)` |
+ * | `11`–`19` | unused |
  * | `20` | `oci_prove`: the proof that the caller holds the image it supplied, the nonce check; opened last, once, whenever the provider took the image from the caller; one frame of 32 bytes, or the empty finish for not held |
- * | `21` | `daemon`: a daemon connection the program opened, by the id the provider minted; what comes back is everything the daemon says |
+ * | `21` | `civilization`: a civilization connection the program opened, by the id the provider minted; what comes back is everything the civilization says |
  *
- * Twenty-two. Six are the provider's own asks and the rest are the
+ * Thirteen. Six are the provider's own asks and the rest are the
  * CONTAINER's, relayed: its database connections, its tool calls
- * outward to the caller's MCP servers, the files the caller mounted
- * live, and its daemon connection. The OCI, registration and MCP
- * bodies are JSON; a write's and a daemon connection's id four bytes,
+ * outward to the caller's MCP servers, and its civilization
+ * connection. The OCI, registration and MCP
+ * bodies are JSON; a write's and a civilization connection's id four bytes,
  * big-endian; a database connection's id the same four, then its
- * scope's one byte; the FUSE asks the FUSE vocabulary's own bytes.
+ * scope's one byte.
  */
 export type Frame =
   | { readonly oci_manifest: oci_manifest.Request }
@@ -74,17 +60,8 @@ export type Frame =
   | { readonly mcp_call_tool: call_tool.Request }
   | { readonly mcp_read_resource: read_resource.Request }
   | { readonly mcp_notifications: notifications.Request }
-  | { readonly fuse_read: fuse_read.Request }
-  | { readonly fuse_write: fuse_write.Request }
-  | { readonly fuse_list: target.Target }
-  | { readonly fuse_remove: target.Target }
-  | { readonly fuse_rename: fuse_rename.Request }
-  | { readonly fuse_mkdir: target.Target }
-  | { readonly fuse_stat: target.Target }
-  | { readonly fuse_truncate: fuse_truncate.Request }
-  | { readonly fuse_setattr: fuse_setattr.Request }
   | { readonly oci_prove: oci_prove.Request }
-  | { readonly daemon: daemon.Daemon };
+  | { readonly civilization: civilization.Civilization };
 
 const OCI_MANIFEST = 0;
 const OCI_BLOB = 1;
@@ -97,19 +74,10 @@ const MCP_LIST_RESOURCES = 7;
 const MCP_CALL_TOOL = 8;
 const MCP_READ_RESOURCE = 9;
 const MCP_NOTIFICATIONS = 10;
-const FUSE_READ = 11;
-const FUSE_WRITE = 12;
-const FUSE_LIST = 13;
-const FUSE_REMOVE = 14;
-const FUSE_RENAME = 15;
-const FUSE_MKDIR = 16;
-const FUSE_STAT = 17;
-const FUSE_TRUNCATE = 18;
-const FUSE_SETATTR = 19;
 const OCI_PROVE = 20;
-const DAEMON = 21;
+const CIVILIZATION = 21;
 
-/** One byte of tag, then the ask's own bytes. A FUSE id or path too long for its prefix throws the FUSE vocabulary's error. */
+/** One byte of tag, then the ask's own bytes.  */
 export function encode(frame: Frame): Uint8Array {
   if ("oci_manifest" in frame) return tagged(OCI_MANIFEST, oci_manifest.encode(frame.oci_manifest));
   if ("oci_blob" in frame) return tagged(OCI_BLOB, oci_blob.encode(frame.oci_blob));
@@ -122,17 +90,8 @@ export function encode(frame: Frame): Uint8Array {
   if ("mcp_call_tool" in frame) return tagged(MCP_CALL_TOOL, call_tool.encode(frame.mcp_call_tool));
   if ("mcp_read_resource" in frame) return tagged(MCP_READ_RESOURCE, read_resource.encode(frame.mcp_read_resource));
   if ("mcp_notifications" in frame) return tagged(MCP_NOTIFICATIONS, notifications.encode(frame.mcp_notifications));
-  if ("fuse_read" in frame) return tagged(FUSE_READ, fuse_read.encode(frame.fuse_read));
-  if ("fuse_write" in frame) return tagged(FUSE_WRITE, fuse_write.encode(frame.fuse_write));
-  if ("fuse_list" in frame) return tagged(FUSE_LIST, target.encode(frame.fuse_list));
-  if ("fuse_remove" in frame) return tagged(FUSE_REMOVE, target.encode(frame.fuse_remove));
-  if ("fuse_rename" in frame) return tagged(FUSE_RENAME, fuse_rename.encode(frame.fuse_rename));
-  if ("fuse_mkdir" in frame) return tagged(FUSE_MKDIR, target.encode(frame.fuse_mkdir));
-  if ("fuse_stat" in frame) return tagged(FUSE_STAT, target.encode(frame.fuse_stat));
-  if ("fuse_truncate" in frame) return tagged(FUSE_TRUNCATE, fuse_truncate.encode(frame.fuse_truncate));
-  if ("fuse_setattr" in frame) return tagged(FUSE_SETATTR, fuse_setattr.encode(frame.fuse_setattr));
   if ("oci_prove" in frame) return tagged(OCI_PROVE, oci_prove.encode(frame.oci_prove));
-  return tagged(DAEMON, daemon.encode(frame.daemon));
+  return tagged(CIVILIZATION, civilization.encode(frame.civilization));
 }
 
 /** The frame out of its payload; a tag that names no ask is the `unexpected_tag` error, a body that will not read its own error. */
@@ -161,28 +120,10 @@ export function decode(bytes: Uint8Array): Frame {
       return { mcp_read_resource: read_resource.decode(rest) };
     case MCP_NOTIFICATIONS:
       return { mcp_notifications: notifications.decode(rest) };
-    case FUSE_READ:
-      return { fuse_read: fuse_read.decode(rest) };
-    case FUSE_WRITE:
-      return { fuse_write: fuse_write.decode(rest) };
-    case FUSE_LIST:
-      return { fuse_list: target.decode(rest) };
-    case FUSE_REMOVE:
-      return { fuse_remove: target.decode(rest) };
-    case FUSE_RENAME:
-      return { fuse_rename: fuse_rename.decode(rest) };
-    case FUSE_MKDIR:
-      return { fuse_mkdir: target.decode(rest) };
-    case FUSE_STAT:
-      return { fuse_stat: target.decode(rest) };
-    case FUSE_TRUNCATE:
-      return { fuse_truncate: fuse_truncate.decode(rest) };
-    case FUSE_SETATTR:
-      return { fuse_setattr: fuse_setattr.decode(rest) };
     case OCI_PROVE:
       return { oci_prove: oci_prove.Request.parse(jsonOf(rest)) };
-    case DAEMON:
-      return { daemon: daemon.decode(rest) };
+    case CIVILIZATION:
+      return { civilization: civilization.decode(rest) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

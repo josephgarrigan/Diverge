@@ -9,7 +9,7 @@ use super::Error;
 /// first five take the operating system's executable suffix; the
 /// container proxy runs inside Linux containers whatever the host,
 /// and never has one.
-pub const PROGRAMS: [&str; 5] = ["diverge", "diverge-daemon", "diverge-provider", "diverge-postgres", "diverge-viewer"];
+pub const PROGRAMS: [&str; 5] = ["diverge", "diverge-civilization", "diverge-provider", "diverge-postgres", "diverge-viewer"];
 
 /// The container proxy's file name, on every operating system.
 pub const PROXY: &str = "diverge-container-proxy";

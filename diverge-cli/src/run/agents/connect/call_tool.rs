@@ -1,9 +1,9 @@
 //! `diverge run agents connect call-tool`: one call of one of
 //! the MCP tools an agent sees, as the agent, through the scope
-//! [`connect`](diverge_sdk::daemon::endpoints::agents::connect) states.
+//! [`connect`](diverge_sdk::civilization::endpoints::agents::connect) states.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::agents::connect::client::request;
+use diverge_sdk::civilization::endpoints::agents::connect::client::request;
 use rmcp::model::{CallToolRequestParams, CallToolResult, JsonObject};
 
 use crate::run::{

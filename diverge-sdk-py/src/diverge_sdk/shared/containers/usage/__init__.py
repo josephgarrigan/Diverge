@@ -19,9 +19,8 @@ the count is taken.
   leave out of it what the kernel would give up the moment it was
   wanted: file cache: and one that does counts less than the
   container's own accounting shows.
-- **Disk** is what the container has written to its own writable
-  layer: not its image, and not a volume mounted into it, an
-  ephemeral one's layer included.
+- **Disk** is what the container has written to its own writable layer: not its
+  image.
 """
 
 from typing import TYPE_CHECKING

@@ -7,7 +7,7 @@ use crate::shared::permission::Grant;
 
 /// The program's answer to its registration, as `Begun` carries it:
 /// the dependencies it declared, each a tool container the caller
-/// deploys, and the permissions it holds over the daemon. Both are
+/// deploys, and the permissions it holds over the civilization. Both are
 /// the container's for its life. The provider carries them to the
 /// caller in one
 /// [`registration`](crate::shared::containers::registration) ask when
@@ -19,7 +19,7 @@ pub struct Registered {
     /// Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dependencies: Vec<Template>,
-    /// What the program may ask of the daemon, as grants, in the order
+    /// What the program may ask of the civilization, as grants, in the order
     /// it declared them: see [`Grant`]. Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<Grant>,

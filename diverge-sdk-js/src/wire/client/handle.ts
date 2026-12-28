@@ -14,6 +14,12 @@ export { SendError, type SendErrorKind } from "./error.js";
  * Rust to — and nothing above it can tell which it holds. Every
  * payload is written as given, tag and all: this layer does not know
  * what a request says.
+ *
+ * What a connection has carried, how many scopes are open on it, and
+ * its close are the socket handle's — `SocketHandle.traffic`,
+ * `openScopes` and `close` — and not here: a proxy handle's
+ * connection is held by the app's native side, behind commands that
+ * carry the four sends and nothing else of it.
  */
 export interface Handle {
   /**

@@ -9,21 +9,21 @@ use serde::{Deserialize, Serialize};
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Over {
-    /// Get one, as [`roles::get`](crate::daemon::endpoints::roles::get)
+    /// Get one, as [`roles::get`](crate::civilization::endpoints::roles::get)
     /// does.
     Get,
     /// List them, as
-    /// [`roles::list`](crate::daemon::endpoints::roles::list) does; the
+    /// [`roles::list`](crate::civilization::endpoints::roles::list) does; the
     /// list sends what the grant reaches.
     List,
     /// Delete one, as
-    /// [`roles::delete`](crate::daemon::endpoints::roles::delete) does.
+    /// [`roles::delete`](crate::civilization::endpoints::roles::delete) does.
     Delete,
     /// Change one, as
-    /// [`roles::edit`](crate::daemon::endpoints::roles::edit) does.
+    /// [`roles::edit`](crate::civilization::endpoints::roles::edit) does.
     Edit,
     /// Name one in an account's `roles`, at the account's
-    /// [create](crate::daemon::endpoints::accounts::create) or
-    /// [edit](crate::daemon::endpoints::accounts::edit).
+    /// [create](crate::civilization::endpoints::accounts::create) or
+    /// [edit](crate::civilization::endpoints::accounts::edit).
     Grant,
 }

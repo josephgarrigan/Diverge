@@ -7,7 +7,7 @@
 //! permissions, for a tool container. [`agents()`] then starts the
 //! queue's driver and serves the family's channels — the image's
 //! `/.diverge/DIVERGE.md`, the queue's two verbs, the server's half
-//! of each database connection and of each daemon connection — for
+//! of each database connection and of each civilization connection — for
 //! the connection's life, and
 //! [`tools()`] serves the document and the exchanges with
 //! the tool container's MCP server. Both publish the scope to every

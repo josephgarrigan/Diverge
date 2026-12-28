@@ -17,7 +17,7 @@ pub enum Postgres {
     /// The requests over the database's compartments.
     #[command(subcommand)]
     Compartments(compartments::Compartments),
-    /// Reading which database the daemon serves.
+    /// Reading which database the civilization serves.
     Get(get::Arguments),
     /// Listing the container connections open through the database, and
     /// keeping the list.

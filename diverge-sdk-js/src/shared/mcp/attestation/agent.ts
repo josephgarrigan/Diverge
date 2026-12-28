@@ -1,8 +1,8 @@
 // An agent, as an attestation names one.
 
 import { z } from "zod";
-import { Image } from "../../../daemon/endpoints/agents/create/client/request/image.js";
-import * as key from "../../../daemon/key/agent.js";
+import { Image } from "../../../civilization/endpoints/agents/create/client/request/image.js";
+import * as key from "../../../civilization/key/agent.js";
 
 /**
  * An agent attested as the caller: the image it runs, and which

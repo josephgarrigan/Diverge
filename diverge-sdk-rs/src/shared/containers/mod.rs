@@ -9,19 +9,18 @@
 //! each scope's frames wrap or alias it.
 //!
 //! [`request`] is the part of asking for a container that does not
-//! vary between the kinds: the image, the limits, the mounts, the
+//! vary between the kinds: the image, the limits, the
 //! arguments. What a run answers with is [`response`]: its id. The rest is what happens once a container
 //! exists, split by who asks.
 //!
 //! The CALLER asks the container: [`read`] one file out,
 //! [`write_path`] one file in — its content on a channel the provider
 //! opens, [`write_bytes`] — [`transfer`] one file into another
-//! container it is running, [`fuse_mount`] one more file or directory
-//! served into it while it runs, and [`filetree`] for its filesystem; [`exec`] one command run in it, its output
+//! container it is running, and [`filetree`] for its filesystem; [`exec`] one command run in it, its output
 //! streamed; and a [`terminal`], an interactive shell on a pseudo-terminal.
 //!
 //! The CONTAINER asks the caller, through the provider: [`postgres`]
-//! carries each database connection it opens, [`daemon`] a frame of the program's daemon connection — the two verbs against its queue —
+//! carries each database connection it opens, [`civilization`] a frame of the program's civilization connection — the two verbs against its queue —
 //! here beside the rest of the wire they ride; and once, before the
 //! id, its [`registration`] — the [`dependencies`] it declared and the
 //! permissions it holds. What the agent says is
@@ -35,13 +34,11 @@
 //! container, whose own channels carry both.
 
 pub mod api;
-pub mod daemon;
+pub mod civilization;
 pub mod enqueue;
 pub mod exec;
 pub mod filetree;
 pub mod frontend;
-pub mod fuse;
-pub mod fuse_mount;
 pub mod icon;
 pub mod info;
 pub mod oci;
@@ -54,6 +51,7 @@ pub mod structured_decisions;
 pub mod terminal;
 pub mod dependencies;
 pub mod transfer;
+pub mod upload;
 pub mod usage;
 pub mod write_bytes;
 pub mod write_path;

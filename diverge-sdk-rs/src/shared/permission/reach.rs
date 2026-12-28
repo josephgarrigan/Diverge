@@ -17,7 +17,7 @@ use super::Tags;
 ///
 /// 1. **One of three, and never two.** Flat on the wire: the string
 ///    `"any"`; the kind's list as it is, `{"ids":[…]}`,
-///    `{"volumes":[…]}`; or the tags as they are,
+///    `{"agents":[…]}`; or the tags as they are,
 ///    `{"all_tags":[…],"any_tags":[…]}`. A list has its one member
 ///    and no other, and the tags refuse it, so an object is one or the
 ///    other and never both: a grant that listed records and named tags
@@ -33,7 +33,7 @@ use super::Tags;
 /// 4. **A string that is not `"any"` does not decode**, and neither
 ///    does an object that is neither form.
 ///
-/// A list names records, and a record is one daemon's: an image that
+/// A list names records, and a record is one civilization's: an image that
 /// lists any reads them out of the arguments it was registered with,
 /// and declares one list here and another there. See
 /// [`permission`](super) for why that keeps an image shareable.

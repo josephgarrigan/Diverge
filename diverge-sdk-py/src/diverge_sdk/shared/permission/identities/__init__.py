@@ -1,12 +1,12 @@
-"""Grants over the host's identities.
+"""Grants over the civilization's identities.
 
-The identities are the files under the root's `identities/`, each one
-subject at one issuer, signed in on the host; the daemon keeps their
-tags. What a container's program may ask over them, in the shapes
-`permission` states: `Make`, the action that brings one onto the host;
+The identities are those the civilization is signed in with, each one
+subject at one issuer, in its database or among its host's files; the
+civilization keeps their tags. What a container's program may ask over them, in the shapes
+`permission` states: `Make`, the action that brings one to the civilization;
 `Over`, the actions over those there, reaching all, those listed, or by
 tags; and `Permission`, one grant's worth of either, or of tagging. The
-daemon's grants over identities are made of the same `Make` and `Over`.
+civilization's grants over identities are made of the same `Make` and `Over`.
 No token is ever answered."""
 
 from .listed import *  # noqa: F403

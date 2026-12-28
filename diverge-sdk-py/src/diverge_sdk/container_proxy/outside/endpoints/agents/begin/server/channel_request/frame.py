@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
-from diverge_sdk.shared.containers.daemon.request import daemon as daemon_request
+from diverge_sdk.shared.containers.civilization.request import civilization as civilization_request
 from diverge_sdk.shared.containers.postgres.request import connect as connect_request
 from diverge_sdk.shared.mcp.call_tool.request import request as call_tool
 from diverge_sdk.shared.mcp.list_resources.request import request as list_resources
@@ -25,7 +25,7 @@ __all__ = [
     "McpListResources",
     "McpCallTool",
     "McpReadResource",
-    "Daemon",
+    "Civilization",
     "encode",
     "decode",
 ]
@@ -70,16 +70,16 @@ class McpReadResource(Strict):
     mcp_read_resource: read_resource.Request
 
 
-class Daemon(Strict):
-    """A daemon connection the program opened, by the id the proxy minted.
+class Civilization(Strict):
+    """A civilization connection the program opened, by the id the proxy minted.
     Tag `6`.
 
     This half is the proxy's own. What comes back on it is everything the
-    DAEMON says, as `daemon.server.Frame`s; its finish is the connection
+    CIVILIZATION says, as `civilization.server.Frame`s; its finish is the connection
     closed, and an empty finish is the connection declined. See
-    `shared.containers.daemon` for the pair."""
+    `shared.containers.civilization` for the pair."""
 
-    daemon: daemon_request.Daemon
+    civilization: civilization_request.Civilization
 
 
 Frame = (
@@ -89,7 +89,7 @@ Frame = (
     | McpCallTool
     | McpReadResource
     | Literal["mcp_notifications"]
-    | Daemon
+    | Civilization
 )
 """What the proxy asks the server for once an agent container has begun.
 A payload leads with one byte saying which, and the rest is that
@@ -103,14 +103,13 @@ variant's own bytes.
 | `3` | `McpCallTool` |
 | `4` | `McpReadResource` |
 | `5` | `"mcp_notifications"`: everything their servers say on their own account; it carries nothing |
-| `6` | `Daemon` |
+| `6` | `Civilization` |
 
 Seven: everything an agent container asks of the world outside (its
 database connections, its tool calls outward to the caller's MCP
-servers, its daemon connection) which the server relays to the caller
+servers, its civilization connection) which the server relays to the caller
 as the provider protocol's own channel requests. A tool container's
-begin has the first and the last, and no tool call outward. The fuse
-asks are not here; each rides the scope of the mount it belongs to."""
+begin has the first and the last, and no tool call outward."""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 
@@ -120,7 +119,7 @@ _MCP_LIST_RESOURCES = 2
 _MCP_CALL_TOOL = 3
 _MCP_READ_RESOURCE = 4
 _MCP_NOTIFICATIONS = 5
-_DAEMON = 6
+_CIVILIZATION = 6
 
 
 def encode(frame: Frame) -> bytes:
@@ -136,15 +135,15 @@ def encode(frame: Frame) -> bytes:
         return tagged(_MCP_CALL_TOOL, call_tool.encode(frame.mcp_call_tool))
     if isinstance(frame, McpReadResource):
         return tagged(_MCP_READ_RESOURCE, read_resource.encode(frame.mcp_read_resource))
-    if isinstance(frame, Daemon):
-        return tagged(_DAEMON, daemon_request.encode(frame.daemon))
+    if isinstance(frame, Civilization):
+        return tagged(_CIVILIZATION, civilization_request.encode(frame.civilization))
     return tagged(_MCP_NOTIFICATIONS)
 
 
 def decode(data: bytes) -> Frame:
     """An ask out of its payload: no bytes is `empty`, a tag none of the
     seven is `unexpected_tag`, a connect not five bytes or naming no
-    scope, a daemon id not four bytes, or MCP params that do not parse
+    scope, a civilization id not four bytes, or MCP params that do not parse
     its own error."""
     tag, rest = split_tag(data)
     if tag == _POSTGRES:
@@ -159,6 +158,6 @@ def decode(data: bytes) -> Frame:
         return McpReadResource(mcp_read_resource=read_resource.decode(rest))
     if tag == _MCP_NOTIFICATIONS:
         return "mcp_notifications"
-    if tag == _DAEMON:
-        return Daemon(daemon=daemon_request.decode(rest))
+    if tag == _CIVILIZATION:
+        return Civilization(civilization=civilization_request.decode(rest))
     raise DecodeError("unexpected_tag", tag)

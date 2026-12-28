@@ -1,28 +1,12 @@
 [workspace]
 resolver = "3"
 members = [
-    "diverge-agents/cc",
-    "diverge-agents/codex",
-    "diverge-agents/hermes",
     "diverge-container-proxy",
-    "diverge-agents/openrouter",
-    "diverge-agents/lone",
     "diverge-sdk-rs",
     "diverge-provider",
     "diverge-postgres",
-    "diverge-daemon",
+    "diverge-civilization",
     "diverge-cli",
-    "diverge-tools/identity-diverge-network",
-    "diverge-tools/spatial",
-    "diverge-tools/announcer",
-    "diverge-tools/steward",
-    "diverge-examples/tools/courier",
-    "diverge-examples/tools/memory",
-    "diverge-examples/tools/taskboard",
-    "diverge-examples/tools/alarm",
-    "diverge-examples/tools/chat",
-    "diverge-examples/tools/human-desk",
-    "diverge-examples/agents/human",
     # The Diverge viewer, the one desktop app. Links diverge-sdk by
     # path, so it lives here until the SDK is published.
     "diverge-viewer/src-tauri",

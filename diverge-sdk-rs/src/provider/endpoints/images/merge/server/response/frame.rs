@@ -59,7 +59,7 @@ pub enum Frame {
     /// The Store has no room for the image, and nothing was made. Tag
     /// `5`.
     InsufficientCapacity,
-    /// The provider has no Store — its `images.store` is absent, see
+    /// The provider has no Store — its `images.store` is `false`, see
     /// [`info`](crate::provider::endpoints::info) — and nothing was
     /// made. Tag `6`.
     ///

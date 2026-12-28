@@ -8,7 +8,7 @@ import { ExecuteHandle } from "./execute_handle.js";
 import { ExecuteStream } from "./execute_stream.js";
 
 /**
- * Watch the container's tree, leaving the frame's `ignore` out.
+ * Watch the container's tree.
  *
  * Reads nothing before returning: the proxy's first frame is the
  * snapshot, or the error, and both are the stream's. The scope's

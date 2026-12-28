@@ -5,13 +5,13 @@
 // `listing` is a list stream's vocabulary and the list a consumer
 // keeps from it, with its fold. `identity` is who a party is, the
 // `(issuer, subject)` its token establishes. `description` is one
-// short line of plain text, a daemon's announcement. `relay` is the member
-// every daemon request may carry; `canonical` the one form a value is hashed in;
+// short line of plain text, what an image is described by. `relay` is
+// the member every civilization request may carry; `canonical` the one form
+// a value is hashed in;
 // `permission` the grants that name nothing and the actions every
 // grant is made of; `containers` the image and the dependencies a
 // record embeds; `mcp` the attestation this SDK puts in an MCP
-// `_meta`; `daemons` a daemon's connection to another through a
-// provider; `announcement` whether a daemon announces itself there;
+// `_meta`;
 // `platform` the string an image's platform is named by; `base64` and
 // `nullable` how bytes and a clearable member ride JSON. `Identity` is
 // at this level as well as in `identity`, as the Rust flattens it.
@@ -20,11 +20,9 @@
 // is two shapes that agree until they do not, and the folds are
 // exactly the kind of thing that would stop agreeing quietly.
 
-export * as announcement from "./announcement.js";
 export * as base64 from "./base64.js";
 export * as canonical from "./canonical/index.js";
 export * as containers from "./containers/index.js";
-export * as daemons from "./daemons/index.js";
 export * as description from "./description.js";
 export * as error from "./error.js";
 export * as filetree from "./filetree/index.js";

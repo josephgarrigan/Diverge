@@ -17,13 +17,15 @@ use crate::wire::encode::{Encode, Writer};
 /// [`InsufficientCapacity`](Self::InsufficientCapacity),
 /// [`Unavailable`](Self::Unavailable),
 /// [`ProofFailed`](Self::ProofFailed),
-/// [`Malformed`](Self::Malformed), [`Unsupported`](Self::Unsupported)
-/// and [`Error`](Self::Error); then the finish, and nothing after it.
+/// [`Malformed`](Self::Malformed), [`Unsupported`](Self::Unsupported),
+/// [`PlatformNotFound`](Self::PlatformNotFound) and
+/// [`Error`](Self::Error); then the finish, and nothing after it.
 /// A payload leads with one byte saying which — `0` for `Blob`, `1`
 /// for `Pushed`, `2` for `Exists`, `3` for `InsufficientCapacity`, `4`
 /// for `Unavailable`, `5` for `ProofFailed`, `6` for `Malformed`, `7`
-/// for `Unsupported`, `8` for `Error` — and the rest is that variant's
-/// own bytes; the five bare refusals carry nothing.
+/// for `Unsupported`, `8` for `Error`, `9` for `PlatformNotFound` —
+/// and the rest is that variant's own bytes; the six bare refusals
+/// carry nothing.
 ///
 /// | the scope ends with | means |
 /// |----------------------|-------|
@@ -41,8 +43,9 @@ use crate::wire::encode::{Encode, Writer};
 ///
 /// Each says what a caller does next: delete an image and ask again,
 /// name a reference or hold the bytes, answer the proof from the
-/// image's own bytes, fix the image, or ask another provider. An
-/// [`Error`](Self::Error) says none of that.
+/// image's own bytes, fix the image, ask another provider, or name a
+/// platform the image has. An [`Error`](Self::Error) says none of
+/// that.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
     /// A blob pulled from the caller and verified. Tag `0`.
@@ -226,7 +229,7 @@ impl std::error::Error for FrameEncodeError {
 pub enum FrameDecodeError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's nine.
+    /// A tag that is none of this frame's ten.
     UnknownTag(u8),
     /// A blob, the image pushed or the image owned already did not
     /// parse.

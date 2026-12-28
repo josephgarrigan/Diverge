@@ -14,7 +14,7 @@ export class Listing<T> {
   /** What tells one item from another. */
   readonly key: Keyed<T>;
   /**
-   * The items, in the order the stream listed them: the daemon's
+   * The items, in the order the stream listed them: the civilization's
    * lists oldest first, events by id. Empty is an empty list.
    */
   items: T[];

@@ -1,4 +1,4 @@
-"""One grant's worth over the host's identities."""
+"""One grant's worth over the civilization's identities."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ class TagsVariant(Strict):
 
 
 Permission = Annotated[list[Make] | OverVariant | TagsVariant, Field(union_mode="left_to_right")]
-"""What one grant over the host's identities allows, in one of three shapes
+"""What one grant over the civilization's identities allows, in one of three shapes
 told apart on the wire by their very form: a bare array of `Make`
 actions; an object of `Over` actions and how far they reach, by tags; or
 an object of tagging actions, how far they reach, and which tags. An

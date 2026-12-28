@@ -51,7 +51,7 @@ const KEY_SETS: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 /// the signal or the route sends the stop, and then, in order: the
 /// listener drains, and the exposing port's with it; every session, accepted or dialled, is dropped on
 /// the same stop, so every socket closes; every dial task is ended;
-/// every container and loop mount of this provider is swept away; on
+/// every container of this provider is swept away; on
 /// macOS and Windows the podman machine, which is the provider's own,
 /// is stopped, so a provider that is not running leaves none running;
 /// the provider is dropped — the registry's server and the machine's

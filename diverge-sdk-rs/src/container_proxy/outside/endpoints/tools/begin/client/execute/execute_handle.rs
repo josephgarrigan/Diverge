@@ -3,10 +3,10 @@
 use super::super::channel_request;
 use crate::wire::client::handle::{Handle, SendError};
 use crate::wire::encode::{Encode, Writer};
-use crate::provider::endpoints::containers::client::answered::{Daemon,     McpCallTool, McpCloseSession, McpListResources, McpListTools, McpNotifications, McpReadResource, Postgres,
+use crate::provider::endpoints::containers::client::answered::{Civilization,     McpCallTool, McpCloseSession, McpListResources, McpListTools, McpNotifications, McpReadResource, Postgres,
 };
 use crate::provider::endpoints::containers::client::{Answered, ChannelStream, OpenError, UnaryError, unary};
-use crate::shared::containers::{daemon, postgres};
+use crate::shared::containers::{civilization, postgres};
 use crate::shared::mcp;
 use crate::shared::mcp::attestation::Caller;
 use crate::shared::mcp::session::Sessioned;
@@ -107,13 +107,13 @@ impl ExecuteHandle {
         unary::<McpCloseSession>(&self.handle, self.scope, &payload).await
     }
 
-    /// The server's half of a daemon connection the proxy announced,
+    /// The server's half of a civilization connection the proxy announced,
     /// quoting the id the proxy minted: what comes back is every client
     /// frame the program sent on it, until the finish, which is the
     /// program's socket ended. See
-    /// [`daemon`](crate::shared::containers::daemon).
-    pub async fn daemon(&self, connection_id: u32) -> Result<ChannelStream<Daemon>, OpenError> {
-        let payload = payload(&channel_request::Frame::Daemon(daemon::request::Daemon { connection_id }))
+    /// [`civilization`](crate::shared::containers::civilization).
+    pub async fn civilization(&self, connection_id: u32) -> Result<ChannelStream<Civilization>, OpenError> {
+        let payload = payload(&channel_request::Frame::Civilization(civilization::request::Civilization { connection_id }))
             .map_err(OpenError::Request)?;
         let channel = self
             .handle

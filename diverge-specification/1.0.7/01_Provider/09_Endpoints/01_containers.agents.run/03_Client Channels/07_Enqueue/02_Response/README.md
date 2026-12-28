@@ -1,0 +1,34 @@
+---
+summary: 'The sequence of channel responses the server sends, what ends it, and what a finish with nothing before it means.'
+files:
+  frame: diverge-sdk-rs/src/shared/containers/enqueue/response/frame.rs
+---
+
+```text
+[0]                  delivered: the agent's program has every message of the batch, or the structured decision
+[2][error JSON …]    the container refused the request, or no run could start on it
+```
+
+- **The sequence.** Exactly one channel response, relayed as the
+  proxy sent it, followed by the channel response finish. A channel
+  response finish that no channel response precedes states that the
+  proxy did not serve the batch.
+- **One fate.** The channel response is the fate of every message of
+  the batch.
+- **Delivered.** The byte `0` states that the program of the agent
+  holds every message of the batch: the loop the batch started took
+  it, or the program accepted it into its own queue while a loop ran,
+  and takes it at its next seam. For a structured decision, the byte
+  `0` states that the run the proxy started on it has begun. The byte
+  `1` is not sent.
+- **A loop ending.** A loop that ends with the batch still waiting
+  does not lose it: the batch starts the next loop. The byte `2`
+  states that the container refused the batch's content, at the
+  start of a loop or at its delivery, or that a loop the batch was
+  to start did not start.
+
+The channel response is defined by `diverge-sdk-rs/src/shared/containers/enqueue/response/frame.rs`:
+
+```rust
+{{ frame }}
+```

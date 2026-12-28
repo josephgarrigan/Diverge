@@ -54,8 +54,7 @@ class Agent(Strict):
     """The bytes the image's program needs to WRITE, in BYTES: its
     container's own filesystem, over the image it came from, before
     anyone gives it more. A container's limit is this and its template's
-    `extra_disk`, summed. The image's layers are not counted, and no
-    mount is."""
+    `extra_disk`, summed. The image's layers are not counted."""
     chat: FalseOr[Chat] = Field(default=False, exclude_if=is_false)
     """Whether the program chats (takes a message and answers it) and
     how: `False`, or a `Chat`. Never `True`. Absent, `False`."""

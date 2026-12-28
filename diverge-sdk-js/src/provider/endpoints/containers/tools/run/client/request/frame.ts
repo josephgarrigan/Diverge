@@ -7,11 +7,10 @@ import { Container } from "../../../../../../../shared/containers/request/contai
 /**
  * Ask a provider to create a tool container.
  *
- * A `Container` and nothing else: the image, the limits, the mounts,
- * the arguments. What makes it a tool container rather than the other
- * kind is not in the request — it is the image, and it is what the
- * caller does on the channels once it runs: the five MCP exchanges in
- * `shared.mcp`, into the server the container runs.
+ * A `Container` and nothing else: the image, the limits, the arguments. What
+ * makes it a tool container rather than the other kind is not in the request —
+ * it is the image, and it is what the caller does on the channels once it runs:
+ * the five MCP exchanges in `shared.mcp`, into the server the container runs.
  */
 export const Frame = Container;
 export type Frame = Container;
@@ -25,10 +24,10 @@ export type Frame = Container;
 const TAG = 1;
 
 /**
- * The tag, then the container as JSON — matching `images.read`
- * rather than the postcard `volumes` uses: one of these is sent per
- * container, and the arguments are a JSON value, which cannot come
- * back out of postcard at all.
+ * The tag, then the container as JSON — matching `images.read` rather than the
+ * postcard the image Store's requests use: one of these is sent per container,
+ * and the arguments are a JSON value, which cannot come back out of postcard at
+ * all.
  */
 export function encode(frame: Frame): Uint8Array {
   return tagged(TAG, json(Frame, frame));

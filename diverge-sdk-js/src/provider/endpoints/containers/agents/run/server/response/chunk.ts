@@ -107,7 +107,7 @@ export function written(chunk: AgenticLoopChunk): unknown {
       return { type, ...decision, _meta };
     }
     case "structured_decisions_response":
-      return rmcp.ordered(chunk, ["type", "decisions", "_meta"]);
+      return rmcp.ordered(chunk, ["type", "key", "decisions", "_meta"]);
     case "notification":
       return rmcp.ordered(chunk, ["type", "is_fatal", "message", "_meta"]);
   }

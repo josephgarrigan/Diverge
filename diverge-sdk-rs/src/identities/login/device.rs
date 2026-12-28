@@ -4,14 +4,11 @@ use serde::Deserialize;
 use zeroize::Zeroizing;
 
 use super::Pending;
-use crate::file_lock;
 use crate::identities::claims::now;
 use crate::identities::discovery::{at, discover};
-use crate::identities::identities::folder_owned;
-use crate::identities::key;
 use crate::identities::oauth::{Answer, post};
 use crate::identities::proof::ALG;
-use crate::identities::{Error, Identities, Name};
+use crate::identities::{Error, Identities, Key, Name, Turn};
 
 /// The interval RFC 8628 §3.2 has a client poll at when the issuer
 /// names none.
@@ -52,9 +49,7 @@ impl Identities {
     /// verification URI; [`Pending::wait`] ends the login. See the
     /// [rules](crate::identities), rule 6.
     pub async fn login(&self, name: &Name, client_id: &str, scope: &str, resource: Option<&str>) -> Result<Pending, Error> {
-        let paths = self.paths(name);
-        folder_owned(&paths.folder).await?;
-        let held = file_lock::wait_exclusive(&paths.lock).await.map_err(Error::Lock)?;
+        let held = self.storage.login(name, true).await?.ok_or_else(|| Error::Held(name.clone()))?;
         self.begin(held, name, client_id, scope, resource).await
     }
 
@@ -62,11 +57,7 @@ impl Identities {
     /// [`Error::Held`] at once if another login or a reader of the
     /// identity holds it, and nothing asked of the issuer.
     pub async fn try_login(&self, name: &Name, client_id: &str, scope: &str, resource: Option<&str>) -> Result<Pending, Error> {
-        let paths = self.paths(name);
-        folder_owned(&paths.folder).await?;
-        let Some(held) = file_lock::try_exclusive(&paths.lock).await.map_err(Error::Lock)? else {
-            return Err(Error::Held(name.clone()));
-        };
+        let held = self.storage.login(name, false).await?.ok_or_else(|| Error::Held(name.clone()))?;
         self.begin(held, name, client_id, scope, resource).await
     }
 
@@ -76,9 +67,9 @@ impl Identities {
     /// proof signed with; the device code asked for; and the
     /// [`Pending`] holding the lock from here on — a failure here lets
     /// it go at once.
-    async fn begin(&self, held: file_lock::Held, name: &Name, client_id: &str, scope: &str, resource: Option<&str>) -> Result<Pending, Error> {
+    async fn begin(&self, held: Turn, name: &Name, client_id: &str, scope: &str, resource: Option<&str>) -> Result<Pending, Error> {
         let issuer = name.issuer.as_str();
-        let (key, _) = key::ensure(&self.paths(name)).await?;
+        let key = self.storage.key(name).await?.unwrap_or_else(Key::generate);
         let discovery = discover(&self.http, issuer).await?;
         // An issuer that takes no proof signed as this host signs one
         // binds no token to the identity's key, and is not signed in

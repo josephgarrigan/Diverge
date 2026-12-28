@@ -9,8 +9,7 @@
 //! `blobs/<algorithm>/<hex>` holds every blob ONCE, however many
 //! owners' images reach it; `owners/<path_name(issuer)>/<path_name(subject)>/<algorithm>-<hex>.json`
 //! is one identity's ownership of one image, by its manifest digest,
-//! with its size, when it was gained and — for an
-//! image built here — its Containerfile; `cache/<algorithm>-<hex>.json`
+//! with its size and when it was gained; `cache/<algorithm>-<hex>.json`
 //! is an image a caller supplied to a run and proved, which nobody
 //! owns; `tmp/` is a blob on its way in. A blob is kept while an
 //! ownership, a cache record or an attempt in flight reaches it, and
@@ -18,14 +17,13 @@
 //!
 //! # How an image is owned
 //!
-//! 1. **Build.** `podman build` in the cache, exported once as an OCI
-//!    layout and gathered into `blobs/` — see [`build`]. The
-//!    manifest's digest is the image's from then on. A digest the
-//!    caller owns already is `Exists`.
-//! 2. **Push.** From a registry the provider uses, through the
+//! 1. **Push.** From a registry the provider uses, through the
 //!    [`RegistryClient`](crate::host::registry_client::RegistryClient),
 //!    or from the caller, ending with the nonce check — see [`push`].
-//!    Only what the Store lacks moves.
+//!    Only what the Store lacks moves. A digest the caller owns
+//!    already is `Exists`.
+//! 2. **Merge.** An index made of platforms the caller owns already
+//!    — see [`merge`].
 //!
 //! Ownership is the record; nothing else is. A delete removes the
 //! caller's record and prunes.
@@ -61,8 +59,7 @@
 //!
 //! Every blob together holds at most `capacity` bytes, each counted
 //! once. A push is refused before any blob moves, from the sizes the
-//! manifest declares; a build is measured after, since its size is
-//! not known before. Room is made by trimming cache records, oldest
+//! manifest declares. Room is made by trimming cache records, oldest
 //! first; an ownership is never trimmed.
 //!
 //! [`ImageManager`] is the manager — the OCI store too — [`Store`] the Store the manager, the registry and the
@@ -71,8 +68,8 @@
 //! [`Served`] the image one pull serves, [`manifest`] a manifest read,
 //! [`fetch`] an image brought in from a supplier, [`Pieces`] a file's
 //! bytes piece by piece, and [`Error`] what the manager fails with.
-//! With no `images` section there is no Store for callers: a build or
-//! a push is [`Error::Absent`], a listing is empty, and nothing is
+//! With no `images` section there is no Store for callers: a push
+//! is [`Error::Absent`], a listing is empty, and nothing is
 //! owned by anyone; the deployer keeps a Store of its own under the
 //! provider's `run/` with no room — the blobs a run takes from the
 //! caller, and those a pull fetches through from a
@@ -81,7 +78,6 @@
 //! Its own files are flattened into it, so everything is named
 //! through this module and not through the file it lives in.
 
-mod build;
 mod error;
 pub mod fetch;
 mod image_manager;
@@ -93,7 +89,6 @@ mod push;
 mod serve;
 mod store;
 
-pub use build::*;
 pub use error::*;
 pub use image_manager::*;
 pub use merge::*;

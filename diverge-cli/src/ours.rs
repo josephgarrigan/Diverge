@@ -34,7 +34,7 @@
 //!    the login ends in the time of a poll, and the command ends with
 //!    it, its outcome printed.
 //!
-//! The login's two commands — on this host, and on a daemon's — each
+//! The login's two commands — on this host, and on a civilization's — each
 //! ask [`ours`] first, and take this way where it answers one.
 
 use std::fmt;

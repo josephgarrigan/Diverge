@@ -75,7 +75,7 @@ Frame = (
 """What a caller asks for on a read scope answered held: three of the
 asks of `shared.containers.oci`, each over the scope's image, the cancel
 that ends the scope, the image's own document, its three icons, a
-daemon's `enough`, and a blob's cancel.
+civilization's `enough`, and a blob's cancel.
 
 | tag | asks for |
 |-----|----------|
@@ -87,7 +87,7 @@ daemon's `enough`, and a blob's cancel.
 | `5` | `icon_svg`: one frame, the image's `/.diverge/icon.svg`, that there is none, an error, or that it is too large |
 | `6` | `icon_512`: the same, of `/.diverge/icon-512.png` |
 | `7` | `icon_64`: the same, of `/.diverge/icon-64.png` |
-| `8` | `enough`: a daemon looks no further, lets go of every source it has not kept and settles the scope; answered with the finish alone. A provider, which looks once, does nothing |
+| `8` | `enough`: a civilization looks no further, lets go of every source it has not kept and settles the scope; answered with the finish alone. A provider, which looks once, does nothing |
 | `9` | `oci_blob_cancel` |
 
 Each ask but the two cancels and `enough` is the tag, then the ask's

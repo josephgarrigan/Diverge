@@ -3,7 +3,7 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use super::Identities;
+use super::Files;
 use super::encode::encode;
 
 /// An identity: one subject at one issuer.
@@ -40,7 +40,7 @@ pub(super) struct Paths {
     pub(super) key_staging: PathBuf,
 }
 
-impl Identities {
+impl Files {
     /// The files of `name`, under the identities' folder.
     pub(super) fn paths(&self, name: &Name) -> Paths {
         let folder = self.folder.join(encode(&name.issuer));

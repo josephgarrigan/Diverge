@@ -8,11 +8,6 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.shared.containers.response.volume_fuse_served import VolumeFuseServed
-from diverge_sdk.shared.containers.response.volume_held import VolumeHeld
-from diverge_sdk.shared.containers.response.volume_mode import VolumeMode
-from diverge_sdk.shared.containers.response.volume_mount_unsupported import VolumeMountUnsupported
-from diverge_sdk.shared.containers.response.volume_mounted import VolumeMounted
 from diverge_sdk.wire.decode import DecodeError, parse, split_tag
 from diverge_sdk.wire.encode import json, tagged
 
@@ -22,11 +17,6 @@ __all__ = [
     "Frame",
     "FRAME",
     "IdVariant",
-    "VolumeHeldVariant",
-    "VolumeMountedVariant",
-    "VolumeFuseServedVariant",
-    "VolumeMountUnsupportedVariant",
-    "VolumeModeVariant",
     "ErrorVariant",
     "ACTIVE",
     "INACTIVE",
@@ -43,57 +33,6 @@ class IdVariant(Strict):
     id: Id
 
 
-class VolumeHeldVariant(Strict):
-    """The run was refused: a volume it names is under a stat, a read, a
-    write, a filetree, an edit or a delete. Tag `1`.
-
-    The first and only response of its scope; the finish follows.
-    Nothing was fetched and nothing was deployed."""
-
-    volume_held: VolumeHeld
-
-
-class VolumeMountedVariant(Strict):
-    """The run was refused: a running container has a volume it names,
-    and the provider mounts a volume of that mode once. Tag `2`.
-
-    The first and only response of its scope; the finish follows.
-    Nothing was fetched and nothing was deployed."""
-
-    volume_mounted: VolumeMounted
-
-
-class VolumeFuseServedVariant(Strict):
-    """The run was refused: a FUSE serve has a volume it names, and the
-    provider does not mount a volume of that mode beside one. Tag `3`.
-
-    The first and only response of its scope; the finish follows.
-    Nothing was fetched and nothing was deployed."""
-
-    volume_fuse_served: VolumeFuseServed
-
-
-class VolumeMountUnsupportedVariant(Strict):
-    """The run was refused: the provider does not mount a volume of the
-    mode a volume it names is in. Tag `4`.
-
-    The first and only response of its scope; the finish follows.
-    Nothing was fetched and nothing was deployed."""
-
-    volume_mount_unsupported: VolumeMountUnsupported
-
-
-class VolumeModeVariant(Strict):
-    """The run was refused: a volume it names is not in the mode the
-    mount means it to have. Tag `5`.
-
-    The first and only response of its scope; the finish follows.
-    Nothing was fetched and nothing was deployed, and the volume is as
-    it was."""
-
-    volume_mode: VolumeMode
-
-
 class ErrorVariant(Strict):
     """A failure. Tag `6`.
 
@@ -107,24 +46,17 @@ class ErrorVariant(Strict):
 
 Frame = (
     IdVariant
-    | VolumeHeldVariant
-    | VolumeMountedVariant
-    | VolumeFuseServedVariant
-    | VolumeMountUnsupportedVariant
-    | VolumeModeVariant
     | ErrorVariant
     | Literal["active", "inactive", "unsupported", "proof_failed"]
 )
 """A run's answer: the container's id, then the proxy's word whenever
 the container goes active and inactive, for as long as the scope lives,
-or the volume that refused it, or a failure.
+ a refusal, or a failure.
 
-A payload leads with one byte saying which (`0` id, `1` volume_held,
-`2` volume_mounted, `3` volume_fuse_served, `4`
-volume_mount_unsupported, `5` volume_mode, `6` error, `7` active, `8`
-inactive, `9` unsupported, `10` proof_failed) and the rest is that
-variant's own JSON, or nothing: the four bare words carry nothing after
-the byte.
+A payload leads with one byte saying which (`0` id, `6` error, `7` active, `8`
+inactive, `9` unsupported, `10` proof_failed; `1` through `5` are unused) and
+the rest is that variant's own JSON, or nothing: the four bare words carry
+nothing after the byte.
 
 - `"active"` (tag `7`): an exchange is in flight where none was. The
   proxy's word that the container is serving until the matching
@@ -148,17 +80,10 @@ the byte.
 | an id, then quiet, and stays open | the container is running, and no exchange has been in flight |
 | an id, an active, and stays open | the container is running and serving: one or more MCP exchanges are in flight |
 | ...an active, an inactive, and stays open | the last in flight has been answered; the container is idle until the next |
-| a volume refusal, then a finish | it never started: the volume is held, mounted, FUSE served, of a mode the provider does not mount, or not in the mode its mount names |
 | unsupported, then a finish | it never started: the provider runs no containers |
 | proof failed, then a finish | it never started: the caller supplied the image and did not prove it holds it |
 | an error, then a finish | it never came up, or it is gone |
 | a finish, with no error | the run is over: a cancel, or the container's own end |
-
-A mount states the mode it means the volume to have, and a volume in
-another mode refuses the run, before anything is fetched or deployed.
-Who else may hold the volume meanwhile is the provider's capability for
-the volume's mode, stated in its `info`. Each refusal is its own
-variant, because a caller acts on it differently from a failure.
 
 The proxy marks the activity, and only the proxy can. An exchange is
 one of the four MCP calls a caller opens into the container
@@ -168,19 +93,15 @@ provider relays `"active"` when the count goes from none to one and
 `"inactive"` when it goes from one to none. Everything else a caller
 reads from the container is a channel it opens. The id says that the
 container's program answered its registration and that its MCP server
-answered one `initialize`, since the name is read from that answer, and
-it says no more: a provider knows when a CONTAINER has started, and not
+answered the proxy's one `server/discover` or, failing that, its one
+`initialize`, since the name is read from that answer, and it says no
+more: a provider knows when a CONTAINER has started, and not
 what the thing inside it does after. The channels find out, one exchange
 at a time."""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 
 _ID = 0
-_VOLUME_HELD = 1
-_VOLUME_MOUNTED = 2
-_VOLUME_FUSE_SERVED = 3
-_VOLUME_MOUNT_UNSUPPORTED = 4
-_VOLUME_MODE = 5
 _ERROR = 6
 
 ACTIVE = 7
@@ -204,16 +125,6 @@ def encode(frame: Frame) -> bytes:
         return tagged(_BARE[frame])
     if isinstance(frame, IdVariant):
         return tagged(_ID, json(frame.id))
-    if isinstance(frame, VolumeHeldVariant):
-        return tagged(_VOLUME_HELD, json(frame.volume_held))
-    if isinstance(frame, VolumeMountedVariant):
-        return tagged(_VOLUME_MOUNTED, json(frame.volume_mounted))
-    if isinstance(frame, VolumeFuseServedVariant):
-        return tagged(_VOLUME_FUSE_SERVED, json(frame.volume_fuse_served))
-    if isinstance(frame, VolumeMountUnsupportedVariant):
-        return tagged(_VOLUME_MOUNT_UNSUPPORTED, json(frame.volume_mount_unsupported))
-    if isinstance(frame, VolumeModeVariant):
-        return tagged(_VOLUME_MODE, json(frame.volume_mode))
     return tagged(_ERROR, shared_error.encode(frame.error))
 
 
@@ -224,16 +135,6 @@ def decode(data: bytes) -> Frame:
     tag, rest = split_tag(data)
     if tag == _ID:
         return IdVariant(id=parse(Id, rest))
-    if tag == _VOLUME_HELD:
-        return VolumeHeldVariant(volume_held=parse(VolumeHeld, rest))
-    if tag == _VOLUME_MOUNTED:
-        return VolumeMountedVariant(volume_mounted=parse(VolumeMounted, rest))
-    if tag == _VOLUME_FUSE_SERVED:
-        return VolumeFuseServedVariant(volume_fuse_served=parse(VolumeFuseServed, rest))
-    if tag == _VOLUME_MOUNT_UNSUPPORTED:
-        return VolumeMountUnsupportedVariant(volume_mount_unsupported=parse(VolumeMountUnsupported, rest))
-    if tag == _VOLUME_MODE:
-        return VolumeModeVariant(volume_mode=parse(VolumeMode, rest))
     if tag == _ERROR:
         return ErrorVariant(error=shared_error.decode(rest))
     if tag == ACTIVE:

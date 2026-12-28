@@ -43,14 +43,12 @@ what arrives on them becomes a channel request on `begin`.
 
 # And a way to speak it
 
-Every scope's `client.execute` performs the exchange rather than
-describing it, for the provider's server: hand it the
-`wire.client.handle.Handle` the server dialled and what the request
-carries, and get back the scope's answer: the begin's asks and chunks,
-a mount's asks, a tree's frames, a file's bytes, a write's fate. The
-party that executes here is the provider; what it uses is the
-frame-level `wire.client`, the same one a caller of the provider
-holds.
+Every scope's `client.execute` performs the exchange rather than describing it,
+for the provider's server: hand it the `wire.client.handle.Handle` the server
+dialled and what the request carries, and get back the scope's answer: the
+begin's asks and chunks, a tree's frames, a file's bytes, a write's fate. The
+party that executes here is the provider; what it uses is the frame-level
+`wire.client`, the same one a caller of the provider holds.
 """
 
 from typing import TYPE_CHECKING

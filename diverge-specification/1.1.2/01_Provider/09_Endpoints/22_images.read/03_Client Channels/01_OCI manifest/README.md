@@ -1,0 +1,17 @@
+---
+summary: 'Tag 0: the client asks the server for a manifest the image of the scope reaches, by digest; the server answers with at most one channel response, the media type and the bytes, and the channel response finish; a finish with nothing before it states that the server does not answer the digest on the scope.'
+---
+
+The client opens this channel to pull a manifest of the image of the
+scope: the manifest the request of the scope names or, where that
+manifest is an image index, a manifest the index lists.
+
+- **The request.** The tag byte `0` followed by the digest as JSON.
+  [Request](01_Request/) states its form.
+- **The response.** At most one channel response, the media type and
+  the manifest verbatim, and the channel response finish.
+  [Response](02_Response/) states the sequence.
+- **What the image reaches.** The server answers only a digest the
+  image of the scope reaches, as [images.read](../../)
+  states. The server answers any other digest with the channel
+  response finish and nothing before it.

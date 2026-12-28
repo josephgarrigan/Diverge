@@ -1,4 +1,4 @@
-//! One question, the files into a container or a volume, read from a
+//! One question, the files into a container, read from a
 //! local path.
 
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ use serde::Serialize;
 use crate::run::{Emitter, Error};
 
 /// What an upload's content is read as: the file, opened once the
-/// daemon asks for it and read in pieces of at most
+/// civilization asks for it and read in pieces of at most
 /// [`CHUNK_SIZE`](diverge_sdk::CHUNK_SIZE) as the wire takes them —
 /// never held whole.
 pub type Content = Pin<Box<dyn Stream<Item = Result<Bytes, Refusal>> + Send>>;
@@ -25,7 +25,7 @@ pub type Content = Pin<Box<dyn Stream<Item = Result<Bytes, Refusal>> + Send>>;
 pub trait Upload {
     /// The answer: the endpoint's own response frame.
     type Answer: Serialize;
-    /// The request put with `source` answering the daemon's asks: the
+    /// The request put with `source` answering the civilization's asks: the
     /// endpoint's own `execute`, its answer.
     fn execute<F>(
         &self,
@@ -36,11 +36,11 @@ pub trait Upload {
         F: FnMut(Option<String>) -> Option<Content> + Send;
 }
 
-/// The request put, every file the daemon asks for read from under
+/// The request put, every file the civilization asks for read from under
 /// `from` — `from` itself for the one file of a file upload,
 /// `from/<path>` for each file of a directory's — and the answer
 /// emitted. A file that cannot be read refuses its channel, which the
-/// daemon answers as the upload's error.
+/// civilization answers as the upload's error.
 pub async fn upload<Q: Upload>(
     handle: &Handle,
     request: &Q,

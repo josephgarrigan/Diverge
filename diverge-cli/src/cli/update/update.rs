@@ -54,7 +54,7 @@ pub async fn update(root: &Path, asked: arguments::Update) -> Result<(), crate::
     };
     let archive = file(&client, &address, &version, &os, &arch).await?;
     // Held to the end of the function: no program starts under it.
-    let _daemon = hold(root, Program::Daemon).await?;
+    let _civilization = hold(root, Program::Civilization).await?;
     let _provider = hold(root, Program::Provider).await?;
     let _viewer = hold(root, Program::Viewer).await?;
     let work = root.join(TEMP).join(&version);

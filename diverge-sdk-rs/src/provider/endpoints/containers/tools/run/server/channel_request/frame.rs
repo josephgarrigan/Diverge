@@ -5,7 +5,7 @@ use std::fmt;
 
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
-use crate::shared::containers::{daemon, fuse, oci, postgres, registration, write_bytes};
+use crate::shared::containers::{civilization, oci, postgres, registration, write_bytes};
 
 /// What a provider asks a caller for while a tool container runs.
 ///
@@ -19,26 +19,27 @@ use crate::shared::containers::{daemon, fuse, oci, postgres, registration, write
 /// | `2` | [`OciHas`](Self::OciHas) |
 /// | `3` | [`Write`](Self::Write) |
 /// | `4` | [`Postgres`](Self::Postgres) |
-/// | `5` | [`Daemon`](Self::Daemon) |
-/// | `6` | [`FuseRead`](Self::FuseRead) |
-/// | `7` | [`FuseWrite`](Self::FuseWrite) |
-/// | `8` | [`FuseList`](Self::FuseList) |
-/// | `9` | [`FuseRemove`](Self::FuseRemove) |
-/// | `10` | [`FuseRename`](Self::FuseRename) |
-/// | `11` | [`FuseMkdir`](Self::FuseMkdir) |
-/// | `12` | [`FuseStat`](Self::FuseStat) |
-/// | `13` | [`FuseTruncate`](Self::FuseTruncate) |
-/// | `14` | [`FuseSetattr`](Self::FuseSetattr) |
+/// | `5` | [`Civilization`](Self::Civilization) |
+/// | `6` | unused |
+/// | `7` | unused |
+/// | `8` | unused |
+/// | `9` | unused |
+/// | `10` | unused |
+/// | `11` | unused |
+/// | `12` | unused |
+/// | `13` | unused |
+/// | `14` | unused |
 /// | `15` | [`Registration`](Self::Registration) |
 /// | `16` | [`OciProve`](Self::OciProve) |
 ///
-/// Seventeen. Six are the provider's own asks — whether the caller
+/// Eight. Six are the provider's own asks — whether the caller
 /// holds an image, its manifest and blobs, a write's content, the
 /// container's registration, and the proof that the caller holds the
 /// image, the last two numbered after the rest because they came
 /// last — and the rest are the CONTAINER's, relayed:
-/// its database connections, its daemon connection, and the files the
-/// caller mounted live. No tool call outward: a tool container makes
+/// its database connections and its civilization connection. The unused
+/// tags once carried what a mount asked of the caller, and are never
+/// given to another request. No tool call outward: a tool container makes
 /// none, and only an agent container asks the caller's MCP servers;
 /// and no dependencies in the registration, which a tool container
 /// never declares.
@@ -82,54 +83,16 @@ pub enum Frame<'a> {
     /// the other half, or declines. See
     /// [`postgres`](crate::shared::containers::postgres).
     Postgres(postgres::request::Connect),
-    /// A daemon connection the program opened, by the id the provider
+    /// A civilization connection the program opened, by the id the provider
     /// minted. Tag `5`.
     ///
     /// This half is the proxy's, relayed under an id of the provider's.
-    /// What comes back on it is everything the DAEMON says, as
-    /// [`daemon::server::Frame`](crate::shared::containers::daemon::server::Frame)s;
+    /// What comes back on it is everything the CIVILIZATION says, as
+    /// [`civilization::server::Frame`](crate::shared::containers::civilization::server::Frame)s;
     /// its finish is the connection closed, and an empty finish is the
     /// connection declined. See
-    /// [`daemon`](crate::shared::containers::daemon) for the pair.
-    Daemon(daemon::request::Daemon),
-    /// Read a piece of a file the caller mounted live, by the mount's
-    /// id, the file's path in it, an offset and a length. Tag `6`.
-    ///
-    /// The container's proxy asking on behalf of a FUSE mount: every
-    /// `read(2)` of the file. See
-    /// [`fuse`](crate::shared::containers::fuse).
-    FuseRead(fuse::read::request::Request<'a>),
-    /// Write a piece of a file the caller mounted live, in place at
-    /// an offset. Tag `7`.
-    ///
-    /// Every `write(2)` of the file.
-    FuseWrite(fuse::write::request::Request<'a>),
-    /// List a directory of a tree the caller mounted live. Tag `8`.
-    ///
-    /// Every listing in a directory mount: names and kinds.
-    FuseList(fuse::list::request::Request<'a>),
-    /// Remove a file or an empty directory of such a tree. Tag `9`.
-    FuseRemove(fuse::remove::request::Request<'a>),
-    /// Rename an entry within such a tree. Tag `10`.
-    FuseRename(fuse::rename::request::Request<'a>),
-    /// Make a directory in such a tree. Tag `11`.
-    FuseMkdir(fuse::mkdir::request::Request<'a>),
-    /// What an entry the caller mounted live is: kind, size, mode,
-    /// owner, group and times. Tag `12`.
-    ///
-    /// Every attribute of a file mount, and every lookup and
-    /// attribute of an entry in a directory mount: a `stat` costs
-    /// fifty-seven bytes back, not the file.
-    FuseStat(fuse::stat::request::Request<'a>),
-    /// Set a file the caller mounted live to a length. Tag `13`.
-    ///
-    /// Every `truncate(2)`, `ftruncate(2)` and `O_TRUNC` open.
-    FuseTruncate(fuse::truncate::request::Request<'a>),
-    /// Set some attributes of an entry the caller mounted live. Tag
-    /// `14`.
-    ///
-    /// Every `chmod(2)`, `chown(2)` and `utimensat(2)`.
-    FuseSetattr(fuse::setattr::request::Request<'a>),
+    /// [`civilization`](crate::shared::containers::civilization) for the pair.
+    Civilization(civilization::request::Civilization),
     /// Register the container: hold it to the permissions it
     /// declared. Tag `15`.
     ///
@@ -168,35 +131,8 @@ const WRITE: u8 = 3;
 /// Tag for [`Frame::Postgres`].
 const POSTGRES: u8 = 4;
 
-/// Tag for [`Frame::Daemon`].
-const DAEMON: u8 = 5;
-
-/// Tag for [`Frame::FuseRead`].
-const FUSE_READ: u8 = 6;
-
-/// Tag for [`Frame::FuseWrite`].
-const FUSE_WRITE: u8 = 7;
-
-/// Tag for [`Frame::FuseList`].
-const FUSE_LIST: u8 = 8;
-
-/// Tag for [`Frame::FuseRemove`].
-const FUSE_REMOVE: u8 = 9;
-
-/// Tag for [`Frame::FuseRename`].
-const FUSE_RENAME: u8 = 10;
-
-/// Tag for [`Frame::FuseMkdir`].
-const FUSE_MKDIR: u8 = 11;
-
-/// Tag for [`Frame::FuseStat`].
-const FUSE_STAT: u8 = 12;
-
-/// Tag for [`Frame::FuseTruncate`].
-const FUSE_TRUNCATE: u8 = 13;
-
-/// Tag for [`Frame::FuseSetattr`].
-const FUSE_SETATTR: u8 = 14;
+/// Tag for [`Frame::Civilization`].
+const CIVILIZATION: u8 = 5;
 
 /// Tag for [`Frame::Registration`].
 const REGISTRATION: u8 = 15;
@@ -205,8 +141,7 @@ const REGISTRATION: u8 = 15;
 const OCI_PROVE: u8 = 16;
 
 impl Encode for Frame<'_> {
-    /// The JSON failure from the asks that are JSON, or a fuse id or
-    /// path too long for its prefix; everything else is bytes copied.
+    /// The JSON failure from the asks that are JSON; everything else is bytes copied.
     type Error = FrameEncodeError;
 
     fn encode(&self, out: &mut Writer<'_>) -> Result<(), FrameEncodeError> {
@@ -233,45 +168,9 @@ impl Encode for Frame<'_> {
                 out.extend_from_slice(&[POSTGRES]);
                 request.encode(out).map_err(|error| match error {})
             }
-            Frame::Daemon(request) => {
-                out.extend_from_slice(&[DAEMON]);
+            Frame::Civilization(request) => {
+                out.extend_from_slice(&[CIVILIZATION]);
                 request.encode(out).map_err(|error| match error {})
-            }
-            Frame::FuseRead(request) => {
-                out.extend_from_slice(&[FUSE_READ]);
-                request.encode(out).map_err(FrameEncodeError::Fuse)
-            }
-            Frame::FuseWrite(request) => {
-                out.extend_from_slice(&[FUSE_WRITE]);
-                request.encode(out).map_err(FrameEncodeError::Fuse)
-            }
-            Frame::FuseList(request) => {
-                out.extend_from_slice(&[FUSE_LIST]);
-                request.encode(out).map_err(FrameEncodeError::Fuse)
-            }
-            Frame::FuseRemove(request) => {
-                out.extend_from_slice(&[FUSE_REMOVE]);
-                request.encode(out).map_err(FrameEncodeError::Fuse)
-            }
-            Frame::FuseRename(request) => {
-                out.extend_from_slice(&[FUSE_RENAME]);
-                request.encode(out).map_err(FrameEncodeError::Fuse)
-            }
-            Frame::FuseMkdir(request) => {
-                out.extend_from_slice(&[FUSE_MKDIR]);
-                request.encode(out).map_err(FrameEncodeError::Fuse)
-            }
-            Frame::FuseStat(request) => {
-                out.extend_from_slice(&[FUSE_STAT]);
-                request.encode(out).map_err(FrameEncodeError::Fuse)
-            }
-            Frame::FuseTruncate(request) => {
-                out.extend_from_slice(&[FUSE_TRUNCATE]);
-                request.encode(out).map_err(FrameEncodeError::Fuse)
-            }
-            Frame::FuseSetattr(request) => {
-                out.extend_from_slice(&[FUSE_SETATTR]);
-                request.encode(out).map_err(FrameEncodeError::Fuse)
             }
             Frame::Registration(request) => {
                 out.extend_from_slice(&[REGISTRATION]);
@@ -290,9 +189,6 @@ impl Encode for Frame<'_> {
 pub enum FrameEncodeError {
     /// A JSON ask did not serialize.
     Json(serde_json::Error),
-    /// A fuse ask would not encode: an id or a path too long for its
-    /// prefix.
-    Fuse(fuse::RequestEncodeError),
 }
 
 impl fmt::Display for FrameEncodeError {
@@ -301,7 +197,6 @@ impl fmt::Display for FrameEncodeError {
             FrameEncodeError::Json(error) => {
                 write!(f, "channel request did not serialize: {error}")
             }
-            FrameEncodeError::Fuse(error) => write!(f, "{error}"),
         }
     }
 }
@@ -310,7 +205,6 @@ impl std::error::Error for FrameEncodeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             FrameEncodeError::Json(error) => Some(error),
-            FrameEncodeError::Fuse(error) => Some(error),
         }
     }
 }
@@ -337,36 +231,9 @@ impl<'a> Decode<'a> for Frame<'a> {
             POSTGRES => postgres::request::Connect::decode(rest)
                 .map(Frame::Postgres)
                 .map_err(FrameError::Postgres),
-            DAEMON => daemon::request::Daemon::decode(rest)
-                .map(Frame::Daemon)
-                .map_err(FrameError::Daemon),
-            FUSE_READ => fuse::read::request::Request::decode(rest)
-                .map(Frame::FuseRead)
-                .map_err(FrameError::Fuse),
-            FUSE_WRITE => fuse::write::request::Request::decode(rest)
-                .map(Frame::FuseWrite)
-                .map_err(FrameError::Fuse),
-            FUSE_LIST => fuse::list::request::Request::decode(rest)
-                .map(Frame::FuseList)
-                .map_err(FrameError::Fuse),
-            FUSE_REMOVE => fuse::remove::request::Request::decode(rest)
-                .map(Frame::FuseRemove)
-                .map_err(FrameError::Fuse),
-            FUSE_RENAME => fuse::rename::request::Request::decode(rest)
-                .map(Frame::FuseRename)
-                .map_err(FrameError::Fuse),
-            FUSE_MKDIR => fuse::mkdir::request::Request::decode(rest)
-                .map(Frame::FuseMkdir)
-                .map_err(FrameError::Fuse),
-            FUSE_STAT => fuse::stat::request::Request::decode(rest)
-                .map(Frame::FuseStat)
-                .map_err(FrameError::Fuse),
-            FUSE_TRUNCATE => fuse::truncate::request::Request::decode(rest)
-                .map(Frame::FuseTruncate)
-                .map_err(FrameError::Fuse),
-            FUSE_SETATTR => fuse::setattr::request::Request::decode(rest)
-                .map(Frame::FuseSetattr)
-                .map_err(FrameError::Fuse),
+            CIVILIZATION => civilization::request::Civilization::decode(rest)
+                .map(Frame::Civilization)
+                .map_err(FrameError::Civilization),
             REGISTRATION => registration::request::Request::decode(rest)
                 .map(Frame::Registration)
                 .map_err(FrameError::Registration),
@@ -383,7 +250,7 @@ impl<'a> Decode<'a> for Frame<'a> {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's seventeen.
+    /// A tag that is none of this frame's eight.
     UnknownTag(u8),
     /// An image ask did not parse.
     Oci(serde_json::Error),
@@ -393,10 +260,8 @@ pub enum FrameError {
     Write(write_bytes::request::RequestError),
     /// The connection id was not four bytes.
     Postgres(postgres::request::ConnectError),
-    /// A fuse ask did not decode.
-    Fuse(fuse::RequestError),
-    /// The daemon connection's id was not four bytes.
-    Daemon(daemon::request::DaemonError),
+    /// The civilization connection's id was not four bytes.
+    Civilization(civilization::request::CivilizationError),
 }
 
 impl fmt::Display for FrameError {
@@ -418,8 +283,7 @@ impl fmt::Display for FrameError {
                 write!(f, "write content request did not decode: {error}")
             }
             FrameError::Postgres(error) => write!(f, "{error}"),
-            FrameError::Fuse(error) => write!(f, "{error}"),
-            FrameError::Daemon(error) => write!(f, "{error}"),
+            FrameError::Civilization(error) => write!(f, "{error}"),
         }
     }
 }
@@ -427,11 +291,10 @@ impl fmt::Display for FrameError {
 impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            FrameError::Daemon(error) => Some(error),
+            FrameError::Civilization(error) => Some(error),
             FrameError::Oci(error) | FrameError::Registration(error) => Some(error),
             FrameError::Write(error) => Some(error),
             FrameError::Postgres(error) => Some(error),
-            FrameError::Fuse(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }
     }

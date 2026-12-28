@@ -22,12 +22,16 @@ class StructuredDecisionsResponseChunk(Model):
     each question, keyed by the question's id, each of the kind its
     question is. Whole, never a delta: a decision is answered at once.
 
-    Nothing on the wire ties it to the decision it answers. It answers
-    the one whose run it is said in, and the daemon's log numbers the two
-    alike."""
+    Its `key` is the decision's it answers, as the decision carried it:
+    what ties the two, since a run a decision started takes more
+    decisions, and the program answers them in any order. With no `key`,
+    or one no unanswered decision carried, it answers none, and the
+    civilization's log keeps it as answers no decision asked for."""
 
     type: StructuredDecisionsResponseChunkType = "structured_decisions_response"
     """The discriminator. See `AgenticLoopChunk`."""
+    key: str | None = Field(default=None, exclude_if=is_none)
+    """The key of the decision answered. Absent, it answers none."""
     decisions: dict[str, Answer]
     """Each question's answer, by the question's id."""
     meta: Meta | None = Field(default=None, alias="_meta", exclude_if=is_none)

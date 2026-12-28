@@ -14,11 +14,8 @@ use crate::wire::encode::{Encode, Writer};
 /// discriminate; it runs to the end, so it needs no length either.
 ///
 /// ```json
-/// {"version":"1.0.5","capabilities":{"containers":{"platforms":["linux/amd64"]},
-/// "images":{"store":{"build":{"platforms":["linux/amd64"]}},
-/// "registries":["docker.io"]},"volumes_persistent":{"create":true,
-/// "mount":true,"fuse_serve":true,"mount_many":true,
-/// "fuse_serve_many":false,"mount_and_fuse_serve":false}}}
+/// {"version":"1.1.2","capabilities":{"containers":{"platforms":["linux/amd64"],"memory_usage":true,"disk_usage":true},
+/// "images":{"store":true,"registries":["docker.io"]},"expose":true}}
 /// ```
 ///
 /// # The version is fixed, and the specification defines it

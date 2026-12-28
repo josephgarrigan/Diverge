@@ -1,35 +1,35 @@
-//! Which daemon, and which account of it.
+//! Which civilization, and which account of it.
 
-use super::{Account, Config, Daemon, Error};
+use super::{Account, Config, Civilization, Error};
 
-/// The daemon and the account a start is: what its arguments named,
+/// The civilization and the account a start is: what its arguments named,
 /// else the defaults.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Selected {
-    /// The daemon's name, which the window's title shows.
-    pub daemon_name: String,
-    /// The daemon.
-    pub daemon: Daemon,
+    /// The civilization's name, which the window's title shows.
+    pub civilization_name: String,
+    /// The civilization.
+    pub civilization: Civilization,
     /// The account.
     pub account: Account,
 }
 
-/// The daemon `daemon` names, else the default daemon, and the
-/// account `account` names under it, else the daemon's default
+/// The civilization `civilization` names, else the default civilization, and the
+/// account `account` names under it, else the civilization's default
 /// account — as the CLI chooses for a `run`. A name the settings do
-/// not have is [`Error::NoDaemon`] or [`Error::NoAccount`]; no
-/// account named, and none the daemon's default, is
+/// not have is [`Error::NoCivilization`] or [`Error::NoAccount`]; no
+/// account named, and none the civilization's default, is
 /// [`Error::NoDefaultAccount`].
-pub fn select(config: &Config, daemon: Option<&str>, account: Option<&str>) -> Result<Selected, Error> {
-    let daemon_name = daemon.unwrap_or(&config.default);
-    let Some(daemon) = config.daemons.get(daemon_name) else {
-        return Err(Error::NoDaemon(daemon_name.to_string()));
+pub fn select(config: &Config, civilization: Option<&str>, account: Option<&str>) -> Result<Selected, Error> {
+    let civilization_name = civilization.unwrap_or(&config.default);
+    let Some(civilization) = config.civilizations.get(civilization_name) else {
+        return Err(Error::NoCivilization(civilization_name.to_string()));
     };
-    let Some(account_name) = account.or(daemon.default.as_deref()) else {
-        return Err(Error::NoDefaultAccount(daemon_name.to_string()));
+    let Some(account_name) = account.or(civilization.default.as_deref()) else {
+        return Err(Error::NoDefaultAccount(civilization_name.to_string()));
     };
-    let Some(account) = daemon.accounts.get(account_name) else {
-        return Err(Error::NoAccount { daemon: daemon_name.to_string(), account: account_name.to_string() });
+    let Some(account) = civilization.accounts.get(account_name) else {
+        return Err(Error::NoAccount { civilization: civilization_name.to_string(), account: account_name.to_string() });
     };
-    Ok(Selected { daemon_name: daemon_name.to_string(), daemon: daemon.clone(), account: account.clone() })
+    Ok(Selected { civilization_name: civilization_name.to_string(), civilization: civilization.clone(), account: account.clone() })
 }

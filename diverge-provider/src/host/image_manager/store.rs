@@ -26,23 +26,20 @@ use diverge_sdk::shared::containers::request::Reference;
 
 /// One identity's ownership of one image,
 /// `owners/<path_name(issuer)>/<path_name(subject)>/<algorithm>-<hex>.json`:
-/// what the blobs do not say of themselves.
+/// what the blobs do not say of themselves. A member of the record
+/// this does not name is read past, so that an ownership is never lost
+/// to one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Meta {
     /// The image's size in BYTES: every blob it reaches, each once.
     pub bytes: u64,
     /// When the ownership was gained, in seconds since the epoch.
     pub created: u64,
-    /// The Containerfile, verbatim, for an image built here; `None`
-    /// for one pushed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub containerfile: Option<String>,
     /// The platforms the image's manifest names, each once, in the
     /// manifest's order: what the digest is for.
     pub manifest_platforms: Vec<String>,
     /// The platforms the owner holds of it: those of
-    /// `manifest_platforms` a build or a push brought in for this
+    /// `manifest_platforms` a push or a merge brought in for this
     /// owner, in the same order. What the record reaches is these
     /// platforms' images and no other's.
     pub platforms: Vec<String>,
@@ -64,7 +61,7 @@ pub struct Cached {
     pub created: u64,
 }
 
-/// One attempt to bring an image into the Store — a build, a push, a
+/// One attempt to bring an image into the Store — a push, a
 /// deploy's pull from the caller, a pull fetched through
 /// from a registry — as [`Store::enter`] hands it out:
 /// every blob it pins is reachable until it [leaves](Store::leave).
@@ -88,8 +85,8 @@ struct Attempts {
 ///    images reach it.
 /// 2. `owners/<path_name(issuer)>/<path_name(subject)>/<algorithm>-<hex>.json`:
 ///    one [`Meta`] per image an identity owns, named by its manifest
-///    digest; the identity's folders named as the volume store names
-///    them, by [`path_name`], so nothing of an identity is hashed and
+///    digest; the identity's folders named
+///    by [`path_name`], so nothing of an identity is hashed and
 ///    two identities never share a folder.
 /// 3. `cache/<algorithm>-<hex>.json`: one [`Cached`] per image a
 ///    caller supplied to a run and proved, or brought in whole from a
@@ -466,7 +463,7 @@ impl Store {
         Ok(self.blob_files().await?.iter().map(|(_, _, size)| size).sum())
     }
 
-    /// How many bytes a build or a push could still add, as of now:
+    /// How many bytes a push could still add, as of now:
     /// the capacity less what the ownership records and the attempts
     /// in flight reach, since every cache record would be trimmed for
     /// room. Never below `0`.

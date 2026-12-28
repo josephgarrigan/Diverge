@@ -19,23 +19,18 @@
 //! that feeds it.
 //!
 //! [`listing`] is a list stream's vocabulary and the list a consumer
-//! keeps from it — every list of the daemon's and the provider's
+//! keeps from it — every list of the civilization's and the provider's
 //! tells the same changes, and is folded the same way.
 //! [`containers`] is everything the three container scopes have in
 //! common, which is everything but one exchange each: asking for a
 //! container, working with its files, and the asks it makes back.
 //!
 //! [`permission`] is what a grant is made of — the actions over each
-//! kind of thing the daemon holds, and the grants that reach by tags
-//! alone, which a container's program declares and the daemon's
+//! kind of thing the civilization holds, and the grants that reach by tags
+//! alone, which a container's program declares and the civilization's
 //! own grants are built of.
 //!
-//! [`daemons`] is what a daemon connecting to another daemon through a
-//! provider is made of: how it authenticates, and what the acceptor is
-//! told of it.
-//!
-//! [`description`] is one short line of plain text: what a daemon's
-//! announcement to a provider's `daemons::list` is, and what an image
+//! [`description`] is one short line of plain text: what an image
 //! is described by.
 //!
 //! [`canonical`] is the one form a value is hashed in — compact JSON
@@ -57,8 +52,6 @@
 pub mod base64;
 pub mod canonical;
 pub mod containers;
-pub mod daemons;
-pub mod announcement;
 pub mod description;
 pub mod error;
 pub mod filetree;

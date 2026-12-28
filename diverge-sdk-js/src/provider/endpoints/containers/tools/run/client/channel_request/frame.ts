@@ -4,10 +4,9 @@
 import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../wire/encode.js";
 import { channelCancel, channelOf, scope, withChannels, type Cancels } from "../../../../../../../wire/cancel.js";
-import * as daemon from "../../../../../../../shared/containers/daemon/request/daemon.js";
+import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
 import * as exec from "../../../../../../../shared/containers/exec/request/request.js";
 import { Request as FrontendRequest } from "../../../../../../../shared/containers/frontend/request/request.js";
-import * as fuse_mount from "../../../../../../../shared/containers/fuse_mount/request/request.js";
 import * as postgres from "../../../../../../../shared/containers/postgres/request/postgres.js";
 import * as read from "../../../../../../../shared/containers/read/request/request.js";
 import * as open from "../../../../../../../shared/containers/terminal/open/open.js";
@@ -36,9 +35,9 @@ import type * as read_resource from "../../../../../../../shared/mcp/read_resour
  * | `4` | `transfer`: one file, copied into another container the caller runs |
  * | `5` | `postgres`: the caller's half of a database connection |
  * | `6` | unused |
- * | `7` | `daemon`: the caller's half of a daemon connection the container's program opened |
+ * | `7` | `civilization`: the caller's half of a civilization connection the container's program opened |
  * | `8`–`12` | `mcp_list_tools`, `mcp_list_resources`, `mcp_call_tool`, `mcp_read_resource`, `mcp_notifications`: the five MCP exchanges into the container's server, each `Sessioned` |
- * | `13` | `fuse_mount`: one more FUSE mount, made while the container runs |
+ * | `13` | unused |
  * | `14` | unused |
  * | `15` | `exec`: one command, its output streamed |
  * | `16`–`20` | `terminal_open`, `terminal_attach`, `terminal_stdin`, `terminal_resize`, `terminal_close`: a terminal the provider holds |
@@ -61,13 +60,12 @@ export type Frame =
   | { readonly write: write_path.Request }
   | { readonly transfer: transfer.Request }
   | { readonly postgres: postgres.Postgres }
-  | { readonly daemon: daemon.Daemon }
+  | { readonly civilization: civilization.Civilization }
   | { readonly mcp_list_tools: sessioned.Sessioned<list_tools.Request> }
   | { readonly mcp_list_resources: sessioned.Sessioned<list_resources.Request> }
   | { readonly mcp_call_tool: sessioned.Sessioned<call_tool.Request> }
   | { readonly mcp_read_resource: sessioned.Sessioned<read_resource.Request> }
   | { readonly mcp_notifications: sessioned.Sessioned<notifications.Request> }
-  | { readonly fuse_mount: fuse_mount.Request }
   | { readonly exec: exec.Request }
   | { readonly terminal_open: open.Open }
   | { readonly terminal_attach: session.Id }
@@ -95,13 +93,12 @@ const READ = 2;
 const WRITE = 3;
 const TRANSFER = 4;
 const POSTGRES = 5;
-const DAEMON = 7;
+const CIVILIZATION = 7;
 const MCP_LIST_TOOLS = 8;
 const MCP_LIST_RESOURCES = 9;
 const MCP_CALL_TOOL = 10;
 const MCP_READ_RESOURCE = 11;
 const MCP_NOTIFICATIONS = 12;
-const FUSE_MOUNT = 13;
 const EXEC = 15;
 const TERMINAL_OPEN = 16;
 const TERMINAL_ATTACH = 17;
@@ -159,13 +156,12 @@ export function encode(frame: Frame): Uint8Array {
   if ("write" in frame) return tagged(WRITE, write_path.encode(frame.write));
   if ("transfer" in frame) return tagged(TRANSFER, transfer.encode(frame.transfer));
   if ("postgres" in frame) return tagged(POSTGRES, postgres.encode(frame.postgres));
-  if ("daemon" in frame) return tagged(DAEMON, daemon.encode(frame.daemon));
+  if ("civilization" in frame) return tagged(CIVILIZATION, civilization.encode(frame.civilization));
   if ("mcp_list_tools" in frame) return tagged(MCP_LIST_TOOLS, sessioned.encode(frame.mcp_list_tools, sessioned.listTools));
   if ("mcp_list_resources" in frame) return tagged(MCP_LIST_RESOURCES, sessioned.encode(frame.mcp_list_resources, sessioned.listResources));
   if ("mcp_call_tool" in frame) return tagged(MCP_CALL_TOOL, sessioned.encode(frame.mcp_call_tool, sessioned.callTool));
   if ("mcp_read_resource" in frame) return tagged(MCP_READ_RESOURCE, sessioned.encode(frame.mcp_read_resource, sessioned.readResource));
   if ("mcp_notifications" in frame) return tagged(MCP_NOTIFICATIONS, sessioned.encode(frame.mcp_notifications, sessioned.notificationsRequest));
-  if ("fuse_mount" in frame) return tagged(FUSE_MOUNT, fuse_mount.encode(frame.fuse_mount));
   if ("exec" in frame) return tagged(EXEC, exec.encode(frame.exec));
   if ("terminal_open" in frame) return tagged(TERMINAL_OPEN, open.encode(frame.terminal_open));
   if ("terminal_attach" in frame) return tagged(TERMINAL_ATTACH, json(session.Id, frame.terminal_attach));
@@ -220,8 +216,8 @@ export function decode(bytes: Uint8Array): Frame {
       return { transfer: body(() => transfer.decode(rest)) };
     case POSTGRES:
       return { postgres: body(() => postgres.decode(rest)) };
-    case DAEMON:
-      return { daemon: body(() => daemon.decode(rest)) };
+    case CIVILIZATION:
+      return { civilization: body(() => civilization.decode(rest)) };
     case MCP_LIST_TOOLS:
       return { mcp_list_tools: body(() => sessioned.decode(rest, sessioned.listTools)) };
     case MCP_LIST_RESOURCES:
@@ -232,8 +228,6 @@ export function decode(bytes: Uint8Array): Frame {
       return { mcp_read_resource: body(() => sessioned.decode(rest, sessioned.readResource)) };
     case MCP_NOTIFICATIONS:
       return { mcp_notifications: body(() => sessioned.decode(rest, sessioned.notificationsRequest)) };
-    case FUSE_MOUNT:
-      return { fuse_mount: body(() => fuse_mount.decode(rest)) };
     case EXEC:
       return { exec: body(() => exec.decode(rest)) };
     case TERMINAL_OPEN:

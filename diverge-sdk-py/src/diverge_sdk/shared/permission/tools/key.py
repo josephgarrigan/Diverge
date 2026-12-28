@@ -25,15 +25,14 @@ particular. Externally tagged on the wire, snake case:
 `{"agent":{"template":...,"index":...}}`, or the string `"template"`
 (nobody in particular: a tool's whose template's image's `scope` is
 `template`). An agent is named by its template and index and never by
-its name, which may be given again. A tool another daemon runs has no
-form here: no list names one."""
+its name, which may be given again."""
 
 OWNER: TypeAdapter[Agent | Literal["template"]] = TypeAdapter(Owner)
 
 
 class Key(Strict):
     """One tool a grant reaches, by what names it once and for all on
-    the daemon that holds it: the tool template it is made from, and
+    the civilization that holds it: the tool template it is made from, and
     whose it is. One JSON object, `{"template":...,"owner":...}`. No
     other member validates."""
 

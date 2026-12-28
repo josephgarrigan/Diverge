@@ -4,8 +4,10 @@
 // with the caller: what it lists and what it calls are the caller's
 // servers, relayed. The first of the `Client`'s MCP methods to be
 // called dials the session; the rest share it. The proxy's rules apply
-// to each exchange — an ask is asked again across a dead connection,
-// and a tool that failed comes back as a result rather than an error.
+// to each exchange — an ask is relayed once and is not asked again,
+// one the caller could not serve or whose connection went being
+// answered as failed, and a tool that failed comes back as a result
+// rather than an error.
 
 import { url } from "./inside_port.js";
 

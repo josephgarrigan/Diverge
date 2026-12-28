@@ -2,7 +2,7 @@
 //!
 //! The five every container scope has — leaving, the tree, a read, a
 //! write, the caller's half of a database connection — and then this
-//! family's own, the mount, and the caller's half of a daemon
+//! family's own, and the caller's half of a civilization
 //! connection. See [`Frame`].
 
 mod frame;

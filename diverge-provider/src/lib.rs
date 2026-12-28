@@ -9,8 +9,8 @@
 //!
 //! | module | is |
 //! |--------|----|
-//! | [`protocol`] | the server half for ANY provider: the dispatch over every request, one handler per endpoint, the machinery of a container's run, and the traits a provider implements — a deployer, a volume manager, an image manager, an OCI store, a registry, a container — with the registries every connection shares |
-//! | [`host`] | what THIS provider supplies, from the host it runs on: podman for the containers, ext4 images on disk for the volumes, a loopback registry, the hooks, the configuration's judgment of a credential, and the listener that hands every connection to [`protocol`] |
+//! | [`protocol`] | the server half for ANY provider: the dispatch over every request, one handler per endpoint, the machinery of a container's run, and the traits a provider implements — a deployer, an image manager, an OCI store, a registry, a container — with the registries every connection shares |
+//! | [`host`] | what THIS provider supplies, from the host it runs on: podman for the containers, the image Store on disk, a loopback registry, the configuration's judgment of a credential, and the listener that hands every connection to [`protocol`] |
 //!
 //! Another provider imports [`protocol`], implements its traits, and
 //! calls its [`handle`](protocol::handle::handle) per connection; the

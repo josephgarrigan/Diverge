@@ -4,7 +4,7 @@ use clap::Subcommand;
 
 /// The host's OpenID Connect identities under the root, worked on
 /// here: signed in, listed, removed, and an access token had of one.
-/// No daemon is dialled. No command prints a key, and one command
+/// No civilization is dialled. No command prints a key, and one command
 /// prints a token: [`Token`](Self::Token), which is for that. Each
 /// identity's key on this host is made by itself, at its login or the
 /// first time a token is asked for, and no command makes one.
@@ -54,7 +54,7 @@ pub enum Identities {
     /// the identity. Had as every Diverge program on the host has it —
     /// under the identity's lock, refreshed first where it is about to
     /// expire, the refreshed one written back — so asking while a
-    /// daemon or a provider runs disturbs neither. The token is bound
+    /// civilization or a provider runs disturbs neither. The token is bound
     /// to the identity's key on this host: a service that asks proof
     /// of the key takes it from no program that cannot give one.
     Token {

@@ -1,8 +1,8 @@
 // Asking for the base URL.
 
 import type { Handle } from "../../../../../wire/client/handle.js";
-import * as one_shot from "../../../../../daemon/client/one_shot.js";
-import { OneShotError, type OneShotErrorKind } from "../../../../../daemon/client/error.js";
+import * as one_shot from "../../../../../civilization/client/one_shot.js";
+import { OneShotError, type OneShotErrorKind } from "../../../../../civilization/client/error.js";
 import * as request from "./request/index.js";
 import * as response from "../server/response/index.js";
 

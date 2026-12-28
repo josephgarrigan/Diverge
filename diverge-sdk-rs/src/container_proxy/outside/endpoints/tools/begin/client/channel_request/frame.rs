@@ -7,7 +7,7 @@ use std::fmt;
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
 use crate::shared::containers::postgres;
-use crate::shared::containers::daemon;
+use crate::shared::containers::civilization;
 use crate::shared::mcp;
 use crate::shared::mcp::session::Sessioned;
 
@@ -21,7 +21,7 @@ use crate::shared::mcp::session::Sessioned;
 /// |-----|----------|
 /// | `0` | [`Postgres`](Self::Postgres) |
 /// | `1` | unused |
-/// | `2` | [`Daemon`](Self::Daemon) |
+/// | `2` | [`Civilization`](Self::Civilization) |
 /// | `3` | [`McpListTools`](Self::McpListTools) |
 /// | `4` | [`McpListResources`](Self::McpListResources) |
 /// | `5` | [`McpCallTool`](Self::McpCallTool) |
@@ -46,14 +46,14 @@ pub enum Frame {
     /// driver wrote. See
     /// [`postgres`](crate::shared::containers::postgres) for the pair.
     Postgres(postgres::request::Postgres),
-    /// A daemon connection the program opened, by the id the proxy
+    /// A civilization connection the program opened, by the id the proxy
     /// announced: the server's half of it. Tag `2`.
     ///
     /// What comes back on it is everything the PROGRAM sends, as
-    /// [`daemon::client::Frame`](crate::shared::containers::daemon::client::Frame)s;
+    /// [`civilization::client::Frame`](crate::shared::containers::civilization::client::Frame)s;
     /// its finish is the program's socket ended. See
-    /// [`daemon`](crate::shared::containers::daemon) for the pair.
-    Daemon(daemon::request::Daemon),
+    /// [`civilization`](crate::shared::containers::civilization) for the pair.
+    Civilization(civilization::request::Civilization),
     /// What tools the container's server has. Tag `3`.
     ///
     /// The family's own exchange, and the first of five: the caller
@@ -115,8 +115,8 @@ pub enum Frame {
 /// Tag for [`Frame::Postgres`].
 const POSTGRES: u8 = 0;
 
-/// Tag for [`Frame::Daemon`].
-const DAEMON: u8 = 2;
+/// Tag for [`Frame::Civilization`].
+const CIVILIZATION: u8 = 2;
 
 /// Tag for [`Frame::McpListTools`].
 const MCP_LIST_TOOLS: u8 = 3;
@@ -156,8 +156,8 @@ impl Encode for Frame {
                 // is how you say so: there is no value to handle.
                 request.encode(out).map_err(|error| match error {})
             }
-            Frame::Daemon(request) => {
-                out.extend_from_slice(&[DAEMON]);
+            Frame::Civilization(request) => {
+                out.extend_from_slice(&[CIVILIZATION]);
                 request.encode(out).map_err(|error| match error {})
             }
             Frame::McpListTools(request) => {
@@ -202,9 +202,9 @@ impl Decode<'_> for Frame {
             POSTGRES => postgres::request::Postgres::decode(rest)
                 .map(Frame::Postgres)
                 .map_err(FrameError::Postgres),
-            DAEMON => daemon::request::Daemon::decode(rest)
-                .map(Frame::Daemon)
-                .map_err(FrameError::Daemon),
+            CIVILIZATION => civilization::request::Civilization::decode(rest)
+                .map(Frame::Civilization)
+                .map_err(FrameError::Civilization),
             MCP_LIST_TOOLS => Sessioned::<mcp::list_tools::request::Request>::decode(rest)
                 .map(Frame::McpListTools)
                 .map_err(FrameError::McpParams),
@@ -242,8 +242,8 @@ pub enum FrameError {
     UnknownTag(u8),
     /// The connection id was not four bytes.
     Postgres(postgres::request::PostgresError),
-    /// The daemon connection's id was not four bytes.
-    Daemon(daemon::request::DaemonError),
+    /// The civilization connection's id was not four bytes.
+    Civilization(civilization::request::CivilizationError),
     /// One of the five MCP exchanges' params, or a close's session,
     /// did not parse.
     ///
@@ -265,7 +265,7 @@ impl fmt::Display for FrameError {
                 write!(f, "unknown tools begin channel request tag {tag}")
             }
             FrameError::Postgres(error) => write!(f, "{error}"),
-            FrameError::Daemon(error) => write!(f, "{error}"),
+            FrameError::Civilization(error) => write!(f, "{error}"),
             FrameError::McpParams(error) => {
                 write!(f, "mcp request params did not parse: {error}")
             }
@@ -279,7 +279,7 @@ impl Error for FrameError {
             FrameError::Cancel => None,
             FrameError::McpParams(error) => Some(error),
             FrameError::Postgres(error) => Some(error),
-            FrameError::Daemon(error) => Some(error),
+            FrameError::Civilization(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }
     }

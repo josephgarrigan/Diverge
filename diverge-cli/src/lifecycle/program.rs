@@ -1,4 +1,4 @@
-//! Which program: the daemon, the provider, or the viewer.
+//! Which program: the civilization, the provider, or the viewer.
 
 use std::path::{Path, PathBuf};
 
@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 /// root for as long as it runs, and is given its own log file there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Program {
-    /// The daemon, `diverge-daemon`.
-    Daemon,
+    /// The civilization, `diverge-civilization`.
+    Civilization,
     /// The provider, `diverge-provider`.
     Provider,
     /// The viewer, `diverge-viewer`, the desktop app.
@@ -16,12 +16,12 @@ pub enum Program {
 }
 
 impl Program {
-    /// The binary's file name: `diverge-daemon` or `diverge-provider`,
+    /// The binary's file name: `diverge-civilization` or `diverge-provider`,
     /// with the host's executable suffix — `.exe` on Windows, nothing
     /// elsewhere.
     pub fn binary(self) -> String {
         let name = match self {
-            Program::Daemon => "diverge-daemon",
+            Program::Civilization => "diverge-civilization",
             Program::Provider => "diverge-provider",
             Program::Viewer => "diverge-viewer",
         };
@@ -30,32 +30,32 @@ impl Program {
 
     /// The lock file the program holds in `root` for its life, named
     /// as the SDK names it for the program —
-    /// [`daemon::LOCK_FILE`](diverge_sdk::daemon::LOCK_FILE) or
+    /// [`civilization::LOCK_FILE`](diverge_sdk::civilization::LOCK_FILE) or
     /// [`provider::LOCK_FILE`](diverge_sdk::provider::LOCK_FILE) — so
     /// that the CLI finds it where the program does.
     pub fn lock(self, root: &Path) -> PathBuf {
         match self {
-            Program::Daemon => root.join(diverge_sdk::daemon::LOCK_FILE),
+            Program::Civilization => root.join(diverge_sdk::civilization::LOCK_FILE),
             Program::Provider => root.join(diverge_sdk::provider::LOCK_FILE),
             Program::Viewer => root.join(crate::config::VIEWER_LOCK_FILE),
         }
     }
 
     /// The file in `root` a started program's stdout and stderr go
-    /// to: `daemon.log` or `provider.log`, truncated at every start.
+    /// to: `civilization.log` or `provider.log`, truncated at every start.
     pub fn log(self, root: &Path) -> PathBuf {
         match self {
-            Program::Daemon => root.join("daemon.log"),
+            Program::Civilization => root.join("civilization.log"),
             Program::Provider => root.join("provider.log"),
             Program::Viewer => root.join("viewer.log"),
         }
     }
 
-    /// The program's name in a line printed or an error: `daemon` or
+    /// The program's name in a line printed or an error: `civilization` or
     /// `provider`.
     pub fn word(self) -> &'static str {
         match self {
-            Program::Daemon => "daemon",
+            Program::Civilization => "civilization",
             Program::Provider => "provider",
             Program::Viewer => "viewer",
         }

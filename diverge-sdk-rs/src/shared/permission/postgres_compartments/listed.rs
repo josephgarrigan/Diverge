@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::daemon::endpoints::postgres::compartments::Compartment;
+use crate::civilization::endpoints::postgres::compartments::Compartment;
 
 /// Exactly the compartments listed, as a grant's `within` names them:
 /// the object `{"compartments":[…]}`, one member and no other, so that

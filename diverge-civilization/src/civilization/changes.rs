@@ -1,0 +1,79 @@
+//! The word that a kind's records or live state changed, for the
+//! lists kept open.
+
+use tokio::sync::broadcast;
+
+/// How many words a listing may fall behind by before it is told so,
+/// and reads again instead of the words it missed.
+pub const CHANGES_BEHIND: usize = 256;
+
+/// One kind of thing a list is over: what a word names, and what a
+/// listing of that kind listens for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// Accounts: the records, and which have a client connected.
+    Accounts,
+    /// Roles: the records.
+    Roles,
+    /// Providers: their records, which are connected, and where the
+    /// civilization stands with each.
+    Providers,
+    /// Remote civilizations: the records, and how many connections this
+    /// civilization has open to each.
+    Civilizations,
+    /// Agent templates: the records, and which are in use.
+    AgentsTemplates,
+    /// Tool templates: the records, and which are in use.
+    ToolsTemplates,
+    /// Agents: the records, the tools each has, which run.
+    Agents,
+    /// Tools: the rows, which agents have each, which run and which
+    /// are busy.
+    Tools,
+    /// Images: a provider's listing of the civilization's Store on it.
+    Images,
+    /// The container connections open through the database.
+    Postgres,
+    /// The database's compartments: the records, and their tags.
+    PostgresCompartments,
+    /// Events: the graph, an edge added or its count raised.
+    Events,
+    /// Requests: one made, answered, or taken back.
+    Requests,
+}
+
+/// Every change to any kind, as the handlers and the live state make
+/// them, for every list scope kept open.
+///
+/// A word carries the kind and nothing else: a listing that hears its
+/// kind reads the records and the live state again and tells the
+/// difference by key, so a word for a change the listing has read
+/// already is nothing, and a listing that fell behind reads again
+/// the same way. Every handler says the word after its commit; the
+/// live state says it at every transition that reaches an item —
+/// which is why a listing subscribes before it reads, so a change
+/// between the reading and the hearing is in one or the other.
+#[derive(Debug)]
+pub struct Changes {
+    sender: broadcast::Sender<Kind>,
+}
+
+impl Changes {
+    /// The kind changed. With no listing open, nothing.
+    pub fn changed(&self, kind: Kind) {
+        let _ = self.sender.send(kind);
+    }
+
+    /// Every word from now on, for a listing: subscribed before the
+    /// records are read.
+    pub fn subscribe(&self) -> broadcast::Receiver<Kind> {
+        self.sender.subscribe()
+    }
+}
+
+impl Default for Changes {
+    fn default() -> Self {
+        let (sender, _) = broadcast::channel(CHANGES_BEHIND);
+        Changes { sender }
+    }
+}

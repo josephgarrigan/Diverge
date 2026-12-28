@@ -6,7 +6,7 @@ What a container's program may ask over tool templates, in the shapes
 of the tools the agent has, those listed, or by tags; `Attach`, the
 actions that give an agent the tool made from one, and take it, reaching
 the templates and the agents both; and `Permission`, one grant's worth
-of any of them, or of tagging. The daemon's grants over tool templates
+of any of them, or of tagging. The civilization's grants over tool templates
 are made of the same `Make`, `Over` and `Attach`."""
 
 from .attach import *  # noqa: F403

@@ -1,6 +1,5 @@
 //! The steps of a deploy, each undone when a later one fails: the
-//! caps, then the image and the mounts beside each other, then the
-//! run.
+//! caps, then the image, then the run.
 
 use diverge_sdk::shared::Identity;
 use std::sync::Arc;
@@ -8,14 +7,12 @@ use std::sync::Arc;
 use diverge_sdk::container_proxy::outside::OUTSIDE_PORT;
 use crate::protocol::caller::Caller;
 use crate::protocol::deployment::Deployment;
-use futures_util::future;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 use tokio::process::Child;
 use tokio::sync::{Mutex, OnceCell};
 use tokio::time::{Duration, sleep};
 
-use super::mounts::{Bound, bind, release};
 use super::source::{from_client, from_registry, from_store};
 use super::{Container, ContainerDeployer, Error};
 use crate::host::Held;
@@ -27,13 +24,11 @@ use diverge_sdk::shared::containers::response::Source;
 /// Where the proxy is bound inside every container.
 const PROXY_INSIDE: &str = "/.diverge/diverge-container-proxy";
 
-/// The whole of a deploy: the caps taken; then, beside each other,
-/// the image found, pulled and counted and the volumes bound; then
+/// The whole of a deploy: the caps taken; then
+/// the image found, pulled and counted; then
 /// the container run, the proxy started and answering. The caps come
 /// first because they are one atomic each and a refusal there costs
-/// no network; the image and the mounts have nothing to do with each
-/// other, and the pull is usually the longest step, so neither waits
-/// for the other. What each step made is undone by the failure of
+/// no network. What each step made is undone by the failure of
 /// any step after it.
 pub(super) async fn deploy(
     deployer: &ContainerDeployer,
@@ -42,12 +37,7 @@ pub(super) async fn deploy(
     image: &Image,
     caller: &Caller,
 ) -> Result<(Container, Source), Error> {
-    // One take for the run: its own layer and every mount's, so that
-    // a run is refused whole or reserves whole. A mount that states a
-    // number its volume has no layer for is refused when it is bound,
-    // and gives everything back.
-    let layers = deployment.mounts.iter().filter_map(|mount| mount.overlay_disk).fold(deployment.disk, u64::saturating_add);
-    let Some(disk) = deployer.shared.disk.take(layers) else {
+    let Some(disk) = deployer.shared.disk.take(deployment.disk) else {
         return Err(Error::Disk);
     };
     let Some(memory) = deployer.shared.memory.take(deployment.memory) else {
@@ -57,10 +47,8 @@ pub(super) async fn deploy(
     after_limits(deployer, client_identity, deployment, image, caller, (disk, memory)).await
 }
 
-/// The steps once the caps are taken: the image and the mounts, both
-/// awaited to their end — neither is dropped mid-flight, since a bind
-/// dropped mid-attach would leave a count behind — and then, both
-/// made, the run; either failing undoes the other.
+/// The steps once the caps are taken: the image, and then the run,
+/// whose failure gives the image's count back.
 async fn after_limits(
     deployer: &ContainerDeployer,
     client_identity: &Identity,
@@ -69,31 +57,14 @@ async fn after_limits(
     caller: &Caller,
     caps: (Held, Held),
 ) -> Result<(Container, Source), Error> {
-    let (image, bound) = future::join(
-        obtain(deployer, client_identity, image, Some(caller)),
-        bind(deployer, &deployment.mounts),
-    )
-    .await;
-    let (source, image, bound) = match (image, bound) {
-        (Ok((source, image)), Ok(bound)) => (source, image, bound),
-        (Err(error), Ok(bound)) => {
-            release(&bound).await;
-            return Err(error);
-        }
-        (Ok((_, image)), Err(error)) => {
-            deployer.shared.images.ended(&image).await;
-            return Err(error);
-        }
-        (Err(error), Err(_)) => return Err(error),
-    };
-    match after_image(deployer, deployment, &image, &bound).await {
+    let (source, image) = obtain(deployer, client_identity, image, Some(caller)).await?;
+    match after_image(deployer, deployment, &image).await {
         Ok((name, address, proxy)) => Ok((
             Container {
                 name,
                 address,
                 image,
                 caps: Mutex::new(Some(caps)),
-                bound,
                 proxy: Mutex::new(Some(proxy)),
                 shared: Arc::clone(&deployer.shared),
                 stopped: OnceCell::new(),
@@ -102,7 +73,6 @@ async fn after_limits(
         )),
         Err(error) => {
             deployer.shared.images.ended(&image).await;
-            release(&bound).await;
             Err(error)
         }
     }
@@ -154,13 +124,13 @@ async fn after_image(
     deployer: &ContainerDeployer,
     deployment: &Deployment,
     image: &str,
-    bound: &[Bound],
 ) -> Result<(String, String, Child), Error> {
     let name = format!("diverge-{}", uuid::Uuid::new_v4());
-    run(deployer, deployment, image, bound, &name).await?;
+    run(deployer, deployment, image, &name).await?;
     match after_run(&name).await {
         Ok((address, proxy)) => Ok((name, address, proxy)),
         Err(error) => {
+            podman::lift_caps(&[&name]).await;
             let _ = podman::podman(["rm", "--force", "--time", "0", &name]).await;
             Err(error)
         }
@@ -204,15 +174,12 @@ pub(super) async fn pull(deployer: &ContainerDeployer, reference: &str, own: boo
 /// `podman run`, detached, named, labelled as this provider's, from
 /// the store alone; the request's memory as the ceiling with no swap
 /// past it, its disk as the storage size; port `14979` published to a
-/// loopback port podman picks; `/dev/fuse` and the mount capability
-/// for the proxy's FUSE mounts; the proxy bound read-only; the
-/// request's environment, entry by entry, and nothing else; every
-/// volume; the image, by its id.
+/// loopback port podman picks; the proxy bound read-only; the
+/// request's environment, entry by entry, and nothing else; the image, by its id.
 async fn run(
     deployer: &ContainerDeployer,
     deployment: &Deployment,
     image: &str,
-    bound: &[Bound],
     name: &str,
 ) -> Result<(), Error> {
     let memory = deployment.memory.to_string();
@@ -236,10 +203,6 @@ async fn run(
         &disk,
         "--publish",
         &publish,
-        "--device",
-        "/dev/fuse",
-        "--cap-add",
-        "SYS_ADMIN",
         "--volume",
         &proxy,
     ]
@@ -249,10 +212,6 @@ async fn run(
     for (key, value) in &deployment.environment {
         args.push("--env".to_string());
         args.push(format!("{key}={value}"));
-    }
-    for one in bound {
-        args.push("--volume".to_string());
-        args.push(one.argument.clone());
     }
     args.push(image.to_string());
     podman::podman(&args)

@@ -1,6 +1,6 @@
 //! The HTTP stop: `POST /stop`, from loopback only.
 //!
-//! The viewer is ended as the daemon and the provider are: by a
+//! The viewer is ended as the civilization and the provider are: by a
 //! request put to a port of its own from this host. The rules:
 //!
 //! - The port is the settings' `port`, bound on `127.0.0.1` and no
@@ -8,10 +8,10 @@
 //!   be listened on stops the start.
 //! - Only a loopback peer is heard. Any other is answered
 //!   `403 Forbidden` with nothing done; the bind already keeps them
-//!   out, and the check is kept as the daemon keeps its own.
+//!   out, and the check is kept as the civilization keeps its own.
 //! - A loopback peer is answered `204 No Content`, and the app is
 //!   told to exit. The exit closes the window, ends the connection
-//!   to the daemon, and lets the root's lock go, last, with the
+//!   to the civilization, and lets the root's lock go, last, with the
 //!   process: the lock free is the stop done, which is what the
 //!   caller waits for.
 //! - Nothing else is served: every other path and method is `404` or

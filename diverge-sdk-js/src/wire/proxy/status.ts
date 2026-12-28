@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 /**
- * How the app's link to the daemon stands: not yet dialled, being
+ * How the app's link to the civilization stands: not yet dialled, being
  * dialled, up, or down with the reason. `failed` is the connection
  * having ended or the dial having failed; every send is refused
  * `connection` until `reset`. The Rust SDK's

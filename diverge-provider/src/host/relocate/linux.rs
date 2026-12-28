@@ -8,16 +8,17 @@ use crate::host::tools::{capture, podman};
 /// The store under `old` found fit to move: rule 4 of
 /// [`relocate`](super).
 ///
-/// - **Nothing is mounted at or under it.** A container's overlay, a
-///   volume's scratch, or the path being a mount point of its own:
+/// - **Nothing is mounted at or under it.** A container's overlay, or the path being a mount point of its own:
 ///   each is a rename the kernel refuses or a mount left pointing
 ///   nowhere. Read from `/proc/self/mountinfo`, whose fifth field is
 ///   the mount point. [`Error::Mounted`], naming them.
 /// - **Its database holds no container, pod or volume.** Podman
-///   records the graphroot in its database and compares it at every
-///   start. With none of the three it rewrites the record and goes
-///   on; with any it refuses to run, and a container's own record
-///   holds absolute paths besides. A provider that stopped removed
+///   records the graphroot and its static directory in its database
+///   and compares them at every start, refusing to run where they
+///   differ; and a container's own record holds absolute paths
+///   besides. A database that holds none of the three holds nothing
+///   the store needs — the images are the store's own — and is
+///   dropped before the move: see [`forget`]. A provider that stopped removed
 ///   its containers, so what is found here another hand made.
 ///   [`Error::Held`], counting them. Asked of podman itself, told
 ///   that `old` is its root; and only where the store has a
@@ -57,4 +58,25 @@ pub(super) async fn mounted(old: &Path) -> Result<Vec<PathBuf>, Error> {
         .map(|point| PathBuf::from(point.replace("\\040", " ")))
         .filter(|point| point.starts_with(old))
         .collect())
+}
+
+/// Podman's database under `old` dropped, so that the podman that runs
+/// on the moved store makes a fresh one there, recording the new
+/// graphroot and static directory: rule 4 of [`relocate`](super).
+/// Called once [`fit`] has found it holds no container, pod or volume,
+/// so nothing it held is lost: the images are the store's own. Each of
+/// its files that is not there is nothing to drop — a store never
+/// used, or a transfer asked for again — and so the step is the same
+/// however often it is taken. The SQLite database and its journals,
+/// and the older BoltDB one under `libpod`.
+pub(super) async fn forget(old: &Path) -> Result<(), Error> {
+    for file in ["db.sql", "db.sql-wal", "db.sql-shm", "db.sql-journal", "libpod/bolt_state.db"] {
+        let path = old.join(file);
+        match tokio::fs::remove_file(&path).await {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(source) => return Err(Error::io(&path, source)),
+        }
+    }
+    Ok(())
 }

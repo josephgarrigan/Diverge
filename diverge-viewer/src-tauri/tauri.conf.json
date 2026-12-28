@@ -1,6 +1,6 @@
 {
   "productName": "Diverge Viewer",
-  "version": "1.0.5",
+  "version": "1.1.2",
   "identifier": "network.diverge.viewer.draft",
   "build": {
     "frontendDist": "../dist",

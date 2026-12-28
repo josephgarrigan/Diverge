@@ -32,9 +32,9 @@ use crate::wire::frame;
 /// The rules:
 ///
 /// 1. The channel is paced by this stream's reader (see
-///    [`credit`](crate::wire::credit)): the provider sends the next
-///    frame only once this one's was taken, so a stream nobody polls
-///    stalls its own sender and nothing else.
+///    [`credit`](crate::wire::credit)): the provider sends at most
+///    [`AHEAD`](crate::AHEAD) frames this stream has not taken, so a
+///    stream nobody polls stalls its own sender and nothing else.
 /// 2. Dropped before its finish, it sends its channel's cancel where
 ///    the channel has one — a file tree, a read, a command, a
 ///    terminal's output, a frontend or API request, a stream of

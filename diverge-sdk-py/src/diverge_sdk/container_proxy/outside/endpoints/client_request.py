@@ -11,8 +11,6 @@ from .api.client.channel_request import frame as api_channel
 from .api.client.request import frame as api
 from .exec.client.channel_request import frame as exec_channel
 from .exec.client.request import frame as exec_
-from .filesystem.fuse_serve.client.channel_request import frame as fuse_serve_channel
-from .filesystem.fuse_serve.client.request import frame as fuse_serve
 from .filesystem.read.client.channel_request import frame as read_channel
 from .filesystem.read.client.request import frame as read
 from .filesystem.tree.client.channel_request import frame as tree_channel
@@ -21,7 +19,6 @@ from .filesystem.write.client.channel_request import frame as write_channel
 from .filesystem.write.client.request import frame as write
 from .frontend.client.channel_request import frame as frontend_channel
 from .frontend.client.request import frame as frontend
-from .fuse.mount.client.request import frame as fuse_mount
 from .terminal.client.channel_request import frame as terminal_channel
 from .terminal.client.request import frame as terminal
 from .tools.begin.client.channel_request import frame as tools_channel
@@ -31,11 +28,9 @@ __all__ = [
     "ClientRequest",
     "AgentsBegin",
     "ToolsBegin",
-    "FuseMount",
     "FilesystemTree",
     "FilesystemRead",
     "FilesystemWrite",
-    "FilesystemFuseServe",
     "Exec",
     "Terminal",
     "Frontend",
@@ -59,12 +54,6 @@ class ToolsBegin(Strict):
     tools_begin: tools_begin.Frame
 
 
-class FuseMount(Strict):
-    """Tag `2`. Make one FUSE mount."""
-
-    fuse_mount: fuse_mount.Frame
-
-
 class FilesystemTree(Strict):
     """Tag `3`. Watch the container's tree."""
 
@@ -81,12 +70,6 @@ class FilesystemWrite(Strict):
     """Tag `5`. Write one file into the container."""
 
     filesystem_write: write.Frame
-
-
-class FilesystemFuseServe(Strict):
-    """Tag `6`. Serve a subtree of the container live."""
-
-    filesystem_fuse_serve: fuse_serve.Frame
 
 
 class Exec(Strict):
@@ -130,8 +113,7 @@ class Invalid(Strict):
 
     It carries no reason: the proxy has the bytes and can ask the
     specific request to decode them, which answers precisely. Storing a
-    reason here would mean this type choosing which of eleven error
-    vocabularies to speak, and choosing wrong for ten of them."""
+    reason here would mean this type choosing which of nine error vocabularies to speak, and choosing wrong for eight of them."""
 
     invalid: bytes
 
@@ -139,11 +121,9 @@ class Invalid(Strict):
 ClientRequest = (
     AgentsBegin
     | ToolsBegin
-    | FuseMount
     | FilesystemTree
     | FilesystemRead
     | FilesystemWrite
-    | FilesystemFuseServe
     | Exec
     | Terminal
     | Frontend
@@ -175,16 +155,12 @@ def encode(request: ClientRequest) -> bytes:
         return agents_begin.encode(request.agents_begin)
     if isinstance(request, ToolsBegin):
         return tools_begin.encode(request.tools_begin)
-    if isinstance(request, FuseMount):
-        return fuse_mount.encode(request.fuse_mount)
     if isinstance(request, FilesystemTree):
         return tree.encode(request.filesystem_tree)
     if isinstance(request, FilesystemRead):
         return read.encode(request.filesystem_read)
     if isinstance(request, FilesystemWrite):
         return write.encode(request.filesystem_write)
-    if isinstance(request, FilesystemFuseServe):
-        return fuse_serve.encode(request.filesystem_fuse_serve)
     if isinstance(request, Exec):
         return exec_.encode(request.exec)
     if isinstance(request, Terminal):
@@ -199,11 +175,9 @@ def encode(request: ClientRequest) -> bytes:
 _DECODERS: dict[int, Callable[[bytes], ClientRequest]] = {
     0: lambda data: AgentsBegin(agents_begin=agents_begin.decode(data)),
     1: lambda data: ToolsBegin(tools_begin=tools_begin.decode(data)),
-    2: lambda data: FuseMount(fuse_mount=fuse_mount.decode(data)),
     3: lambda data: FilesystemTree(filesystem_tree=tree.decode(data)),
     4: lambda data: FilesystemRead(filesystem_read=read.decode(data)),
     5: lambda data: FilesystemWrite(filesystem_write=write.decode(data)),
-    6: lambda data: FilesystemFuseServe(filesystem_fuse_serve=fuse_serve.decode(data)),
     7: lambda data: Exec(exec=exec_.decode(data)),
     8: lambda data: Terminal(terminal=terminal.decode(data)),
     9: lambda data: Frontend(frontend=frontend.decode(data)),
@@ -233,7 +207,6 @@ _CANCELS: dict[int, wire_cancel.Cancels] = {
     3: tree_channel.CANCELS,
     4: read_channel.CANCELS,
     5: write_channel.CANCELS,
-    6: fuse_serve_channel.CANCELS,
     7: exec_channel.CANCELS,
     8: terminal_channel.CANCELS,
     9: frontend_channel.CANCELS,

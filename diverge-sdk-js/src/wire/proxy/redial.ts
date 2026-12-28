@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 
-/** How long a link waits by default before it dials again, in seconds: as long as the daemon waits before it dials a provider again. */
+/** How long a link waits by default before it dials again, in seconds: as long as the civilization waits before it dials a provider again. */
 export const DEFAULT_PAUSE = 5;
 
 /**

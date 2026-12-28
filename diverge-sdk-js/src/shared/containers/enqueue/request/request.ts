@@ -17,9 +17,10 @@ import { Item } from "./item.js";
  *
  * One frame answers, then the finish: `delivered` when the agent's
  * program has every message of it, an error when the agent refused it
- * or no run could start on it. A decision is not queued onto a running
- * loop: it waits until the program is idle and starts a run of its
- * own, taken alone.
+ * or no run could start on it. Chat and decisions never share a run: a
+ * decision starts a run of its own or is queued onto an open one a
+ * decision started, where the program answers several at once if it
+ * can, and either kind waits for a run of the other kind to end.
  *
  * The `index` orders requests a caller sends without waiting: numbered
  * per run scope from `0`, one more each, chat and decisions alike, and

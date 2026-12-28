@@ -1,7 +1,7 @@
 // Pulses: a short flat stroke runs a link each time something passes
 // along it, as the events list tells.
 
-import type { daemon, shared } from "@diverge/sdk";
+import type { civilization, shared } from "@diverge/sdk";
 import type * as Phaser from "phaser";
 import { asPoints, laneLength, type Links, span } from "./links";
 import type { Nodes } from "./nodes";
@@ -12,8 +12,8 @@ import { ink } from "./palette";
 const STROKE = 24;
 const WIDTH = 3;
 
-type Event = daemon.endpoints.events.Event;
-type Party = daemon.endpoints.events.Party;
+type Event = civilization.endpoints.events.Event;
+type Party = civilization.endpoints.events.Party;
 
 /** How fast a pulse runs, in pixels a second, and how long the shortest run takes, in milliseconds. */
 const SPEED = 420;

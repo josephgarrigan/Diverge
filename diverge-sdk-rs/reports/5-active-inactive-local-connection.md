@@ -6,7 +6,7 @@ and `src/wire`. Both changes are wire changes; both append.
 
 ## Why
 
-The daemon holds an agent's loop to be ACTIVE or not: a delete, an
+The civilization holds an agent's loop to be ACTIVE or not: a delete, an
 edit of the mounts and a detach are refused while it is; the idle
 clock does not run while it is; a tool container runs while an
 attached agent's is; a dependency the deployer agent was asked to
@@ -40,9 +40,9 @@ keeps a program's output from being read as a statement about it.
 The program's stream is chunks, every one under the chunk's byte, so
 nothing it writes is read as either word.
 
-`Connection::Local` exists for the daemon: a container's `/daemon`
+`Connection::Local` exists for the civilization: a container's `/civilization`
 connection reaches it as a pair of channels on the run scope, and
-the daemon serves it through the same session, scopes and dispatch a
+the civilization serves it through the same session, scopes and dispatch a
 socket gets. The frames are already whole; the variant carries them
 and nothing more.
 
@@ -57,6 +57,6 @@ documented one low on each variant, are documented right now.
 ## The site
 
 `container-proxy-endpoints/agents-begin/response` and
-`endpoints/containers-agents-run/response` under `1.0.5` state the
+`endpoints/containers-agents-run/response` under `1.1.2` state the
 loop — the byte, the chunks, the byte — its two invariants, and the
 two new malformed cases.

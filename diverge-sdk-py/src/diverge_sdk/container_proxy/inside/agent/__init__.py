@@ -13,7 +13,7 @@ and the program is never asked for.
 |-----------------|------|---------------------|
 | `POST /register` | the `register.request.Request` JSON | `2xx` with the `register.response.Response` JSON, the dependencies the program declares and the permissions it holds, the arguments, the template id and the image held for the container's life; or a non-`2xx` |
 | `POST /run` | the `run.request.Request` JSON: chat messages, one structured decision, or nothing (a run the program asked for itself by `Client.autonomous`) by its `type` | `2xx` as `text/event-stream`, every `data:` one `AgenticLoopChunk` JSON (the messages' user parts first, or the decision as one chunk) the stream's end the run ended; or a non-`2xx` |
-| `POST /enqueue` | the `enqueue.request.Request` JSON, the proxy's queue joined | `204` at once, the messages accepted; `409` `{"kind":"closed"}` once the loop's last look has closed the run; or another `4xx`, content the program will not take, checked before accepting |
+| `POST /enqueue` | the `enqueue.request.Request` JSON, by its `type`: chat messages, the proxy's chat joined, for a chat run or the program's own; or one structured decision, for a run a decision started | `204` once the program has the item (at once, or held until it can take it); `409` `{"kind":"closed"}` once the run's last look has closed it; or another `4xx`, content the program will not take, checked before accepting |
 
 # Registration comes first, and once
 
@@ -45,30 +45,38 @@ chunk like any later turn's.
 
 # Delivered means handed to the program
 
-The proxy holds every message the provider enqueues until the program
-has it, and the program keeps a plain queue of what it accepted, which
+The proxy holds everything the provider enqueues until the program has
+it, and the program keeps a plain queue of what it accepted, which
 nothing withdraws: the rules, in order.
 
-1. The proxy sends its whole queue at once, joined in order (the
-   batches as they reached it, each batch's messages as the batch
-   carried them): `POST /run` when no loop runs, `POST /enqueue` while
-   one does, one `/enqueue` at a time, so the order holds. Either way
-   the messages are one user turn, each message's user parts under its
-   own key, so the log credits every sender.
-2. `POST /enqueue` answers at once. `204` is the messages accepted: on
-   the program's queue, taken at its next seam, and every one of them
-   `delivered` on the provider's wire, as is a `2xx` from the `/run` that
-   carried them. Nothing waits for a turn.
-3. The program takes everything queued at each seam as ONE user turn,
+1. The proxy sends the head of its queue, in order: the chat batches
+   there joined (the batches as they reached it, each batch's messages
+   as the batch carried them), or the one structured decision there.
+   `POST /run` when no run is open; `POST /enqueue` while one is, and of
+   its own kind (chat to a chat run or the program's own, a decision to
+   a run a decision started), one `/enqueue` at a time, so the order
+   holds. What the head is not the open run's kind waits for that run
+   to end. Chat messages are one user turn, each message's user parts
+   under its own key, so the log credits every sender.
+2. `204` is the item accepted: on the program's queue, taken at its next
+   seam, and every message of it `delivered` on the provider's wire, as
+   is a `2xx` from the `/run` that carried it. A program answers at
+   once, or holds the `/enqueue` until it can take the item (one that
+   answers a decision at a time, its next decision), and the proxy
+   sends nothing more meanwhile.
+3. The program takes all the chat queued at each seam as ONE user turn,
    however many `/enqueue`s brought it, each message's user parts under
-   its own key.
-4. The loop's last look takes what is queued or, finding nothing, closes
+   its own key. It takes each decision as its own, echoed and answered
+   under its key, several at once where it can.
+4. The run's last look takes what is queued or, finding nothing, closes
    the run in the same breath; an `/enqueue` after it is `409`
-   `{"kind":"closed"}`, the one `409` it answers, and the batch goes back
-   to the front of the proxy's queue to start the next loop, so no
-   message the provider enqueued is lost to a loop ending. A `5xx` or no
-   answer does the same.
-5. Another `4xx` is the batch refused: content the program will not
+   `{"kind":"closed"}`, the one `409` it answers, and the item goes back
+   to the front of the proxy's queue to start the next run, so nothing
+   the provider enqueued is lost to a run ending. A `5xx` or no answer
+   does the same, and so does the run's stream ending with an
+   `/enqueue` unanswered: the proxy lets the call go, and reads no
+   answer sent after.
+5. Another `4xx` is the item refused: content the program will not
    take, checked before it accepts anything, and every message's fate is
    the error, in the program's words."""
 

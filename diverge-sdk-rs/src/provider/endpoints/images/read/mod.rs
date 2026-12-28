@@ -27,7 +27,7 @@
 //! 1. **The caller's Store first.** The provider answers
 //!    [`Held`](server::response::Frame::Held) when the caller owns
 //!    the image in its Store on this provider — one it
-//!    [built](super::build) or [pushed](super::push) and has not
+//!    [pushed](super::push) or [merged](super::merge) and has not
 //!    deleted.
 //! 2. **Then a registry it is configured with.** Failing that, it
 //!    answers `Held` when a registry it is configured with — the

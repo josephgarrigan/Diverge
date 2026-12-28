@@ -1,0 +1,24 @@
+---
+summary: 'The payload of the channel request the server sends: the tag byte 1 and the ask.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/images/push/server/channel_request/frame.rs
+  request: diverge-sdk-rs/src/shared/containers/oci/blob/request/request.rs
+---
+
+```text
+[1][request JSON …]
+```
+
+- **`digest`.** The blob digest, `<algorithm>:<hex>`.
+
+The channel request is defined by `diverge-sdk-rs/src/provider/endpoints/images/push/server/channel_request/frame.rs`:
+
+```rust
+{{ frame }}
+```
+
+and by `diverge-sdk-rs/src/shared/containers/oci/blob/request/request.rs`:
+
+```rust
+{{ request }}
+```

@@ -26,7 +26,7 @@ class Own:
     presents on every connection it accepts -- and the cache it
     verifies other ends' tokens by.
 
-    What a daemon's or a provider's `Authenticator` is built on:
+    What a civilization's or a provider's `Authenticator` is built on:
     `present` is its half of a handshake, and `claimed` and
     `verify_from` are the parts of its judgment every program shares,
     between which each asks whom it admits. The rules:
@@ -87,7 +87,7 @@ class Own:
     async def present_as(self, name: Name) -> Presented:
         """The access token of the identity `name`, one of the host's,
         good for longer than `VALID_FOR`, and that identity's key: what
-        is presented to a remote daemon as the account of ours a record
+        is presented to a remote civilization as the account of ours a record
         of it names, whatever `own` is."""
         from diverge_sdk.wire.handshake.authenticator import Presented
 

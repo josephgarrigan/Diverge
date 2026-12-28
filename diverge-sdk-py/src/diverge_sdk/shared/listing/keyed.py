@@ -27,11 +27,10 @@ beside its definition:
 
 - an account: its credential's identity, else its name (an account
   has one or the other);
-- a role, a daemon record, a provider's volume, an image: its name;
-- a provider: its identity;
+- a role, a civilization record, an image: its name; - a provider: its identity;
 - an agent: its template and its index; an agent template or a tool
   template: its id;
-- a tool: its template's id and its owner;
-- a volume: its provider and its name, as `reference.Volume`;
-- a postgres connection, an event: the daemon's number for it;
-- a postgres compartment: itself, as its `Compartment` names it."""
+- a tool: its template's id and its owner; - a postgres connection, an event:
+  the civilization's number for it;
+- a postgres compartment: itself, as its `Compartment` names it;
+- a request: its id."""

@@ -23,15 +23,15 @@ export type End = "finished" | "closed";
 
 /**
  * What a read scope says on its main stream after its first held:
- * more platforms found, a daemon's held after its first; `settled`, a
- * daemon looking no further; or the scope's end.
+ * more platforms found, a civilization's held after its first; `settled`, a
+ * civilization looking no further; or the scope's end.
  */
 export type More = { readonly held: readonly string[] } | "settled" | End;
 
-/** The tag a held leads with on a read scope's main stream, a provider's and a daemon's alike. */
+/** The tag a held leads with on a read scope's main stream, a provider's and a civilization's alike. */
 const HELD = 0;
 
-/** The tag a daemon's settled is, on its read scope's main stream. */
+/** The tag a civilization's settled is, on its read scope's main stream. */
 const SETTLED = 4;
 
 /** A blob's pieces, each appending, to the channel's finish; none at all is a digest the image does not reach. */
@@ -55,13 +55,13 @@ export class ExecuteHandle {
     this.#platforms = platforms;
   }
 
-  /** The platforms the first held carried: all a provider can supply, or the first a daemon found. */
+  /** The platforms the first held carried: all a provider can supply, or the first a civilization found. */
   get platforms(): readonly string[] {
     return this.#platforms;
   }
 
   /**
-   * What the scope says next on its main stream. A daemon's scope goes
+   * What the scope says next on its main stream. A civilization's scope goes
    * on after its first held: a held for each source that adds
    * platforms, then exactly one `settled`. A provider's says nothing
    * more until its end. This and `wait` read the one stream: read
@@ -99,7 +99,7 @@ export class ExecuteHandle {
     }
   }
 
-  /** Ask a daemon's scope to look no further. Nothing but the finish answers on the channel this opens. */
+  /** Ask a civilization's scope to look no further. Nothing but the finish answers on the channel this opens. */
   async enough(): Promise<void> {
     try {
       await this.#handle.sendChannelRequest(this.scope, channel_request.encode("enough"));

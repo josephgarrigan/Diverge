@@ -6,9 +6,6 @@ import * as api from "./api/client/request/frame.js";
 import * as api_channel from "./api/client/channel_request/frame.js";
 import * as exec from "./exec/client/request/frame.js";
 import * as exec_channel from "./exec/client/channel_request/frame.js";
-import * as fuse_mount from "./fuse/mount/client/request/frame.js";
-import * as fuse_serve from "./filesystem/fuse_serve/client/request/frame.js";
-import * as fuse_serve_channel from "./filesystem/fuse_serve/client/channel_request/frame.js";
 import * as frontend from "./frontend/client/request/frame.js";
 import * as frontend_channel from "./frontend/client/channel_request/frame.js";
 import * as read from "./filesystem/read/client/request/frame.js";
@@ -33,11 +30,11 @@ import * as write_channel from "./filesystem/write/client/channel_request/frame.
  * |-----|---------|
  * | `0` | `agents_begin`: begin the server's work on an agent container |
  * | `1` | `tools_begin`: begin the server's work on a tool container |
- * | `2` | `fuse_mount`: make one FUSE mount |
+ * | `2` | unused |
  * | `3` | `filesystem_tree`: watch the container's tree |
  * | `4` | `filesystem_read`: read one file out of the container |
  * | `5` | `filesystem_write`: write one file into the container |
- * | `6` | `filesystem_fuse_serve`: serve a subtree of the container live |
+ * | `6` | unused |
  * | `7` | `exec`: run one command in the container, its output streamed |
  * | `8` | `terminal`: an interactive shell in the container, on a terminal |
  * | `9` | `frontend`: one HTTP request to the program's frontend |
@@ -48,7 +45,7 @@ import * as write_channel from "./filesystem/write/client/channel_request/frame.
  * proxy cannot make one of the others out of it, so it carries the
  * payload verbatim and encodes back to exactly those bytes. It is
  * answered, not dropped: the proxy finishes the scope over it with
- * nothing in front — eleven scopes have eleven error vocabularies, and
+ * nothing in front — nine scopes have nine error vocabularies, and
  * an invalid request names none of them, where a finish with nothing
  * before it is already what the wire means by a request that could not
  * be served. It carries no reason, because the proxy has the bytes and
@@ -58,11 +55,9 @@ import * as write_channel from "./filesystem/write/client/channel_request/frame.
 export type ClientRequest =
   | { readonly agents_begin: agents.Frame }
   | { readonly tools_begin: tools.Frame }
-  | { readonly fuse_mount: fuse_mount.Frame }
   | { readonly filesystem_tree: tree.Frame }
   | { readonly filesystem_read: read.Frame }
   | { readonly filesystem_write: write.Frame }
-  | { readonly filesystem_fuse_serve: fuse_serve.Frame }
   | { readonly exec: exec.Frame }
   | { readonly terminal: terminal.Frame }
   | { readonly frontend: frontend.Frame }
@@ -77,9 +72,6 @@ export function encodeClientRequest(request: ClientRequest): Uint8Array {
   if ("tools_begin" in request) {
     return tools.encode(request.tools_begin);
   }
-  if ("fuse_mount" in request) {
-    return fuse_mount.encode(request.fuse_mount);
-  }
   if ("filesystem_tree" in request) {
     return tree.encode(request.filesystem_tree);
   }
@@ -88,9 +80,6 @@ export function encodeClientRequest(request: ClientRequest): Uint8Array {
   }
   if ("filesystem_write" in request) {
     return write.encode(request.filesystem_write);
-  }
-  if ("filesystem_fuse_serve" in request) {
-    return fuse_serve.encode(request.filesystem_fuse_serve);
   }
   if ("exec" in request) {
     return exec.encode(request.exec);
@@ -128,16 +117,12 @@ export function decodeClientRequest(bytes: Uint8Array): ClientRequest {
       return read_(agents.decode, (frame) => ({ agents_begin: frame }));
     case 1:
       return read_(tools.decode, (frame) => ({ tools_begin: frame }));
-    case 2:
-      return read_(fuse_mount.decode, (frame) => ({ fuse_mount: frame }));
     case 3:
       return read_(tree.decode, (frame) => ({ filesystem_tree: frame }));
     case 4:
       return read_(read.decode, (frame) => ({ filesystem_read: frame }));
     case 5:
       return read_(write.decode, (frame) => ({ filesystem_write: frame }));
-    case 6:
-      return read_(fuse_serve.decode, (frame) => ({ filesystem_fuse_serve: frame }));
     case 7:
       return read_(exec.decode, (frame) => ({ exec: frame }));
     case 8:
@@ -173,8 +158,6 @@ export function cancels(payload: Uint8Array): Cancels {
       return read_channel.CANCELS;
     case 5:
       return write_channel.CANCELS;
-    case 6:
-      return fuse_serve_channel.CANCELS;
     case 7:
       return exec_channel.CANCELS;
     case 8:

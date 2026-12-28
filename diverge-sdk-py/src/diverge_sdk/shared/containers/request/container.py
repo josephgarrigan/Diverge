@@ -6,13 +6,11 @@ from typing import Annotated
 
 from pydantic import Field, TypeAdapter
 
-from diverge_sdk._model import Model, is_empty
-from diverge_sdk.daemon.key.owner import Owner
+from diverge_sdk._model import Model
+from diverge_sdk.civilization.key.owner import Owner
 from diverge_sdk.shared.error import JsonValue
 
-from .fuse_mount import FuseMount
 from .image import Image
-from .volume_mount import VolumeMount
 from .which import Index, OwnerVariant
 
 __all__ = ["Container", "CONTAINER", "ContainerIndex", "ContainerOwner"]
@@ -37,17 +35,7 @@ class ContainerIndex(Model):
     """How much memory the container may have, in BYTES: a ceiling, not
     a hint."""
     disk: U64
-    """How much the container may WRITE to its own filesystem, in BYTES.
-    It does not govern the mounts."""
-    volume_mounts: list[VolumeMount] = Field(default_factory=list[VolumeMount], exclude_if=is_empty)
-    """Volumes the provider offers, made visible inside the container,
-    applied in order. Absent when empty."""
-    fuse_file_mounts: list[FuseMount] = Field(default_factory=list[FuseMount], exclude_if=is_empty)
-    """Files the caller serves LIVE, mounted one each over FUSE. Absent
-    when empty."""
-    fuse_directory_mounts: list[FuseMount] = Field(default_factory=list[FuseMount], exclude_if=is_empty)
-    """Directories the caller serves LIVE, mounted one each over FUSE.
-    Absent when empty."""
+    """How much the container may WRITE to its own filesystem, in BYTES."""
     arguments: JsonValue
     """What the image is told once, as the image defines it, for the
     container's life."""
@@ -72,12 +60,6 @@ class ContainerOwner(Model):
     """How much memory the container may have, in BYTES."""
     disk: U64
     """How much the container may WRITE to its own filesystem, in BYTES."""
-    volume_mounts: list[VolumeMount] = Field(default_factory=list[VolumeMount], exclude_if=is_empty)
-    """Volumes the provider offers. Absent when empty."""
-    fuse_file_mounts: list[FuseMount] = Field(default_factory=list[FuseMount], exclude_if=is_empty)
-    """Files the caller serves LIVE. Absent when empty."""
-    fuse_directory_mounts: list[FuseMount] = Field(default_factory=list[FuseMount], exclude_if=is_empty)
-    """Directories the caller serves LIVE. Absent when empty."""
     arguments: JsonValue
     """What the image is told once, as the image defines it."""
 

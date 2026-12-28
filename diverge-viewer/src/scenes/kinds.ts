@@ -8,7 +8,6 @@ export const KIND_ORDER: [Kind, string, string][] = [
   ["account", "◎", "accounts"],
   ["agent", "⬡", "agents"],
   ["tool", "◇", "tools"],
-  ["daemon", "⊕", "daemons"],
-  ["volume", "⛁", "volumes"],
+  ["civilization", "⊕", "civilizations"],
   ["provider", "▤", "providers"],
 ];

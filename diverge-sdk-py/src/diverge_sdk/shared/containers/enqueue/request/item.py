@@ -47,9 +47,10 @@ class StructuredDecisions(Model):
 
 
 Item = Annotated[Chat | StructuredDecisions, Field(discriminator="type")]
-"""What an enqueue hands the agent, and what a run inside the container
-is started with: one or more chat messages, or exactly one structured
-decision. Internally tagged by `type`, snake case:
+"""What an enqueue hands the agent, what a run inside the container is
+started with, and what the program's own enqueue is handed: one or more
+chat messages, or exactly one structured decision. Internally tagged by
+`type`, snake case:
 `{"type":"chat","messages":[...]}`,
 `{"type":"structured_decisions","key":...,"content":[...],"questions":[...]}`.
 

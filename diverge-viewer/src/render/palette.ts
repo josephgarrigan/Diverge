@@ -18,9 +18,8 @@ export const KIND: Record<Kind, number> = {
   account: 0xd9a521,
   agent: 0x2f6fd0,
   tool: 0xc0392b,
-  volume: 0x1f9e89,
   provider: 0x5b6878,
-  daemon: 0x8b5a2b,
+  civilization: 0x8b5a2b,
 };
 
 /** `color` made lighter by `amount` (towards white) or darker (negative, towards black). */

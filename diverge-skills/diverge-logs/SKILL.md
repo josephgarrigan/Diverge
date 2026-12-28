@@ -1,22 +1,22 @@
 ---
 name: diverge-logs
-description: Observing a running Diverge daemon. Covers `diverge run logs` (the one log read for an agent, a tool, an account's command log or an administrator's; index and time ranges, `types` to include or exclude, `last`, `count`, `watch`; what every log entry type means), `diverge run events list` (the graph of who sent to whom, parties and counts), `--watch` on list commands and the added / changed / removed / listed frames, `diverge run info`, and `--jq` recipes for common questions. Load it when asked what an agent said or did, whether an agent or tool is deployed or active, why a container stopped, who messaged whom, which tool calls were made, which requests an account made or was refused, to follow a log or a list live, to wait for an agent's reply, or to check that a daemon is up and which version it is.
+description: Observing a running Diverge civilization. Covers `diverge run logs` (the one log read for an agent, a tool or an account's command log; index and time ranges, `types` to include or exclude, `last`, `count`, `watch`; what every log entry type means), `diverge run events list` (the graph of who sent to whom, parties and counts), `--watch` on list commands and the added / changed / removed / listed frames, `diverge run info`, and `--jq` recipes for common questions. Load it when asked what an agent said or did, whether an agent or tool is deployed or active, why a container stopped, who messaged whom, which tool calls were made, which requests an account made or was refused, to follow a log or a list live, to wait for an agent's reply, or to check that a civilization is up and which version it is.
 ---
 
 # Diverge logs, events, watching
 
-The daemon keeps three kinds of record of what happened, all read-only over the wire:
+The civilization keeps three kinds of record of what happened, all read-only over the wire:
 
 - **Logs**, one per agent, per tool and per requester. An agent's log is its whole conversation plus its
-  container's life. A tool's log is every call and read routed into it. An account's (or administrator's)
-  **command log** is every request it put to the daemon and whether it was let through; a container's own
+  container's life. A tool's log is every call and read routed into it. An account's
+  **command log** is every request it put to the civilization and whether it was let through; a container's own
   requests are `command` items in its own log, a tool's in the tool log and an agent's in the agent log.
 - **Events**, one graph: an edge per (sender, receiver) pair with a count. It says that exchanges happened
   and how often, never what they carried or when.
 - **Lists**, which every family has, and which can be kept open (`--watch`) to see records change.
 
 Commands are `diverge run … '<JSON body>'`; each answer is one compact JSON line on stdout. Global options
-go right after `run`: `--daemon`, `--account`, `--jq`, `--timeout`.
+go right after `run`: `--civilization`, `--account`, `--jq`, `--timeout`.
 
 ## How answers print (read this once)
 
@@ -28,11 +28,11 @@ go right after `run`: `--daemon`, `--account`, `--jq`, `--timeout`.
   their quotes; strip them with `| tr -d '"'` or a local `jq -r .`.
 - **Because some frames are bare strings, use `?`**: `--jq '.added? | .name'` (a bare `.added` errors on
   `"listed"`). Equivalent: `--jq 'objects | .added | …'`.
-- A daemon-side failure is an answer, `{"error":{"kind":"daemon","error":"the agent named is none the daemon has"}}`,
+- A civilization-side failure is an answer, `{"error":{"kind":"civilization","error":"the agent named is none the civilization has"}}`,
   and the command still exits 0. Check the line, not the exit code. A connection, body or timeout problem
   is the CLI's own error on stderr with a non-zero exit.
-- Every body may carry `"relay":["<daemon id>"]` to read another daemon's logs, events or lists
-  (`diverge-daemons`).
+- Every body may carry `"relay":["<civilization id>"]` to read another civilization's logs, events or lists
+  (`diverge-civilizations`).
 
 ## 1. `diverge run logs`
 
@@ -59,14 +59,12 @@ subject that does not exist is an error, not `not_found`).
 | `of.type` | Rest of `of` | Log | Grant (`diverge-access`) |
 |---|---|---|---|
 | `agent` | `"name":…` or `"template":…,"index":…` | agent log | `logs` over agents |
-| `tool` | `"template":"<tool template id>","owner":…` where owner is `{"agent":{"name":…}}` (or `{"agent":{"template":…,"index":…}}`), `"template"`, or `{"daemon":{"daemon":"<daemon record id>",…}}` for another daemon's tool an agent here lists | tool log (for another daemon's tool: the calls this daemon routed into it) | `logs` over tools |
+| `tool` | `"template":"<tool template id>","owner":…` where owner is `{"agent":{"name":…}}` (or `{"agent":{"template":…,"index":…}}`) or `"template"` | tool log | `logs` over tools |
 | `account` | `"issuer":…,"subject":…` | command log | `logs` over accounts |
-| `admin` | `"issuer":…,"subject":…` | an administrator's command log | administrators only |
 
 The `{"template","index"}` form names an agent once and for all; a name is reusable after a delete. A tool
 has no name and no index: its template and its owner are all that names it. Logs are removed with their
-subject, and **a tool is deleted as soon as nothing has it** (no agent declares or lists it and no connect
-is open on it), so read a tool's log before you take the tool from its last agent.
+subject, and **a tool is deleted as soon as nothing has it** (no agent declares or lists it), so read a tool's log before you take the tool from its last agent.
 
 ### Filters
 
@@ -105,9 +103,9 @@ Every entry has `logs_index`, `created` and `type`. The common ones:
 | `tool_response` | That call's result. | `id` (the call's), `content`, `isError` |
 | `assistant_refusal` | The model declined. | `text` |
 | `user_structured_decisions` | A structured decision that landed, whole. | `id` (the log's number for it), `key`, `content`, `questions`, `sender` |
-| `structured_decisions_response` | The agent's answers to one. | `id`, `decisions`: question id → `{"noul":n}`, `{"choice":value,"probabilities":{value:n}}` or `{"score":n,"probabilities":[n…]}`. `choice` (highest probability, alphabetically first on a tie) and `score` (sum of probability × level position, first level 0) are the daemon's, computed as the item is written |
+| `structured_decisions_response` | The agent's answers to one. | `id`, `key` (the decision's it answers, as the agent said it), `decisions`: question id → `{"noul":n}`, `{"choice":value,"probabilities":{value:n}}` or `{"score":n,"probabilities":[n…]}`. `choice` (highest probability, alphabetically first on a tie) and `score` (sum of probability × level position, first level 0) are the civilization's, computed as the item is written |
 | `notification` | Something about the run itself. | `message`, `is_fatal` |
-| `error` | A run that would not start, or a message the agent refused. | `error` (free-form) |
+| `error` | A run that would not start, or a message the agent refused. The same error several times in a row is one entry. | `error` (free-form), `count`, `latest` |
 
 Also `user_image_content`, `user_audio_content`, `user_resource`, `user_resource_link`,
 `assistant_image_content`, `assistant_audio_content`. The complete tables for all three logs, with every
@@ -118,21 +116,32 @@ Reading rules:
 - A run reads `deployed`, then `active … inactive` stretches, then `undeployed`. An `undeployed` with no
   `reason` was expected (idle timeout after `idle_seconds`, or a delete); the agent starts again on its
   next message. A run that never came up leaves an `error` and no `deployed`.
+- **Repeated errors are one entry.** An error the same as the entry right before it (also an error, the
+  same `error` member for member) is not a new entry: that entry's `count` goes up by one and its `latest`
+  becomes the time of this one. Its `created` stays the first time, and that is what `created_from` and
+  `created_to` filter on. Anything else in between starts a new entry with `count` 1. An eager agent that
+  cannot start retries every 5 seconds, so expect one `error` with a large `count`, not thousands of
+  entries.
+- **A watch can send an entry again.** While you watch a log (`"watch":true`, or `agents message` with
+  `watch`), that repeated `error` is sent again, whole, with the same `logs_index`, each time its `count`
+  rises. Keep the later one in the earlier one's place. It does not count toward `count`.
 - Only `user_*` entries carry `sender`: `{"type":"client","identity":{…}}` for an account or
-  administrator, `{"type":"agent",…}` or `{"type":"tool",…}` for a message sent through the daemon.
+  administrator, `{"type":"agent",…}` or `{"type":"tool",…}` for a message sent through the civilization.
 - A `user_*` entry has `key` and `sender` together, or neither: one the program emitted with no key, or
   under a key of no message enqueued on that run, is kept with neither.
 - A message is the run of `user_*` parts sharing one `key`. Messages that were waiting while the agent
   started are joined into its first turn, so several keys can precede one reply.
 - A reply may come as several `assistant_text_content` entries; join the texts between an `active` and the
   next `inactive`. Entries with `parent_tool_call_id` belong to a sub-agent spawned by that tool call.
-- **Matching a decision to its answers**: both carry a numeric `id` the daemon assigns as it writes. A
-  decision takes the next id (one more than the highest before it, `0` first). The first response after a
-  decision takes that decision's id. Any other response (a second one, or one with no decision before it)
-  takes the next id. So `decision, response, response, decision, response` reads `0, 0, 1, 2, 2`: a
-  response answers the decision with the same `id`, and a response whose id no decision has was
-  unprompted. `"include":["structured_decisions_response"]` in the logs request narrows to the answers.
-- `_meta["diverge.network"]` on a chunk is the daemon's attestation of which agent spoke.
+- **Matching a decision to its answers**: both carry a numeric `id` the civilization assigns as it writes. A
+  decision takes the next id (one more than the highest before it, `0` first). A response whose `key` is
+  that of a decision not yet answered takes that decision's id. Any other response (no `key`, or a key no
+  unanswered decision has) takes the next id. An agent may answer several decisions at once and in any
+  order, so `decision a, decision b, response b, response a, response` (the last with no key) reads
+  `0, 1, 1, 0, 2`: a response answers the decision with the same `id`, and a response whose id no
+  decision has was unprompted. `"include":["structured_decisions_response"]` in the logs request narrows
+  to the answers.
+- `_meta["diverge.network"]` on a chunk is the civilization's attestation of which agent spoke.
 
 ### What a tool log holds
 
@@ -140,11 +149,10 @@ Reading rules:
 (`caller`, `name`, `arguments`) answered exactly once by `call_result` (`call` = the call's `logs_index`,
 `result`), `call_error` (`call`, `error`) or `call_interrupted` (`call`); `read` (`caller`, `uri`) answered
 by `read_result`, `read_error` or `read_interrupted` (each with `read`); `notification` (`to`,
-`notification`); `error` (the daemon's own); `command` (a request the tool's container put to the daemon:
-`path`, `request`, `allowed`). `caller` is `{"kind":"agent","template":…,"index":…,"name":…,"image":…}`,
-`{"kind":"client","identity":{…},"scope":…}` or
-`{"kind":"tool","tool":{"kind":"tool","image":…,"template":…,"owner":…},"scope":…}`. `tools/list` and
-`resources/list` are not logged.
+`notification`); `error` (the civilization's own; `count` and `latest` as an agent's); `command` (a request the tool's container put to the civilization:
+`path`, `request`, `allowed`). `caller` is always an agent,
+`{"kind":"agent","template":…,"index":…,"name":…,"image":…}`: the agent whose container made the call or
+read, or as which an `agents connect` ran it. `tools/list` and `resources/list` are not logged.
 
 ### What a command log holds
 
@@ -152,7 +160,7 @@ One entry type, `command`: `path` (`agents/message`, `roles/create`, `logs`), `r
 sent, `relay` included, with the `arguments` of an `agents templates create` or `tools
 templates create`, and every header's value of a tool's `frontend` or `api` request, replaced by `"[redacted]"`), `allowed` (`false` exactly when the answer was `forbidden`; a
 request that was let through and then failed is still `true`). One entry per request; what the request
-came to is not kept. Requests the daemon could not parse are not kept.
+came to is not kept. Requests the civilization could not parse are not kept.
 
 ## 2. `diverge run events list`
 
@@ -170,14 +178,13 @@ diverge run events list --watch                              # then {"changed":{
 - **An event is one edge**: `id`, `sender`, `receiver`, `count`. The first occurrence adds the edge with
   `count` 1; each later one raises `count`. A thousand messages between one pair is one event.
 - **What creates an occurrence**: a message enqueued to an agent (receiver is an agent), an MCP tool call
-  into a tool, an MCP resource read into a tool (receiver is a tool). The event does not say which; the
-  receiver's kind implies it. Nothing else is recorded: no body, no arguments, no result, no time.
+  into a tool, and an MCP resource read into a tool (receiver is a tool). The event does not say which; the receiver's kind implies it. Nothing else is recorded: no body, no arguments, no
+  result, no time.
 - **Parties** are named by what never changes, never by name:
-  `{"kind":"account","issuer":…,"subject":…}` (an account or an administrator),
+  `{"kind":"account","issuer":…,"subject":…}`,
   `{"kind":"agent","template":…,"index":…}`, `{"kind":"tool","template":…,"owner":…}` (owner
-  `"template"` or `{"agent":{"template":…,"index":…}}`). Another daemon's tool is never a party: it stands
-  as the party that first listed it. To turn an agent party into a name, match `template` and `index`
-  against `agents list`; a tool party is already how `tools get` names the tool.
+  `"template"` or `{"agent":{"template":…,"index":…}}`). To turn an agent party into a name, match `template` and
+  `index` against `agents list`; a tool party is already how `tools get` names the tool.
 - **Filter**: `parties` (either side), `senders`, `receivers`; every member given must hold. `count`
   bounds only the initial listing, to the latest that many by id; what arrives after `"listed"` is uncapped.
 - An edge is removed when either party is deleted (`{"removed":{…}}` when watching).
@@ -203,15 +210,14 @@ Leaves with `--watch`:
 
 - Lists: `accounts list`, `roles list`, `agents list`, `agents templates list`, `tools list`,
   `tools templates list`,
-  `providers list`, `providers daemons list`, `daemons list`, `volumes list`, `postgres list`, `postgres compartments list`,
-  `events list`. The three lists that return templates (`agents templates list`,
+  `providers list`, `civilizations list`, `postgres list`, `postgres compartments list`,
+  `events list`, `requests list`. The three lists that return templates (`agents templates list`,
   `tools templates list`, `tools list`) need a body stating `arguments`, for example
   `'{"arguments":false}'`.
 - Filetrees: `agents filetree`, `tools filetree` (they end at the
   first snapshot without `--watch`; see `diverge-agents` and `diverge-tools`).
 
-Not watchable this way: `identities list` (one snapshot answer), `logs` (use `"watch":true` in the body),
-`providers daemons listen` (always open).
+Not watchable this way: `identities list` (one snapshot answer), `logs` (use `"watch":true` in the body).
 
 What counts as a change depends on the record: an agent's `active`, `deployed`, `last_active`,
 `logs_index`; an account's `connected`; a provider's `status` and `capacity`; an event's `count`. The
@@ -229,17 +235,17 @@ diverge run --timeout 120 agents list --watch '{"names":["echo"]}' \
 ## 4. `diverge run info`
 
 ```bash
-diverge run info                              # {"info":{"version":"1.0.5"}}
-diverge run --daemon b info
-diverge run info '{"relay":["<daemon id>"]}'  # the remote's version: also tests the relay
+diverge run info                              # {"info":{"version":"1.1.2"}}
+diverge run --civilization b info
+diverge run info '{"relay":["<civilization id>"]}'  # the remote's version: also tests the relay
 ```
 
-One answer: the daemon's version, which is also the protocol revision (daemon, provider and SDK are
+One answer: the civilization's version, which is also the protocol revision (civilization, provider and SDK are
 versioned together). It needs no grant: any admitted connection is answered, so `info` is the check for
-"is the daemon up, and am I admitted". If it fails to connect, the daemon is down or the CLI's address
-for it is wrong (`diverge cli daemons <INDEX> address get`); if the connection is closed with no answer, the identity is not admitted
+"is the civilization up, and am I admitted". If it fails to connect, the civilization is down or the CLI's address
+for it is wrong (`diverge cli civilizations <INDEX> address get`); if the connection is closed with no answer, the identity is not admitted
 (`diverge-access`). A provider whose `status.type` is `different_version` in `providers list` is not at
-this version (`diverge-daemons`).
+this version (`diverge-civilizations`).
 
 ## 5. `--jq` recipes
 
@@ -295,8 +301,8 @@ diverge run logs '{"of":{"type":"account","issuer":"https://identity.diverge.net
   --jq '.item.account | select(.allowed == false) | {created, path, request}'
 
 # My own requests as an administrator in the last hour
-diverge run logs '{"of":{"type":"admin","issuer":"https://identity.diverge.network","subject":"ronald.admin"},"created_from":"2026-11-10T06:00:00Z"}' \
-  --jq '.item.admin | select(.path=="agents/message") | {created, to: .request.agent, allowed}'
+diverge run logs '{"of":{"type":"account","issuer":"https://identity.diverge.network","subject":"ronald.admin"},"created_from":"2026-11-10T06:00:00Z"}' \
+  --jq '.item.account | select(.path=="agents/message") | {created, to: .request.agent, allowed}'
 
 # Is the provider connected?
 diverge run providers list --jq '.added? | {subject: .identity.subject, status: .status.type}'
@@ -320,7 +326,7 @@ bare number, which `.found.logs_index` prints.
   `logs_index_from`, `logs_index_to`, `type`, `count`, `created_from` and `watch`; an administrator's
   command log; `events list` with and without `receivers`; `agents list|get`; the `.added?` jq form. Entry
   shapes shown for agents, command logs and events are real output.
-- **`count: 0`**: the SDK says it sends nothing; the installed daemon answered one entry for
+- **`count: 0`**: the SDK says it sends nothing; the installed civilization answered one entry for
   `{"count":0}` on `logs`. Do not rely on `0`; use `count >= 1`.
 - Tool-log entries (`call`, `read`, `notification`, tool `command`), `account`-typed command logs,
   the `tool` subject, and `removed` frames were not observed live;

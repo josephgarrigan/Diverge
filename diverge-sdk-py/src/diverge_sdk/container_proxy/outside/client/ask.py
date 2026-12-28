@@ -20,7 +20,7 @@ __all__ = [
     "Ask",
     "ASK",
     "Postgres",
-    "Daemon",
+    "Civilization",
     "McpListTools",
     "McpListResources",
     "McpCallTool",
@@ -39,11 +39,11 @@ class Postgres(Strict):
     postgres: Connect
 
 
-class Daemon(Strict):
-    """A daemon connection the program opened, by the id the proxy
+class Civilization(Strict):
+    """A civilization connection the program opened, by the id the proxy
     minted."""
 
-    daemon: U32
+    civilization: U32
 
 
 class McpListTools(Strict):
@@ -70,13 +70,13 @@ class McpReadResource(Strict):
     mcp_read_resource: read_resource.Request
 
 
-Ask = Postgres | Daemon | McpListTools | McpListResources | McpCallTool | McpReadResource | Literal["mcp_notifications"]
+Ask = Postgres | Civilization | McpListTools | McpListResources | McpCallTool | McpReadResource | Literal["mcp_notifications"]
 """What the proxy asks the server for on a begin scope, in the one form
 both families' frames convert into, so the relay of each is written
-once: an agent container's are the database connections, the daemon
+once: an agent container's are the database connections, the civilization
 connection and the five MCP exchanges outward (`"mcp_notifications"`
 being everything their servers say on their own account), a tool
-container's the database connections and the daemon connection.
+container's the database connections and the civilization connection.
 
 Owned: in the Rust the frame it came from borrows the message it
 arrived in and an ask outlives that message; here every value owns
@@ -89,8 +89,8 @@ def from_agents(frame: agents.Frame) -> Ask:
     """An agent container's ask, as an `Ask`."""
     if isinstance(frame, agents.Postgres):
         return Postgres(postgres=frame.postgres)
-    if isinstance(frame, agents.Daemon):
-        return Daemon(daemon=frame.daemon.connection_id)
+    if isinstance(frame, agents.Civilization):
+        return Civilization(civilization=frame.civilization.connection_id)
     if isinstance(frame, agents.McpListTools):
         return McpListTools(mcp_list_tools=frame.mcp_list_tools)
     if isinstance(frame, agents.McpListResources):
@@ -106,4 +106,4 @@ def from_tools(frame: tools.Frame) -> Ask:
     """A tool container's ask, as an `Ask`."""
     if isinstance(frame, tools.Postgres):
         return Postgres(postgres=frame.postgres)
-    return Daemon(daemon=frame.daemon.connection_id)
+    return Civilization(civilization=frame.civilization.connection_id)

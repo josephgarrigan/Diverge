@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Never
 
 from diverge_sdk.provider.endpoints.containers.client import ChannelStream, OpenError, UnaryError, unary
-from diverge_sdk.provider.endpoints.containers.client.answered import Daemon, Enqueue, Postgres
-from diverge_sdk.shared.containers.daemon.client import frame as daemon_client
-from diverge_sdk.shared.containers.daemon.request.daemon import Daemon as DaemonRequest
+from diverge_sdk.provider.endpoints.containers.client.answered import Civilization, Enqueue, Postgres
+from diverge_sdk.shared.containers.civilization.client import frame as civilization_client
+from diverge_sdk.shared.containers.civilization.request.civilization import Civilization as CivilizationRequest
 from diverge_sdk.shared.containers.enqueue.request.request import ChatRequest, StructuredDecisionsRequest
 from diverge_sdk.shared.containers.enqueue.response import frame as enqueue_response
 from diverge_sdk.shared.containers.postgres.request.postgres import Postgres as PostgresRequest
@@ -24,7 +24,7 @@ class ExecuteHandle:
 
     Every channel the server may open on it is a method here (a message
     for the agent, the server's half of a database connection and of a
-    daemon connection) and so is answering a channel the proxy opened, by
+    civilization connection) and so is answering a channel the proxy opened, by
     the proxy's own channel number. Copies share the scope.
 
     Letting go of it does nothing: no frame is sent. The scope is the
@@ -51,21 +51,22 @@ class ExecuteHandle:
 
         The request is whole: its `index` among the scope's enqueues, and
         its item: a batch of chat messages, which the lines above are
-        about, or one structured decision, which waits for the agent to be
-        idle and starts a run of its own."""
+        about, or one structured decision, which starts a run of its own
+        or joins an open one a decision started, and waits for any other
+        run to end."""
         try:
             payload = channel_request.encode(channel_request.Enqueue(enqueue=request))
         except Exception as cause:
             raise UnaryError[Never]("request") from cause
         return await unary(self._handle, self._scope, payload, Enqueue)
 
-    async def daemon(self, connection_id: int) -> ChannelStream[daemon_client.Frame, Never]:
-        """The server's half of a daemon connection the proxy announced,
+    async def civilization(self, connection_id: int) -> ChannelStream[civilization_client.Frame, Never]:
+        """The server's half of a civilization connection the proxy announced,
         quoting the id the proxy minted: what comes back is every client
         frame the program sent on it, until the finish, which is the
-        program's socket ended. See `shared.containers.daemon`."""
-        payload = channel_request.encode(channel_request.Daemon(daemon=DaemonRequest(connection_id=connection_id)))
-        return ChannelStream(await self._open(payload), Daemon)
+        program's socket ended. See `shared.containers.civilization`."""
+        payload = channel_request.encode(channel_request.Civilization(civilization=CivilizationRequest(connection_id=connection_id)))
+        return ChannelStream(await self._open(payload), Civilization)
 
     async def postgres(self, connection_id: int) -> ChannelStream[bytes, Never]:
         """The server's half of a database connection the proxy announced,

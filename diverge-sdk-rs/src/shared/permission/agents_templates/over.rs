@@ -10,22 +10,22 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum Over {
     /// Get one, as
-    /// [`agents::templates::get`](crate::daemon::endpoints::agents::templates::get)
+    /// [`agents::templates::get`](crate::civilization::endpoints::agents::templates::get)
     /// does.
     Get,
     /// See one's arguments: have a
-    /// [`get`](crate::daemon::endpoints::agents::templates::get) or a
-    /// [`list`](crate::daemon::endpoints::agents::templates::list)
+    /// [`get`](crate::civilization::endpoints::agents::templates::get) or a
+    /// [`list`](crate::civilization::endpoints::agents::templates::list)
     /// whose request says `"arguments": true` answered with them. It
     /// is held beside `get` or `list` and never in place of either:
     /// alone it answers nothing.
     Arguments,
     /// Delete one, as
-    /// [`agents::templates::delete`](crate::daemon::endpoints::agents::templates::delete)
+    /// [`agents::templates::delete`](crate::civilization::endpoints::agents::templates::delete)
     /// does.
     Delete,
     /// List them, as
-    /// [`agents::templates::list`](crate::daemon::endpoints::agents::templates::list)
+    /// [`agents::templates::list`](crate::civilization::endpoints::agents::templates::list)
     /// does; the list sends what the grant reaches.
     List,
 }

@@ -1,6 +1,6 @@
 //! One question, one answer.
 
-use diverge_sdk::daemon::client::one_shot;
+use diverge_sdk::civilization::client::one_shot;
 use diverge_sdk::wire::client::handle::Handle;
 use diverge_sdk::wire::decode::Decode;
 use diverge_sdk::wire::encode::Encode;

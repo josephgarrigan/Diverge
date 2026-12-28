@@ -1,10 +1,17 @@
 // Which MCP session an exchange toward a tool container belongs to.
 //
 // A tool container's proxy holds one MCP session to the container's
-// server per caller, each opened by an `initialize` whose `_meta`
-// carries the caller under `KEY`. So every exchange the caller's side
-// sends toward a tool container names its session: the `Caller`, as
-// the daemon attests it. The rules:
+// server per caller, each dialled on the protocol version
+// `2026-07-28`, by a `server/discover` and with no `initialize`, or
+// else on `2025-11-25` — for a server that answers no
+// `server/discover`, and for one whose notifications travel only on a
+// `2025-11-25` session's stream — by an `initialize` whose `_meta`
+// carries the caller under `KEY`. On either, every request and every
+// notification the session sends — its `server/discover`, its
+// `subscriptions/listen`, the four exchanges, its notifications —
+// carries the caller under the key. So every exchange the
+// caller's side sends toward a tool container names its session: the
+// `Caller`, as the civilization attests it. The rules:
 //
 // 1. A `Sessioned` request is one JSON object:
 //    `{"session": <the caller>, "params": <the request's own JSON>}`,
@@ -13,14 +20,13 @@
 // 2. Two callers are one session when their `key`s are one: an agent
 //    by its template and its index, a client by its issuer, its
 //    subject and its scope, a tool by its template, its owner and its
-//    scope — one connect scope, one session. The image and the name are not
+//    scope — one scope, one session. The image and the name are not
 //    the session's, so an agent renamed keeps its session.
 // 3. Only the exchanges toward a tool container carry a session.
 // 4. A session ends when its caller's side closes it (`close_session`).
 
 import { DecodeError, jsonOf, text } from "../../wire/decode.js";
 import { json, utf8 } from "../../wire/encode.js";
-import * as daemons_id from "../../daemon/endpoints/daemons/id.js";
 import { Caller } from "./attestation/caller.js";
 import * as call_tool from "./call_tool/request/request.js";
 import * as close_session from "./close_session/request/request.js";
@@ -37,11 +43,7 @@ export interface Sessioned<R> {
   request: R;
 }
 
-/**
- * Rule 2: the session's identity. A daemon is written as the Rust
- * writes it here, the record's 64-bit number in decimal and not its
- * base62 ID, so that a key made here is the daemon's own.
- */
+/** Rule 2: the session's identity. */
 export function key(caller: Caller): string {
   switch (caller.kind) {
     case "agent":
@@ -56,13 +58,7 @@ export function key(caller: Caller): string {
       if (owner === "template") {
         return `tool:${template}:template:${scope}`;
       }
-      if ("agent" in owner) {
-        return `tool:${template}:agent:${owner.agent.template}:${owner.agent.index}:${scope}`;
-      }
-      // Another daemon's tool calls no tool here, and is never a
-      // caller; its key is its own all the same.
-      const route = (owner.daemon.route ?? []).map((hop) => daemons_id.value(hop).toString()).join(".");
-      return `tool:${template}:daemon:${daemons_id.value(owner.daemon.daemon).toString()}:${route}:${scope}`;
+      return `tool:${template}:agent:${owner.agent.template}:${owner.agent.index}:${scope}`;
     }
   }
 }

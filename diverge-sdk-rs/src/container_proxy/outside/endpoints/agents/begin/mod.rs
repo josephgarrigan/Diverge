@@ -21,10 +21,10 @@
 //! # Channels go both ways here
 //!
 //! The proxy opens them for everything the container asks of the world
-//! outside — its database connections, its daemon connection, its
+//! outside — its database connections, its civilization connection, its
 //! tool calls outward. The server opens them for the
 //! image's DIVERGE.md, for the family's own exchanges — its queue — and
-//! for its half of each database connection and of each daemon
+//! for its half of each database connection and of each civilization
 //! connection. Same scope, opposite
 //! directions, and neither side's channel numbers mean anything to the
 //! other.

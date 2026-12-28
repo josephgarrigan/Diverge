@@ -1,9 +1,8 @@
 //! One setting of the provider's document, read or written by itself:
 //! its port, its identity, whom it accepts, whom it dials, the
 //! registries it pulls from, where podman keeps its data, how much
-//! its image cache may hold, whether it runs containers, the volumes
-//! it provides and the stores it makes them in, its image Store, the
-//! messages it relays, and where it serves what is exposed. Every one keeps the rules of
+//! its image cache may hold, whether it runs containers, its image Store,
+//! and where it serves what is exposed. Every one keeps the rules of
 //! [`setting`](super::setting). They are the only way the CLI works
 //! on `provider.yaml`: there is no `provider config`.
 
@@ -13,16 +12,14 @@ use diverge_provider::config::Config;
 use diverge_provider::config::containers;
 use diverge_provider::config::expose as expose_section;
 use diverge_provider::config::images as images_section;
-use diverge_provider::config::messages as messages_section;
 use diverge_provider::config::outgoing;
-use diverge_provider::config::volumes as volumes_section;
 use diverge_provider::host::expose as exposing;
 use diverge_provider::host::relocate;
 use diverge_sdk::shared;
 
 use super::Error;
 use super::setting::{add, delete, hold, identities, line, number, read, set, write};
-use crate::arguments::{Authorized, Bytes, Connections, Containers, Discovery, Expose, ExposePort, ExposeUrl, Fixed, FixedCommand, Identity, EphemeralFuse, ImageCacheDisk, Images, ImagesCapacity, ImagesPath, Incoming, Logging, Messages, Outgoing, Podman, Port, Rate, Registries, StoragePath, Stores, Switch, Volumes};
+use crate::arguments::{Bytes, Containers, Expose, ExposePort, ExposeUrl, Identity, ImageCacheDisk, Images, ImagesCapacity, ImagesPath, Incoming, Logging, Outgoing, Podman, Port, Registries, StoragePath, Switch};
 use crate::document::{self, Which};
 use crate::lifecycle::Program;
 
@@ -40,7 +37,7 @@ pub async fn port(root: &Path, action: Port) -> Result<(), Error> {
     }
 }
 
-/// `diverge provider identity get|set`, by the rules of the daemon's
+/// `diverge provider identity get|set`, by the rules of the civilization's
 /// [`identity`](super::setting::identity): a `get` prints
 /// `{"issuer":"…","subject":"…"}` or `null`; a `set` takes both the
 /// issuer and the subject, writes the identity whole, and never makes
@@ -59,7 +56,7 @@ pub async fn identity(root: &Path, action: Identity) -> Result<(), Error> {
 }
 
 /// `diverge provider incoming get|add|delete`: the list of identities
-/// the provider accepts, `incoming`, as the daemon's `admins` is
+/// the provider accepts, `incoming`, as the civilization's `admins` is
 /// worked on.
 pub async fn incoming(root: &Path, action: Incoming) -> Result<(), Error> {
     match action {
@@ -215,455 +212,6 @@ async fn bytes(root: &Path, action: Bytes, of: impl FnOnce(&mut containers::Cont
     }
 }
 
-/// `diverge provider volumes …`: the `volumes` section, there or
-/// not, and the fixed volumes in it. The section holds two lists —
-/// the stores, and the fixed volumes — and the provider keeps
-/// volumes when either holds something: a section with both empty
-/// keeps none, as no section does. So, by these rules:
-///
-/// - `enabled` prints `true` where the section is there and `false`
-///   where it is not. It says the section is there, and not that the
-///   provider keeps volumes.
-/// - `enable` makes the section, with both lists empty, where it is
-///   absent; where it is there nothing is changed or written.
-/// - `disable` removes the section, and both lists with it.
-/// - `fixed get` prints each fixed volume as one JSON line with its
-///   `index` first, in the document's order. An absent section is an
-///   empty list: nothing is printed, and it is no error.
-/// - `fixed add` puts the volume after the last. A name listed
-///   already is refused, [`Error::Listed`]: a volume is asked for by
-///   its name, and two of one name are one that cannot be reached.
-///   The path is written as given, and nothing on disk is made or
-///   looked at: the provider finds a path that is no directory at its
-///   start.
-/// - `fixed delete` takes the index, and removes the entry: the
-///   directory and what is in it are left as they are.
-/// - `fixed add` and `fixed delete` are refused where the section is
-///   absent, [`Error::Disabled`]: neither makes the section by the
-///   way.
-/// - `enable`, `disable`, `fixed add` and `fixed delete` each hold
-///   the provider's lock and are refused while it runs.
-///
-/// The stores are [`stores`]'s.
-pub async fn volumes(root: &Path, action: Volumes) -> Result<(), Error> {
-    let absent = || Error::Disabled { section: "volumes", program: Program::Provider };
-    match action {
-        Volumes::Enabled => line(&read::<Config>(root, Which::Provider).await?.volumes.is_some()).await,
-        Volumes::Enable => {
-            provider(root, |config| {
-                config.volumes.get_or_insert_with(volumes_section::Volumes::default);
-                Ok(())
-            })
-            .await
-        }
-        Volumes::Disable => {
-            provider(root, |config| {
-                config.volumes = None;
-                Ok(())
-            })
-            .await
-        }
-        // `volumes ephemeral_fuse get|set|delete`: the one member, read
-        // whole and written whole. A `get` prints it with its path
-        // resolved as the provider resolves it, or `null`; a `set`
-        // takes both the path and the capacity, and a capacity of `0`
-        // is refused here as the provider refuses it at its start; a
-        // `delete` turns it off — the member written as `null`, since
-        // one left out is on at its defaults — and leaves the folder.
-        Volumes::EphemeralFuse(EphemeralFuse::Get) => {
-            let config = read::<Config>(root, Which::Provider).await?;
-            let set = config.volumes.as_ref().and_then(|section| section.ephemeral_fuse.as_ref());
-            line(&set.map(|set| {
-                serde_json::json!({
-                    "path": diverge_provider::config::resolve(root, &set.path),
-                    "capacity": set.capacity,
-                })
-            }))
-            .await
-        }
-        Volumes::EphemeralFuse(EphemeralFuse::Set { path, capacity }) => {
-            if capacity == 0 {
-                return Err(Error::Usage("a capacity of 0: the ephemeral FUSE serves would have no room"));
-            }
-            provider(root, |config| {
-                let section = config.volumes.as_mut().ok_or_else(absent)?;
-                section.ephemeral_fuse = Some(volumes_section::EphemeralFuse { path, capacity });
-                Ok(())
-            })
-            .await
-        }
-        Volumes::EphemeralFuse(EphemeralFuse::Delete) => {
-            provider(root, |config| {
-                if let Some(section) = config.volumes.as_mut() {
-                    section.ephemeral_fuse = None;
-                }
-                Ok(())
-            })
-            .await
-        }
-        Volumes::Fixed(action) => fixed(root, action).await,
-        Volumes::Stores(action) => stores(root, action).await,
-    }
-}
-
-/// The usage a `fixed` command of the list is refused with where it
-/// was given a volume's index.
-const FIXED_LISTWISE: &str = "`get`, `add` and `delete` work on the list of fixed volumes and take no volume's index before them: `diverge provider volumes fixed get`";
-
-/// The usage a `fixed` command of one volume is refused with where it
-/// was given no index.
-const FIXED_ONE: &str = "name the fixed volume by its index first, as `diverge provider volumes fixed get` prints it: `diverge provider volumes fixed 0 authorized get`";
-
-/// `diverge provider volumes fixed …`: the fixed volumes,
-/// `volumes.fixed`, a list worked on as the CLI's daemons are — the
-/// list with no index, one volume's setting with that volume's index
-/// first. By these rules:
-///
-/// - `get` prints each fixed volume as one JSON line with its `index`
-///   first and its `authorized` last, the string `all` or the list of
-///   identities; an absent section is an empty list, and nothing is
-///   printed.
-/// - `add` puts the volume after the last, listed to every identity,
-///   and refuses a name that is listed already. `delete` takes the
-///   index, and removes the entry, never the directory.
-/// - `<INDEX> authorized get` prints the one line `"all"`, or the
-///   identities one line each with their own indexes.
-/// - `<INDEX> authorized set all` lists the volume to every identity.
-/// - `<INDEX> authorized add` puts the identity after the last and
-///   refuses one listed already. Added to a volume listed to `all`,
-///   it makes a list of that one identity: from then on the volume is
-///   listed to nobody else.
-/// - `<INDEX> authorized delete` takes the identity's index. The
-///   last deleted leaves an empty list, as every list here may be
-///   left, which lists the volume to nobody; a volume listed to `all`
-///   has no list, and the delete is refused.
-/// - A command of the list given an index, and a command of one
-///   volume given none, is refused, [`Error::Usage`]; an index the
-///   list does not reach is refused, [`Error::NoItem`].
-/// - Every write is refused where the section is absent,
-///   [`Error::Disabled`], and while the provider runs on the root.
-async fn fixed(root: &Path, action: Fixed) -> Result<(), Error> {
-    /// The volume at `at`, of a section that is there.
-    fn one(config: &mut Config, at: usize) -> Result<&mut volumes_section::Fixed, Error> {
-        let section = config.volumes.as_mut().ok_or(Error::Disabled { section: "volumes", program: Program::Provider })?;
-        let count = section.fixed.len();
-        section.fixed.get_mut(at).ok_or(Error::NoItem { list: "volumes.fixed", index: at, count })
-    }
-    let absent = || Error::Disabled { section: "volumes", program: Program::Provider };
-    let Fixed { index, command } = action;
-    let listwise = matches!(command, FixedCommand::Get | FixedCommand::Add { .. } | FixedCommand::Delete { .. });
-    match (listwise, index) {
-        (true, Some(_)) => return Err(Error::Usage(FIXED_LISTWISE)),
-        (false, None) => return Err(Error::Usage(FIXED_ONE)),
-        _ => {}
-    }
-    let at = index.unwrap_or_default();
-    match command {
-        FixedCommand::Get => {
-            let config = read::<Config>(root, Which::Provider).await?;
-            let mut text = Vec::new();
-            for (index, fixed) in config.volumes.iter().flat_map(|section| &section.fixed).enumerate() {
-                let line = serde_json::json!({
-                    "index": index,
-                    "name": fixed.name,
-                    "path": fixed.path,
-                    "bytes": fixed.bytes,
-                    "mode": fixed.mode,
-                    "authorized": fixed.authorized,
-                });
-                serde_json::to_writer(&mut text, &line).map_err(document::Error::Json)?;
-                text.push(b'\n');
-            }
-            write(text).await
-        }
-        FixedCommand::Add { name, path, bytes, mode } => {
-            provider(root, |config| {
-                let section = config.volumes.as_mut().ok_or_else(absent)?;
-                if let Some(index) = section.fixed.iter().position(|fixed| fixed.name == name) {
-                    return Err(Error::Listed { list: "volumes.fixed", item: format!("a volume named `{name}`"), index });
-                }
-                section.fixed.push(volumes_section::Fixed { name, path, bytes, mode, authorized: volumes_section::Authorized::All });
-                Ok(())
-            })
-            .await
-        }
-        FixedCommand::Delete { index } => {
-            provider(root, |config| {
-                let section = config.volumes.as_mut().ok_or_else(absent)?;
-                delete("volumes.fixed", &mut section.fixed, index)
-            })
-            .await
-        }
-        FixedCommand::Authorized(Authorized::Get) => {
-            let mut config = read::<Config>(root, Which::Provider).await?;
-            match &one(&mut config, at)?.authorized {
-                volumes_section::Authorized::All => line(&"all").await,
-                volumes_section::Authorized::Identities(list) => identities(list).await,
-            }
-        }
-        FixedCommand::Authorized(Authorized::Set { .. }) => {
-            provider(root, |config| {
-                one(config, at)?.authorized = volumes_section::Authorized::All;
-                Ok(())
-            })
-            .await
-        }
-        FixedCommand::Authorized(Authorized::Add { issuer, subject }) => {
-            provider(root, |config| {
-                let fixed = one(config, at)?;
-                let identity = shared::Identity { issuer, subject };
-                match &mut fixed.authorized {
-                    volumes_section::Authorized::Identities(list) => add("volumes.fixed.authorized", list, identity),
-                    all => {
-                        *all = volumes_section::Authorized::Identities(vec![identity]);
-                        Ok(())
-                    }
-                }
-            })
-            .await
-        }
-        FixedCommand::Authorized(Authorized::Delete { index }) => {
-            provider(root, |config| match &mut one(config, at)?.authorized {
-                volumes_section::Authorized::Identities(list) => delete("volumes.fixed.authorized", list, index),
-                volumes_section::Authorized::All => Err(Error::Usage("the volume is listed to `all`, and has no list of identities to delete from: add the identities it is to be listed to")),
-            })
-            .await
-        }
-    }
-}
-
-/// `diverge provider volumes stores get|capacity_used|add|edit|delete`: the places
-/// a volume may be created in, `volumes.stores`. A store is a folder
-/// that holds every volume made in it, each an image file that
-/// reserves far more than it takes; so the list is worked on as the
-/// others are, and beyond them an entry's path is the folder's, by
-/// these rules:
-///
-/// - `get` prints each store as one JSON line with its `index`
-///   first; an absent section is an empty list, and nothing is
-///   printed.
-/// - `add` puts the store after the last, and nothing on disk is
-///   made: the provider makes the folder at its start. A path that is
-///   a store's already is refused, the two compared resolved.
-/// - `capacity_used` prints, for each store, its capacity, what the
-///   volumes in it reserve — `used`, the sum of their sizes, read
-///   from the store's folder as the provider reads it — and the
-///   difference, `free`. A volume reserves its whole size however
-///   little it holds, so `used` is not what the folder takes on
-///   disk. It is answered whether the provider is running or not.
-/// - `edit` changes the capacity, the path, or both. A capacity less
-///   than what the store's volumes reserve now is refused,
-///   [`Error::Capacity`], before anything is moved or written: the
-///   provider would otherwise start on a store already over its
-///   capacity. Any other is written as given. A path that resolves to another folder MOVES
-///   the store before anything is written — see
-///   [`relocate::folder`]: a rename where one filesystem holds both,
-///   so that nothing is copied however much is there; a copy, checked,
-///   with the old folder deleted only once the new path is written,
-///   where two do. If the move fails nothing is left moved and
-///   nothing is written; if the write fails the store is carried
-///   back. A path that is another store's is refused.
-/// - `delete` deletes the store's folder and every volume in it, and
-///   then its entry: the folder first, so that an entry is never gone
-///   with its volumes left behind. A folder that will not be deleted
-///   is the error, and nothing is written.
-/// - Before a store is moved or deleted, nothing may hold an image in
-///   it: see [`relocate::released`]. The provider's machine is
-///   stopped where it runs; on Linux a mount left under the
-///   provider's `run/mounts/` is refused.
-/// - `add`, `edit` and `delete` are refused where the section is
-///   absent, [`Error::Disabled`], and each holds the provider's lock
-///   from its first step to its last.
-async fn stores(root: &Path, action: Stores) -> Result<(), Error> {
-    let absent = || Error::Disabled { section: "volumes", program: Program::Provider };
-    let place = |path: &Path| absolute(&diverge_provider::config::resolve(root, path));
-    let given = |path: PathBuf| if path.is_absolute() { absolute(&path) } else { Ok(path) };
-    match action {
-        Stores::Get => {
-            let config = read::<Config>(root, Which::Provider).await?;
-            let mut text = Vec::new();
-            for (index, store) in config.volumes.iter().flat_map(|section| &section.stores).enumerate() {
-                let line = serde_json::json!({"index": index, "path": store.path, "capacity": store.capacity});
-                serde_json::to_writer(&mut text, &line).map_err(document::Error::Json)?;
-                text.push(b'\n');
-            }
-            write(text).await
-        }
-        Stores::CapacityUsed => {
-            let config = read::<Config>(root, Which::Provider).await?;
-            let mut text = Vec::new();
-            for (index, store) in config.volumes.iter().flat_map(|section| &section.stores).enumerate() {
-                let used = diverge_provider::host::volume_manager::reserved(&place(&store.path)?).await;
-                let line = serde_json::json!({
-                    "index": index,
-                    "capacity": store.capacity,
-                    "used": used,
-                    "free": store.capacity.saturating_sub(used),
-                });
-                serde_json::to_writer(&mut text, &line).map_err(document::Error::Json)?;
-                text.push(b'\n');
-            }
-            write(text).await
-        }
-        Stores::Add { path, capacity } => {
-            let path = given(path)?;
-            let resolved = place(&path)?;
-            let mut listed = None;
-            let config = read::<Config>(root, Which::Provider).await?;
-            for (index, store) in config.volumes.iter().flat_map(|section| &section.stores).enumerate() {
-                if place(&store.path)? == resolved {
-                    listed = Some(index);
-                }
-            }
-            provider(root, |config| {
-                let section = config.volumes.as_mut().ok_or_else(absent)?;
-                if let Some(index) = listed {
-                    return Err(Error::Listed { list: "volumes.stores", item: format!("`{}`", resolved.display()), index });
-                }
-                section.stores.push(volumes_section::Store { path, capacity });
-                Ok(())
-            })
-            .await
-        }
-        Stores::Edit { index, path, capacity } => {
-            let held = hold(root, Program::Provider).await?;
-            let mut config = read::<Config>(root, Which::Provider).await?;
-            let count = config.volumes.as_ref().ok_or_else(absent)?.stores.len();
-            if index >= count {
-                return Err(Error::NoItem { list: "volumes.stores", index, count });
-            }
-            let old = place(&config.volumes.as_ref().ok_or_else(absent)?.stores[index].path)?;
-            // Before anything is moved: a capacity under what the
-            // store's volumes reserve is refused with nothing done.
-            if let Some(capacity) = capacity {
-                let used = diverge_provider::host::volume_manager::reserved(&old).await;
-                if capacity < used {
-                    return Err(Error::Capacity { holder: format!("the volumes in store {index} reserve"), capacity, used });
-                }
-            }
-            let mut carried = None;
-            let mut written = None;
-            if let Some(path) = path {
-                let path = given(path)?;
-                let new = place(&path)?;
-                for (other, store) in config.volumes.iter().flat_map(|section| &section.stores).enumerate() {
-                    if other != index && place(&store.path)? == new {
-                        return Err(Error::Listed { list: "volumes.stores", item: format!("`{}`", new.display()), index: other });
-                    }
-                }
-                if new != old {
-                    released(root, &config).await?;
-                    carried = Some(relocate::folder(&old, &new).await.map_err(Error::Relocate)?);
-                }
-                written = Some(path);
-            }
-            let section = config.volumes.as_mut().ok_or_else(absent)?;
-            if let Some(path) = written {
-                section.stores[index].path = path;
-            }
-            if let Some(capacity) = capacity {
-                section.stores[index].capacity = capacity;
-            }
-            let stored = match serde_yaml_ng::to_string(&config) {
-                Ok(yaml) => document::write(root, Which::Provider, &yaml).await,
-                Err(error) => Err(document::Error::Serialize(error)),
-            };
-            if let Err(error) = stored {
-                if let Some(carried) = carried {
-                    carried.undo().await;
-                }
-                return Err(error.into());
-            }
-            if let Some(carried) = carried {
-                carried.finish().await.map_err(Error::Leftover)?;
-            }
-            drop(held);
-            Ok(())
-        }
-        Stores::Delete { index } => {
-            let held = hold(root, Program::Provider).await?;
-            let mut config = read::<Config>(root, Which::Provider).await?;
-            let section = config.volumes.as_ref().ok_or_else(absent)?;
-            if index >= section.stores.len() {
-                return Err(Error::NoItem { list: "volumes.stores", index, count: section.stores.len() });
-            }
-            let folder = place(&section.stores[index].path)?;
-            released(root, &config).await?;
-            relocate::remove(&folder).await.map_err(Error::Wipe)?;
-            config.volumes.as_mut().ok_or_else(absent)?.stores.remove(index);
-            let yaml = serde_yaml_ng::to_string(&config).map_err(document::Error::Serialize)?;
-            document::write(root, Which::Provider, &yaml).await?;
-            drop(held);
-            Ok(())
-        }
-    }
-}
-
-/// `diverge provider messages …`: whether the provider relays direct
-/// messages between the identities connected to it, and at what
-/// rate. The `messages` section is the provider relaying them, as
-/// `containers` is it running containers, by the same rules:
-///
-/// - `enabled` prints `true` where the section is there.
-/// - `enable` makes the section with its defaults, thirty messages in
-///   every sixty seconds, where it is absent; where it is there
-///   nothing is changed or written.
-/// - `disable` removes the section, and the rate with it.
-/// - `messages get` and `seconds get` each print the number, or
-///   `null` where the section is absent.
-/// - `messages set` and `seconds set` each write the number, which
-///   is `1` or more — the command line refuses a `0`, as the document
-///   does — and are refused where the section is absent,
-///   [`Error::Disabled`].
-/// - `enable`, `disable` and a `set` each hold the provider's lock
-///   and are refused while it runs.
-pub async fn messages(root: &Path, action: Messages) -> Result<(), Error> {
-    match action {
-        Messages::Enabled => line(&read::<Config>(root, Which::Provider).await?.messages.is_some()).await,
-        Messages::Enable => {
-            provider(root, |config| {
-                config.messages.get_or_insert_with(messages_section::Messages::default);
-                Ok(())
-            })
-            .await
-        }
-        Messages::Disable => {
-            provider(root, |config| {
-                config.messages = None;
-                Ok(())
-            })
-            .await
-        }
-        Messages::Messages(action) => rate(root, action, |section| &mut section.messages).await,
-        Messages::Seconds(action) => rate(root, action, |section| &mut section.seconds).await,
-    }
-}
-
-/// One of the two numbers of the `messages` section, read or
-/// written: `of` is the number in the section. See [`messages`].
-async fn rate(
-    root: &Path,
-    action: Rate,
-    of: impl FnOnce(&mut messages_section::Messages) -> &mut std::num::NonZeroU32,
-) -> Result<(), Error> {
-    match action {
-        Rate::Get => {
-            let mut config = read::<Config>(root, Which::Provider).await?;
-            line(&config.messages.as_mut().map(|section| *of(section))).await
-        }
-        Rate::Set { value } => {
-            provider(root, |config| match &mut config.messages {
-                Some(section) => {
-                    *of(section) = value;
-                    Ok(())
-                }
-                None => Err(Error::Disabled { section: "messages", program: Program::Provider }),
-            })
-            .await
-        }
-    }
-}
-
 /// What is wrong with an `expose` URL that ends with `/`.
 const EXPOSE_SLASH: &str = "the URL ends with `/`, which an expose URL does not: write it without the trailing slash";
 
@@ -676,8 +224,8 @@ const EXPOSE_PORT: &str = "the port is the provider's own port, which exposures 
 
 /// `diverge provider expose …`: whether the provider serves, to the
 /// public, what the identities connected to it expose, and where. The
-/// `expose` section is the provider serving exposures, as `messages`
-/// is it relaying messages, by the same rules:
+/// `expose` section is the provider serving exposures, as `containers`
+/// is it running containers, by the same rules:
 ///
 /// - `enabled` prints `true` where the section is there.
 /// - `enable` makes the section with its defaults, the URL
@@ -766,8 +314,7 @@ fn exposed(own: u16, url: &str, port: u16) -> Result<(), Error> {
 /// where, and how much it may hold. The `images` section is the
 /// provider keeping one, as `containers` is it running containers;
 /// its path is a folder, worked on as podman's storage path is; and
-/// its capacity is held to what the Store holds, as a volume store's
-/// is. By these rules:
+/// its capacity is held to what the Store holds. By these rules:
 ///
 /// - `enabled` prints `true` where the section is there.
 /// - `enable` makes the section, with its defaults — the path
@@ -804,8 +351,6 @@ fn exposed(own: u16, url: &str, port: u16) -> Result<(), Error> {
 /// - A setting's `set`, and `path delete`, are refused where the
 ///   section is absent, [`Error::Disabled`]. Every write holds the
 ///   provider's lock from its first step to its last.
-/// - Before the Store is moved or deleted the provider's machine is
-///   stopped where it runs: see [`relocate::released`].
 pub async fn images(root: &Path, action: Images) -> Result<(), Error> {
     let absent = || Error::Disabled { section: "images", program: Program::Provider };
     let place = |path: &Path| absolute(&diverge_provider::config::resolve(root, path));
@@ -842,7 +387,6 @@ pub async fn images(root: &Path, action: Images) -> Result<(), Error> {
             let carried = if old == new || no_transfer {
                 None
             } else {
-                released(root, &config).await?;
                 Some(relocate::folder(&old, &new).await.map_err(Error::Relocate)?)
             };
             config.images.as_mut().ok_or_else(absent)?.path = written;
@@ -866,7 +410,6 @@ pub async fn images(root: &Path, action: Images) -> Result<(), Error> {
             let held = hold(root, Program::Provider).await?;
             let config = read::<Config>(root, Which::Provider).await?;
             let folder = place(&config.images.as_ref().ok_or_else(absent)?.path)?;
-            released(root, &config).await?;
             relocate::remove(&folder).await.map_err(Error::Wipe)?;
             drop(held);
             Ok(())
@@ -920,19 +463,6 @@ async fn kept(folder: &Path) -> Result<(u64, u64), Error> {
     let room = store.room().await.map_err(|error| Error::Measure(error.to_string()))?;
     let owned = u64::MAX - room;
     Ok((owned, every.saturating_sub(owned)))
-}
-
-/// Nothing holding an image of any store, before one is moved or
-/// deleted: see [`relocate::released`]. The machine is the one kept
-/// under the provider's `podman.storage_path`, where the provider
-/// uses podman; the mounts are those under `<root>/provider/run/mounts`.
-async fn released(root: &Path, config: &Config) -> Result<(), Error> {
-    let storage = match config.podman_in_use() {
-        true => Some(absolute(&diverge_provider::config::resolve(root, &config.podman.storage_path))?),
-        false => None,
-    };
-    let mounts = root.join("provider").join("run").join("mounts");
-    relocate::released(storage.as_deref(), &mounts).await.map_err(Error::Relocate)
 }
 
 /// `diverge provider podman …`: the settings of the `podman` section,
@@ -1124,52 +654,6 @@ pub async fn logging(root: &Path, action: Logging) -> Result<(), Error> {
         Logging::Disable => {
             provider(root, |config| {
                 config.logging = false;
-                Ok(())
-            })
-            .await
-        }
-    }
-}
-
-/// `provider discovery enabled|enable|disable`: the one boolean, read
-/// as it is in effect — `true` where it was never written — and
-/// written whole, as [`logging`] is. `enable` and `disable` hold the
-/// provider's lock and are refused while it runs.
-pub async fn discovery(root: &Path, action: Discovery) -> Result<(), Error> {
-    match action {
-        Discovery::Enabled => line(&read::<Config>(root, Which::Provider).await?.discovery).await,
-        Discovery::Enable => {
-            provider(root, |config| {
-                config.discovery = true;
-                Ok(())
-            })
-            .await
-        }
-        Discovery::Disable => {
-            provider(root, |config| {
-                config.discovery = false;
-                Ok(())
-            })
-            .await
-        }
-    }
-}
-
-/// `provider connections enabled|enable|disable`: the one boolean,
-/// read and written as [`discovery`] is.
-pub async fn connections(root: &Path, action: Connections) -> Result<(), Error> {
-    match action {
-        Connections::Enabled => line(&read::<Config>(root, Which::Provider).await?.connections).await,
-        Connections::Enable => {
-            provider(root, |config| {
-                config.connections = true;
-                Ok(())
-            })
-            .await
-        }
-        Connections::Disable => {
-            provider(root, |config| {
-                config.connections = false;
                 Ok(())
             })
             .await

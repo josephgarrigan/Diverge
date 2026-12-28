@@ -1,12 +1,13 @@
 //! The program, running: the configuration resolved, the command
 //! done.
 //!
-//! [`run`] is the whole of it — [`own`] the CLI's own daemons,
-//! [`viewer`] the viewer's `daemon`, [`setting`] the daemon's `port`, `idle_seconds`, `admins`,
-//! `identity` and `postgres`, [`provider`] the provider's `port`,
+//! [`run`] is the whole of it — [`own`] the CLI's own civilizations,
+//! [`viewer`] the viewer's `civilization`, [`setting`] the civilization's `port`, `idle_seconds`,
+//! `filesystem_identities`, `admins`,
+//! `identity`, `postgres` and `connections`, [`provider`] the provider's `port`,
 //! `identity`, `incoming`, `outgoing` and `podman registries`,
 //! [`identities`] the `identities` command,
-//! [`lifecycle`](crate::lifecycle) the `daemon` and `provider`
+//! [`lifecycle`](crate::lifecycle) the `civilization` and `provider`
 //! commands' — and [`Error`] why it could not be. A
 //! run prints nothing of its own but the one line a start or a stop
 //! says: the one report a failed run gets is the error `main`

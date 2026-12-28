@@ -14,7 +14,7 @@ import * as filetree from "../../../../../../../shared/filetree/response/frame.j
  *
  * | the scope ends with | means |
  * |---------------------|-------|
- * | frames, then a finish | the watch ended — the server cancelled, or the proxy is ending |
+ * | frames, then a finish | the watch ended — the client cancelled, or the proxy is ending |
  * | an `error`, then a finish | the tree could not be watched, or is no longer |
  *
  * A snapshot comes first and may come again — see `shared.filetree`

@@ -2,8 +2,6 @@
 
 use indexmap::IndexMap;
 
-use super::mount::Mount;
-
 /// A container to put somewhere, minus the image.
 ///
 /// What the [`containers`](diverge_sdk::provider::endpoints::containers) family means
@@ -15,7 +13,7 @@ use super::mount::Mount;
 /// # It is built, not passed through
 ///
 /// No endpoint's request frame becomes one of these. A handler reads
-/// its own request and fills this in — the limits and the mounts as
+/// its own request and fills this in — the limits as
 /// the caller sent them, the environment as the handler completes it.
 ///
 /// Which is the point. A deployer that took a request frame would take
@@ -37,11 +35,6 @@ use super::mount::Mount;
 /// environment "by its own reserved names", so a handler folds them in
 /// and what arrives here is [`environment`](Self::environment).
 ///
-/// The FUSE mounts are not here: the proxy makes those itself, one
-/// request each from the handler once the container is up, and all a
-/// deployer owes them is what every container gets — `/dev/fuse` and
-/// the privilege to mount in its own namespace.
-///
 /// Its ports are not here either, because there is exactly one and it
 /// is always the same: the proxy's
 /// [`OUTSIDE_PORT`](diverge_sdk::container_proxy::outside::OUTSIDE_PORT), which a
@@ -49,12 +42,6 @@ use super::mount::Mount;
 /// as the container's [`address`](super::container::Container::address).
 /// The entrypoint's own port is the proxy's to reach, on the loopback
 /// inside, and nothing outside ever dials it.
-///
-/// The [`client_identity`](Mount::client_identity) on a
-/// [`Mount`] is not that `identity` and does not contradict this. That
-/// one is what a plugin is told about its caller; this one is what the
-/// provider knows about its own, and it is here because a volume name
-/// cannot be resolved without it.
 ///
 /// A laboratory's `initial_cwd` is where an agent's shell starts, not
 /// where the container's entrypoint runs — `mcp_plugin` says as much
@@ -74,10 +61,6 @@ pub struct Deployment {
     /// image it came from. The image's layers are read-only and are
     /// not counted, so a container starts at nothing however large the
     /// image is.
-    ///
-    /// Not the [`mounts`](Self::mounts). A volume has its own size,
-    /// which a caller set when it made the volume, and writing into
-    /// one spends that rather than this.
     pub disk: u64,
     /// The environment, name to value.
     ///
@@ -89,15 +72,4 @@ pub struct Deployment {
     /// on its own account. A provider that reserves names for its own
     /// use has already applied them by the time this arrives.
     pub environment: IndexMap<String, String>,
-    /// The volumes to make visible inside it.
-    ///
-    /// Empty for a container that takes none.
-    ///
-    /// Not the [`VolumeMount`](diverge_sdk::shared::containers::request::VolumeMount) a
-    /// caller sent. [`server::Mount`](Mount) is that one plus the
-    /// caller it came from, because a volume's name is unique within
-    /// the caller it was listed to and means nothing on its own — so a
-    /// handler pairs each with whoever it authenticated before putting
-    /// it here.
-    pub mounts: Vec<Mount>,
 }

@@ -12,7 +12,7 @@ use crate::wire::decode::Decode as _;
 /// the image ships no such icon, an error, or that the file is too
 /// large — see [`response::Frame`]. It has no refusal: each of the
 /// four is an answer, and a caller that carries the answer on, as a
-/// daemon does, carries it as it came.
+/// civilization does, carries it as it came.
 #[derive(Debug, Clone, Copy)]
 pub struct Icon;
 

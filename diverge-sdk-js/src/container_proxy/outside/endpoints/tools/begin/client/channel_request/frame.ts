@@ -4,7 +4,7 @@
 import { channelCancel, channelOf, NONE, withChannels, type Cancels } from "../../../../../../../wire/cancel.js";
 import { DecodeError, splitTag } from "../../../../../../../wire/decode.js";
 import { tagged } from "../../../../../../../wire/encode.js";
-import * as daemon from "../../../../../../../shared/containers/daemon/request/daemon.js";
+import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
 import * as postgres from "../../../../../../../shared/containers/postgres/request/postgres.js";
 import type * as call_tool from "../../../../../../../shared/mcp/call_tool/request/request.js";
 import type * as close_session from "../../../../../../../shared/mcp/close_session/request/request.js";
@@ -23,7 +23,7 @@ import * as session from "../../../../../../../shared/mcp/session.js";
  * |-----|----------|
  * | `0` | `postgres`: the server's half of a database connection, quoting the connection the proxy announced; what comes back is everything the container's driver wrote |
  * | `1` | unused |
- * | `2` | `daemon`: the server's half of a daemon connection the program opened, by the id the proxy announced; what comes back is everything the PROGRAM sends, its finish the program's socket ended |
+ * | `2` | `civilization`: the server's half of a civilization connection the program opened, by the id the proxy announced; what comes back is everything the PROGRAM sends, its finish the program's socket ended |
  * | `3` | `mcp_list_tools`: what tools the container's server has |
  * | `4` | `mcp_list_resources`: what resources it has |
  * | `5` | `mcp_call_tool`: run one of its tools |
@@ -67,7 +67,7 @@ import * as session from "../../../../../../../shared/mcp/session.js";
  */
 export type Frame =
   | { readonly postgres: postgres.Postgres }
-  | { readonly daemon: daemon.Daemon }
+  | { readonly civilization: civilization.Civilization }
   | { readonly mcp_list_tools: session.Sessioned<list_tools.Request> }
   | { readonly mcp_list_resources: session.Sessioned<list_resources.Request> }
   | { readonly mcp_call_tool: session.Sessioned<call_tool.Request> }
@@ -77,7 +77,7 @@ export type Frame =
   | { readonly mcp_notifications_cancel: number };
 
 const POSTGRES = 0;
-const DAEMON = 2;
+const CIVILIZATION = 2;
 const MCP_LIST_TOOLS = 3;
 const MCP_LIST_RESOURCES = 4;
 const MCP_CALL_TOOL = 5;
@@ -98,8 +98,8 @@ export function encode(frame: Frame): Uint8Array {
   if ("postgres" in frame) {
     return tagged(POSTGRES, postgres.encode(frame.postgres));
   }
-  if ("daemon" in frame) {
-    return tagged(DAEMON, daemon.encode(frame.daemon));
+  if ("civilization" in frame) {
+    return tagged(CIVILIZATION, civilization.encode(frame.civilization));
   }
   if ("mcp_list_tools" in frame) {
     return tagged(MCP_LIST_TOOLS, session.encode(frame.mcp_list_tools, session.listTools));
@@ -128,8 +128,8 @@ export function decode(bytes: Uint8Array): Frame {
   switch (tag) {
     case POSTGRES:
       return { postgres: postgres.decode(rest) };
-    case DAEMON:
-      return { daemon: daemon.decode(rest) };
+    case CIVILIZATION:
+      return { civilization: civilization.decode(rest) };
     case MCP_LIST_TOOLS:
       return { mcp_list_tools: session.decode(rest, session.listTools) };
     case MCP_LIST_RESOURCES:

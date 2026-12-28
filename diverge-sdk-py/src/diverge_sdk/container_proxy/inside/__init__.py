@@ -4,7 +4,7 @@ loopback.
 Every container the provider runs carries one proxy beside its own
 entrypoint, on the container's loopback at port `80`, and that proxy is
 the container's whole way to the caller's world: its tools, its
-database, the daemon itself. This module is that proxy as one `Client`:
+database, the civilization itself. This module is that proxy as one `Client`:
 the address hard-coded, every feature a method, one constructor and
 nothing to connect (each feature's session opens the first time it is
 used) so no program inside a container names a port or a path. The
@@ -15,8 +15,8 @@ Built one feature at a time, as the proxy is. Today: MCP (the four
 exchanges the proxy relays to the caller's servers, their methods on the
 `Client`, their notifications ignored, and `mcp_url` for a program whose
 MCP client is not this package's, an agent container's alone, since a
-tool container makes no tool call outward); the daemon (the whole of its
-protocol over one WebSocket at `/daemon`, either kind of container's,
+tool container makes no tool call outward); the civilization (the whole of its
+protocol over one WebSocket at `/civilization`, either kind of container's,
 served under the permissions its program declared); Postgres (the
 caller's database on the container's loopback, whose functions are the
 address and the URL the program's driver dials, one URL for each of the
@@ -25,7 +25,7 @@ program's own, asked for by `POST /autonomous`, in `autonomous.py`.
 
 The MCP session is spoken over `httpx`, as MCP's Streamable HTTP
 transport (see `McpPeer`), and so is the ask for a run of the program's
-own; the daemon over this package's own wire.
+own; the civilization over this package's own wire.
 
 The program's own server is not here. Every container's program is its
 own HTTP server, on the loopback at the port `port()` names, and the
@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING
 from diverge_sdk._lazy import submodules
 
 from .client import *  # noqa: F403
-from .daemon import *  # noqa: F403
+from .civilization import *  # noqa: F403
 from .error import *  # noqa: F403
 from .inside_port import *  # noqa: F403
 from .mcp import *  # noqa: F403

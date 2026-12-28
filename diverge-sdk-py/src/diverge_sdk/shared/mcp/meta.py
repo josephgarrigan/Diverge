@@ -1,16 +1,15 @@
-"""The one key the daemon sets under `_meta`, and as the header of a
+"""The one key the civilization sets under `_meta`, and as the header of a
 frontend request and of an API request: who is on the other side.
 
 One key, `KEY`, one JSON object (the caller, or the tool) set by
-`attest` on a `_meta` the daemon forwards or relays. A request carries
-the caller: an agent of this daemon's, with its image, whichever way
-the agent called; the identity this daemon authorized, and nothing
-more, when an account called over a connect, a frontend request or an
-API request; a tool of this daemon's, when its container did. An
-answer carries the tool, with its image and its template. An agent's
-chunks carry the agent, as the caller it is. The daemon's stamp
-replaces whatever arrived, either way: a stamp from outside is not
-trusted.
+`attest` on a `_meta` the civilization forwards or relays. A request carries
+the caller: an agent of this civilization's, with its image, whichever way
+the agent called; the identity this civilization authorized, and nothing
+more, when an account called by a frontend request or an API request; a
+tool of this civilization's, when its container did. An answer carries
+the tool, with its image and its template. An agent's chunks carry the
+agent, as the caller it is. The civilization's stamp replaces whatever
+arrived, either way: a stamp from outside is not trusted.
 """
 
 from __future__ import annotations
@@ -39,13 +38,13 @@ def _value(attestation: Attested) -> Any:
 def attest(meta: dict[str, Any], attestation: Attested) -> None:
     """Set `KEY` on `meta` to `attestation` (the caller or the tool, see
     `Attested`). A value already under it is replaced, so that nothing
-    under it attests what the daemon did not; every other key stays as
+    under it attests what the civilization did not; every other key stays as
     it was sent."""
     meta[KEY] = _value(attestation)
 
 
 def header(caller: Caller) -> str:
-    """The value of the `diverge.network` header the daemon sets on a
+    """The value of the `diverge.network` header the civilization sets on a
     frontend request and on an API request: the caller as JSON, every
     character outside ASCII written as a `\\uXXXX` escape (a surrogate
     pair beyond the basic plane), so the value is a valid HTTP header

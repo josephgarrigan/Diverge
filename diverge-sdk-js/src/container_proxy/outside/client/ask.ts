@@ -12,13 +12,13 @@ import type * as read_resource from "../../../shared/mcp/read_resource/request/r
  * What the proxy asks the server for on a begin scope, in the one
  * form both families' frames convert into, so the relay of each is
  * written once: an agent container's are the database connections,
- * the daemon connection and the five MCP exchanges outward, a tool
- * container's the database connections and the daemon connection.
+ * the civilization connection and the five MCP exchanges outward, a tool
+ * container's the database connections and the civilization connection.
  *
  * | variant | asks for |
  * |---------|----------|
  * | `postgres` | the proxy's half of a database connection, by the id the proxy minted and the scope the driver dialled |
- * | `daemon` | a daemon connection the program opened, by the id the proxy minted |
+ * | `civilization` | a civilization connection the program opened, by the id the proxy minted |
  * | `mcp_list_tools` | what tools the caller's servers have |
  * | `mcp_list_resources` | what resources they have |
  * | `mcp_call_tool` | run one of their tools |
@@ -27,7 +27,7 @@ import type * as read_resource from "../../../shared/mcp/read_resource/request/r
  */
 export type Ask =
   | { readonly postgres: Connect }
-  | { readonly daemon: number }
+  | { readonly civilization: number }
   | { readonly mcp_list_tools: list_tools.Request }
   | { readonly mcp_list_resources: list_resources.Request }
   | { readonly mcp_call_tool: call_tool.Request }
@@ -42,13 +42,13 @@ export function fromAgents(frame: agents.Frame): Ask {
   if ("postgres" in frame) {
     return { postgres: frame.postgres };
   }
-  if ("daemon" in frame) {
-    return { daemon: frame.daemon.connection_id };
+  if ("civilization" in frame) {
+    return { civilization: frame.civilization.connection_id };
   }
   return frame;
 }
 
 /** A tool container's ask, as an `Ask`. */
 export function fromTools(frame: tools.Frame): Ask {
-  return "postgres" in frame ? { postgres: frame.postgres } : { daemon: frame.daemon.connection_id };
+  return "postgres" in frame ? { postgres: frame.postgres } : { civilization: frame.civilization.connection_id };
 }

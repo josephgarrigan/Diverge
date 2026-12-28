@@ -1,5 +1,5 @@
 // Chance that repeats: the same seed lands the same way, so one
-// daemon state always looks the same.
+// civilization state always looks the same.
 
 /** A string's 32-bit FNV-1a hash: the seed a set of keys is drawn from. */
 export function hash(text: string): number {

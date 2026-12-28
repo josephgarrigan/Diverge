@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use diverge_sdk::daemon::endpoints::postgres::compartments::Kind;
+use diverge_sdk::civilization::endpoints::postgres::compartments::Kind;
 use diverge_sdk::container_proxy::outside::endpoints::agents::begin::client::{channel_request, request};
 use diverge_sdk::container_proxy::outside::endpoints::agents::begin::server::response;
 use diverge_sdk::wire::decode::Decode as _;
@@ -30,7 +30,7 @@ use crate::{agent, inside, program};
 /// resident notifications ask are started, and every channel the
 /// server opens on the scope is served on a task of its own; a
 /// channel this end cannot read is finished with nothing. The
-/// server's half of each daemon connection the program opened is
+/// server's half of each civilization connection the program opened is
 /// among them. The
 /// scope is the connection's life.
 ///
@@ -90,8 +90,8 @@ pub async fn agents(proxy: Arc<Proxy>, scope: ScopeHandle, frame: request::Frame
             Ok(channel_request::Frame::Enqueue(request)) => {
                 tasks.spawn(agent::enqueue(proxy, scope, channel, request));
             }
-            Ok(channel_request::Frame::Daemon(request)) => {
-                tasks.spawn(inside::daemon::attach(proxy, scope, channel, request.connection_id));
+            Ok(channel_request::Frame::Civilization(request)) => {
+                tasks.spawn(inside::civilization::attach(proxy, scope, channel, request.connection_id));
             }
             Err(_) => {
                 tasks.spawn(async move { scope.send_channel_response_finish(channel).await });

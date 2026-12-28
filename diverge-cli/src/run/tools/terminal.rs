@@ -1,9 +1,9 @@
 //! `diverge run tools terminal`: an interactive shell in a tool's
 //! container, wired to this command's stdin and stdout, as
-//! [`terminal`](diverge_sdk::daemon::endpoints::tools::terminal) states it.
+//! [`terminal`](diverge_sdk::civilization::endpoints::tools::terminal) states it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::tools::terminal::{client::execute, client::request, server::response};
+use diverge_sdk::civilization::endpoints::tools::terminal::{client::execute, client::request, server::response};
 
 use crate::run::shape::terminal::Said;
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
@@ -14,7 +14,7 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
     /// [`request::Frame`] — whose container, and the terminal's `cols`
-    /// and `rows`; `relay` among its members has another daemon serve
+    /// and `rows`; `relay` among its members has another civilization serve
     /// it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,

@@ -10,7 +10,6 @@ use crate::protocol::endpoints::containers::run::handler;
 use crate::protocol::container_deployer::ContainerDeployer;
 use crate::protocol::directory::Directory;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
-use crate::protocol::volume_manager::VolumeManager;
 use diverge_sdk::provider::endpoints::info::server::response::Capabilities;
 use diverge_sdk::shared::error::Error;
 
@@ -24,27 +23,23 @@ use diverge_sdk::shared::error::Error;
 ///
 /// [`server::handle`](crate::protocol::handle::handle) reads every
 /// request once to dispatch it, and hands the result here.
-pub async fn handle<D, V>(
+pub async fn handle<D>(
     scope: ScopeHandle,
     request: request::Frame,
     client_identity: &Identity,
     deployer: &D,
-    manager: &V,
     capabilities: &Capabilities,
     directory: Arc<Directory>,
 ) where
     D: ContainerDeployer,
     D::Error: Into<Error>,
-    V: VolumeManager,
-    V::Error: Into<Error>,
 {
-    handler::run::<Agents, D, V>(
+    handler::run::<Agents, D>(
         scope,
         client_identity,
         &request.0,
         request.0.arguments.clone(),
         deployer,
-        manager,
         capabilities,
         directory,
     )

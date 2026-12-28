@@ -4,9 +4,10 @@
 //! An agent container's entrypoint is an HTTP server on the loopback,
 //! at the port [`diverge_sdk::container_proxy::inside::port()`] names, and the
 //! loop's two calls are what this module makes of it: `/run`
-//! whenever messages wait and no loop runs; `/enqueue` with every
-//! message waiting, joined in order, while one does — onto
-//! the program's own queue, answered at once. The call every
+//! whenever something waits and no run is open; `/enqueue` while one
+//! is, with what waits of the run's own kind — the chat messages,
+//! joined in order, or one structured decision — onto the program's
+//! own queue, answered when the program has it. The call every
 //! container answers — `/register` — is [`program`](crate::program)'s;
 //! what the arguments may be is the image's `/.diverge/DIVERGE.md`, which
 //! [`info`](crate::info) reads from the container and asks of no program.
@@ -27,16 +28,18 @@
 //! loop, joined.
 //!
 //! A batch is chat messages, or one structured decision, and the two
-//! are handed over differently. Every enqueue carries an `index`, and
-//! the driver queues the batches in the order of their indexes,
-//! whatever order they reach it in. Chat batches at the head of the
-//! queue go as above. A structured decision at the head waits until
-//! the program has no run open, starts a `/run` of its own, alone,
-//! and nothing — chat or decision — is handed over until that run has
-//! ended. So `chat, chat, decision, decision, chat, chat` is: both
-//! chats, joined; the first decision once that loop has ended; the
-//! second once the first's run has; both chats, joined, once the
-//! second's has.
+//! never share a run. Every enqueue carries an `index`, and the driver
+//! queues the batches in the order of their indexes, whatever order
+//! they reach it in. Chat batches at the head of the queue go as
+//! above, to a chat run or the program's own. A structured decision at
+//! the head starts a `/run` of its own when no run is open, or is
+//! handed by `/enqueue`, alone, to an open run a decision started —
+//! where the program answers several at once if it can — and waits
+//! for any other run to end; chat at the head waits in the same way
+//! for a run a decision started. So `chat, chat, decision, decision,
+//! chat, chat` is: both chats, joined; the first decision once that
+//! loop has ended, in a run of its own; the second enqueued onto that
+//! run; both chats, joined, once it has ended.
 //!
 //! What the loop says rides the begin scope's main stream, chunk by
 //! chunk, verbatim, between the proxy's own word that the loop began

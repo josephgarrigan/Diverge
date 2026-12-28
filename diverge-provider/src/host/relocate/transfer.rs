@@ -67,15 +67,14 @@ pub async fn transfer(old: &Path, new: &Path) -> Result<Transfer, Error> {
 }
 
 /// A folder of the provider's own at `old` carried to `new`, both
-/// absolute — a volume store, which is files and folders and nothing
+/// absolute — the image Store, which is files and folders and nothing
 /// that anything outside it names by path. The rules of
 /// [`relocate`](super) that are not podman's hold, and the rest do
 /// not apply: nothing to carry, the two apart, the new path free, a
 /// rename where one filesystem holds both and a checked copy with its
 /// source deleted last where two do, all or nothing, and taken up
 /// again where it was cut short. No machine is stopped and no file is
-/// rewritten here: that nothing holds what is in the folder is the
-/// caller's to see first — see [`released`](super::released).
+/// rewritten here.
 pub async fn folder(old: &Path, new: &Path) -> Result<Transfer, Error> {
     begin(old, new, false).await
 }
@@ -143,6 +142,7 @@ async fn carried(transfer: &mut Transfer, olds: &[String], resumed: bool, podman
         #[cfg(target_os = "linux")]
         if podman {
             super::linux::fit(&old).await?;
+            super::linux::forget(&old).await?;
         }
         #[cfg(not(target_os = "linux"))]
         if podman {

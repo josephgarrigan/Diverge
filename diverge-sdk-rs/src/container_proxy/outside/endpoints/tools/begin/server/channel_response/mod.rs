@@ -1,6 +1,6 @@
 //! The answers the proxy sends on the channels the server opened.
 //!
-//! [`daemon`] is what the program sent on a daemon connection,
+//! [`civilization`] is what the program sent on a civilization connection,
 //! [`postgres`] is what the container's driver wrote on a database
 //! connection. The five `mcp_*`
 //! are what the container's own MCP server answered — the family's own,
@@ -14,5 +14,5 @@ pub mod mcp_list_resources;
 pub mod mcp_list_tools;
 pub mod mcp_notifications;
 pub mod mcp_read_resource;
-pub mod daemon;
+pub mod civilization;
 pub mod postgres;

@@ -8,7 +8,7 @@ from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Model
 from diverge_sdk.container_proxy.outside.endpoints import _tagged_json
-from diverge_sdk.daemon.key.owner import Owner
+from diverge_sdk.civilization.key.owner import Owner
 from diverge_sdk.shared.containers.request.image import Image
 from diverge_sdk.shared.containers.request.which import Index, OwnerVariant
 from diverge_sdk.shared.error import JsonValue

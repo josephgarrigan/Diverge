@@ -8,7 +8,7 @@ grant's worth of them, or of tagging. There is nothing to make: a tool
 comes to be by an agent's having it (its program declaring the tool's
 template at its registration, or its record listing it), which no grant
 over this kind allows or refuses. A listing is judged by a grant over
-tool templates: see `shared.permission.tools_templates`. The daemon's
+tool templates: see `shared.permission.tools_templates`. The civilization's
 grants over tools are made of the same `Over`."""
 
 from .key import *  # noqa: F403

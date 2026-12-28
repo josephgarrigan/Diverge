@@ -9,10 +9,8 @@ use tokio::sync::{Mutex, Notify};
 use tokio::task::JoinSet;
 
 use super::begin::Begin;
-use super::ledger::Ledger;
 use super::meter::Meter;
 use super::pairs::Pairs;
-use super::watched::Watched;
 use diverge_sdk::wire::client::handle::Handle;
 use diverge_sdk::container_proxy::outside::endpoints::filesystem::tree::client::execute as tree;
 use crate::protocol::directory::Directory;
@@ -41,22 +39,12 @@ pub(crate) struct Run {
     /// The begin scope on it: where the proxy's asks arrive and where
     /// the family's own exchanges go.
     pub begin: Begin,
-    /// Every mount the provider watches itself, for a filetree to
-    /// open beside the proxy's tree and merge in.
-    pub watched: Arc<[Watched]>,
-    /// Every mount the container holds, for a mount asked for while
-    /// it runs to be refused as overlapping or under a taken id; a
-    /// FUSE mount is let go when its relay ends. What the proxy's tree
-    /// leaves out is read off it when a tree scope is opened — see
-    /// [`ignored`](Self::ignored) — so the list is never kept twice
-    /// and never outlives a mount.
-    pub mounts: Mutex<Ledger>,
     /// Database connections whose caller half has not opened.
-    /// The daemon connections announced to the caller and not yet
+    /// The civilization connections announced to the caller and not yet
     /// taken. Its own, apart from [`pairs`](Self::pairs): an id
     /// announced as one kind must not resolve a half of the other, and
     /// a registry per kind is what makes that so rather than hoped.
-    pub daemons: Pairs,
+    pub civilizations: Pairs,
     pub pairs: Pairs,
     /// The container is gone: the proxy's asks ended.
     pub over: Notify,
@@ -82,8 +70,6 @@ impl Run {
         directory: Arc<Directory>,
         proxy: Handle,
         begin: Begin,
-        watched: Arc<[Watched]>,
-        mounts: Ledger,
         meter: Meter,
     ) -> Self {
         Run {
@@ -92,9 +78,7 @@ impl Run {
             directory,
             proxy,
             begin,
-            watched,
-            mounts: Mutex::new(mounts),
-            daemons: Pairs::new(),
+            civilizations: Pairs::new(),
             pairs: Pairs::new(),
             over: Notify::new(),
             trees: Mutex::new(HashMap::new()),
@@ -111,18 +95,6 @@ impl Run {
         let mut tasks = self.tasks.lock().await;
         while tasks.try_join_next().is_some() {}
         tasks.spawn(task);
-    }
-
-    /// Every path the proxy's tree leaves out, as of now: every FUSE
-    /// mount's the container holds — the request's, and each made or
-    /// being made since — since a FUSE mount is the caller's own
-    /// answers and a tree over it would report them back to the
-    /// caller; and every mount's of a volume the provider watches
-    /// itself. A tree already open was opened with the list as it was.
-    pub(crate) async fn ignored(&self) -> Vec<Vec<String>> {
-        let mut ignored = self.mounts.lock().await.fuse_paths();
-        ignored.extend(self.watched.iter().map(|watched| watched.container_path.clone()));
-        ignored
     }
 
     /// End every task: stop every tree scope still open on the
@@ -170,7 +142,7 @@ impl std::fmt::Debug for Run {
         f.debug_struct("Run")
             .field("scope", &self.scope)
             .field("begin", &self.begin)
-            .field("daemons", &self.daemons)
+            .field("civilizations", &self.civilizations)
             .field("pairs", &self.pairs)
             .finish()
     }

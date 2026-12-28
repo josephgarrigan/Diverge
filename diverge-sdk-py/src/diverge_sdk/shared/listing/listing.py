@@ -26,7 +26,7 @@ class Listing(Generic[T]):
     key: Callable[[T], Any]
     """What tells one item from another: see `Keyed`."""
     items: list[T]
-    """The items, in the order the stream listed them: the daemon's
+    """The items, in the order the stream listed them: the civilization's
     lists oldest first, events by id. An empty listing is an empty
     list, never absent."""
 

@@ -2,11 +2,10 @@
 // agent container run: one module per channel that has an answer of
 // its own.
 
-export * as daemon from "./daemon/index.js";
+export * as civilization from "./civilization/index.js";
 export * as enqueue from "./enqueue/index.js";
 export * as exec from "./exec/index.js";
 export * as filetree from "./filetree/index.js";
-export * as fuse_mount from "./fuse_mount/index.js";
 export * as postgres from "./postgres/index.js";
 export * as read from "./read/index.js";
 export * as transfer from "./transfer/index.js";

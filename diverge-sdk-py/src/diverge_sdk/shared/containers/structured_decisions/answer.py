@@ -54,7 +54,7 @@ Rust's order.
 | score | `{"probabilities": [0.1, 0.2, ...]}` |
 
 Probabilities, and nothing made of them: an agent's program names no
-winning option and states no score. Both are the daemon's to compute
+winning option and states no score. Both are the civilization's to compute
 when it keeps the answer in the agent's log. Every number is a JSON
 number, never a string."""
 

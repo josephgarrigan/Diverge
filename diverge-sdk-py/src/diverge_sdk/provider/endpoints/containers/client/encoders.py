@@ -23,8 +23,8 @@ class Encoders:
     the machinery treats as an answer it cannot give: a Postgres dial
     declined, a write ended without its content."""
 
-    daemon_half: Callable[[int], bytes | None]
-    """The caller's half of a daemon connection, by the id the provider
+    civilization_half: Callable[[int], bytes | None]
+    """The caller's half of a civilization connection, by the id the provider
     announced: the family's own channel request."""
     postgres_half: Callable[[int], bytes | None]
     """The caller's half of a database connection: the family's

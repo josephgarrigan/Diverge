@@ -1,22 +1,22 @@
 [package]
 name = "diverge-viewer"
-version = "1.0.5"
+version = "1.1.2"
 edition = "2024"
 description = "Diverge Viewer"
 publish = false
 
 [dependencies]
-# The wire. Rust holds the one connection to the daemon and speaks the
+# The wire. Rust holds the one connection to the civilization and speaks the
 # frames for the page, through the SDK's own `tauri_proxy` runner,
-# which dials the daemon again as `viewer.yaml`'s `redial` says; the
+# which dials the civilization again as `viewer.yaml`'s `redial` says; the
 # identity it presents is one of the root's `identities`.
 diverge-sdk = { path = "../../diverge-sdk-rs", features = ["tauri-proxy", "identities"] }
 # `viewer.yaml`, read with the app's own type (`src/config/`): which
-# daemon, as whom, and how it is dialled again. YAML, with the path to
+# civilization, as whom, and how it is dialled again. YAML, with the path to
 # what was wrong in a file that does not parse.
 serde_path_to_error = "0.1.20"
 serde_yaml_ng = "0.10.0"
-# The daemons and their accounts, by name, in the order they were added.
+# The civilizations and their accounts, by name, in the order they were added.
 indexmap = { version = "2.14.2", features = ["serde"] }
 
 tauri = { version = "2.12.6", features = [] }
@@ -28,10 +28,14 @@ rfd = "0.18.0"
 tokio = { version = "1.54.1", features = ["fs", "io-util", "macros", "net", "sync", "time"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 bytes = "1.12.2"
+# A compartment explored: the Postgres messages its connection carries, and
+# the iterator their lists come as.
+postgres-protocol = "0.6.12"
+fallible-iterator = "0.2.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 # A tool's frontend, served to the page's frame from a server of the
-# app's own on the loopback (`frontend.rs`): every request one daemon
+# app's own on the loopback (`frontend.rs`): every request one civilization
 # frontend request, an upgrade piped both ways.
 axum = "0.8.9"
 hyper = { version = "1.12.0", features = ["server", "http1"] }

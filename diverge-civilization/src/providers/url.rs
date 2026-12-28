@@ -1,0 +1,13 @@
+//! A dialled provider's address, as the URL the civilization dials.
+
+/// The URL for `address`: the address itself when it carries a
+/// scheme — `wss://provider.example/` — and otherwise `ws://` in front
+/// of it and `/` behind, as the provider's own dial makes one of a
+/// `host:port`.
+pub fn url(address: &str) -> String {
+    if address.contains("://") {
+        address.to_string()
+    } else {
+        format!("ws://{address}/")
+    }
+}

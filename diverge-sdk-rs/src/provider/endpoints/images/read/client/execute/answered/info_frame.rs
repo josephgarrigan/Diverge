@@ -11,7 +11,7 @@ use crate::wire::decode::Decode as _;
 /// The one frame of an info channel, whole: the document, that the
 /// image ships none, an error, or that the file is too large — see
 /// [`response::Frame`]. It has no refusal: each of the four is an
-/// answer, and a caller that carries the answer on, as a daemon does,
+/// answer, and a caller that carries the answer on, as a civilization does,
 /// carries it as it came.
 /// [`Info`](crate::provider::endpoints::containers::client::answered::Info)
 /// reads the same frame for a caller that wants the document or its

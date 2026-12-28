@@ -1,6 +1,6 @@
 //! The `images` section of `provider.yaml`.
 //!
-//! One thing: the [`Images`] store, where the images clients build
+//! One thing: the [`Images`] store, where the images clients own
 //! on the provider are kept — a podman storage root of its own,
 //! apart from the cache of images the provider pulls, with a
 //! capacity in bytes and nothing ever evicted.

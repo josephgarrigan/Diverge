@@ -2,7 +2,7 @@
 //!
 //! MCP as an agent: the agent's tools listed and called, its resources
 //! listed and read, exactly as its own container's exchanges are, as
-//! [`connect`](diverge_sdk::daemon::endpoints::agents::connect) states it. A command line holds the scope for
+//! [`connect`](diverge_sdk::civilization::endpoints::agents::connect) states it. A command line holds the scope for
 //! exactly one of the unary MCP exchanges it carries, and that exchange
 //! is the subcommand: the agent connected to, the exchange put — the
 //! agent deployed for it if it was not — its result printed, and the

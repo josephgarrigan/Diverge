@@ -1,18 +1,20 @@
-// A daemon followed — ours, or one along a route: the eight lists the
+// A civilization followed — ours, or one along a route: the eight lists the
 // world is drawn from, kept open for as long as the board is up, and
 // the names of the agents' and tools' images as each is first seen.
 
-import { daemon, shared } from "@diverge/sdk";
+import { civilization, shared } from "@diverge/sdk";
 import { handle, type Route, relayed } from "../lib/wire";
-import { imageInfo } from "./names";
+import { askImages } from "./names";
 import type { Snapshot } from "./snapshot";
 import type { Watching } from "./watch";
 
-type Event = daemon.endpoints.events.Event;
+type Event = civilization.endpoints.events.Event;
 type Image = shared.containers.request.Image;
 
 /** How long, in milliseconds, before a list that ended is opened again. */
 const AGAIN = 5000;
+/** The longest wait, in milliseconds, before an image whose ask failed is asked again. */
+const AGAIN_MOST = 300000;
 
 /** How one list is opened, told apart and read. */
 type Spec<T, F> = {
@@ -25,16 +27,16 @@ type Spec<T, F> = {
 /** One list kept: what it holds, whether it has been whole once, and whether the account may read it. */
 type Kept<T> = { listing: shared.listing.Listing<T>; listed: boolean; forbidden: boolean };
 
-const e = daemon.endpoints;
+const e = civilization.endpoints;
 
 /**
- * Follow the daemon `route` reaches: `changed` is handed the world as
+ * Follow the civilization `route` reaches: `changed` is handed the world as
  * it stands, and `event` every change of the events list.
  *
  * The rules:
  *
- * 1. The eight lists — accounts, agents, agent templates, tools,
- *    events, volumes, providers, daemons — are each kept
+ * 1. The seven lists — accounts, agents, agent templates, tools,
+ *    events, providers, civilizations — are each kept
  *    open and folded into a listing. A list that ends, fails or is
  *    refused is opened again `AGAIN` milliseconds later, until `stop`.
  * 2. A list opened again tells every item it holds once more, and
@@ -43,19 +45,21 @@ const e = daemon.endpoints;
  * 3. A list the account may not read is empty, and named among the
  *    `forbidden`.
  * 4. Every image an agent or a tool runs — an agent template's, and a
- *    tool's template's, which its list item carries — never another
- *    daemon's tool's, whose image is that daemon's — is asked its name once,
- *    and whether it serves a frontend, the first time it is seen
- *    (`imageInfo`); an answer is one more
- *    change.
+ *    tool's template's, which its list item carries — is asked its name
+ *    once, and whether it serves a frontend, the first time it is seen
+ *    (`askImages`); an answer is one more
+ *    change. An ask that failed — the image's provider restarting,
+ *    no source connected yet — is asked again, first `AGAIN`
+ *    milliseconds later and then twice as long each time, to at most
+ *    `AGAIN_MOST`, until it is answered or `stop`.
  * 5. `changed` is first told once every list has been whole once, and
  *    then after every change, no more than once a frame, so a burst is
  *    one rebuild.
  * 6. `event` is told every change of the events list after the world
  *    that holds it was handed on, so a pulse finds its pair drawn.
  * 7. Every request — each list, each image asked — is served along
- *    `route` (`relayed`): by our own daemon for `[]`, its frames carrying
- *    no `relay`; else by the daemon at the route's end, through each
+ *    `route` (`relayed`): by our own civilization for `[]`, its frames carrying
+ *    no `relay`; else by the civilization at the route's end, through each
  *    before it.
  * 8. `failed` is told why the world is not whole yet, or `null` once
  *    nothing stands in its way: while any list has never been whole,
@@ -79,6 +83,8 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
   const names = new Map<string, string>();
   const frontends = new Set<string>();
   const asked = new Set<string>();
+  // Rule 4: how long a digest whose ask failed waits before it is asked again.
+  const waits = new Map<string, number>();
   const waiting: shared.listing.Change<Event>[] = [];
   let frame = 0;
 
@@ -88,18 +94,16 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
   const agentTemplates = kept(e.agents.templates.list.server.response.key);
   const tools = kept(e.tools.list.server.response.key);
   const events = kept(e.events.key);
-  const volumes = kept(e.volumes.list.server.response.key);
   const providers = kept(e.providers.list.server.response.key);
-  const daemons = kept(e.daemons.list.server.response.key);
+  const civilizations = kept(e.civilizations.list.server.response.key);
   const all: [string, { listed: boolean; forbidden: boolean }][] = [
     ["accounts", accounts],
     ["agents", agents],
     ["agent templates", agentTemplates],
     ["tools", tools],
     ["events", events],
-    ["volumes", volumes],
     ["providers", providers],
-    ["daemons", daemons],
+    ["civilizations", civilizations],
   ];
 
   /** The world as it stands. */
@@ -109,9 +113,8 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
     tools: [...tools.listing.items],
     agentTemplates: [...agentTemplates.listing.items],
     events: [...events.listing.items],
-    volumes: [...volumes.listing.items],
     providers: [...providers.listing.items],
-    daemons: [...daemons.listing.items],
+    civilizations: [...civilizations.listing.items],
     forbidden: all.filter(([, list]) => list.forbidden).map(([name]) => name),
     names: new Map(names),
     frontends: new Set(frontends),
@@ -121,17 +124,28 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
   const ask = () => {
     const images: Image[] = [
       ...agentTemplates.listing.items.map((listed) => listed.template.image),
-      ...tools.listing.items.flatMap((tool) => (tool.template ? [tool.template.image] : [])),
+      ...tools.listing.items.map((tool) => tool.template.image),
     ].filter((image) => !asked.has(image.digest));
     if (images.length === 0) return;
     for (const image of images) asked.add(image.digest);
-    void imageInfo(images, route).then((found) => {
-      if (stopped || found.size === 0) return;
+    void askImages(images, route).then(({ found, failed }) => {
+      if (stopped) return;
       for (const [digest, image] of found) {
         names.set(digest, image.name);
         if (image.frontend) frontends.add(digest);
+        waits.delete(digest);
       }
-      soon();
+      // Rule 4: a failed ask, forgotten after its wait, is asked again by the next rebuild.
+      for (const digest of failed) {
+        const wait = waits.get(digest) ?? AGAIN;
+        waits.set(digest, Math.min(wait * 2, AGAIN_MOST));
+        setTimeout(() => {
+          if (stopped) return;
+          asked.delete(digest);
+          soon();
+        }, wait);
+      }
+      if (found.size > 0) soon();
     });
   };
 
@@ -234,9 +248,8 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
     // Rule 6, once the list was whole: what it told before is the baseline, not a pulse.
     if (events.listed) waiting.push(change);
   });
-  keep({ name: "volumes", open: () => e.volumes.list.client.execute(handle, { ...relayed(route) }), key: e.volumes.list.server.response.key, change: e.volumes.list.server.response.change }, volumes);
   keep({ name: "providers", open: () => e.providers.list.client.execute(handle, { ...relayed(route) }), key: e.providers.list.server.response.key, change: e.providers.list.server.response.change }, providers);
-  keep({ name: "daemons", open: () => e.daemons.list.client.execute(handle, { ...relayed(route) }), key: e.daemons.list.server.response.key, change: e.daemons.list.server.response.change }, daemons);
+  keep({ name: "civilizations", open: () => e.civilizations.list.client.execute(handle, { ...relayed(route) }), key: e.civilizations.list.server.response.key, change: e.civilizations.list.server.response.change }, civilizations);
 
   return {
     stop() {

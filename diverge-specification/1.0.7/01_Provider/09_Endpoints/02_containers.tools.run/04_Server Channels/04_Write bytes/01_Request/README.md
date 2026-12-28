@@ -1,0 +1,25 @@
+---
+summary: 'The payload of the channel request the server sends: the tag byte 3 and the ask.'
+files:
+  frame: diverge-sdk-rs/src/provider/endpoints/containers/tools/run/server/channel_request/frame.rs
+  request: diverge-sdk-rs/src/shared/containers/write_bytes/request/request.rs
+---
+
+```text
+[3][write_id: u32, big-endian]
+```
+
+- **`write_id`.** The write id of the client's write channel request,
+  as four bytes, big-endian.
+
+The channel request is defined by `diverge-sdk-rs/src/provider/endpoints/containers/tools/run/server/channel_request/frame.rs`:
+
+```rust
+{{ frame }}
+```
+
+and by `diverge-sdk-rs/src/shared/containers/write_bytes/request/request.rs`:
+
+```rust
+{{ request }}
+```

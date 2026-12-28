@@ -9,8 +9,7 @@
 //! encode — is still finished here, once, so neither end keeps the
 //! channel.
 
-mod daemon;
-mod fuse;
+mod civilization;
 mod mcp;
 pub(crate) mod oci;
 mod postgres;
@@ -23,29 +22,28 @@ use std::sync::Arc;
 use super::{Ask, Encoders, Writes};
 use crate::wire::client::handle::Handle;
 use crate::provider::client::{
-    Answerers, Daemon, FuseServer, McpServer, OciStore, PostgresDialer, Registrar,
+    Answerers, Civilization, McpServer, OciStore, PostgresDialer, Registrar,
 };
 use crate::shared::containers::request::Image;
 
 /// Answer `ask` on `channel` of `scope`, whose image — the run's — is
 /// `image`: what a manifest or a blob, asked by digest alone, belongs
 /// to.
-pub(crate) async fn answer<O, T, P, D, M, F>(
+pub(crate) async fn answer<O, T, P, D, M>(
     handle: Handle,
     scope: u32,
     channel: u32,
     ask: Ask,
     image: Arc<Image>,
     writes: Arc<Writes>,
-    answerers: Answerers<O, T, P, D, M, F>,
+    answerers: Answerers<O, T, P, D, M>,
     encoders: Encoders,
 ) where
     O: OciStore + 'static,
     T: Registrar + 'static,
     P: PostgresDialer + 'static,
-    D: Daemon + 'static,
+    D: Civilization + 'static,
     M: McpServer + 'static,
-    F: FuseServer + 'static,
 {
     let answered = match ask {
         Ask::OciManifest(digest) => oci::manifest(&handle, scope, channel, image, digest, answerers.oci).await,
@@ -59,8 +57,8 @@ pub(crate) async fn answer<O, T, P, D, M, F>(
         Ask::Postgres(request) => {
             postgres::postgres(&handle, scope, channel, request, answerers.postgres, encoders).await
         }
-        Ask::Daemon(connection_id) => {
-            daemon::daemon(&handle, scope, channel, connection_id, answerers.daemon, encoders).await
+        Ask::Civilization(connection_id) => {
+            civilization::civilization(&handle, scope, channel, connection_id, answerers.civilization, encoders).await
         }
         Ask::McpListTools(params) => mcp::list_tools(&handle, scope, channel, params, answerers.mcp).await,
         Ask::McpListResources(params) => {
@@ -71,25 +69,6 @@ pub(crate) async fn answer<O, T, P, D, M, F>(
             mcp::read_resource(&handle, scope, channel, params, answerers.mcp).await
         }
         Ask::McpNotifications => mcp::notifications(&handle, scope, channel, answerers.mcp).await,
-        Ask::FuseRead(id, path, offset, length) => {
-            fuse::read(&handle, scope, channel, id, path, offset, length, answerers.fuse).await
-        }
-        Ask::FuseWrite(id, path, offset, bytes) => {
-            fuse::write(&handle, scope, channel, id, path, offset, bytes, answerers.fuse).await
-        }
-        Ask::FuseList(id, path) => fuse::list(&handle, scope, channel, id, path, answerers.fuse).await,
-        Ask::FuseRemove(id, path) => fuse::remove(&handle, scope, channel, id, path, answerers.fuse).await,
-        Ask::FuseRename(id, from, to) => {
-            fuse::rename(&handle, scope, channel, id, from, to, answerers.fuse).await
-        }
-        Ask::FuseMkdir(id, path) => fuse::mkdir(&handle, scope, channel, id, path, answerers.fuse).await,
-        Ask::FuseStat(id, path) => fuse::stat(&handle, scope, channel, id, path, answerers.fuse).await,
-        Ask::FuseTruncate(id, path, size) => {
-            fuse::truncate(&handle, scope, channel, id, path, size, answerers.fuse).await
-        }
-        Ask::FuseSetattr(id, path, attrs) => {
-            fuse::setattr(&handle, scope, channel, id, path, attrs, answerers.fuse).await
-        }
     };
     if answered.is_err() {
         let _ = send::finish(&handle, scope, channel).await;

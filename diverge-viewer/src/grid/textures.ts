@@ -2,8 +2,8 @@
 // image a frame: every form's shape, flat, bright and faint.
 
 import * as Phaser from "phaser";
-import { type Form, kindOf } from "../world/model";
-import { faint, field, tone } from "./palette";
+import type { Form } from "../world/model";
+import { faint, field, lit } from "./palette";
 
 /** A node's side on the board, in pixels. */
 export const NODE = 64;
@@ -16,7 +16,7 @@ export const DETAIL = 4;
 const STROKE = 2;
 
 /** How far from a node's middle a line to it stops: its shape's reach. */
-export const REACH: Record<Form, number> = { account: 17, agent: 20, template_tool: 18, daemon_tool: 18, agent_tool: 13, volume: 15, provider: 19, daemon: 16 };
+export const REACH: Record<Form, number> = { account: 17, agent: 20, template_tool: 18, agent_tool: 13, provider: 19, civilization: 16 };
 
 /** Each texture's key: a form's shape bright, or faint. */
 export const nodeKey = (form: Form, bright = true) => `grid-${form}${bright ? "" : "-faint"}`;
@@ -32,10 +32,7 @@ const polygon = (n: number, r: number, turn: number) => Array.from({ length: n }
 /** An arc of radius `r` from `a` to `b`, as points. */
 const arc = (r: number, a: number, b: number, steps = 24) => Array.from({ length: steps + 1 }, (_, i) => v(r * Math.cos(a + ((b - a) * i) / steps), r * Math.sin(a + ((b - a) * i) / steps)));
 
-/** A squashed arc: the cylinder's top and foot, flattened to `squash` and lifted by `dy`. */
-const flat = (r: number, a: number, b: number, squash: number, dy: number) => arc(r, a, b).map((p) => new Phaser.Math.Vector2(p.x, C + (p.y - C) * squash + dy));
-
-/** Each form's outline. A tool's three: nobody's in particular, another daemon's, one agent's own. */
+/** Each form's outline. A tool's two: nobody's in particular, and one agent's own. */
 const SHAPES: Record<Form, Shape> = {
   agent: [
     { points: polygon(6, 20, -Math.PI / 2), closed: true },
@@ -45,22 +42,10 @@ const SHAPES: Record<Form, Shape> = {
     { points: polygon(4, 19, -Math.PI / 2), closed: true },
     { points: [v(-7, 0), v(7, 0)], closed: false },
   ],
-  // The tool's diamond, held by a link: two rings through each other.
-  daemon_tool: [
-    { points: polygon(4, 19, -Math.PI / 2), closed: true },
-    { points: arc(4.5, 0, 2 * Math.PI, 16).map((p) => new Phaser.Math.Vector2(p.x - 3.5, p.y)), closed: true },
-    { points: arc(4.5, 0, 2 * Math.PI, 16).map((p) => new Phaser.Math.Vector2(p.x + 3.5, p.y)), closed: true },
-  ],
   agent_tool: [{ points: polygon(4, 13, Math.PI / 4), closed: true }],
   account: [
     { points: arc(17, -Math.PI * 0.35, Math.PI * 1.35), closed: false },
     { points: arc(7, 0, 2 * Math.PI), closed: true },
-  ],
-  volume: [
-    { points: flat(13, 0, 2 * Math.PI, 0.35, -9), closed: true },
-    { points: flat(13, 0, Math.PI, 0.35, 9), closed: false },
-    { points: [v(-13, -9), v(-13, 9)], closed: false },
-    { points: [v(13, -9), v(13, 9)], closed: false },
   ],
   // A server rack: a tall block of three units, each with its light.
   provider: [
@@ -71,8 +56,8 @@ const SHAPES: Record<Form, Shape> = {
     { points: [v(-6, 0), v(-2, 0)], closed: false },
     { points: [v(-6, 11), v(-2, 11)], closed: false },
   ],
-  // A globe: its ring, its meridian, its equator and two parallels — another daemon, far off.
-  daemon: [
+  // A globe: its ring, its meridian, its equator and two parallels — another civilization, far off.
+  civilization: [
     { points: arc(16, 0, 2 * Math.PI), closed: true },
     { points: arc(16, 0, 2 * Math.PI).map((p) => new Phaser.Math.Vector2(C + (p.x - C) * 0.42, p.y)), closed: true },
     { points: [v(-16, 0), v(16, 0)], closed: false },
@@ -87,9 +72,7 @@ export type Offset = { x: number; y: number };
 /**
  * Each form's outline as one path about its middle, for the trace that
  * runs round a working node (`live`): the shape's outer line, start to
- * end, closed back to its start where the shape is closed. A volume's is
- * its silhouette: down one side, round the front of its foot, up the
- * other, and across the back of its top.
+ * end, closed back to its start where the shape is closed.
  */
 export const OUTLINE: Record<Form, Offset[]> = (() => {
   const off = (points: Phaser.Math.Vector2[]) => points.map((p) => ({ x: p.x - C, y: p.y - C }));
@@ -99,7 +82,6 @@ export const OUTLINE: Record<Form, Offset[]> = (() => {
     const outer = SHAPES[form][0];
     made[form] = outer.closed ? closed(outer.points) : off(outer.points);
   }
-  made.volume = off([v(-13, -9), ...flat(13, Math.PI, 0, 0.35, 9), v(13, -9), ...flat(13, 0, -Math.PI, 0.35, -9)]);
   return made;
 })();
 
@@ -120,8 +102,7 @@ function make(scene: Phaser.Scene, key: string, w: number, h: number, paint: (g:
  * 1. Its outline flat, `STROKE` wide, over a disc of the ground so the
  *    grid does not show through it. No glow: light means something on
  *    this board (a working node's trace), so nothing glows at rest.
- * 2. Bright, in its kind's family's colour — a tool's three forms the
- *    one colour; faint, in the strong edge — a
+ * 2. Bright, in the accent, whatever its kind; faint, in the strong edge — a
  *    still shape that reads at 3:1, never a fade.
  * 3. Each is drawn `DETAIL` times finer than the board shows it, and
  *    the game keeps smaller copies of it (mipmaps, `main.ts`), so a
@@ -135,7 +116,7 @@ export function makeTextures(scene: Phaser.Scene): void {
         // Rule 1.
         g.fillStyle(field(), 1);
         g.fillCircle(C * DETAIL, C * DETAIL, (REACH[form] - 1) * DETAIL);
-        g.lineStyle(STROKE * DETAIL, bright ? tone(kindOf(form)) : faint(), 1);
+        g.lineStyle(STROKE * DETAIL, bright ? lit() : faint(), 1);
         for (const part of SHAPES[form]) g.strokePoints(part.points.map((p) => new Phaser.Math.Vector2(p.x * DETAIL, p.y * DETAIL)), part.closed);
       });
     }

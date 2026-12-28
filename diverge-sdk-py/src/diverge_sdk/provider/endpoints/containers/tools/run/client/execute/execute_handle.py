@@ -16,9 +16,6 @@ from diverge_sdk.shared.containers.api import request as api_request
 from diverge_sdk.shared.containers.exec.request import request as exec_request
 from diverge_sdk.shared.containers.frontend import output as frontend_output
 from diverge_sdk.shared.containers.frontend import request as frontend_request
-from diverge_sdk.shared.containers.fuse.entry import Kind
-from diverge_sdk.shared.containers.fuse_mount.request import request as fuse_mount_request
-from diverge_sdk.shared.containers.fuse_mount.response import frame as fuse_mount_response
 from diverge_sdk.shared.containers.read.request import request as read_request
 from diverge_sdk.shared.containers.terminal import output as terminal_output
 from diverge_sdk.shared.containers.terminal import session
@@ -36,7 +33,6 @@ from mcp_types import ErrorData
 from .....client.answered import (
     ApiOutput,
     FrontendOutput,
-    FuseMount,
     McpCallTool,
     McpCloseSession,
     McpListResources,
@@ -251,16 +247,6 @@ class ExecuteHandle:
             transfer=transfer_request.Request(path=path, id=id, destination=destination)
         )
         await self._scoped.unary(_asking(frame), Transfer)
-
-    async def fuse_mount(self, container_path: list[str], id: str, kind: Kind) -> fuse_mount_response.Frame:
-        """One more file or directory served into the container at
-        `container_path`, under `id`, while it runs: the provider's one
-        answer (made, or why not) once the proxy has answered, and before
-        any ask of the id. The mount lives until the run ends."""
-        frame = channel_request.FuseMount(
-            fuse_mount=fuse_mount_request.Request(container_path=container_path, id=id, kind=kind)
-        )
-        return await self._scoped.unary(_asking(frame), FuseMount)
 
     async def list_tools(self, session: Caller, params: PaginatedRequestParams | None) -> ListToolsResult:
         """`tools/list` against the server inside the container, on

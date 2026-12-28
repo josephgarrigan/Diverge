@@ -13,7 +13,6 @@ export type Outcome =
   | { kind: "cancelled" }
   | { kind: "not_found" }
   | { kind: "forbidden" }
-  | { kind: "held" }
   | { kind: "exists"; path: string }
   | { kind: "failed"; why: string };
 
@@ -33,14 +32,14 @@ function counting(progress: (bytes: number) => void): Channel<number> {
 /** A failure to ask at all, as an outcome. */
 const refused = (error: unknown): Outcome => ({ kind: "failed", why: error instanceof Error ? error.message : String(error) });
 
-/** Download what is at `path` in `files`, on the daemon `route` reaches; the app asks where to save it. */
+/** Download what is at `path` in `files`, on the civilization `route` reaches; the app asks where to save it. */
 export function download(files: Files, route: Route, path: string[], directory: boolean, progress: (bytes: number) => void): Running {
   const id = ++next;
   const ended = invoke<Outcome>("files_download", { id, files, path, directory, progress: counting(progress), ...relayed(route) }).catch(refused);
   return { id, ended };
 }
 
-/** Upload the dropped `paths` into the directory `into` in `files`, on the daemon `route` reaches. */
+/** Upload the dropped `paths` into the directory `into` in `files`, on the civilization `route` reaches. */
 export function upload(files: Files, route: Route, into: string[], paths: string[], progress: (bytes: number) => void): Running {
   const id = ++next;
   const ended = invoke<Outcome>("files_upload", { id, files, into, paths, progress: counting(progress), ...relayed(route) }).catch(refused);

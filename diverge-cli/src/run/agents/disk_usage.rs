@@ -1,8 +1,8 @@
 //! `diverge run agents disk-usage`: how much of its own disk an agent's container is using, as
-//! [`disk_usage`](diverge_sdk::daemon::endpoints::agents::disk_usage) states it.
+//! [`disk_usage`](diverge_sdk::civilization::endpoints::agents::disk_usage) states it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::agents::disk_usage::{client::request, server::response};
+use diverge_sdk::civilization::endpoints::agents::disk_usage::{client::request, server::response};
 
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
@@ -12,7 +12,7 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another daemon
+    /// [`request::Frame`]; `relay` among its members has another civilization
     /// serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,

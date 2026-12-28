@@ -1,6 +1,6 @@
 //! The viewer's own settings, each read or written by itself: the
-//! port its stop is heard on, and its redial. Its daemons and its
-//! default daemon are [`own`](super::own)'s, as the CLI's are.
+//! port its stop is heard on, and its redial. Its civilizations and its
+//! default civilization are [`own`](super::own)'s, as the CLI's are.
 
 use std::path::Path;
 

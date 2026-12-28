@@ -32,7 +32,7 @@ import * as tagged_json from "../../../../tagged_json.js";
  * again. The proxy hands it to the program with the arguments and the
  * template, and reads it for nothing else: it sets nothing under
  * `_meta` on what it relays — who is on either end of a tool call is
- * the daemon's to attest, see `shared.mcp`.
+ * the civilization's to attest, see `shared.mcp`.
  *
  * Once, and first: the server opens this before any other scope on
  * the connection, and never again on it. A second begin is answered

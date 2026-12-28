@@ -20,8 +20,7 @@ pub const KEEP_LABEL: &str = "diverge.network/keep";
 /// The names an image pulled from the provider's own registry
 /// carries in the cache: every name under this prefix is one, since
 /// the registry listens on the loopback and nowhere else, and no
-/// image the provider holds on its own account is named so. A build
-/// is tagged `127.0.0.1:<port>/build/<uuid>`, and every pull from the
+/// image the provider holds on its own account is named so. Every pull from the
 /// Store or from a caller names `127.0.0.1:<port>/<token>/…`, which is
 /// how the cache's lookup by digest tells the provider's own images
 /// from what it holds for one identity and never answers one
@@ -138,14 +137,6 @@ async fn listed(command: Command) -> Result<Vec<ListedRow>, Error> {
     })
 }
 
-/// The id of the image `reference` names in the cache: the full
-/// hexadecimal. A reference the cache does not hold is podman's
-/// refusal.
-pub async fn image_id(reference: &str) -> Result<String, Error> {
-    let answer = capture("podman", command(["image", "inspect", "--format", "{{.Id}}", reference])).await?;
-    Ok(answer.trim().to_string())
-}
-
 /// Whether the registry `reference` names serves its manifest:
 /// `podman manifest inspect <reference>`, with no credential of the
 /// provider's. The reference is written bare, as `podman pull` takes
@@ -177,7 +168,7 @@ pub async fn memory_usage(container: &str) -> Result<u64, Error> {
 
 /// How much `container` has written to its own writable layer, in
 /// BYTES, as `podman container inspect --size` adds its files up:
-/// without its image, and without any volume mounted into it. Podman
+/// without its image. Podman
 /// walks the layer for it, so it takes longer the more files the
 /// container has written. An answer that is no number is
 /// [`Error::Output`].

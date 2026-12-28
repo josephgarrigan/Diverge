@@ -6,11 +6,11 @@ import { Question } from "./question.js";
 
 /**
  * One structured decision: the key, the content, and the questions,
- * as the agent's program is handed it and as the chunk that marks its
- * start carries it back.
+ * as the agent's program is handed it — by a run, or by its own
+ * enqueue — and as the chunk that marks its start carries it back.
  */
 export const Decision = z.object({
-  /** The caller's handle on the decision, as the daemon keyed it. */
+  /** The caller's handle on the decision, as the civilization keyed it: carried back by the chunk that marks its start, and by its answer. */
   key: z.string(),
   /** The prompt's content, in order. */
   content: z.array(ContentBlockSchema),

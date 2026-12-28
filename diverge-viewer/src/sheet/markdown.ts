@@ -23,7 +23,7 @@ const MARKDOWN = /[#*`[\]|>~_-]{2}|\]\(|```|^\s*([-*+]|\d+\.)\s/m;
  * 4. Newlines are kept as the agent wrote them (`white-space:
  *    pre-line` in the sheet's style).
  * 5. One kind of link goes somewhere: a `diverge://` link the SDK
- *    reads as one (`linkElement`), to a tab of a thing on the daemon
+ *    reads as one (`linkElement`), to a tab of a thing on the civilization
  *    the text came from. As a markdown link's target it keeps the
  *    link's words; written bare, in markdown or in plain text, it is
  *    its own words (`linkify`). One that does not read as a link is

@@ -19,8 +19,9 @@ export type Within<T> = "any" | T;
  * A filter as a grant's `within`, held to the rule every reach keeps:
  * a grant reaches all, exactly the records it names, or by tags, and
  * never two of them. `naming` are the filter's members that name
- * records. A value that gives one of them together with `all_tags` or
- * `any_tags`, or gives two of them, does not decode; the filter's
+ * records — a list given when it is not empty, a flag (accounts'
+ * `self`) when it is `true`. A value that gives one of them together
+ * with `all_tags` or `any_tags`, or gives two of them, does not decode; the filter's
  * other members narrow whichever it is. A list request's filter is
  * the same schema without this, and may give any of them together.
  */
@@ -28,8 +29,8 @@ export function only<T extends z.ZodType>(filter: T, naming: readonly string[]) 
   return filter.refine(
     (value) => {
       const given = (member: string) => {
-        const list = (value as Record<string, unknown>)[member];
-        return Array.isArray(list) && list.length > 0;
+        const read = (value as Record<string, unknown>)[member];
+        return (Array.isArray(read) && read.length > 0) || read === true;
       };
       const named = naming.filter(given).length;
       return named <= 1 && !(named === 1 && (given("all_tags") || given("any_tags")));

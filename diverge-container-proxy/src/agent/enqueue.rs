@@ -1,16 +1,17 @@
-//! A batch of messages for the agent: the server's enqueue channel,
-//! and the whole queue, joined, handed to the loop in flight.
+//! A batch for the agent: the server's enqueue channel, and the head
+//! of the queue handed to the run in flight.
 
 use std::sync::Arc;
 
 use diverge_sdk::container_proxy::inside::agent;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
-use diverge_sdk::shared::containers::enqueue::request::{Message, Request};
+use diverge_sdk::shared::containers::enqueue::request::{Item, Request};
 use diverge_sdk::shared::containers::enqueue::response;
 use diverge_sdk::shared::error::Error;
 use reqwest::StatusCode;
 use reqwest::header::CONTENT_TYPE;
 use tokio::sync::oneshot;
+use tokio::task::AbortHandle;
 
 use super::{Batch, Cmd};
 use crate::encode::encoded;
@@ -51,28 +52,32 @@ pub fn enqueue(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, channel: u32, request
 /// What one `POST /enqueue` came to, every batch it carried and every
 /// message in them alike.
 pub enum Outcome {
-    /// `204`: the program has the messages, on its own queue, to take
-    /// at its next seam as one user turn.
+    /// `204`: the program has the item, on its own queue — chat to
+    /// take at its next seam as one user turn, a decision to answer
+    /// under its key.
     Delivered,
-    /// `409`, the run closed under the call — the loop's last look
+    /// `409`, the run closed under the call — the run's last look
     /// found the program's queue empty — or a `5xx`, a server that
     /// could not be reached, an answer that was not `204`: the batches
     /// are the proxy's again, for the next `/run`.
     Returned,
-    /// Another `4xx`: the agent's server refused the messages — content
-    /// it will not take — in its own words. Every batch's fate is
-    /// the error, and none is sent again.
+    /// Another `4xx`: the agent's server refused the item — content it
+    /// will not take — in its own words. Every batch's fate is the
+    /// error, and none is sent again.
     Refused(Error),
 }
 
-/// Hand the queue to the loop in flight, on a task of its own:
-/// `POST /enqueue` with every message, in order, which the
-/// program answers at once. The driver reads the outcome when it
-/// arrives and never waits on it.
-pub fn deliver(proxy: Arc<Proxy>, messages: Vec<Message>) -> oneshot::Receiver<Outcome> {
+/// Hand `item` to the run in flight, on a task of its own: `POST
+/// /enqueue` with it, tagged by its `type` — the chat at the head of
+/// the queue, joined, or the one decision there — which the program
+/// answers once it has it, at once or held. The driver reads the
+/// outcome when it arrives and never waits on it; the task's abort is
+/// the call let go, when the run it was for ends first.
+pub fn deliver(proxy: Arc<Proxy>, item: Item) -> (oneshot::Receiver<Outcome>, AbortHandle) {
     let (sender, receiver) = oneshot::channel();
-    tokio::spawn(async move {
-        let Ok(body) = serde_json::to_vec(&agent::enqueue::request::Request { messages }) else {
+    let call = tokio::spawn(async move {
+        let request: &agent::enqueue::request::Request = &item;
+        let Ok(body) = serde_json::to_vec(request) else {
             let _ = sender.send(Outcome::Returned);
             return;
         };
@@ -92,5 +97,5 @@ pub fn deliver(proxy: Arc<Proxy>, messages: Vec<Message>) -> oneshot::Receiver<O
         };
         let _ = sender.send(outcome);
     });
-    receiver
+    (receiver, call.abort_handle())
 }

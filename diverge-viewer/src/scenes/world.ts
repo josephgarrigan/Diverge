@@ -1,5 +1,5 @@
 // The world scene: the map, beneath every other scene. It reads the
-// daemon once and draws what it found.
+// civilization once and draws what it found.
 
 import * as Phaser from "phaser";
 import { drawEntities } from "../render/entities";
@@ -17,7 +17,7 @@ import { type Watching, watch } from "../world/watch";
 import { controls } from "./camera";
 import { type Counts, OPEN, type Opening, STATUS, type Status } from "./status";
 
-/** How long the world waits before it reads the daemon again, after a try that failed: the link's own redial. */
+/** How long the world waits before it reads the civilization again, after a try that failed: the link's own redial. */
 const RETRY = 5000;
 
 /**
@@ -25,11 +25,11 @@ const RETRY = 5000;
  *
  * The rules:
  *
- * 1. The daemon is read once (`snapshot`). A read that fails is tried
+ * 1. The civilization is read once (`snapshot`). A read that fails is tried
  *    again `RETRY` milliseconds later, until one does not.
  * 2. What it read is built into a map (`build`) and drawn in order: the
  *    terrain, the links over it, the entities over them.
- * 3. The map is not built again: the world is the daemon's entities
+ * 3. The map is not built again: the world is the civilization's entities
  *    and links as they stood; one added or removed after waits for a
  *    reload.
  * 4. Clicking an agent or a listed tool opens its sheet — its log —
@@ -93,10 +93,10 @@ export class World extends Phaser.Scene {
       if (!entity) return;
       entity.live = live ?? undefined;
       lights.set(key, live);
-    }, () => {});
+    });
     this.selection = makeSelection(this);
     // The hex map lights only the live state: its dot is that.
-    // The hex map is our own daemon's: a daemon's tab is one hop from it.
+    // The hex map is our own civilization's: a civilization's tab is one hop from it.
     this.sheet = new Sheet(
       this.scene.key,
       () => this.deselect(),
@@ -105,11 +105,10 @@ export class World extends Phaser.Scene {
     );
     const size = extent(map.columns, map.rows);
     controls(this, size.width, size.height);
-    const counts: Counts = { account: 0, agent: 0, tool: 0, volume: 0, provider: 0, daemon: 0, call: 0, attachment: 0, creator: 0 };
+    const counts: Counts = { account: 0, agent: 0, tool: 0, provider: 0, civilization: 0, call: 0, attachment: 0, creator: 0 };
     for (const e of map.entities) counts[e.kind]++;
     for (const p of map.pairs) {
       counts.call += (p.ab ? 1 : 0) + (p.ba ? 1 : 0);
-      if (p.mount) counts.attachment++;
     }
     this.registry.set(STATUS, { kind: "drawn", counts, forbidden: read.forbidden } satisfies Status);
   }

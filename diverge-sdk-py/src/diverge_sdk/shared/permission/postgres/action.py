@@ -10,5 +10,5 @@ Action = Literal["get", "list"]
 """The actions over the database, each the endpoint of the same name under
 `postgres`. Snake case on the wire: `"get"`, `"list"`.
 
-- `get`: Read which database the daemon serves, a remote URL without its password.
+- `get`: Read which database the civilization serves, a remote URL without its password.
 - `list`: List the container connections open through it."""

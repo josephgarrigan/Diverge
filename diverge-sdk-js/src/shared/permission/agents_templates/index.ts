@@ -5,7 +5,7 @@
 // the actions over those that exist, reaching all, the templates of the
 // agents that have the tool, those listed, or by tags; and
 // `Permission`, one grant's worth of either, or of tagging. The
-// daemon's grants over agent templates are made of the same `Make` and `Over`.
+// civilization's grants over agent templates are made of the same `Make` and `Over`.
 
 export * from "./listed.js";
 export * from "./make.js";

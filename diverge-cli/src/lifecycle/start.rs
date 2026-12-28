@@ -26,8 +26,8 @@ use super::{Error, POLL, Program, beside, say};
 ///   [`beside`] — given `--config <root>`, the CLI's root, so that it
 ///   runs on the root this command found; `DIVERGE_CONFIG`, which
 ///   the program would otherwise consult, is not what it sees.
-///   `arguments` follow it: none for the daemon and the provider,
-///   and for the viewer the daemon and the account its start names.
+///   `arguments` follow it: none for the civilization and the provider,
+///   and for the viewer the civilization and the account its start names.
 ///   It is not killed when this command ends,
 ///   and on Windows it is made with no console window and apart from
 ///   this one's, so that neither a closed terminal nor this process

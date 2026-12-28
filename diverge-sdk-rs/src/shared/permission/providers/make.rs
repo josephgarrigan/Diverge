@@ -10,6 +10,6 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum Make {
     /// Record a provider, as
-    /// [`providers::add`](crate::daemon::endpoints::providers::add) does.
+    /// [`providers::add`](crate::civilization::endpoints::providers::add) does.
     Add,
 }

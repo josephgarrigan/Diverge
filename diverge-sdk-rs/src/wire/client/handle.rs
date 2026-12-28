@@ -2,19 +2,22 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::pin::pin;
 use std::sync::{Arc, Weak};
 
 use bytes::Bytes;
 use futures_util::SinkExt as _;
 use futures_util::StreamExt as _;
+use futures_util::future::{self, Either};
 use futures_util::stream::SplitSink;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, MutexGuard, watch};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
 use super::channel::Channel;
 use super::registration::Registration;
 use super::router::Router;
 use super::scope::Scope;
+use super::traffic::{Meter, Traffic};
 use crate::wire::connection::{self, Connection};
 use crate::wire::cancel::{Cancelled, Cancels, Protocol};
 use crate::wire::credit::{Cancel, Credit, Ended, Post, Receiver, Window};
@@ -52,8 +55,38 @@ use crate::wire::frame::client::ClientFrame;
 /// frame is the wire's unit of exclusion, and a caller holding the lock
 /// for a stream of chunks is a caller who has taken the connection away
 /// from everybody else until it finishes.
+///
+/// # What is beside the lock
+///
+/// What the connection has carried, how many scopes are open on it,
+/// and the word that it is being closed. None of the three waits on
+/// the lock: a writer stuck on a socket that takes no more holds the
+/// lock for as long as it is stuck, and that is exactly when a
+/// connection is asked what it carries, and told to close. See
+/// [`traffic`](Self::traffic), [`open_scopes`](Self::open_scopes) and
+/// [`close`](Self::close).
 #[derive(Clone, Debug)]
-pub struct Handle(Arc<Mutex<HandleInner>>);
+pub struct Handle(Arc<Shared>);
+
+/// What every clone of a [`Handle`] shares.
+#[derive(Debug)]
+struct Shared {
+    /// The write half and its bookkeeping, behind the connection's
+    /// one lock.
+    inner: Mutex<HandleInner>,
+    /// The connection's counters: see [`Meter`].
+    meter: Arc<Meter>,
+    /// `true` once the connection is being closed: what the router
+    /// and every write in progress stop at.
+    closing: watch::Sender<bool>,
+}
+
+impl Shared {
+    /// The connection's lock.
+    async fn lock(&self) -> MutexGuard<'_, HandleInner> {
+        self.inner.lock().await
+    }
+}
 
 impl Handle {
     /// Split a connection that has done its handshake into the handle
@@ -74,9 +107,51 @@ impl Handle {
         let (closed_sender, closed_receiver) = mpsc::unbounded_channel();
         let (windows_sender, windows_receiver) = mpsc::unbounded_channel();
         let (outbox, outbox_receiver) = mpsc::unbounded_channel();
-        let handle = Handle(Arc::new(Mutex::new(HandleInner::new(sink, registration_sender, closed_receiver, windows_receiver, outbox, protocol))));
-        let router = Router::new(stream, registration_receiver, closed_sender, windows_sender, outbox_receiver, handle.downgrade());
+        let meter = Arc::new(Meter::default());
+        let (closing, closed) = watch::channel(false);
+        let inner = HandleInner::new(sink, registration_sender, closed_receiver, windows_receiver, outbox, protocol, Arc::clone(&meter), closed.clone());
+        let handle = Handle(Arc::new(Shared { inner: Mutex::new(inner), meter: Arc::clone(&meter), closing }));
+        let router = Router::new(stream, registration_receiver, closed_sender, windows_sender, outbox_receiver, handle.downgrade(), meter, closed);
         (handle, router)
+    }
+
+    /// What the connection has carried since it was opened: see
+    /// [`Traffic`]. Read without the connection's lock, so a write
+    /// that is stuck does not hold this up.
+    pub fn traffic(&self) -> Traffic {
+        self.0.meter.traffic()
+    }
+
+    /// How many scopes this end has open on the connection: each
+    /// counted from the request that opens it until its finish is
+    /// read. None is a connection nothing is being answered on: one
+    /// that may be closed and lose nothing. Read without the
+    /// connection's lock.
+    pub fn open_scopes(&self) -> usize {
+        self.0.meter.scopes()
+    }
+
+    /// Close the connection, whoever else holds a clone of this
+    /// handle. The rules:
+    ///
+    /// 1. **It waits on nothing.** The word is said at once: the
+    ///    router stops reading and returns, a write in progress
+    ///    stops where it is, and every send from then on is refused
+    ///    as a connection that ended refuses one.
+    /// 2. **The socket goes when the write half does**, which is as
+    ///    soon as the connection's lock is free: taken out and
+    ///    dropped on a task of its own, so a clone held somewhere
+    ///    keeps no socket open.
+    /// 3. **Whatever was open on it ends as on a connection lost.**
+    ///    Nothing is finished or cancelled first: a caller that
+    ///    means to end what it opened does so before it closes.
+    /// 4. **Once.** A second close changes nothing.
+    pub fn close(&self) {
+        if self.0.closing.send_replace(true) {
+            return;
+        }
+        let shared = Arc::clone(&self.0);
+        tokio::spawn(async move { drop(shared.lock().await.sink.take()) });
     }
 
     /// A handle that does not keep the connection: what the router's
@@ -108,7 +183,7 @@ impl Handle {
     ///
     /// The payload is written as given, tag and all. This layer does
     /// not know what a request says and does not need to — see
-    /// [`ClientRequest`](crate::provider::endpoints::ClientRequest) for the thirty-two
+    /// [`ClientRequest`](crate::provider::endpoints::ClientRequest) for what
     /// it could be, and [`endpoints`](crate::provider::endpoints) for what each
     /// one means.
     ///
@@ -118,12 +193,13 @@ impl Handle {
     /// callers racing here would otherwise be two callers with the same
     /// scope.
     ///
-    /// # One frame ahead
+    /// # [`AHEAD`](crate::AHEAD) frames ahead
     ///
-    /// The two receivers it comes back with hold one frame ahead of
-    /// their reader, and the server sends the next only into the room
-    /// taking the last one made (see [`credit`](crate::wire::credit)). A
-    /// caller that stops reading stalls that stream and nothing else.
+    /// The two receivers it comes back with hold at most
+    /// [`AHEAD`](crate::AHEAD) frames ahead of their reader, and the
+    /// server sends another only into the room taking one made (see
+    /// [`credit`](crate::wire::credit)). A caller that stops reading
+    /// stalls that stream and nothing else.
     ///
     /// # Letting go
     ///
@@ -177,6 +253,13 @@ impl Handle {
     /// 4. Where the channel opened has a cancel of its own, the
     ///    [`Channel`]'s receiver is armed with it: dropped before the
     ///    channel's finish, it sends that cancel.
+    /// 5. Room spent is a frame owed: from the moment the room is
+    ///    taken, the request is written whether or not its caller
+    ///    still waits. A caller let go of in between would
+    ///    otherwise take the room with it, and every later channel
+    ///    request in the scope would wait for room that never comes
+    ///    back. A request written for a caller that is gone has its
+    ///    [`Channel`] dropped, which sends its cancel by rule 4.
     pub async fn send_channel_request(
         &self,
         scope: u32,
@@ -189,7 +272,9 @@ impl Handle {
         if !cancel && let Err(ended) = asked.take().await {
             return Err(SendError::ended(ended));
         }
-        self.0.lock().await.send_channel_request(scope, payload).await
+        // Rule 5.
+        let (inner, payload) = (Arc::clone(&self.0), payload.to_vec());
+        owed(tokio::spawn(async move { inner.lock().await.send_channel_request(scope, &payload).await })).await
     }
 
     /// Answer, on a channel the server opened.
@@ -240,11 +325,9 @@ impl Handle {
         if let Err(ended) = window.take().await {
             return Err(SendError::ended(ended));
         }
-        self.0
-            .lock()
-            .await
-            .send_channel_response(scope, channel, payload)
-            .await
+        // Room spent is a frame owed, as for a channel request.
+        let (inner, payload) = (Arc::clone(&self.0), payload.to_vec());
+        owed(tokio::spawn(async move { inner.lock().await.send_channel_response(scope, channel, &payload).await })).await
     }
 
     /// Resolves once this end's answer on the server's channel
@@ -291,6 +374,15 @@ impl Handle {
 
 /// What a [`Handle`] is a handle to.
 ///
+/// What a stream's room was spent on, written on a task of its own,
+/// the connection's lock and the write included: whether or not the
+/// caller still waits, so that letting go of the caller cannot leave
+/// the room spent and the frame unwritten. A task that did not finish
+/// is the runtime ending, and the connection with it.
+async fn owed<T>(write: tokio::task::JoinHandle<Result<T, SendError>>) -> Result<T, SendError> {
+    write.await.unwrap_or(Err(SendError::Router))
+}
+
 /// A [`Router`](super::router::Router) is a task that runs; this is
 /// what the callers share. Between them they own one socket, split down
 /// the middle: the router reads and this writes, and the two channels
@@ -337,7 +429,14 @@ struct HandleInner {
     /// this: exclusive for one frame, never for a stream of them. A
     /// caller holding it across a stream of chunks would be the
     /// connection's only user until it finished.
-    sink: SplitSink<Connection, Bytes>,
+    ///
+    /// `None` once the connection was closed: see
+    /// [`Handle::close`].
+    sink: Option<SplitSink<Connection, Bytes>>,
+    /// The connection's counters: see [`Meter`].
+    meter: Arc<Meter>,
+    /// `true` once the connection is being closed.
+    closing: watch::Receiver<bool>,
     /// Where to say that frames are coming, before sending the request
     /// that causes them.
     ///
@@ -440,9 +539,13 @@ impl HandleInner {
         windows_receiver: UnboundedReceiver<(u32, u32, Window)>,
         outbox: UnboundedSender<Post>,
         protocol: Protocol,
+        meter: Arc<Meter>,
+        closing: watch::Receiver<bool>,
     ) -> Self {
         HandleInner {
-            sink,
+            sink: Some(sink),
+            meter,
+            closing,
             registration_sender,
             closed_receiver,
             windows_receiver,
@@ -505,6 +608,7 @@ impl HandleInner {
             .map_err(|_| SendError::Router)?;
         if let Err(error) = self.send_frame(ClientFrame::Request { scope, payload }).await {
             self.scopes.remove(&scope);
+            self.meter.closed();
             let _ = self.registration_sender.send(Registration::Forget { scope, channel: None });
             return Err(error);
         }
@@ -715,7 +819,25 @@ impl HandleInner {
             .encode(&mut Writer::new(&mut self.buffer))
             .unwrap_or_else(|error| match error {});
         let bytes = Bytes::copy_from_slice(&self.buffer);
-        self.sink.send(bytes).await.map_err(SendError::Connection)
+        let written = bytes.len();
+        // A connection that was closed takes nothing: refused as one
+        // whose router is gone, which it is.
+        let (Some(sink), false) = (self.sink.as_mut(), *self.closing.borrow()) else {
+            return Err(SendError::Router);
+        };
+        let mut closing = self.closing.clone();
+        let told = pin!(async move {
+            let _ = closing.wait_for(|closed| *closed).await;
+        });
+        match future::select(pin!(sink.send(bytes)), told).await {
+            Either::Left((sent, _)) => {
+                sent.map_err(SendError::Connection)?;
+                self.meter.wrote(written);
+                Ok(())
+            }
+            // The close does not wait for a write that is stuck.
+            Either::Right(_) => Err(SendError::Router),
+        }
     }
 
     /// Drop every scope and channel the router says is finished.
@@ -769,6 +891,7 @@ impl HandleInner {
             let scope = self.scope_counter;
             if !self.scopes.contains_key(&scope) {
                 self.scopes.insert(scope, Open { counter: 0, channels: HashMap::new(), asked: Window::new(), answers: HashMap::new(), cancels, epoch, cancelled: false });
+                self.meter.opened();
                 return (scope, epoch);
             }
         }
@@ -824,7 +947,7 @@ impl Open {
 
 /// A [`Handle`] that does not keep its connection open.
 #[derive(Debug, Clone)]
-pub struct WeakHandle(Weak<Mutex<HandleInner>>);
+pub struct WeakHandle(Weak<Shared>);
 
 impl WeakHandle {
     /// The handle, while any other is held.
@@ -921,5 +1044,63 @@ impl std::error::Error for SendError {
             SendError::Connection(error) => Some(error),
             SendError::Router | SendError::Scope => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+    use crate::wire::credit::Kind;
+    use crate::wire::frame::server::ServerFrame;
+
+    /// A credit for the scope's channel requests, as the server sends it.
+    fn credit(scope: u32) -> Bytes {
+        let mut payload = Vec::new();
+        let _ = ServerFrame::Credit { scope, channel: 0, kind: Kind::Requests as u8 }.encode(&mut Writer::new(&mut payload));
+        Bytes::from(payload)
+    }
+
+    /// A channel request let go of after it took its scope's room, and
+    /// before its frame was written, is written all the same, so the
+    /// scope's room comes back when the server takes it: the next
+    /// channel request in the scope is sent.
+    #[tokio::test]
+    async fn a_channel_request_let_go_of_gives_its_room_back() {
+        let (peer, incoming) = mpsc::unbounded_channel::<Bytes>();
+        let (outgoing, mut sent) = mpsc::unbounded_channel::<Bytes>();
+        let (handle, router) = Handle::open(Connection::Local { incoming, outgoing }, crate::wire::cancel::none);
+        tokio::spawn(router.run());
+        let scope = handle.send_request(b"open").await.expect("a scope").scope;
+        assert!(sent.recv().await.is_some(), "the scope's request");
+        // The scope's room spent, by requests the server has not taken
+        // yet.
+        for _ in 0..crate::AHEAD {
+            handle.send_channel_request(scope, b"zero").await.expect("a channel request with room");
+            assert!(sent.recv().await.is_some(), "a channel request with room");
+        }
+        // The next waits for room.
+        let first = tokio::spawn({
+            let handle = handle.clone();
+            async move { handle.send_channel_request(scope, b"first").await.map(|_| ()) }
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        // Another writer holds the connection, and the server takes the
+        // first: the waiting request takes the room, and waits for its
+        // turn to write.
+        let writing = handle.0.lock().await;
+        peer.send(credit(scope)).expect("the router");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        first.abort();
+        let _ = first.await;
+        drop(writing);
+        // The request let go of is written all the same: the room it
+        // spent is the server's to give back, once it takes it.
+        let written = tokio::time::timeout(Duration::from_secs(2), sent.recv()).await;
+        assert!(matches!(written, Ok(Some(_))), "the request let go of was never written, and the room it spent is lost: no channel request is sent in the scope again");
+        peer.send(credit(scope)).expect("the router");
+        let second = tokio::time::timeout(Duration::from_secs(2), handle.send_channel_request(scope, b"second")).await;
+        assert!(second.is_ok(), "the next channel request in the scope is sent");
     }
 }

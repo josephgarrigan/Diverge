@@ -1,6 +1,6 @@
 //! One question, one answer that waits.
 
-use diverge_sdk::daemon::client::pending;
+use diverge_sdk::civilization::client::pending;
 use diverge_sdk::wire::client::handle::Handle;
 use diverge_sdk::wire::decode::Decode;
 use diverge_sdk::wire::encode::Encode;
@@ -10,7 +10,7 @@ use super::exchange;
 use crate::run::{Emitter, Error};
 
 /// The request put, its answer waited for and emitted: a message to
-/// another daemon, answered when it lands. A scope finished with no answer
+/// another civilization, answered when it lands. A scope finished with no answer
 /// before it — the message cancelled — emits nothing, as a stream that ends
 /// emits nothing.
 pub async fn pending<Q, A, E>(

@@ -1,25 +1,25 @@
 # `diverge run agents`: every leaf, its body, its answers
 
 Every leaf also has `request-schema` and `response-schema` beneath it (they print JSON Schema and dial
-nothing), and takes the global `run` options `--daemon`, `--account`, `--jq`, `--timeout`. Every body may
+nothing), and takes the global `run` options `--civilization`, `--account`, `--jq`, `--timeout`. Every body may
 carry `relay`. `<ref>` is an agent reference: `{"name":…}` or `{"template":…,"index":…}`.
 
 ## How to read an answer
 
-- A bare answer is a JSON string: `"created"`, `"not_found"`, `"forbidden"`.
+- A bare answer is a JSON string: `"deleted"`, `"not_found"`, `"forbidden"`.
 - An answer with a payload is an object with one member: `{"found":{…}}`, `{"error":…}`.
 - `"forbidden"` exists on every leaf: no grant reaches what the request names; nothing changed.
-- `{"error":…}` exists on every leaf: the daemon (or the container) could not do it, in its own words.
-- Answers such as `"not_found"`, `"in_use"`, `"active"` are definite: the daemon looked, nothing changed,
+- `{"error":…}` exists on every leaf: the civilization (or the container) could not do it, in its own words.
+- Answers such as `"not_found"`, `"in_use"`, `"active"` are definite: the civilization looked, nothing changed,
   and retrying the same request unchanged gives the same answer until the stated condition changes.
 - A command that prints nothing and exits cleanly got a finish with no answer: an empty directory download,
-  or a request the daemon did not serve.
+  or a request the civilization did not serve.
 
 ## Templates
 
 | leaf | body | answers |
 |---|---|---|
-| `agents templates create` | the template: `type:"agent"`, `image`, `extra_memory`, `extra_disk`, `arguments`, optional `provider` (`{identity, volume_mounts}`), `fuse_file_mounts`, `fuse_directory_mounts` | `{"created":"<id>"}`, `{"exists":"<id>"}` |
+| `agents templates create` | the template: `type:"agent"`, `image`, `extra_memory`, `extra_disk`, `arguments` | `{"created":"<id>"}`, `{"exists":"<id>"}` |
 | `agents templates get` | `{"id","arguments":<bool>}` | `{"found":<listed>}`, `"not_found"` |
 | `agents templates list` (`--watch`) | `{"arguments":<bool>}` + filter + `count` | `{"added":<listed>}`…, `"listed"`, then with `--watch` `{"added"}`, `{"changed"}`, `{"removed"}` |
 | `agents templates delete` | `{"id"}` | `"deleted"`, `"not_found"`, `"in_use"` |
@@ -38,14 +38,16 @@ Template list filter: `ids`, `creators`, `in_use` (bool: some agent was made fro
 
 | leaf | body | answers |
 |---|---|---|
-| `agents create` | `template`, optional `name`, and the agent's own beside the template's: `provider` (an identity; only when the template names none), `volume_mounts`, `fuse_file_mounts`, `fuse_directory_mounts` | `"created"`, `"in_use"`; `{"error":{"kind":"image",…}}` when the template's image has no valid `DIVERGE.md` the daemon can find, or its `DIVERGE.md` says a `type` other than `"agent"` |
+| `agents create` | `template`, optional `name` | `{"created":{"name"?,"template","index"}}`, `"in_use"`; `{"error":{"kind":"image",…}}` when the template's image has no valid `DIVERGE.md` the civilization can find, or its `DIVERGE.md` says a `type` other than `"agent"` |
 | `agents get` | `{"agent":<ref>}` | `{"found":<agent>}`, `"not_found"` |
 | `agents list` (`--watch`) | filter + `count` | `{"added":<agent>}`…, `"listed"`, then with `--watch` `{"added"}`, `{"changed"}`, `{"removed"}` |
-| `agents edit` | `{"agent":<ref>,"patch":[…]}`; a tool is given with `{"op":"add","path":"/tools/<tool template id>","value":{}}` and taken with `{"op":"remove","path":"/tools/<tool template id>"}` | `"edited"`, `{"partly_edited":{"failed":[{"template":"<id>","reason":"active"\|"forbidden"\|"not_found"\|{"error":…}}]}}` (the changes to `tools` named were not made; everything else was), `"not_found"`, `"active"`, `"in_use"` |
+| `agents rename` | `{"agent":<ref>,"name":"<name>"}`; `null` or absent leaves it with no name | `"renamed"`, `"not_found"`, `"in_use"` |
+| `agents attach` | `{"agent":<ref>,"template":"<tool template id>"}` | `"attached"`, `"not_found"` (the agent), `"template_not_found"`; `{"error":…}` when the tool cannot be made, exposed or deployed |
+| `agents detach` | `{"agent":<ref>,"templates":["<tool template id>",…]}`, at least one | `"detached"`, `"not_found"`, `{"active":{"templates":[…]}}` (a call or a read is unanswered in these; nothing was taken) |
 | `agents delete` | `{"agent":<ref>}` | `"deleted"`, `"not_found"`, `"active"` |
 | `agents tag` | `{"agent":<ref>,"tags":[…]}` | `"tagged"`, `"not_found"` |
 | `agents untag` | `{"agent":<ref>,"tags":[…]}` | `"untagged"`, `"not_found"` |
-| `agents message` | `{"agent":<ref>,"type":"chat","content":[<block>…],"watch"?:true}` or `{"agent":<ref>,"type":"structured_decisions","content":[<block>…],"questions":[<question>…],"watch"?:true}` | `"delivered"`, `"no_chat"`, `"no_structured_decisions"`, `{"unsupported_modalities":{"prompt":[…],"instruction":[…],"choice":[…]}}`; invalid questions are `{"error":{"kind":"questions",…}}`; watching: `{"item":{"agent":{…}}}` lines, or `"dropped"` (no `"not_found"`: an unknown agent is `{"error":…}`) |
+| `agents message` | `{"agent":<ref>,"type":"chat","content":[<block>…],"watch"?:true}` or `{"agent":<ref>,"type":"structured_decisions","content":[<block>…],"questions":[<question>…],"watch"?:true}` | `"delivered"`, `"no_chat"`, `"no_structured_decisions"`, `{"unsupported_modalities":{"prompt":[…],"instruction":[…],"choice":[…]}}`; invalid questions are `{"error":{"kind":"questions",…}}`; watching: `{"item":{"agent":{…}}}` lines, or `"dropped"` (no `"not_found"`: an unknown agent is `{"error":…}`). `agent` names an agent of this civilization |
 
 A listed agent:
 
@@ -59,10 +61,12 @@ A listed agent:
 | `deployed`, `last_deployed` | container up now; when that last changed |
 | `provider` | where it is or was last deployed: `{"identity":{"issuer","subject"}}` |
 | `logs_index` | index of its latest log item as of its last change of state; `0` for an empty log |
-| `tools` | the tools its record lists: an object keyed by tool template id, each value `{}` (a tool of this daemon) or `{"daemon":"<daemon record id>","route":[…]?,"agent":{…}?}` (another daemon's); absent when empty. Changed only by `agents edit` |
+| `tools` | the tools its record lists: an object keyed by tool template id, each value `{}`; absent when empty. Changed only by `agents attach` and `agents detach` |
 | `dependencies` | the tool template ids its last registration declared; absent when none or never run. A registration replaces them whole |
 | `permissions` | the grants its program declared at its last start; absent when none or never started |
 | `tags` | sorted; absent when empty |
+
+The item is the agent itself, the same in `{"added":…}`, `{"changed":…}`, `{"removed":…}` and `get`'s `{"found":…}`.
 
 Agent list filter: `names`, `templates`, `creators`, `active` (`true` | `false` | `"ever"` | `"never"`),
 `deployed`, `tool_templates` (has a tool of any of these tool template ids, declared or listed), `all_tags`, `any_tags`, `created_from`, `created_to`; plus `count`.
@@ -89,7 +93,7 @@ cannot be opened; otherwise the line printed is the MCP result.
 | `agents filetree` | `--watch` | `{"agent":<ref>}` | `{"filetree":{"type":"snapshot",…}}`, then changes with `--watch`; `"not_found"` |
 | `agents download` | `--path <LOCAL>` (required) | `{"agent":<ref>,"path":[…]}` | one line per file written; `"not_found"` |
 | `agents upload` | `--path <LOCAL>` (required) | `{"kind":"file","agent":<ref>,"path":[…]}` or `{"kind":"directory","agent":<ref>,"path":[…],"files":["a","b/c"]}` | `"uploaded"`, `"not_found"` |
-| `agents transfer` | | `{"agent":<ref>,"path":[…],"to":<destination>}` | `"transferred"`, `"not_found"`, `"no_destination"`, `"held"` |
+| `agents transfer` | | `{"agent":<ref>,"path":[…],"to":<destination>}` | `"transferred"`, `"not_found"`, `"no_destination"` |
 
 On a failure part-way, files that already landed stay; each file is whole or as it was, never half.
 
@@ -114,4 +118,5 @@ On a failure part-way, files that already landed stay; each file is whole or as 
 | `exec`, `terminal` | started for it, held up while it runs |
 | `memory-usage`, `disk-usage` | **not started**: answered `"not_deployed"`; a running one is neither held nor counted as used |
 | `filetree`, `download`, `upload`, `transfer` | started for the operation and held up until it ends, when its idle time begins |
-| `create`, `get`, `list`, `edit`, `tag`, `untag` | nothing is started |
+| `create`, `get`, `list`, `rename`, `detach`, `tag`, `untag` | nothing is started |
+| `attach` | the agent is not started; the tool is, where the agent's container is running or the tool is eager |

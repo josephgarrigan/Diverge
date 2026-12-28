@@ -1,9 +1,9 @@
 //! `diverge run tools api`: one HTTP request to a tool's
 //! API, its body this command's stdin, as
-//! [`api`](diverge_sdk::daemon::endpoints::tools::api) states it.
+//! [`api`](diverge_sdk::civilization::endpoints::tools::api) states it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::tools::api::{client::execute, client::request, server::response};
+use diverge_sdk::civilization::endpoints::tools::api::{client::execute, client::request, server::response};
 
 use crate::run::shape::api::Said;
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
@@ -15,7 +15,7 @@ pub struct Arguments {
     /// What the request carries, as a JSON object: see
     /// [`request::Frame`] — whose API, the `method`, the `path`
     /// beneath `/api`, and the `headers`; `relay` among its members
-    /// has another daemon serve it.
+    /// has another civilization serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// What is beneath the request: `request-schema`, the JSON Schema

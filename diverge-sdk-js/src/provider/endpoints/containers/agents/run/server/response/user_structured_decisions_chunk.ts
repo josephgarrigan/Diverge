@@ -9,9 +9,11 @@ export type UserStructuredDecisionsChunkType = z.infer<typeof UserStructuredDeci
 
 /**
  * A structured decision of the caller's, landing: the whole decision
- * — its key, its content, its questions — as the run it starts takes
- * it, and the first chunk of that run. One chunk, where a chat
- * message is one per content block: a decision is asked whole.
+ * — its key, its content, its questions — as the program takes it: the
+ * first chunk of the run it starts, or said when the program takes one
+ * enqueued onto that run. One chunk, where a chat message is one per
+ * content block: a decision is asked whole. Its key is what its answer
+ * carries back.
  */
 export const UserStructuredDecisionsChunk = z.object({
   /** Which kind this is. */

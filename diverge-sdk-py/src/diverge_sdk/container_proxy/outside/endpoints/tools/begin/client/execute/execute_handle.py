@@ -8,7 +8,7 @@ from mcp_types import CallToolResult, ErrorData, ListResourcesResult, ListToolsR
 
 from diverge_sdk.provider.endpoints.containers.client import ChannelStream, OpenError, UnaryError, unary
 from diverge_sdk.provider.endpoints.containers.client.answered import (
-    Daemon,
+    Civilization,
     McpCallTool,
     McpCloseSession,
     McpListResources,
@@ -17,8 +17,8 @@ from diverge_sdk.provider.endpoints.containers.client.answered import (
     McpReadResource,
     Postgres,
 )
-from diverge_sdk.shared.containers.daemon.client import frame as daemon_client
-from diverge_sdk.shared.containers.daemon.request.daemon import Daemon as DaemonRequest
+from diverge_sdk.shared.containers.civilization.client import frame as civilization_client
+from diverge_sdk.shared.containers.civilization.request.civilization import Civilization as CivilizationRequest
 from diverge_sdk.shared.containers.postgres.request.postgres import Postgres as PostgresRequest
 from diverge_sdk.shared.mcp.attestation.caller import AgentVariant, Client, Public, ToolVariant
 from diverge_sdk.shared.mcp.call_tool.request import request as call_tool
@@ -42,7 +42,7 @@ class ExecuteHandle:
 
     Every channel the server may open on it is a method here (the five MCP
     exchanges into the container's server, the close of a caller's MCP
-    session, the server's half of a database connection and of a daemon
+    session, the server's half of a database connection and of a civilization
     connection) and so is answering a channel the proxy opened, by the
     proxy's own channel number. Copies share the scope, which is how a
     connector's exchanges ride the runner's begin.
@@ -101,13 +101,13 @@ class ExecuteHandle:
         payload = _payload(channel_request.McpCloseSession(mcp_close_session=Sessioned(session=session, request=None)))
         await unary(self._handle, self._scope, payload, McpCloseSession)
 
-    async def daemon(self, connection_id: int) -> ChannelStream[daemon_client.Frame, Never]:
-        """The server's half of a daemon connection the proxy announced,
+    async def civilization(self, connection_id: int) -> ChannelStream[civilization_client.Frame, Never]:
+        """The server's half of a civilization connection the proxy announced,
         quoting the id the proxy minted: what comes back is every client
         frame the program sent on it, until the finish, which is the
-        program's socket ended. See `shared.containers.daemon`."""
-        payload = channel_request.encode(channel_request.Daemon(daemon=DaemonRequest(connection_id=connection_id)))
-        return ChannelStream(await self._open(payload), Daemon)
+        program's socket ended. See `shared.containers.civilization`."""
+        payload = channel_request.encode(channel_request.Civilization(civilization=CivilizationRequest(connection_id=connection_id)))
+        return ChannelStream(await self._open(payload), Civilization)
 
     async def postgres(self, connection_id: int) -> ChannelStream[bytes, Never]:
         """The server's half of a database connection the proxy announced,

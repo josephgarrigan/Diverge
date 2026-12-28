@@ -16,10 +16,10 @@
 //
 // Channels go both ways here. The proxy opens them for everything the
 // container asks of the world outside — its database connections, its
-// daemon connection. The server opens them for the family's own
+// civilization connection. The server opens them for the family's own
 // exchange — the five MCP exchanges into the container's server — the
 // close of a caller's session, and its half of each database and
-// daemon connection. Same scope, opposite directions, and neither
+// civilization connection. Same scope, opposite directions, and neither
 // side's channel numbers mean anything to the other.
 
 export * as client from "./client/index.js";

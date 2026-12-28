@@ -22,15 +22,14 @@
 // peer that sends an auth frame is speaking some other protocol, and
 // the connection is closed on it.
 //
-// `endpoints` is the request vocabulary: the eleven scopes the server
-// opens on the proxy, each with what it sends and what comes back, and
-// the tag table that names them. `client` is what the scopes'
-// executors share — the asks a proxy opens on a scope, read as a
-// stream. Every scope's `client.execute` performs the exchange rather
-// than describing it, for the provider's server: hand it the `Handle`
-// to the proxy and what the request carries, and get back the scope's
-// answer — the begin's asks and chunks, a mount's asks, a tree's
-// frames, a file's bytes, a write's fate.
+// `endpoints` is the request vocabulary: the eleven scopes the server opens on
+// the proxy, each with what it sends and what comes back, and the tag table
+// that names them. `client` is what the scopes' executors share — the asks a
+// proxy opens on a scope, read as a stream. Every scope's `client.execute`
+// performs the exchange rather than describing it, for the provider's server:
+// hand it the `Handle` to the proxy and what the request carries, and get back
+// the scope's answer — the begin's asks and chunks, a tree's frames, a file's
+// bytes, a write's fate.
 //
 // And what stays: the program inside the container still has the
 // proxy's own listeners on the loopback — its HTTP surface, and the

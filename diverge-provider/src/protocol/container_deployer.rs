@@ -74,9 +74,7 @@ pub enum Refused<E> {
 /// a trait meant for any of them, and every implementation that is not
 /// that runtime would fake the half it lacks.
 ///
-/// Nothing needs it. Getting data in ahead of time is
-/// [`mounts`](Deployment::mounts), which every backend expresses —
-/// a bind mount, an attached disk, a volume. And a caller's own writes
+/// Nothing needs it. A caller's own writes
 /// are channel requests inside the scope, which only exists once the
 /// container does, so the protocol has no pre-start write and never
 /// had one. A laboratory's file transfers happen while it runs.
@@ -159,9 +157,8 @@ pub enum Refused<E> {
 /// # Every method is told whose it is
 ///
 /// `client_identity` is whatever authenticated the connection the
-/// request arrived on — the same opaque string a
-/// [`mount`](super::mount::Mount) carries and a
-/// [`VolumeManager`](super::volume_manager::VolumeManager) takes. This
+/// request arrived on — the same opaque identity an
+/// [`ImageManager`](super::image_manager::ImageManager) takes. This
 /// crate never mints one, parses one, or compares two.
 ///
 /// It is here because deploying is the most consequential thing a
@@ -174,7 +171,7 @@ pub enum Refused<E> {
 ///
 /// Which is why it is an argument and not a constructor parameter: one
 /// deployer serves every caller on every connection, the same way one
-/// [`VolumeManager`](super::volume_manager::VolumeManager) does.
+/// [`ImageManager`](super::image_manager::ImageManager) does.
 ///
 /// # Failure is the provider's too
 ///

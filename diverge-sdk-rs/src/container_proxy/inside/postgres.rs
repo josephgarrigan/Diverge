@@ -21,10 +21,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::container_proxy::inside::Client;
 use crate::container_proxy::inside::register::request::Request;
-use crate::daemon::endpoints::postgres::Container;
-use crate::daemon::endpoints::postgres::compartments::Compartment;
-use crate::daemon::key::Owner;
-use crate::daemon::reference;
+use crate::civilization::endpoints::postgres::Container;
+use crate::civilization::endpoints::postgres::compartments::Compartment;
+use crate::civilization::key::Owner;
+use crate::civilization::reference;
 use crate::shared::containers::request::Which;
 
 /// The port of the proxy's pgwire listener for the container's
@@ -104,7 +104,7 @@ pub fn role_error(role: &str) -> Option<RoleError> {
 
 /// A role's name in Postgres, for the program's SQL — a `GRANT`'s
 /// `TO`, a row security policy's — computed from what the container
-/// was registered with, as the daemon computes it: `registered`, the
+/// was registered with, as the civilization computes it: `registered`, the
 /// registration the program was handed; `scope`, which of its three
 /// compartments; and `role`, as a connection's user names it.
 /// [`POSTGRES_USER`] is the compartment's owner, whose name is the
@@ -112,7 +112,7 @@ pub fn role_error(role: &str) -> Option<RoleError> {
 /// `_`, and the role's. Both are `[a-z0-9_]`, so the name is written
 /// in SQL as it is, unquoted.
 ///
-/// The compartment is the one the daemon reaches for the scope: by
+/// The compartment is the one the civilization reaches for the scope: by
 /// the registration's `template`, its `index` or `owner`, its
 /// `kind`, and its image's digest. See [`RoleNameError`] for what has
 /// no name.
@@ -131,9 +131,8 @@ pub fn role_name(registered: &Request, scope: Scope, role: &str) -> Result<Strin
                     index: agent.index,
                 }),
             }),
-            // Nobody's in particular has no compartment of its own, and
-            // another daemon's tool registers with that daemon.
-            Which::Owner(Owner::Template | Owner::Daemon(_)) => return Err(RoleNameError::NoInstance),
+            // Nobody's in particular has no compartment of its own.
+            Which::Owner(Owner::Template) => return Err(RoleNameError::NoInstance),
         }),
         Scope::Template => Compartment::Template { kind: registered.kind, template },
         Scope::Image => Compartment::Image { digest: registered.image.digest.clone() },

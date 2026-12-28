@@ -1,6 +1,6 @@
 //! The word that one of a caller's named things changed, for the
-//! listings open: how a volume listing hears of a create, an edit or
-//! a delete, and an image listing of a build or a delete.
+//! listings open: how an image listing hears of a push, a merge or a
+//! delete.
 
 use diverge_sdk::shared::Identity;
 use std::sync::Arc;
@@ -21,10 +21,9 @@ pub struct Changed {
 }
 
 /// Every change to any caller's names of one kind, told to every
-/// listing of that kind open. One per kind, per provider — one for
-/// volumes, one for images — shared by the handlers that make and
+/// listing of that kind open. One per provider, shared by the handlers that make and
 /// unmake a name and the listings that watch: a handler that
-/// created, edited, built or deleted says [`changed`](Self::changed),
+/// pushed, merged or deleted says [`changed`](Self::changed),
 /// and a listing that [`subscribe`](Self::subscribe)d hears a name
 /// and an identity, reads its manager again, and tells the
 /// difference.

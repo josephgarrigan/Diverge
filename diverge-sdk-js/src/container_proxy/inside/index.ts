@@ -4,7 +4,7 @@
 // Every container the provider runs carries one proxy beside its own
 // entrypoint, on the container's loopback at port `80`, and that proxy
 // is the container's whole way to the caller's world — its tools, its
-// database, the daemon itself. This module is that proxy as one
+// database, the civilization itself. This module is that proxy as one
 // `Client`: the address hard-coded, every feature a method, one
 // constructor and nothing to connect — each feature's session opens
 // the first time it is used — so no program inside a container names a
@@ -16,7 +16,7 @@
 // the `Client`, their notifications ignored, and `mcpUrl` for a
 // program whose MCP client is not this package's, an agent container's
 // alone, since a tool container makes no tool call outward — the
-// daemon, the whole of its protocol over one WebSocket at `/daemon`,
+// civilization, the whole of its protocol over one WebSocket at `/civilization`,
 // either kind of container's, served under the permissions its program
 // declared — Postgres, the caller's database on the container's
 // loopback, whose methods are the address and the URL the program's
@@ -45,7 +45,7 @@ export * as agent from "./agent/index.js";
 export * as register from "./register/index.js";
 export * as tool from "./tool/index.js";
 export * from "./client.js";
-export * from "./daemon.js";
+export * from "./civilization.js";
 export * from "./error.js";
 export * from "./mcp.js";
 export * from "./mcp_peer.js";

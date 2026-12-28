@@ -17,7 +17,7 @@ pub const VALID_FOR: Duration = Duration::from_secs(60);
 /// on every connection it accepts — and the cache it verifies other
 /// ends' tokens by.
 ///
-/// What a daemon's or a provider's
+/// What a civilization's or a provider's
 /// [`Authenticator`](crate::wire::handshake::Authenticator) is built
 /// on: [`present`](Self::present) is its half of a handshake, and
 /// [`claimed`](Self::claimed) and [`verify_from`](Self::verify_from)
@@ -45,7 +45,7 @@ pub const VALID_FOR: Duration = Duration::from_secs(60);
 ///    to no key is refused.
 #[derive(Debug, Clone)]
 pub struct Own {
-    identities: Identities,
+    kept: Vec<Identities>,
     own: Option<Peer>,
     key_sets: KeySets,
 }
@@ -54,13 +54,15 @@ impl Own {
     /// The program's identities at `root`, `own` the one it is — or
     /// none — verifying by `key_sets`.
     pub async fn new(root: &Path, own: Option<Peer>, key_sets: KeySets) -> Result<Own, Error> {
-        Ok(Own { identities: Identities::open(root).await?, own, key_sets })
+        Ok(Own::of(vec![Identities::open(root).await?], own, key_sets))
     }
 
-    /// Every identity on the host, as the program opened them: what a
-    /// listing of them reads.
-    pub fn identities(&self) -> &Identities {
-        &self.identities
+    /// The program's identities kept in more than one place, `own` the
+    /// one it is — or none — verifying by `key_sets`. An identity is the
+    /// first of `kept` that has it: one that has it and cannot present
+    /// it is the failure, and no later one is asked.
+    pub fn of(kept: Vec<Identities>, own: Option<Peer>, key_sets: KeySets) -> Own {
+        Own { kept, own, key_sets }
     }
 
     /// The identity this program is, where it has one.
@@ -76,14 +78,24 @@ impl Own {
         self.present_as(&name).await
     }
 
-    /// The access token of the identity `name`, one of the host's,
+    /// The access token of the identity `name`, one of the program's,
     /// good for longer than [`VALID_FOR`], and that identity's key:
     /// what is
-    /// presented to a remote daemon as the account of ours a record of
+    /// presented to a remote civilization as the account of ours a record of
     /// it names, whatever `own` is. The answer's error is a reason for
     /// a log.
     pub async fn present_as(&self, name: &Name) -> Result<Presented, String> {
-        let (token, key) = self.identities.presentation(name, VALID_FOR).await.map_err(|error| error.to_string())?;
+        let mut kept = self.kept.iter();
+        let (token, key) = loop {
+            let Some(identities) = kept.next() else {
+                return Err(Error::Missing(name.clone()).to_string());
+            };
+            match identities.presentation(name, VALID_FOR).await {
+                Ok(presented) => break presented,
+                Err(Error::Missing(_)) => {}
+                Err(error) => return Err(error.to_string()),
+            }
+        };
         Ok(Presented { token: token.expose().to_string(), key: key.public(), signer: Arc::new(key) })
     }
 

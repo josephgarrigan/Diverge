@@ -1,22 +1,22 @@
 //! `diverge run identities login`: signing an identity in on the
-//! daemon's host, as
-//! [`login`](diverge_sdk::daemon::endpoints::identities::login) states
+//! civilization, as
+//! [`login`](diverge_sdk::civilization::endpoints::identities::login) states
 //! it — the code printed, and the wait for its approval left behind.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::identities::login::{client::execute, client::request, server::response};
+use diverge_sdk::civilization::endpoints::identities::login::{client::execute, client::request, server::response};
 use futures_util::StreamExt as _;
 
 use crate::detach;
 use crate::ours;
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
-/// Signing an identity in on the daemon's host.
+/// Signing an identity in at the civilization.
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another daemon
+    /// [`request::Frame`]; `relay` among its members has another civilization
     /// serve it. Absent, the flags alone.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
@@ -28,7 +28,7 @@ pub struct Arguments {
     /// place of the body's `subject`.
     #[arg(long)]
     pub subject: Option<String>,
-    /// The public client the daemon signs in as at the issuer: in place
+    /// The public client the civilization signs in as at the issuer: in place
     /// of the body's `client_id`.
     #[arg(long)]
     pub client_id: Option<String>,
@@ -54,7 +54,7 @@ pub struct Arguments {
 ///    `--subject` and `--client-id` are needed.
 /// 0. **At `identity.diverge.network`** the login is its own way —
 ///    see [`ours`]: the subject's owner is an account signed in on
-///    THIS host, the code the daemon answers is approved by this
+///    THIS host, the code the civilization answers is approved by this
 ///    command as that account, and the login is waited for. Nothing
 ///    is left behind, `pending` is not printed — there is nothing for
 ///    anybody to do with it — and every other answer is: `signed_in`,
@@ -70,12 +70,12 @@ pub struct Arguments {
 ///    refused before it has a code — `held`, `forbidden`, `error` — is
 ///    printed, and the command ends with it.
 /// 4. **Waited to the end, apart.** The waiter reads the answers to the
-///    daemon's finish, holding the connection the login lives on: a
+///    civilization's finish, holding the connection the login lives on: a
 ///    login always ends, approved, denied, as another identity, or at
 ///    the code's expiry. Ending the waiter ends the connection, which
-///    ends the login on the daemon, and nothing is written.
+///    ends the login on the civilization, and nothing is written.
 /// 5. **The outcome is not printed.** A login signed in is an identity
-///    on the daemon's host, which `run identities list` shows; one
+///    in the civilization's database, which `run identities list` shows; one
 ///    that was not is none.
 pub async fn run(
     arguments: Arguments,

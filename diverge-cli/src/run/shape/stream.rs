@@ -1,6 +1,6 @@
 //! One question, many answers, and where to stop.
 
-use diverge_sdk::daemon::client::stream;
+use diverge_sdk::civilization::client::stream;
 use diverge_sdk::wire::client::handle::Handle;
 use diverge_sdk::wire::decode::Decode;
 use diverge_sdk::wire::encode::Encode;
@@ -17,7 +17,7 @@ use crate::run::{Emitter, Error};
 pub type Stop = fn(&Value) -> bool;
 
 /// Never: the stream runs to its finish — a logs request, which the
-/// daemon finishes at the log's end or, watching, at its `count`; an
+/// civilization finishes at the log's end or, watching, at its `count`; an
 /// agents message, which it finishes at the fate or, watching, at the
 /// end of the message's run.
 pub fn never(_: &Value) -> bool {

@@ -77,7 +77,7 @@ what the CLI prints — never the wire bytes:
   `false` (`"std::ops::Not::not"`, `"is_false"`) is
   `wire.encode.skipFalse(…)`, a `false` dropped the same way;
 - `serde_json::Value` is `z.json()`; `u64` is `z.number().int().nonnegative()`;
-  `DateTime<Utc>` is `daemon.time.UtcDateTime`, which writes on parse what
+  `DateTime<Utc>` is `civilization.time.UtcDateTime`, which writes on parse what
   chrono writes (UTC, `Z`, 0, 3, 6 or 9 fraction digits); `IpAddr` is
   `z.union([z.ipv4(), z.ipv6()])`; `IndexMap<String, String>` is
   `z.record(z.string(), z.string())`;
@@ -128,7 +128,7 @@ new encoder states its schema.
 
 What the Rust writes differently from what was read, the schema
 writes on parse with `.overwrite`, so parse and encode agree: a
-`DateTime<Utc>` as chrono writes it (`daemon.time.UtcDateTime`); a
+`DateTime<Utc>` as chrono writes it (`civilization.time.UtcDateTime`); a
 member serde always writes though it defaults it (`#[serde(default)]`
 without a skip — a frontend head's `headers`, `[]` where there are
 none); every `Vec` and map the Rust skips when empty, and every flag
@@ -167,7 +167,7 @@ the Rust's member order.
 
 Where a Rust doc is stale against its code, the code wins and the
 doc is not carried: the postgres action is `list`, not
-`connections`; a connected tool reference is daemon, account and
+`connections`; a connected tool reference is civilization, account and
 tool, not a pair.
 
 ## Checking a schema against the Rust
@@ -188,7 +188,7 @@ The `src/` tree is the Rust crate's `src/` tree, one file per type,
 and every directory's `index.ts` is the Rust `mod.rs`: `export * as
 x from "./x/index.js"` for a directory, `export * from "./x.js"` for
 a file flattened into its parent — the Rust's `mod x; pub use x::*;`.
-A consumer writes `daemon.endpoints.accounts.get.client.execute(...)`
+A consumer writes `civilization.endpoints.accounts.get.client.execute(...)`
 and `shared.filetree.response.Frame`, never a string naming either.
 
 ## The wire codec sits beside the schema
@@ -201,7 +201,7 @@ tag table is stated once, in the module, as the Rust states it.
 
 ## An endpoint is a folder of functions
 
-`daemon/endpoints/<family>/<request>/`, as the Rust has it:
+`civilization/endpoints/<family>/<request>/`, as the Rust has it:
 
 - `client/request/frame.ts`: the request `Frame` schema, its
   `TAG`, and `encode(frame)` — the tag, then the frame as JSON.
@@ -209,27 +209,45 @@ tag table is stated once, in the module, as the Rust states it.
   edit's `editable.ts`.
 - `client/channel_request/frame.ts` on a list: the one-byte cancel.
 - `client/execute.ts`: `execute(handle, frame)`, performing the
-  exchange over one of `daemon/client`'s shapes — `one_shot`
+  exchange over one of `civilization/client`'s shapes — `one_shot`
   returning the response frame, `stream.executeCancellable`
   returning the stream and its `Cancel`, `pending`, `stream.execute`
   for a download, whose cancel is sent by letting go of the stream,
   and `upload`, whose `execute`
   takes a `Source` as well: the function asked for each file's
   content, a `Uint8Array` or an async iterable of them.
-- `server/channel_request/frame.ts` on an upload: what the daemon
+- `server/channel_request/frame.ts` on an upload: what the civilization
   asks on each content channel it opens, JSON with no tag; and
   `client/channel_response/frame.ts`, what this side answers it
-  with, re-exported from the provider's `volumes.write`, since the
+  with, the provider's own shape for a write's content, since the
   exchange is the same.
-- A connect is the one scope THIS side opens channels on: its
-  `client/channel_request/frame.ts` is the six-way union with the
-  exchange's own `encode` after the tag, its
-  `server/channel_response/` re-exports the `shared.mcp` frames, and
-  its `client/execute/` is a directory — `execute` reading the one
-  answer into an `ExecuteHandle`, whose methods open the channels
-  over the provider protocol's readers,
+- A connect is a scope THIS side opens channels on: its
+  `client/channel_request/frame.ts` is the union of what it asks —
+  seven tags, the disconnect, the five MCP exchanges and the cancel
+  of a notifications stream — with the exchange's own `encode` after
+  the tag, its `server/channel_response/` re-exports the `shared.mcp`
+  frames, and its `client/execute/` is a directory — `execute`
+  reading the one answer into an `ExecuteHandle`, whose methods open
+  the channels over the provider protocol's readers,
   `provider.endpoints.containers.client.{unary, ChannelStream}`, as
   the Rust borrows them.
+- `tools.connect` asks for a hold as well: its channel request frame
+  is the nine-way union, with `hold` and `hold_cancel` after the
+  seven; `server/channel_response/hold/` is the hold's one answer,
+  `held` or the error; and `client/execute/hold.ts` is the `Hold`
+  that `ExecuteHandle.hold` hands back once it is `held`. The connect
+  by itself keeps no lazy tool running: the `Hold` does, until its
+  `close`, which sends the hold's cancel, or until the civilization ends
+  it, which `ended` tells. One not closed keeps the tool held until
+  the connect ends.
+- On `tools.connect` the civilization opens channels too: its
+  `server/channel_request/frame.ts` is the two-way union (`message`,
+  `message_cancel`), its `client/channel_response/` re-exports the
+  `agents.message` response with its `encode`, and
+  `client/execute/asks.ts` reads the scope's request receiver —
+  `execute` answers every ask as a connect held for no agent does,
+  and `executeAttended` hands the `Asks` back. The request receiver
+  of a connect is never left unread.
 - `server/response/frame.ts`: the response `Frame` schema in its
   JSON form — the externally tagged snake-case union the CLI prints,
   `{"found":…}`, `"not_found"` — the tag consts, and `decode(bytes)`,
@@ -245,25 +263,25 @@ tag table is stated once, in the module, as the Rust states it.
 - `index.ts` barrels at every level, `export * as client`, `export
   * as server`, `export * as request`, `export * as response`.
 
-Every tag of the daemon's table has its folder, and so does every tag
+Every tag of the civilization's table has its folder, and so does every tag
 of the provider's and of the container proxy's, which
 `find src -name execute.ts` counts.
 Family-level types sit at the family's root as the Rust's do
-(`accounts/reference.ts`, `providers/daemons/link.ts`). A provider
-protocol answer a daemon answer embeds — a provider's `info`, its
+(`accounts/reference.ts`, `providers/direction.ts`). A provider
+protocol answer a civilization answer embeds — a provider's `info`, its
 `capacity` — is the same schema at the provider's own path,
 `provider/endpoints/<request>/server/response/frame.ts`, loose
 where the Rust ignores what it does not know. Every `execute`
 takes a `Handle` and never knows which kind it was handed. There are
 no path strings and no registries: an endpoint is reached by
-importing it, `daemon.endpoints.accounts.get.client.execute(handle, { account: { issuer: "https://auth.example.com", subject: "ci" } })`.
+importing it, `civilization.endpoints.accounts.get.client.execute(handle, { account: { issuer: "https://auth.example.com", subject: "ci" } })`.
 
 ## Two handles, one seam
 
 `wire.client.dial.dial(address, authenticator)` makes a handle
 over a real WebSocket, after the handshake — three auth frames: this
 end's one-time X25519 and ML-KEM-1024 keys, public key and token, the
-daemon's one-time X25519 key, ciphertext, public key, token and
+civilization's one-time X25519 key, ciphertext, public key, token and
 signature, and this end's signature, each signature by the ML-DSA-87
 key its end's access token is bound to — and with every frame after
 it sealed, AES-256-GCM under keys drawn from that hybrid exchange by
@@ -300,6 +318,6 @@ Rust side of all eight is the Rust SDK's `tauri_proxy` (feature
 - Dependencies are pinned exact, as the Rust crates are, and are
   bumped by looking up the latest version, never by hand.
 - No tests. Verification is `typecheck`, `build`, and the product
-  used live against a running daemon.
+  used live against a running civilization.
 - Doc comments wrap near 72 columns, in the present tense, and say
   what a thing is and why it is shaped so.

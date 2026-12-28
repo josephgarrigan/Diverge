@@ -1,14 +1,14 @@
 //! `diverge run agents download`: downloading a file or a directory out
 //! of an agent, as
-//! [`download`](diverge_sdk::daemon::endpoints::agents::download)
+//! [`download`](diverge_sdk::civilization::endpoints::agents::download)
 //! states it.
 
 use std::path::PathBuf;
 
 use bytes::Bytes;
 use clap::Args;
-use diverge_sdk::daemon::client::stream::{ExecuteStream, OpenError};
-use diverge_sdk::daemon::endpoints::agents::download::{
+use diverge_sdk::civilization::client::stream::{ExecuteStream, OpenError};
+use diverge_sdk::civilization::endpoints::agents::download::{
     client::execute, client::request, server::response,
 };
 use diverge_sdk::wire::client::handle::Handle;
@@ -38,7 +38,7 @@ pub struct Arguments {
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 pub struct Regular {
     /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another daemon
+    /// [`request::Frame`]; `relay` among its members has another civilization
     /// serve it. Absent, `{}`.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,

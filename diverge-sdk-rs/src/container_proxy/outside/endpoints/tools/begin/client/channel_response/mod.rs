@@ -2,9 +2,9 @@
 //! channel the proxy opens.
 //!
 //! Every one answers the CONTAINER, relayed: [`postgres`] is what its
-//! database said, [`daemon`] the server frames that answer a frame of
-//! its daemon connection — each an alias of the shape
+//! database said, [`civilization`] the server frames that answer a frame of
+//! its civilization connection — each an alias of the shape
 //! [`shared`](crate::shared) defines.
 
-pub mod daemon;
+pub mod civilization;
 pub mod postgres;

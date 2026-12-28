@@ -1,0 +1,32 @@
+---
+summary: 'Tag 15: a client names an image of its Store by digest; the server sends exactly one response carrying the image as the listing reports it and the Containerfile it was built from, absent for a pushed image, or an error, and the scope finishes.'
+---
+
+A client opens the scope with a request whose payload is the tag byte
+`15` followed by the digest of an image. The server sends exactly one
+response, which is the image examined, the word that the server
+keeps no Store, or an error. The response finish follows the
+response, and no frame follows the finish.
+
+- **The request.** The request carries the digest of one image.
+  [Request](01_Request/) states its form.
+- **The image named.** The client names an image by the `digest` its
+  [images.list](../15_images.list/) listing gave it. The server
+  resolves the digest against the Store of the identity under which
+  the connection was authorized, as [Authorization](../../04_Authorization/)
+  provides. A digest of no image in the client's Store is answered
+  with an error, whether or not the digest is that of an image in
+  another identity's Store.
+- **The answer.** The answer carries the four fields the listing
+  reports for the image, and one more: the Containerfile it was built
+  from, which is absent for an image the client pushed.
+  [Response](02_Response/) states its form.
+- **The error.** An error states that the image was not examined, and
+  that nothing was determined about it. An image absent from the
+  client's listing is answered with an error.
+- **No Store.** A server that holds out no
+  [`images.store`](../../06_Capabilities/#imagesstore) capability keeps no
+  Store and answers every request of this endpoint with exactly one
+  response, the byte `1` alone, and the response finish, before
+  anything is looked up. Every other requirement of this page holds
+  for a server that holds the capability out.

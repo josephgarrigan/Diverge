@@ -9,13 +9,15 @@ use super::Question;
 /// It is one type from the caller to the agent's program: an
 /// [`enqueue`](crate::shared::containers::enqueue) carries it, and so does the run the
 /// proxy starts with it inside the container
-/// ([`run`](crate::container_proxy::inside::agent::run)).
+/// ([`run`](crate::container_proxy::inside::agent::run)), or the
+/// program's own [`enqueue`](crate::container_proxy::inside::agent::enqueue).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Decision {
     /// The caller's handle on the decision: what the chunk that marks
-    /// its start carries back, so the log credits its sender. Not read
-    /// by the provider or the proxy, which carry it and nothing else.
+    /// its start carries back, so the log credits its sender, and what
+    /// its answer carries, so the log matches the two. Not read by the
+    /// provider or the proxy, which carry it and nothing else.
     pub key: String,
     /// The prompt's content, in order, as a chat message's is.
     pub content: Vec<ContentBlock>,

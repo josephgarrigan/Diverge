@@ -1,15 +1,15 @@
 [package]
 name = "diverge-cli"
-version = "1.0.5"
+version = "1.1.2"
 edition = "2024"
-authors = ["Diverge <admin@diverge.network>"]
-description = "The Diverge CLI — the daemon's client as a program: its daemons and accounts from one `cli.yaml`, every request of the daemon's wire from the command line"
+authors = ["Objective Artificial Intelligence, Inc."]
+description = "The Diverge CLI — the civilization's client as a program: its civilizations and accounts from one `cli.yaml`, every request of the civilization's wire from the command line"
 license = "MIT"
 repository = "https://github.com/divergenetwork/Diverge"
 homepage = "https://diverge.network"
 # Published to crates.io with every release, last: after the SDK, the
-# daemon and the provider, which it depends on there. A program that
-# puts the daemon's requests as a library imports it from there, with
+# civilization and the provider, which it depends on there. A program that
+# puts the civilization's requests as a library imports it from there, with
 # `default-features = false`: see `src/run/mod.rs`.
 publish = true
 exclude = ["install.sh"]
@@ -26,13 +26,13 @@ required-features = ["host"]
 [features]
 default = ["host"]
 # Everything that is the host's own: the root and its documents, the
-# identities, the settings of the daemon and the provider, starting
+# identities, the settings of the civilization and the provider, starting
 # and stopping them, the update, and the requests that use this
 # machine's files and terminal. Without it the crate is `run` alone, a
 # library: see `src/run/mod.rs`.
 host = [
     "diverge-sdk/identities",
-    "dep:diverge-daemon",
+    "dep:diverge-civilization",
     "dep:diverge-provider",
     "dep:webbrowser",
     "dep:serde_yaml_ng",
@@ -47,12 +47,12 @@ host = [
 # By its path in the workspace, and by its version on crates.io, where
 # this crate is published: the version is this crate's own, always,
 # and version.sh keeps it so.
-diverge-sdk = { path = "../diverge-sdk-rs", version = "=1.0.5" }
-# The daemon's and the provider's documents as Rust, so an edit of
-# `daemon.yaml` or `provider.yaml` is refused by the type its program
+diverge-sdk = { path = "../diverge-sdk-rs", version = "=1.1.2" }
+# The civilization's and the provider's documents as Rust, so an edit of
+# `civilization.yaml` or `provider.yaml` is refused by the type its program
 # reads it with; by path and by version, as the SDK is.
-diverge-daemon = { path = "../diverge-daemon", version = "=1.0.5", optional = true }
-diverge-provider = { path = "../diverge-provider", version = "=1.0.5", optional = true }
+diverge-civilization = { path = "../diverge-civilization", version = "=1.1.2", optional = true }
+diverge-provider = { path = "../diverge-provider", version = "=1.1.2", optional = true }
 # The browser an `identity.diverge.network accounts login` opens at
 # the provider's page.
 webbrowser = { version = "=1.2.7", optional = true }
@@ -62,12 +62,12 @@ clap = { version = "4.6.8", features = ["derive"] }
 serde = { version = "1.0.229", features = ["derive"] }
 # The YAML it is written in.
 serde_yaml_ng = { version = "0.10.0", optional = true }
-# The daemons and the accounts, by name, in the order the document
+# The civilizations and the accounts, by name, in the order the document
 # gives them.
 indexmap = { version = "2.14.2", features = ["serde"], optional = true }
 # Where in the document a value was wrong, in a parse error.
 serde_path_to_error = "0.1.20"
-# What a document and a daemon's answer are on the CLI's side: JSON,
+# What a document and a civilization's answer are on the CLI's side: JSON,
 # keys in the order they were given, which is what a jq program sees
 # and what a `run` prints.
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
@@ -77,7 +77,7 @@ jaq-core = "3.1.2"
 jaq-std = "3.0.4"
 jaq-json = { version = "2.0.3", features = ["serde"] }
 # The runtime: the files read and written, stdout, the socket to a
-# daemon, a run's timeout, and the daemon or the provider spawned by
+# civilization, a run's timeout, and the civilization or the provider spawned by
 # `start` as a detached child.
 tokio = { version = "1.54.1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "time"] }
 # The socket split into its two halves, and a stream read frame by
@@ -95,6 +95,6 @@ tar = { version = "0.4.46", optional = true }
 zip = { version = "9.7.0", default-features = false, features = ["deflate"], optional = true }
 # The MCP request and result types of the one exchange a connect
 # run puts; `schemars`: the result's schema, for `response-schema`.
-rmcp = { version = "3.11.0", default-features = false, features = ["schemars"] }
+rmcp = { version = "3.16.0", default-features = false, features = ["schemars"] }
 # The JSON Schema of a request's body, as `request-schema` prints it.
 schemars = "1.2.3"

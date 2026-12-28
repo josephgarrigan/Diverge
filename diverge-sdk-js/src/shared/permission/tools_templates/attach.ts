@@ -7,8 +7,8 @@ import { z } from "zod";
  * changing which tools the agent's record lists. Snake case on the
  * wire: `"attach"`, `"detach"`.
  *
- * Each names no endpoint of its own: it is an `agents.edit` that adds
- * a template to the agent's `tools`, or takes one out.
+ * Each is what the endpoint of its name takes: `agents.attach` and
+ * `agents.detach`.
  *
  * - `attach`: List the template on the agent: the agent has the tool made from it.
  * - `detach`: Take the template off the agent's list.

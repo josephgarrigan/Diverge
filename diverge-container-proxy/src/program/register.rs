@@ -4,7 +4,7 @@
 //! declares and the permissions it holds.
 
 use diverge_sdk::container_proxy::inside::register::request::Request;
-use diverge_sdk::daemon::endpoints::postgres::compartments::Kind;
+use diverge_sdk::civilization::endpoints::postgres::compartments::Kind;
 use diverge_sdk::container_proxy::inside::register::response::Response;
 use diverge_sdk::shared::containers::dependencies::Template;
 use diverge_sdk::shared::containers::request::{Image, Which};
@@ -21,7 +21,7 @@ pub struct Registered {
     /// container's `Begun` carries and a tool container's begin
     /// drops.
     pub dependencies: Vec<Template>,
-    /// The grants the program holds over the daemon, which either
+    /// The grants the program holds over the civilization, which either
     /// container's `Begun` carries.
     pub permissions: Vec<Grant>,
 }

@@ -1,29 +1,29 @@
 # ACL, draft 1: accounts, roles, and what they reach
 
-A first draft of a real access-control system for the daemon, to
-replace the per-container `daemon_tools` members on the create and the
-edit. The organizing idea you gave: clients of the daemon have
+A first draft of a real access-control system for the civilization, to
+replace the per-container `civilization_tools` members on the create and the
+edit. The organizing idea you gave: clients of the civilization have
 ACCOUNTS, and accounts differ in what they may do. Everything below
 follows from making the account the only principal there is.
 
 ## 1. Principals are accounts
 
-An ACCOUNT is the one kind of principal. Every request the daemon
+An ACCOUNT is the one kind of principal. Every request the civilization
 serves is served for an account, and every container that calls the
-daemon's own tools calls them as an account.
+civilization's own tools calls them as an account.
 
 - **A client account** is what a connection authenticates as. The
-  daemon judges a connecting client the way it judges an incoming
+  civilization judges a connecting client the way it judges an incoming
   provider: a key that names an account, or a hook that judges the
   credential and names one. The connection's identity string today IS
-  the account; the change is that the account is a thing the daemon
+  the account; the change is that the account is a thing the civilization
   holds, with roles, rather than a bare string.
 - **A container acts as an account.** An agent's or a tool's create
   names the account the container acts as, `account`, in place of the
-  forty-eight tool members. The daemon knows which container is
+  forty-eight tool members. The civilization knows which container is
   calling from the run scope, looks up the account the container was
   given, and judges the call as that account. A container given no
-  account can call none of the daemon's tools.
+  account can call none of the civilization's tools.
 - **Who may hand out which account** is a permission like any other:
   an account may give a container only an account it holds the
   `assign` action over. That is the delegation rule, and it is what
@@ -34,7 +34,7 @@ daemon's own tools calls them as an account.
 
 ## 2. Resources are what the endpoints act on
 
-Every thing the daemon holds is a resource of one of these kinds,
+Every thing the civilization holds is a resource of one of these kinds,
 each with the once-and-for-all identity it already has:
 
 | kind | identity | the actions over it |
@@ -120,7 +120,7 @@ Two families, in the house shape, filters and lists as everywhere:
 And three removals: the forty-eight tool members leave `Inner` and
 `Edit`, replaced by `account: Option<reference::Account>` on both;
 `agents_self` and `tools_self` leave the family frames, replaced by the
-`self` form of a grant; `DaemonTools`'s descendants `Reach`, `Held`,
+`self` form of a grant; `CivilizationTools`'s descendants `Reach`, `Held`,
 `Switch` and `Within` stay only as far as grants use them.
 
 ## 6. Evaluation

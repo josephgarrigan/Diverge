@@ -1,14 +1,14 @@
 //! The executors' failures, told apart.
 
-use diverge_sdk::daemon::client::one_shot;
-use diverge_sdk::daemon::client::stream::{OpenError, StreamError};
-use diverge_sdk::daemon::client::upload::UploadError;
+use diverge_sdk::civilization::client::one_shot;
+use diverge_sdk::civilization::client::stream::{OpenError, StreamError};
+use diverge_sdk::civilization::client::upload::UploadError;
 use std::fmt::Display;
 
 use crate::run::Error;
 
 /// The one failure that is told apart: the connection closing with
-/// no answer, which is how the daemon refuses an identity —
+/// no answer, which is how the civilization refuses an identity —
 /// [`Error::Rejected`] — and every other as the executor's own words.
 pub fn one_shot<Q: Display, A: Display>(error: one_shot::Error<Q, A>) -> Error {
     match error {

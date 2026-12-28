@@ -11,7 +11,7 @@
 //! which no grant over this kind allows or refuses. A listing is
 //! judged by a grant over
 //! [tool templates](crate::shared::permission::tools_templates). The
-//! daemon's grants over tools are made of the same [`Over`].
+//! civilization's grants over tools are made of the same [`Over`].
 
 mod key;
 mod listed;

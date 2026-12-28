@@ -12,8 +12,8 @@ use crate::shared::containers::exec;
 use crate::shared::containers::api;
 use crate::shared::containers::frontend;
 use crate::shared::containers::terminal;
-use crate::shared::containers::{fuse_mount, postgres, read, transfer, write_path};
-use crate::shared::containers::daemon;
+use crate::shared::containers::{postgres, read, transfer, write_path};
+use crate::shared::containers::civilization;
 
 /// What a caller asks a provider for while a tool container runs.
 ///
@@ -29,13 +29,13 @@ use crate::shared::containers::daemon;
 /// | `4` | [`Transfer`](Self::Transfer) |
 /// | `5` | [`Postgres`](Self::Postgres) |
 /// | `6` | unused |
-/// | `7` | [`Daemon`](Self::Daemon) |
+/// | `7` | [`Civilization`](Self::Civilization) |
 /// | `8` | [`McpListTools`](Self::McpListTools) |
 /// | `9` | [`McpListResources`](Self::McpListResources) |
 /// | `10` | [`McpCallTool`](Self::McpCallTool) |
 /// | `11` | [`McpReadResource`](Self::McpReadResource) |
 /// | `12` | [`McpNotifications`](Self::McpNotifications) |
-/// | `13` | [`FuseMount`](Self::FuseMount) |
+/// | `13` | unused |
 /// | `14` | unused |
 /// | `15` | [`Exec`](Self::Exec) |
 /// | `16` | [`TerminalOpen`](Self::TerminalOpen) |
@@ -62,8 +62,9 @@ use crate::shared::containers::daemon;
 /// seventh unused in each, where an image's document was once asked
 /// for and is now read on the image's own scope — in the same
 /// order, so a reader of one is a reader of all; what follows is this
-/// family's own exchange, and then the mount, which every
-/// scope has again, under a tag of its own. Tag `14` is unused: it
+/// family's own exchange. Tag `13` is unused: it once carried a mount
+/// made while the container ran, and it is never given to another
+/// request. Tag `14` is unused: it
 /// once carried a feed of values to the program, and it is never
 /// given to another request. All of them but the
 /// first reach INTO the container, which is the thing a caller cannot
@@ -128,14 +129,14 @@ pub enum Frame {
     /// container wrote. See
     /// [`postgres`](crate::shared::containers::postgres) for the pair.
     Postgres(postgres::request::Postgres),
-    /// A daemon connection the container's program opened, by the id
+    /// A civilization connection the container's program opened, by the id
     /// the provider announced: this end's half of it. Tag `7`.
     ///
     /// What comes back on it is everything the PROGRAM sends, as
-    /// [`daemon::client::Frame`](crate::shared::containers::daemon::client::Frame)s;
+    /// [`civilization::client::Frame`](crate::shared::containers::civilization::client::Frame)s;
     /// its finish is the program's socket ended. See
-    /// [`daemon`](crate::shared::containers::daemon) for the pair.
-    Daemon(daemon::request::Daemon),
+    /// [`civilization`](crate::shared::containers::civilization) for the pair.
+    Civilization(civilization::request::Civilization),
     /// What tools are there. Tag `8`.
     ///
     /// One of the five exchanges [`shared::mcp`](crate::shared::mcp)
@@ -171,16 +172,6 @@ pub enum Frame {
     /// [`mcp::notifications`](crate::shared::mcp::notifications) for
     /// what it asks and what answers it.
     McpNotifications(Sessioned<mcp::notifications::request::Request>),
-    /// A FUSE mount made while the container runs. Tag `13`.
-    ///
-    /// The caller serves one more file or directory into the
-    /// container at a path, under an id of its own, as the mounts of
-    /// the run's request are served. Answered once — by a
-    /// [`fuse_mount::response::Frame`](crate::shared::containers::fuse_mount::response::Frame)
-    /// saying the mount is made, or why not — and then the finish;
-    /// the answer precedes every ask of the id. See
-    /// [`fuse_mount`](crate::shared::containers::fuse_mount).
-    FuseMount(fuse_mount::request::Request),
     /// Run one command in the container, its output streamed: the
     /// provider opens an exec scope on the proxy and relays the stream,
     /// as [`exec`](crate::shared::containers::exec) states it. The
@@ -413,8 +404,8 @@ const TRANSFER: u8 = 4;
 /// Tag for [`Frame::Postgres`].
 const POSTGRES: u8 = 5;
 
-/// Tag for [`Frame::Daemon`].
-const DAEMON: u8 = 7;
+/// Tag for [`Frame::Civilization`].
+const CIVILIZATION: u8 = 7;
 
 /// Tag for [`Frame::McpListTools`].
 const MCP_LIST_TOOLS: u8 = 8;
@@ -430,9 +421,6 @@ const MCP_READ_RESOURCE: u8 = 11;
 
 /// Tag for [`Frame::McpNotifications`].
 const MCP_NOTIFICATIONS: u8 = 12;
-
-/// Tag for [`Frame::FuseMount`].
-const FUSE_MOUNT: u8 = 13;
 
 /// Tag for [`Frame::Exec`].
 const EXEC: u8 = 15;
@@ -529,8 +517,8 @@ impl Encode for Frame {
                 out.extend_from_slice(&[POSTGRES]);
                 request.encode(out).map_err(|error| match error {})
             }
-            Frame::Daemon(request) => {
-                out.extend_from_slice(&[DAEMON]);
+            Frame::Civilization(request) => {
+                out.extend_from_slice(&[CIVILIZATION]);
                 request.encode(out).map_err(|error| match error {})
             }
             Frame::McpListTools(request) => {
@@ -551,10 +539,6 @@ impl Encode for Frame {
             }
             Frame::McpNotifications(request) => {
                 out.extend_from_slice(&[MCP_NOTIFICATIONS]);
-                request.encode(out)
-            }
-            Frame::FuseMount(request) => {
-                out.extend_from_slice(&[FUSE_MOUNT]);
                 request.encode(out)
             }
             Frame::Exec(request) => {
@@ -663,9 +647,9 @@ impl Decode<'_> for Frame {
             POSTGRES => postgres::request::Postgres::decode(rest)
                 .map(Frame::Postgres)
                 .map_err(FrameError::Postgres),
-            DAEMON => daemon::request::Daemon::decode(rest)
-                .map(Frame::Daemon)
-                .map_err(FrameError::Daemon),
+            CIVILIZATION => civilization::request::Civilization::decode(rest)
+                .map(Frame::Civilization)
+                .map_err(FrameError::Civilization),
             MCP_LIST_TOOLS => Sessioned::<mcp::list_tools::request::Request>::decode(rest)
                 .map(Frame::McpListTools)
                 .map_err(FrameError::McpParams),
@@ -685,9 +669,6 @@ impl Decode<'_> for Frame {
             MCP_NOTIFICATIONS => Sessioned::<mcp::notifications::request::Request>::decode(rest)
                 .map(Frame::McpNotifications)
                 .map_err(FrameError::McpParams),
-            FUSE_MOUNT => fuse_mount::request::Request::decode(rest)
-                .map(Frame::FuseMount)
-                .map_err(FrameError::FuseMount),
             EXEC => exec::request::Request::decode(rest)
                 .map(Frame::Exec)
                 .map_err(FrameError::Exec),
@@ -746,8 +727,8 @@ pub enum FrameError {
     Transfer(serde_json::Error),
     /// The connection id was not four bytes.
     Postgres(postgres::request::PostgresError),
-    /// The daemon connection's id was not four bytes.
-    Daemon(daemon::request::DaemonError),
+    /// The civilization connection's id was not four bytes.
+    Civilization(civilization::request::CivilizationError),
     /// One of the five MCP exchanges' params, or a close's session,
     /// did not parse.
     ///
@@ -756,8 +737,6 @@ pub enum FrameError {
     /// cases every reader matches and none of them distinguishes
     /// anything a caller could act on.
     McpParams(serde_json::Error),
-    /// The mount request did not parse.
-    FuseMount(serde_json::Error),
     /// The exec request did not parse.
     Exec(serde_json::Error),
     /// A terminal request did not parse.
@@ -792,12 +771,9 @@ impl fmt::Display for FrameError {
                 write!(f, "transfer request did not parse: {error}")
             }
             FrameError::Postgres(error) => write!(f, "{error}"),
-            FrameError::Daemon(error) => write!(f, "{error}"),
+            FrameError::Civilization(error) => write!(f, "{error}"),
             FrameError::McpParams(error) => {
                 write!(f, "mcp request params did not parse: {error}")
-            }
-            FrameError::FuseMount(error) => {
-                write!(f, "fuse mount request did not parse: {error}")
             }
             FrameError::Exec(error) => {
                 write!(f, "exec request did not parse: {error}")
@@ -824,13 +800,12 @@ impl Error for FrameError {
             | FrameError::Write(error)
             | FrameError::Transfer(error)
             | FrameError::McpParams(error)
-            | FrameError::FuseMount(error)
             | FrameError::Exec(error)
             | FrameError::Terminal(error)
             | FrameError::Frontend(error)
             | FrameError::Api(error) => Some(error),
             FrameError::Postgres(error) => Some(error),
-            FrameError::Daemon(error) => Some(error),
+            FrameError::Civilization(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) | FrameError::TerminalStdin => None,
         }
     }

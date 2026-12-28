@@ -12,9 +12,9 @@ use crate::shared::error::Error;
 /// dial declined, a write ended without its content.
 #[derive(Debug, Clone, Copy)]
 pub struct Encoders {
-    /// The caller's half of a daemon connection, by the id the
+    /// The caller's half of a civilization connection, by the id the
     /// provider announced: the family's own channel request.
-    pub daemon_half: fn(u32) -> Option<Vec<u8>>,
+    pub civilization_half: fn(u32) -> Option<Vec<u8>>,
     /// The caller's half of a database connection: the family's
     /// `Postgres { connection_id }` channel request.
     pub postgres_half: fn(u32) -> Option<Vec<u8>>,

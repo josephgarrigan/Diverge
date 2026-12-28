@@ -58,7 +58,7 @@
 //!   `connection` until the link is dialled again. No send dials on
 //!   the page's behalf. The app says at the link's making whether it
 //!   dials again by itself — [`Redial`]: every so many seconds, five by
-//!   default, as the daemon redials a provider, or never — and a reset
+//!   default, as the civilization redials a provider, or never — and a reset
 //!   asks for it either way.
 //! - **The link's two commands.** `wire_status() -> WireStatus` dials
 //!   when nothing has been dialled since the link was made or reset,

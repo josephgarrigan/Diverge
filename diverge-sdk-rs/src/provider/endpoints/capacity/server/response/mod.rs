@@ -1,6 +1,6 @@
 //! What a provider sends back for a capacity request.
 //!
-//! One frame, once: the four numbers — see [`Frame`].
+//! One frame, once: the five numbers — see [`Frame`].
 
 mod frame;
 

@@ -9,7 +9,7 @@
 //! describing it: hand it the
 //! [`ScopeHandle`](crate::wire::server::scope_handle::ScopeHandle) a
 //! [`Session`](crate::wire::server::session::Session) yielded, the
-//! caller's identity and whatever reports the four numbers, and it
+//! caller's identity and whatever reports the five numbers, and it
 //! answers.
 
 pub mod response;

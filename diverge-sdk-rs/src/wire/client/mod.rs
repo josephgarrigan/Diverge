@@ -28,9 +28,14 @@
 //! saying where frames should go before the request that causes them;
 //! closures come back, saying an entry is gone.
 //!
-//! [`dial`] is the whole of it for a daemon: the socket, the
+//! [`dial`] is the whole of it for a civilization: the socket, the
 //! handshake as its connector, the split, and the router's run handed
 //! back for the caller to spawn.
+//!
+//! [`traffic`] is what a connection has carried, as its handle counts
+//! it: the frames and the bytes each way, and the scopes open on it —
+//! what whoever keeps several connections to one peer chooses among
+//! them by, and knows an unused one by.
 //!
 //! [`scope`] and [`channel`] are what a [`handle`] hands back — the
 //! two things a caller opens, each with the receivers its frames
@@ -39,15 +44,16 @@
 //! either: what makes one is the writer's business, what routes by
 //! one is the reader's, and what to do with one is a caller's.
 //!
-//! # Every queue here is one frame ahead
+//! # Every queue here is [`AHEAD`](crate::AHEAD) frames ahead
 //!
 //! Each stream is paced by its reader (see [`credit`](crate::wire::credit)):
-//! the far end sends a frame only into room this end's reader gave it
-//! by taking the last. So a [`router`] filing a frame never waits on a
-//! consumer — the room was there before the frame was sent — and one
-//! scope that has stopped reading stalls its own sender, on the far
-//! side, and nothing else. What any stream holds here is one frame and
-//! its finish.
+//! the far end sends a frame only into room this end's reader gave it,
+//! [`AHEAD`](crate::AHEAD) frames when the stream opened and one more
+//! for each it has taken since. So a [`router`] filing a frame never
+//! waits on a consumer — the room was there before the frame was sent
+//! — and one scope that has stopped reading stalls its own sender, on
+//! the far side, and nothing else. What any stream holds here is at
+//! most [`AHEAD`](crate::AHEAD) frames and its finish.
 //!
 //! The obligation on a caller is the same as ever: read what you
 //! asked for, or drop it.
@@ -83,3 +89,4 @@ pub mod handle;
 pub mod registration;
 pub mod router;
 pub mod scope;
+pub mod traffic;

@@ -13,7 +13,7 @@ session it names, and a `response.Frame` answers it, once. The rules:
    `"closed"` all the same, since the caller has asked for a state that
    already holds.
 4. The caller's side asks it when the session is over on its side (the
-   one connect scope a client's session was minted for has ended, or
+   one scope a client's or a tool's session was minted for has ended, or
    the agent a session belongs to is deleted) so a tool container's
    proxy holds no session for a caller that will never use it again.
 

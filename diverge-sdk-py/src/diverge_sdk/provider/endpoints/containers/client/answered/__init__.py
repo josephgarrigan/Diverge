@@ -1,16 +1,15 @@
 """What one client-opened channel's frames decode to.
 
-`Answered` is the reading; the rest are its readings of the answers
-every scope shares: the shared `postgres`, `info`, `enqueue`,
-`fuse_mount`, `usage`, the terminal's, the five MCP frames and the close
-of an MCP session. The answers each family envelopes in a type of its
-own (`filetree`, `read`, `write_path`, `transfer`, `exec`) have their
+`Answered` is the reading; the rest are its readings of the answers every scope
+shares: the shared `postgres`, `info`, `enqueue`, `usage`, the terminal's, the
+five MCP frames and the close of an MCP session. The answers each family
+envelopes in a type of its own (`filetree`, `read`, `write_path`, `transfer`,
+`exec`) have their
 readings beside that family's `execute`."""
 
 from .answered import *  # noqa: F403
-from .daemon import *  # noqa: F403
+from .civilization import *  # noqa: F403
 from .enqueue import *  # noqa: F403
-from .fuse_mount import *  # noqa: F403
 from .info import *  # noqa: F403
 from .mcp_call_tool import *  # noqa: F403
 from .mcp_close_session import *  # noqa: F403

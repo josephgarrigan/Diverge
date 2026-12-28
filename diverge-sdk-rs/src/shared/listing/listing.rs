@@ -16,7 +16,7 @@ use super::{Change, Keyed};
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Listing<T>(
-    /// The items, in the order the stream listed them: the daemon's
+    /// The items, in the order the stream listed them: the civilization's
     /// lists oldest first, events by id. An empty listing is an
     /// empty list, never absent.
     pub Vec<T>,

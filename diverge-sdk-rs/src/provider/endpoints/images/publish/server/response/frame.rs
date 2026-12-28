@@ -72,7 +72,7 @@ pub enum Frame {
     /// The registry took the credential, and it may not write to the
     /// repository named. Tag `7`.
     Denied,
-    /// The provider has no Store — its `images.store` is absent, see
+    /// The provider has no Store — its `images.store` is `false`, see
     /// [`info`](crate::provider::endpoints::info) — and nothing was
     /// sent. Tag `8`.
     ///

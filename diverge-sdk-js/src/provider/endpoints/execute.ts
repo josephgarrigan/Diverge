@@ -1,21 +1,21 @@
 // The shapes a provider exchange is performed over, beside the
-// daemon's: a stream whose terminal answers end it as errors, and a
+// civilization's: a stream whose terminal answers end it as errors, and a
 // scope's cancel by its endpoint's own payload.
 //
 // Not a barrel's: every endpoint's `execute` imports it by path and
 // states its own names over it — its `ExecuteStream`, its
 // `ExecuteStreamError` and its `Cancel` — as each Rust endpoint
-// defines its own. A one-answer exchange is the daemon's own shape,
-// `daemon/client/one_shot`, since its reading is the same.
+// defines its own. A one-answer exchange is the civilization's own shape,
+// `civilization/client/one_shot`, since its reading is the same.
 
 import type { Decode } from "../../wire/decode.js";
 import { decodeServerFrame } from "../../wire/frame/server.js";
 import type { Handle, Scope } from "../../wire/client/index.js";
 import { SendError } from "../../wire/client/error.js";
-import { OpenError } from "../../daemon/client/error.js";
+import { OpenError } from "../../civilization/client/error.js";
 import type { Error as Refusal } from "../../shared/error.js";
 
-export { OpenError } from "../../daemon/client/error.js";
+export { OpenError } from "../../civilization/client/error.js";
 
 /** The kinds every stream fails by, before what its endpoint adds. */
 export type StreamErrorKind = "closed" | "frame" | "misrouted" | "response";

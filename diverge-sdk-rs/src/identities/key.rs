@@ -22,13 +22,14 @@ use crate::wire::handshake::{Signer, thumbprint};
 /// half signs each proof sent to the issuer and each handshake the
 /// identity is presented in. The rules:
 ///
-/// 1. **One per identity, per host.** The key is kept beside the
-///    identity's file, as `<subject>.key`, and never leaves the host.
-///    The same identity signed in on another host has another key
-///    there.
+/// 1. **One per identity, per place it is kept.** The key is kept with
+///    the identity — beside its file, as `<subject>.key` — and never
+///    leaves. The same identity signed in on another host, or in a
+///    program's own [`Storage`](super::Storage), has another key there.
 /// 2. **Made by itself, when first needed.** A login makes the key
 ///    where the identity has none, and so does the first token asked
-///    for of an identity that was signed in before it had one. Nothing
+///    for of an identity that was signed in before it had one. It is
+///    kept once the issuer has answered a token bound to it. Nothing
 ///    else makes a key, and nobody is asked to.
 /// 3. **Never replaced.** A key that exists is the identity's for as
 ///    long as the identity is on the host: the issuer binds the
@@ -43,7 +44,8 @@ use crate::wire::handshake::{Signer, thumbprint};
 ///    [`Error::Rekeyed`].
 /// 5. **Sent only as its public half.** The public half goes to the
 ///    issuer inside each proof, and to a peer in each handshake. The
-///    private half is read by this module alone, to sign.
+///    private half is read by this module, to sign, and by the storage
+///    that keeps it.
 /// 6. **Kept as the file is.** Written whole to a staging file, made
 ///    owner-only, and renamed over the key, under the identity's lock.
 ///    The file is the key as a private JSON Web Key of RFC 9964,
@@ -106,14 +108,20 @@ const FORMER: [&str; 2] = ["EC", "OKP"];
 impl Key {
     /// The key the 32-byte `seed` makes: FIPS 204 Algorithm 6,
     /// `ML-DSA.KeyGen_internal`.
-    fn from_seed(seed: Zeroizing<[u8; 32]>) -> Key {
+    pub fn from_seed(seed: Zeroizing<[u8; 32]>) -> Key {
         let signing = ExpandedSigningKey::<MlDsa87>::from_seed(&B32::from(*seed));
         let public = Box::new(signing.verifying_key().encode().into());
         Key { seed, signing, public }
     }
 
+    /// The seed the key is made from: the key itself, for a
+    /// [`Storage`](super::Storage) to keep, and for nothing else.
+    pub fn seed(&self) -> &[u8; 32] {
+        &self.seed
+    }
+
     /// A new key, from 32 bytes of the system's randomness.
-    fn generate() -> Key {
+    pub(super) fn generate() -> Key {
         let mut seed = Zeroizing::new([0u8; 32]);
         rand::rng().fill_bytes(seed.as_mut());
         Key::from_seed(seed)
@@ -204,16 +212,4 @@ pub(super) async fn write(paths: &Paths, key: &Key) -> Result<(), Error> {
     file.sync_all().await.map_err(failed)?;
     drop(file);
     tokio::fs::rename(staging, &paths.key).await.map_err(|source| Error::Io { path: paths.key.clone(), source })
-}
-
-/// The key at `paths`, made and written where there is none — rules 2
-/// and 4 — and whether it was made now. The caller holds the lock, and
-/// the folder exists.
-pub(super) async fn ensure(paths: &Paths) -> Result<(Key, bool), Error> {
-    if let Some(key) = read(paths).await? {
-        return Ok((key, false));
-    }
-    let key = Key::generate();
-    write(paths, &key).await?;
-    Ok((key, true))
 }

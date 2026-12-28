@@ -13,10 +13,10 @@ __all__ = ["Frame", "TAG", "encode", "decode"]
 Frame: TypeAlias = Container
 """Ask a provider to create a tool container.
 
-A `Container` and nothing else: the image, the limits, the mounts, the
-arguments. What makes it a tool container rather than the other kind is
-not in the request: it is the image, and it is what the caller does on
-the channels once it runs, the five MCP exchanges in `shared.mcp`, into
+A `Container` and nothing else: the image, the limits, the arguments. What makes
+it a tool container rather than the other kind is not in the request: it is the
+image, and it is what the caller does on the channels once it runs, the five MCP
+exchanges in `shared.mcp`, into
 the server the container runs."""
 
 TAG = 1
@@ -27,8 +27,8 @@ holds. See the table in `provider.endpoints` for the whole allocation."""
 
 def encode(frame: Frame) -> bytes:
     """The tag, then the container as JSON, matching `images.read`
-    rather than the postcard `volumes` uses: one of these is sent per
-    container, and the arguments are a JSON value, which cannot come
+    rather than the postcard the image Store's requests use: one of these is
+    sent per container, and the arguments are a JSON value, which cannot come
     back out of postcard at all."""
     return tagged(TAG, json(frame, CONTAINER))
 

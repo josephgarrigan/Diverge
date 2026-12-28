@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from ..cancel import Cancels
 from ..credit import Cancel, Ended, Kind, Post, Receiver, Window, receiver
+from .traffic import Meter
 
 __all__ = ["Registration", "Registry"]
 
@@ -51,15 +52,25 @@ class Registry:
     channel this end opened inside it. The handle registers before it
     writes, and the router removes on a finish (a scope's finish removing
     the scope and every channel inside it, and ending its windows), which
-    is also what makes a number free to mint again."""
+    is also what makes a number free to mint again. What else the two
+    halves share is here with it: the connection's counters, and the
+    word that it is being closed."""
 
-    __slots__ = ("_scopes", "_post")
+    __slots__ = ("_scopes", "_post", "meter", "closing")
+
+    meter: Meter
+    """The connection's counters: see `Meter`."""
+    closing: bool
+    """`True` once the connection is being closed (see
+    `SocketHandle.close`): what the router and every send stop at."""
 
     def __init__(self, post: Callable[[int, int, Kind], None]) -> None:
         """A registry whose readers' credits are sent through `post`: the
         stream it names, and what it says."""
         self._scopes: dict[int, Registration] = {}
         self._post = post
+        self.meter = Meter()
+        self.closing = False
 
     def _receiver(self, scope: int, channel: int, requests: bool) -> Receiver[bytes]:
         def outbox(posted: Post) -> None:

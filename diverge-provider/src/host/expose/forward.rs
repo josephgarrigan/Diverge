@@ -47,8 +47,9 @@ pub(super) struct Caller {
 type Reading = ReadHalf<TokioIo<Upgraded>>;
 type Writing = WriteHalf<TokioIo<Upgraded>>;
 
-/// How large a piece is read off a switched connection at a time.
-const READ: usize = 64 * 1024;
+/// How large a piece is read off a switched connection at a time: at
+/// most one frame, [`CHUNK_SIZE`].
+const READ: usize = CHUNK_SIZE;
 
 /// Carry one request to `exposure`'s connector, and its response back,
 /// until the response is whole, the caller is gone, or the exposure

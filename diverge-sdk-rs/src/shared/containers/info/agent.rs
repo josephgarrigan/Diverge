@@ -47,7 +47,7 @@ pub struct Agent {
     ///
     /// A container's limit is this and what its template adds — the
     /// `extra_memory` of a
-    /// [daemon's template](crate::daemon::template::Template) or of a
+    /// [civilization's template](crate::civilization::template::Template) or of a
     /// [dependency's declaration](crate::shared::containers::dependencies::Template)
     /// — summed, and the sum is the
     /// [`memory`](crate::shared::containers::request::Container::memory)
@@ -65,7 +65,7 @@ pub struct Agent {
     /// summed, as [`memory`](Self::memory) is, and the sum is the
     /// [`disk`](crate::shared::containers::request::Container::disk)
     /// of the run request. The image's layers are read-only and are
-    /// not counted, and no mount is.
+    /// not counted.
     pub disk: u64,
     /// Whether the program chats — takes a message and answers it —
     /// and how: `false`, or a [`Chat`]. Never `true`. Absent, `false`.

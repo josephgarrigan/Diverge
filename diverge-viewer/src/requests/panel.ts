@@ -8,7 +8,7 @@ import { ago } from "../sheet/ago";
 import { contentElement } from "../sheet/media";
 import { sender } from "../sheet/sender";
 import { TABS } from "../tabs/tabs";
-import { answer, arriving, type Asked, dismiss, heard, standing, watch } from "./hub";
+import { answer, arriving, type Asked, dismiss, heard, namesOf, standing, watch } from "./hub";
 import "./panel.css";
 
 /** How the panel stands, as it is kept from one run to the next. */
@@ -16,9 +16,6 @@ type Stood = { open: boolean; left: number; top: number };
 
 /** How long the panel flashes for a request that came in, in milliseconds. */
 const FLASH = 1600;
-
-/** No images are known here: a tool that asked is named by its template alone. */
-const NO_IMAGES = new Map<string, string>();
 
 /**
  * Start the requests panel.
@@ -31,19 +28,33 @@ const NO_IMAGES = new Map<string, string>();
  *    it is open are kept (`keep`).
  * 2. The list is every request standing on every tab, newest first,
  *    scrolled when it is long: who made it, the tab it came in on,
- *    how long ago, and how it begins. ✕ puts one aside without
- *    answering it. Under the list, each tab whose listening does not
- *    stand says why, once.
+ *    how long ago, and how it begins. Who made it is named as a
+ *    log names a sender (`sender`): a tool by its image's name, as
+ *    the board of the tab it came in on knows it (`namesOf`), and by
+ *    the start of its template's id only where that board knows no
+ *    name for it. ✕ puts one aside without
+ *    answering it. Under the list, each tab whose list of requests does
+ *    not stand says why, once.
  * 3. A request that comes in flashes the panel, and asks for the
  *    window's attention where the window is not the one in use.
  * 4. Clicking a request opens it in a sheet along the bottom: who made
  *    it and its tab, what it says, drawn as a log draws content, and a
  *    box to answer in. Enter sends; Shift+Enter breaks the line. Sent,
  *    the sheet says whether the answer was taken, and closes when it
- *    was. A request withdrawn while it is open closes its sheet, and
- *    says so. A link in what it says is relative to the daemon the
+ *    was. A request taken back, or answered elsewhere, while it is open
+ *    closes its sheet, and
+ *    says so. A link in what it says is relative to the civilization the
  *    request came from: its body says which board that is
  *    (`data-board`, the request's tab).
+ * 6. A request that takes no answer (`respondable`) opens the same
+ *    way, with no box to answer in: in its place, a line saying that
+ *    it takes none and stays until whoever made it takes it back.
+ *    It can be read, and put aside with ✕, and nothing else.
+ * 5. A `diverge://` link pressed in what a request says closes the
+ *    sheet, so that what the link opened is not behind it. The link
+ *    is followed as any other is; the request stands, in the list,
+ *    to be opened again and answered. A web address, which the
+ *    person's own browser opens, closes nothing.
  */
 export function requests(): void {
   const was = kept<Partial<Stood>>("requests");
@@ -136,7 +147,12 @@ export function requests(): void {
   send.className = "send";
   send.textContent = "Send";
   row.append(text, send);
-  composer.append(row);
+  // Rule 6: what stands where the box would, for a request that takes no answer.
+  const unanswered = document.createElement("p");
+  unanswered.className = "note";
+  unanswered.textContent = "This request takes no answer. It stays until whoever made it takes it back.";
+  unanswered.hidden = true;
+  composer.append(row, unanswered);
   thread.append(body, note, composer);
   sheet.append(sheetHead, thread);
   document.body.append(sheet);
@@ -148,9 +164,13 @@ export function requests(): void {
     draw();
   };
   exit.addEventListener("click", close);
+  // Rule 5. The link itself is followed by the page's own listener (`lib/links`), which this click reaches after.
+  body.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-diverge]") !== null) close();
+  });
   const ready = () => {
     const request = standing().find((r) => r.key === shown);
-    send.disabled = !request || request.answering || text.value.trim() === "";
+    send.disabled = !request || !request.respondable || request.answering || text.value.trim() === "";
   };
   const sent = async () => {
     const key = shown;
@@ -169,8 +189,8 @@ export function requests(): void {
       close();
       return;
     }
-    // Not taken: someone answered first, or it was withdrawn. The sheet stays to say so.
-    note.textContent = "not delivered: the request was answered or withdrawn first";
+    // Not taken: someone answered first, or it was taken back. The sheet stays to say so.
+    note.textContent = "not taken: the request was answered or taken back first";
     send.disabled = true;
   };
   text.addEventListener("input", ready);
@@ -184,16 +204,19 @@ export function requests(): void {
 
   const show = (request: Asked) => {
     shown = request.key;
-    const from = sender(request.from, NO_IMAGES);
+    const from = sender(request.from, namesOf(request.tab));
     sheetTitle.textContent = from.label;
     sheetSub.textContent = `request · ${request.label}`;
     body.dataset.board = request.tab;
     body.replaceChildren(...request.request.map((block) => contentElement(block)));
     note.textContent = "";
     text.value = "";
+    // Rule 6.
+    row.hidden = !request.respondable;
+    unanswered.hidden = request.respondable;
     sheet.hidden = false;
     ready();
-    text.focus();
+    if (request.respondable) text.focus();
     draw();
   };
 
@@ -207,7 +230,7 @@ export function requests(): void {
         const made = document.createElement("div");
         made.className = "row";
         made.classList.toggle("on", request.key === shown);
-        const from = sender(request.from, NO_IMAGES);
+        const from = sender(request.from, namesOf(request.tab));
         const who = document.createElement("span");
         who.className = `who ${from.tone}`;
         who.textContent = from.label;
@@ -244,9 +267,9 @@ export function requests(): void {
     }
     said.textContent = lines.join("\n");
     said.hidden = lines.length === 0;
-    // Rule 4: the one open was withdrawn, or answered elsewhere.
+    // Rule 4: the one open was taken back, or answered elsewhere.
     if (shown !== null && !all.some((r) => r.key === shown) && !sheet.hidden && note.textContent === "") {
-      note.textContent = "this request was withdrawn";
+      note.textContent = "this request is no longer pending";
       send.disabled = true;
     }
     ready();

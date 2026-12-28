@@ -1,17 +1,17 @@
 // A tool's log, folded into messages as its items arrive.
 
-import type { daemon, shared } from "@diverge/sdk";
+import type { civilization, shared } from "@diverge/sdk";
 import { agoElement } from "./ago";
-import { type Card, answer, callCard } from "./card";
+import { type Card, Section, type SectionKind, answer, argumentsLine, callCard, commandCard, errorCard, errorCount, toolCallCard } from "./card";
 import { jsonBlock } from "./json";
 import { contentElement } from "./media";
 import { caller } from "./sender";
 
-type Item = daemon.tool_log.ItemWrapper | daemon.command_log.ItemWrapper;
+type Item = civilization.tool_log.ItemWrapper | civilization.command_log.ItemWrapper;
 type Caller = shared.mcp.attestation.Caller;
 
-/** The message being added to: whose asks it holds, as a key, and where its blocks go. */
-type Open = { key: string; blocks: HTMLElement };
+/** The message being added to: whose asks it holds, as a key, and where its blocks go; a section's, its section. */
+type Open = { key: string; blocks: HTMLElement; section?: Section };
 
 /**
  * The log of one tool, drawn into `body` as messages.
@@ -32,28 +32,33 @@ type Open = { key: string; blocks: HTMLElement };
  *    its error the same way.
  * 4. An answer whose ask the log has not shown is a message of its own.
  * 5. A notification is a block of its recipient's run (rule 1),
- *    showing its JSON. An error is a red message of its own, and
- *    closes the open message.
+ *    showing its JSON. An error is a card in the errors' section
+ *    (`Section`): consecutive errors within one stretch of time are
+ *    one framed run, with when it began at its head, each saying the
+ *    error in words, closed; opened, its JSON. It closes the open
+ *    message. An error the log kept several times in a row says how
+ *    many after the words, `×count`; sent again as it is counted, its
+ *    card's count is set in place (`again`).
  * 6. `active` and `inactive` draw nothing and close nothing: they only
  *    light and dim the sheet's live dot. `deployed` draws nothing; an
- *    `undeployed` with a reason — the run ended unexpectedly — is a red
- *    message of its own showing why and whether it was interrupted,
- *    and any other draws nothing. An ask the run went down under is
- *    filled red as interrupted.
+ *    `undeployed` with a reason — the run ended unexpectedly — is an
+ *    error (rule 5) saying why and whether it was interrupted, and any
+ *    other draws nothing. An ask the run went down under is filled red
+ *    as interrupted.
  * 7. Every item comes whole and is drawn as it comes.
  * 8. A command — a request the tool, or the account whose log this
- *    is, put to the daemon — is a card titled by its path, over its
- *    request as JSON, marked at once: ✓ when the daemon let it through,
- *    ✕ and red when it refused. Consecutive commands are one run,
- *    labelled "commands"; a command closes a caller's run and a call
- *    closes the commands' run, as rule 1 says of callers.
+ *    is, put to the civilization — is a card titled by its path, over its
+ *    request as JSON, marked at once: ✓ when the civilization let it through,
+ *    ✕ and red when it refused. Consecutive commands within one stretch
+ *    of time (`SECTION_GAP`) are one run, labelled "commands", with
+ *    when it began; a command closes a caller's run and a call closes
+ *    the commands' run, as rule 1 says of callers.
  */
-/** The key of the commands' run (rule 8): no caller's key is it. */
-const COMMANDS = "commands";
-
 export class ToolFold {
   private open: Open | null = null;
   private readonly cards = new Map<number, Card>();
+  /** Rule 5: each error's card, by its `logs_index`. */
+  private readonly errors = new Map<number, HTMLElement>();
 
   constructor(
     private readonly body: HTMLElement,
@@ -65,13 +70,14 @@ export class ToolFold {
     switch (item.type) {
       case "call": {
         // Rules 1 and 2.
-        const card = this.ask(item, item.caller, item.name);
+        const card = this.ask(item, item.caller, toolCallCard(item.name, null));
         card.args.replaceChildren(jsonBlock(item.arguments ?? {}));
+        if (card.asked) card.asked.textContent = argumentsLine(item.arguments ?? {});
         break;
       }
       case "read":
         // Rules 1 and 3.
-        this.ask(item, item.caller, `read · ${item.uri}`);
+        this.ask(item, item.caller, callCard(`read · ${item.uri}`));
         break;
       case "call_result": {
         const content = (item.result.content ?? []) as ({ type: string } & Record<string, unknown>)[];
@@ -105,20 +111,17 @@ export class ToolFold {
         this.join(item, item.to).append(block);
         break;
       }
-      case "error":
-        this.alone(item, "error", "error", jsonBlock(item.error), true);
-        break;
-      case "command": {
-        // Rule 8.
-        if (this.open?.key !== COMMANDS) this.open = { key: COMMANDS, blocks: this.message("commands", "account", item.created) };
-        const card = callCard(item.path);
-        card.args.replaceChildren(jsonBlock(item.request));
-        card.status.textContent = item.allowed ? "✓" : "✕";
-        card.card.classList.toggle("failed", !item.allowed);
-        card.card.classList.toggle("done", item.allowed);
-        this.open.blocks.append(card.card);
+      case "error": {
+        // Rule 5.
+        const card = errorCard("error", item.error, item.count);
+        this.errors.set(item.logs_index, card);
+        this.section("errors", item.created).add(card, item.created);
         break;
       }
+      case "command":
+        // Rule 8.
+        this.section("commands", item.created).add(commandCard(item), item.created);
+        break;
       case "active":
       case "inactive":
         // Rule 6.
@@ -129,9 +132,18 @@ export class ToolFold {
       case "undeployed":
         // Rule 6.
         this.active(false);
-        if (item.reason !== undefined) this.alone(item, "error", "stopped", jsonBlock({ reason: item.reason, interrupted: item.interrupted }), true);
+        if (item.reason !== undefined) this.section("errors", item.created).add(errorCard("stopped", { reason: item.reason, interrupted: item.interrupted }), item.created);
         break;
     }
+  }
+
+  /** Rule 5: an item sent again, as it now is, drawn in place; whether it could be. Only an error's count changes. */
+  again(item: Item): boolean {
+    if (item.type !== "error") return false;
+    const card = this.errors.get(item.logs_index);
+    if (!card) return false;
+    errorCount(card, item.count);
+    return true;
   }
 
   /** A line of the sheet's own, outside any message: the log ended, was refused, or failed. */
@@ -147,11 +159,18 @@ export class ToolFold {
   dispose(): void {}
 
   /** Rule 1: an ask's card, in its caller's message. */
-  private ask(item: Item, who: Caller, title: string): Card {
-    const card = callCard(title);
+  private ask(item: Item, who: Caller, card: Card): Card {
     this.cards.set(item.logs_index, card);
     this.join(item, who).append(card.card);
     return card;
+  }
+
+  /** Rule 8: the open section if it is of `kind`, else a new one. */
+  private section(kind: SectionKind, created: string): Section {
+    if (this.open?.section?.takes(kind, created)) return this.open.section;
+    const section = new Section(this.body, kind, created);
+    this.open = { key: `section:${kind}`, blocks: section.blocks, section };
+    return section;
   }
 
   /** Rule 1: the open message if it is `who`'s, else a new one; where its blocks go. */
@@ -171,12 +190,6 @@ export class ToolFold {
     const blocks = this.message("answer", "tool", item.created, failed);
     blocks.append(...drawn);
     this.open = null;
-  }
-
-  /** Rule 5: one block, a message of its own. */
-  private alone(item: Item, label: string, tone: string, el: HTMLElement, failed: boolean): void {
-    this.open = null;
-    this.message(label, tone, item.created, failed).append(el);
   }
 
   /** A message with its label and when it began; where its blocks go. */

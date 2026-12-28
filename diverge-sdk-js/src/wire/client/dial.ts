@@ -1,12 +1,10 @@
-// A daemon, dialled: the socket, the handshake, the two halves.
+// A civilization, dialled: the socket, the handshake, the two halves.
 
 import type { Protocol } from "../cancel.js";
-import { encodeClientFrame } from "../frame/client.js";
 import { Connection } from "../connection.js";
 import type { Authenticator, Peer } from "../handshake/index.js";
 import { authorize } from "./authorize.js";
-import { Registry } from "./registry.js";
-import { InvalidAuthorize, Router } from "./router.js";
+import type { InvalidAuthorize } from "./router.js";
 import { SocketHandle } from "./socket_handle.js";
 
 /** Why `dial` made no connection: no socket, or a handshake that did not complete. */
@@ -16,7 +14,7 @@ export type DialErrorKind = "dial" | "handshake";
  * Why `dial` made no connection. `dial`: the socket could not be made —
  * the address did not resolve, nothing listens there, or the
  * WebSocket upgrade was refused. `handshake`: the socket was made and
- * the handshake did not complete — this end had no token, the daemon
+ * the handshake did not complete — this end had no token, the civilization
  * closed, or its answer was not accepted. The cause is the
  * `ConnectionError` or the `HandshakeError` that said so.
  */
@@ -25,7 +23,7 @@ export class DialError extends Error {
   readonly kind: DialErrorKind;
 
   constructor(kind: DialErrorKind, cause?: unknown) {
-    super(kind === "dial" ? "the daemon could not be dialled" : "the handshake did not complete", cause === undefined ? undefined : { cause });
+    super(kind === "dial" ? "the civilization could not be dialled" : "the handshake did not complete", cause === undefined ? undefined : { cause });
     this.name = "DialError";
     this.kind = kind;
   }
@@ -33,27 +31,27 @@ export class DialError extends Error {
 
 /**
  * The URL for `address`: the address itself when it carries a
- * scheme — `wss://daemon.example/` — and otherwise `ws://` in front
- * of it and `/` behind. The daemon accepts the upgrade at any path.
+ * scheme — `wss://civilization.example/` — and otherwise `ws://` in front
+ * of it and `/` behind. The civilization accepts the upgrade at any path.
  */
 export function url(address: string): string {
   return address.includes("://") ? address : `ws://${address}/`;
 }
 
 /**
- * The daemon at `address` dialled, the handshake made as its
+ * The civilization at `address` dialled, the handshake made as its
  * connector — this end's token presented and its key proven, the
- * daemon's own token verified and the daemon held to the key it
+ * civilization's own token verified and the civilization held to the key it
  * names, both through `authenticator` — the connection sealed, so
  * every frame after the handshake crosses the socket encrypted, and
  * split: the handle every request is put on, the router's run — the
  * read loop, already running, whose completion is the connection's
- * end however it ended — and the daemon, verified. A socket that
+ * end however it ended — and the civilization, verified. A socket that
  * could not be made, or a handshake that did not complete, is the
  * `DialError` of that kind, the socket closed.
  *
  * `protocol` is what each request the connection carries says of
- * cancels (see `../cancel.ts`): for a daemon, `daemon.endpoints.cancels`.
+ * cancels (see `../cancel.ts`): for a civilization, `civilization.endpoints.cancels`.
  * It arms every reader the handle gives back with the cancel it sends
  * when it is let go of.
  */
@@ -74,16 +72,7 @@ export async function dial(
   } catch (cause) {
     throw new DialError("handshake", cause);
   }
-  // A credit lost to a socket that is closing is nothing: the
-  // connection is over for every stream it would have paced.
-  const registry = new Registry((scope, channel, credit) => {
-    try {
-      connection.send(encodeClientFrame({ kind: "credit", scope, channel, credit }));
-    } catch {
-      return;
-    }
-  });
-  const router = new Router(connection, registry);
+  const { handle, router } = SocketHandle.open(connection, protocol);
   const run = router.run();
-  return { handle: new SocketHandle(connection, registry, protocol), run, peer };
+  return { handle, run, peer };
 }

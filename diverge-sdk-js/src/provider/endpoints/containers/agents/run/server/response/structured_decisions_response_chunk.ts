@@ -10,12 +10,19 @@ export type StructuredDecisionsResponseChunkType = z.infer<typeof StructuredDeci
 /**
  * The agent's answers to a structured decision: one answer for each
  * question, keyed by the question's id, each of the kind its question
- * is. Whole, never a delta. Nothing here ties it to the decision it
- * answers: the agent's log numbers the two alike.
+ * is. Whole, never a delta.
+ *
+ * Its `key` is the decision's it answers, as the decision carried it:
+ * what ties the two, since a run a decision started takes more
+ * decisions, and the program answers them in any order. With no `key`,
+ * or one no unanswered decision carried, it answers none, and the
+ * civilization's log keeps it as answers no decision asked for.
  */
 export const StructuredDecisionsResponseChunk = z.object({
   /** Which kind this is. */
   type: StructuredDecisionsResponseChunkType,
+  /** The key of the decision answered. Absent, it answers none. */
+  key: z.string().optional(),
   /** Each question's answer, by the question's id. */
   decisions: z.record(z.string(), Answer),
   /** MCP's general field: any members. */

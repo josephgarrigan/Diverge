@@ -14,11 +14,10 @@ use super::super::channel_request;
 use super::{Exec, ExecStream, Filetree, FiletreeStream, Read, ReadStream, Transfer, WritePath};
 use crate::wire::encode::{Encode, Writer};
 use crate::provider::endpoints::containers::client::answered::{
-    FuseMount, McpCallTool, McpCloseSession, McpListResources, McpListTools, McpNotifications, McpReadResource,
+    McpCallTool, McpCloseSession, McpListResources, McpListTools, McpNotifications, McpReadResource,
 };
 use crate::provider::endpoints::containers::client::{ChannelStream, OpenError, Scoped, UnaryError, WaitError};
 use crate::provider::endpoints::containers::tools::run::server;
-use crate::shared::containers::fuse::Kind;
 use crate::shared::containers::exec;
 use crate::shared::containers::terminal;
 use crate::shared::containers::usage;
@@ -26,7 +25,7 @@ use crate::provider::endpoints::containers::client::answered::Usage;
 use crate::provider::endpoints::containers::client::answered::{ApiOutput, FrontendOutput, TerminalDone, TerminalOpened, TerminalOutput};
 use crate::shared::containers::api;
 use crate::shared::containers::frontend;
-use crate::shared::containers::{fuse_mount, read, transfer, write_path};
+use crate::shared::containers::{read, transfer, write_path};
 use crate::shared::mcp;
 use crate::shared::mcp::attestation::Caller;
 use crate::shared::mcp::session::Sessioned;
@@ -243,16 +242,6 @@ impl ExecuteHandle {
         self.0.unary::<Transfer>(&payload).await
     }
 
-
-    /// One more file or directory served into the container at
-    /// `container_path`, under `id`, while it runs: the provider's one
-    /// answer — made, or why not — once the proxy has answered, and
-    /// before any ask of the id. The mount lives until the run ends.
-    pub async fn fuse_mount(&self, container_path: Vec<String>, id: String, kind: Kind) -> Result<fuse_mount::response::Frame, UnaryError<FuseMount>> {
-        let payload = payload(&channel_request::Frame::FuseMount(fuse_mount::request::Request { container_path, id, kind }))
-            .map_err(UnaryError::Request)?;
-        self.0.unary::<FuseMount>(&payload).await
-    }
 
     /// `tools/list` against the server inside the container, on
     /// `session`'s MCP session.

@@ -12,7 +12,7 @@ export const STATUS = "status";
 export type Counts = Record<Kind, number> & Record<EdgeType, number>;
 
 /**
- * Where the world stands: waiting for the daemon — with why the last
+ * Where the world stands: waiting for the civilization — with why the last
  * try failed, if one did — or drawn, with what it holds and the lists
  * the account may not read.
  */
@@ -58,7 +58,7 @@ export type Bounds = { x: number; y: number; width: number; height: number; held
  */
 export const ACTIVE = "active";
 
-/** The game event a daemon's sheet sends to open that daemon's tab, with its `Opening`. */
+/** The game event a civilization's sheet sends to open that civilization's tab, with its `Opening`. */
 export const OPEN = "open";
 
 /** The game event the tab strip sends when a link is pressed, once the link's board is the one shown, with its `Going`. */
@@ -67,5 +67,5 @@ export const GO = "go";
 /** A link followed: the scene key of the board it is relative to, and the link. */
 export type Going = { board: string; link: Link };
 
-/** A daemon's tab, as it is opened: the route to it, and the name of each daemon along it. */
+/** A civilization's tab, as it is opened: the route to it, and the name of each civilization along it. */
 export type Opening = { route: Route; labels: string[] };

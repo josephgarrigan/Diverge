@@ -1,9 +1,9 @@
 //! `diverge run agents delete`: deleting an agent by name, as
-//! [`delete`](diverge_sdk::daemon::endpoints::agents::delete) states
+//! [`delete`](diverge_sdk::civilization::endpoints::agents::delete) states
 //! it.
 
 use clap::Args;
-use diverge_sdk::daemon::endpoints::agents::delete::{client::request, server::response};
+use diverge_sdk::civilization::endpoints::agents::delete::{client::request, server::response};
 
 use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_schema, shape};
 
@@ -12,7 +12,7 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
     /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another daemon
+    /// [`request::Frame`]; `relay` among its members has another civilization
     /// serve it. Absent, `{}`.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,

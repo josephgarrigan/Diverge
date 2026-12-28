@@ -7,14 +7,16 @@ use super::{Caller, Error};
 use crate::shared::mcp::KEY;
 
 /// The `_meta` of a request a tool container received, read as the
-/// [`Caller`] the daemon attested: the agent calling from inside the
+/// [`Caller`] the civilization attested: the agent calling from inside the
 /// harness, with its image, or the caller from outside, by the
-/// identity the daemon authorized it as.
+/// identity the civilization authorized it as.
 ///
 /// For tools in tool containers alone: it is the params' `_meta` of
-/// the four requests — `list_tools`, `list_resources`, `call_tool`,
-/// `read_resource` — that carry this, and nothing an agent container
-/// receives does. A `_meta` without [`KEY`] is [`Error::Missing`];
+/// every request and every notification of a caller's session that
+/// carries this — `server/discover`, `initialize`,
+/// `subscriptions/listen`, `list_tools`, `list_resources`,
+/// `call_tool`, `read_resource`, the notifications — and nothing an
+/// agent container receives does. A `_meta` without [`KEY`] is [`Error::Missing`];
 /// one whose value is not a caller — a tool's kind, or not the type —
 /// is [`Error::Invalid`].
 pub fn request(meta: &MetaObject) -> Result<Caller, Error> {

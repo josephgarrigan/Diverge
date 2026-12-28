@@ -1,0 +1,23 @@
+---
+summary: 'The payload is the tag byte 3 followed by the paths to leave out, as JSON: an array of paths, each an array of components from the root of the container.'
+files:
+  frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/filesystem/tree/client/request/frame.rs
+---
+
+```text
+[3][request JSON …]
+```
+
+- **`ignore`.** An array of paths, each an array of strings: the
+  components of a path from the root of the container. An empty path
+  is dropped, not read as the root.
+- **Always left out.** `/proc`, `/sys` and `/dev`, whether or not the
+  request names them.
+- **Malformed.** A payload that does not decode as stated is answered
+  by a response finish that no response precedes.
+
+The request is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/filesystem/tree/client/request/frame.rs`:
+
+```rust
+{{ frame }}
+```

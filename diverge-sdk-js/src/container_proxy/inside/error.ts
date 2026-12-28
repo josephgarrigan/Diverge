@@ -1,12 +1,12 @@
 // What can go wrong between a program and the proxy.
 
 /** Which link failed. */
-export type ErrorKind = "mcp_connect" | "mcp_service" | "daemon_dial" | "autonomous" | "autonomous_refused";
+export type ErrorKind = "mcp_connect" | "mcp_service" | "civilization_dial" | "autonomous" | "autonomous_refused";
 
 const MESSAGES: Record<ErrorKind, string> = {
   mcp_connect: "connecting to the proxy's MCP server failed",
   mcp_service: "an MCP exchange with the proxy failed",
-  daemon_dial: "dialing the proxy's daemon failed",
+  civilization_dial: "dialing the proxy's civilization failed",
   autonomous: "asking the proxy for a run of the program's own failed",
   autonomous_refused: "the proxy refused a run of the program's own",
 };
@@ -21,7 +21,7 @@ const MESSAGES: Record<ErrorKind, string> = {
  * - `mcp_service`: an MCP exchange could not be carried — the session
  *   is gone, the proxy answered something this end could not read, or
  *   it answered with a JSON-RPC error, which is the `cause`.
- * - `daemon_dial`: dialing the proxy's `/daemon` failed: the socket,
+ * - `civilization_dial`: dialing the proxy's `/civilization` failed: the socket,
  *   or the upgrade.
  * - `autonomous`: asking the proxy for a run of the program's own
  *   could not be carried: see `Client.autonomous`.

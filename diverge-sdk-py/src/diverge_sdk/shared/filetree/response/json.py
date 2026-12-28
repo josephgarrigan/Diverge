@@ -1,7 +1,7 @@
 """The tree and its frames as JSON, tagged.
 
 On the wire a filetree is postcard, which knows a variant by its index
-and nothing else. For a client that prints what it reads (the daemon's
+and nothing else. For a client that prints what it reads (the civilization's
 filetree answers) the same data is written tagged: every object
 carries `type`, snake case, beside its members. Here the models `Frame`
 and `Node` already state that form, so the JSON shapes are those, and

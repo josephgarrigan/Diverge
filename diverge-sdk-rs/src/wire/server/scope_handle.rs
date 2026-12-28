@@ -13,7 +13,7 @@ use super::channel::Channel;
 use super::notice::Notice;
 use super::verdict::{Hook, Verdict};
 use crate::wire::connection::Connection;
-use crate::wire::credit::{Ended, Post, Receiver, Window};
+use crate::wire::credit::{Ended, Kind, Post, Receiver, Window};
 use crate::wire::encode::{Encode, Writer};
 use crate::wire::frame::server::ServerFrame;
 
@@ -466,7 +466,7 @@ impl ScopeHandle {
     /// opens it.
     ///
     /// For the things a provider needs from a caller mid-scope: serving
-    /// an image, reaching a database, carrying a daemon frame. Comes
+    /// an image, reaching a database, carrying a civilization frame. Comes
     /// back with the number and the stream the client's answer will
     /// arrive on — see [`Channel`].
     ///
@@ -498,7 +498,12 @@ impl ScopeHandle {
             let (_, response_receiver) = Receiver::new(self.outbox.clone(), self.scope, 0, false);
             return Channel { channel: 0, response_receiver, scope: self.scope, notice_sender: self.notice_sender.clone() };
         }
+        // Until the frame is handed to the write, a caller let go of
+        // gives the room back: what lies between is the channel's
+        // number, and nothing is sent for it.
+        let unspent = Unspent(Some(&self.asked));
         let channel = self.mint().await;
+        unspent.spent();
         let (response_filer, response_receiver) = Receiver::new(self.outbox.clone(), self.scope, channel, false);
         let _ = self.notice_sender.send(Notice::Register {
             scope: self.scope,
@@ -621,7 +626,7 @@ impl ScopeHandle {
     }
 
     /// Whether the client took every response sent on the scope: `true`
-    /// once the scope's response stream has room again — the last
+    /// once the scope's response stream has all its room again — every
     /// response taken off the client's queue — and `false` once the
     /// scope is over. See [`Window::ready`]. What a scope that answers
     /// only once its response is received waits on.
@@ -651,6 +656,13 @@ impl ScopeHandle {
     /// The lock is taken after the encoding and released with the
     /// statement, so it covers one write and nothing else.
     ///
+    /// Once called, the frame is written whether or not the caller
+    /// still waits: the encoding waits for nothing, and the write is a
+    /// task of its own. A caller let go of after spending a stream's
+    /// room on the frame would otherwise take the room with it, and the
+    /// stream would wait for room that never comes back. An encoding
+    /// that finds the buffer in use builds the frame in one of its own.
+    ///
     /// A frame of a scope the client cancelled is not written: the
     /// session has finished it.
     ///
@@ -666,24 +678,52 @@ impl ScopeHandle {
     async fn send_frame(&self, frame: ServerFrame<'_>) {
         // The guard is released with the block, before the socket's
         // is taken. Two locks, never nested.
-        let bytes = {
-            let mut buffer = self.buffer.lock().await;
-            buffer.clear();
-            frame
-                .encode(&mut Writer::new(&mut buffer))
-                .unwrap_or_else(|error| match error {});
-            Bytes::copy_from_slice(&buffer)
+        let bytes = match self.buffer.try_lock() {
+            Ok(mut buffer) => {
+                buffer.clear();
+                frame.encode(&mut Writer::new(&mut buffer)).unwrap_or_else(|error| match error {});
+                Bytes::copy_from_slice(&buffer)
+            }
+            Err(_) => {
+                let mut buffer = Vec::new();
+                frame.encode(&mut Writer::new(&mut buffer)).unwrap_or_else(|error| match error {});
+                Bytes::from(buffer)
+            }
         };
-        let mut sink = self.sink.lock().await;
-        // Asked with the socket held: a scope's cancel ends its windows
-        // before its finishes are queued for this same socket, so a
-        // frame whose room was taken before the cancel either goes out
-        // ahead of those finishes or, here, not at all. Nothing of a
-        // cancelled scope follows its finish.
-        if self.responses.ended() == Some(Ended::Cancelled) {
-            return;
+        let (sink, responses) = (Arc::clone(&self.sink), self.responses.clone());
+        let _ = tokio::spawn(async move {
+            let mut sink = sink.lock().await;
+            // Asked with the socket held: a scope's cancel ends its
+            // windows before its finishes are queued for this same
+            // socket, so a frame whose room was taken before the cancel
+            // either goes out ahead of those finishes or, here, not at
+            // all. Nothing of a cancelled scope follows its finish.
+            if responses.ended() == Some(Ended::Cancelled) {
+                return;
+            }
+            let _ = sink.send(bytes).await;
+        })
+        .await;
+    }
+}
+
+/// Room taken on a stream and not spent yet: given back when let go of
+/// before [`spent`](Self::spent), as the credit for a frame that was
+/// never sent.
+struct Unspent<'a>(Option<&'a Window>);
+
+impl Unspent<'_> {
+    /// The room is the frame's from here.
+    fn spent(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for Unspent<'_> {
+    fn drop(&mut self) {
+        if let Some(window) = self.0.take() {
+            window.apply(Kind::Requests);
         }
-        let _ = sink.send(bytes).await;
     }
 }
 
@@ -811,5 +851,98 @@ impl Minter {
                 return self.counter;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use futures_util::StreamExt as _;
+    use tokio::sync::mpsc;
+
+    use super::*;
+    use crate::wire::frame::client::ClientFrame;
+    use crate::wire::server::received::Received;
+    use crate::wire::server::session::Session;
+
+    /// A client frame, as the client sends it.
+    fn frame(frame: ClientFrame<'_>) -> Bytes {
+        let mut payload = Vec::new();
+        let _ = frame.encode(&mut Writer::new(&mut payload));
+        Bytes::from(payload)
+    }
+
+    /// A channel request let go of after it took its scope's room, and
+    /// before its frame was written, is written all the same, so the
+    /// scope's room comes back when the client takes it: the next
+    /// channel request in the scope is sent.
+    #[tokio::test]
+    async fn a_channel_request_let_go_of_gives_its_room_back() {
+        let (client, incoming) = mpsc::unbounded_channel::<Bytes>();
+        let (outgoing, mut sent) = mpsc::unbounded_channel::<Bytes>();
+        let mut session = Session::new(Connection::Local { incoming, outgoing }, crate::wire::cancel::none);
+        client.send(frame(ClientFrame::Request { scope: 1, payload: b"open" })).expect("the session");
+        let Some(Received::Request(_, scope)) = session.next().await else { panic!("the scope") };
+        let scope = Arc::new(scope);
+        tokio::spawn(async move { while session.next().await.is_some() {} });
+        let credit = || frame(ClientFrame::Credit { scope: 1, channel: 0, kind: Kind::Requests as u8 });
+        // The scope's room spent, by requests the client has not taken
+        // yet.
+        for _ in 0..crate::AHEAD {
+            scope.send_channel_request(b"zero").await;
+            assert!(sent.recv().await.is_some(), "a channel request with room");
+        }
+        // The next waits for room.
+        let first = tokio::spawn({
+            let scope = Arc::clone(&scope);
+            async move {
+                scope.send_channel_request(b"first").await;
+            }
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        // Another scope holds the socket, and the client takes the
+        // first: the waiting request takes the room, and waits for its
+        // turn to write.
+        let writing = scope.sink.lock().await;
+        client.send(credit()).expect("the session");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        first.abort();
+        let _ = first.await;
+        drop(writing);
+        let written = tokio::time::timeout(Duration::from_secs(2), sent.recv()).await;
+        assert!(matches!(written, Ok(Some(_))), "the request let go of was never written, and the room it spent is lost: no channel request is sent in the scope again");
+        client.send(credit()).expect("the session");
+        let second = tokio::time::timeout(Duration::from_secs(2), scope.send_channel_request(b"second")).await;
+        assert!(second.is_ok(), "the next channel request in the scope is sent");
+    }
+
+    /// A channel request let go of while its channel's number is
+    /// minted gives the room back: nothing was sent for it.
+    #[tokio::test]
+    async fn a_channel_request_let_go_of_before_its_number_gives_the_room_back() {
+        let (client, incoming) = mpsc::unbounded_channel::<Bytes>();
+        let (outgoing, mut sent) = mpsc::unbounded_channel::<Bytes>();
+        let mut session = Session::new(Connection::Local { incoming, outgoing }, crate::wire::cancel::none);
+        client.send(frame(ClientFrame::Request { scope: 1, payload: b"open" })).expect("the session");
+        let Some(Received::Request(_, scope)) = session.next().await else { panic!("the scope") };
+        let scope = Arc::new(scope);
+        tokio::spawn(async move { while session.next().await.is_some() {} });
+        // The minter held: the request takes the room, and waits for
+        // its number.
+        let minting = scope.minter.lock().await;
+        let first = tokio::spawn({
+            let scope = Arc::clone(&scope);
+            async move {
+                scope.send_channel_request(b"first").await;
+            }
+        });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        first.abort();
+        let _ = first.await;
+        drop(minting);
+        assert!(sent.try_recv().is_err(), "nothing was sent for the request let go of");
+        let second = tokio::time::timeout(Duration::from_secs(2), scope.send_channel_request(b"second")).await;
+        assert!(second.is_ok(), "the room came back: the next channel request in the scope is sent");
     }
 }

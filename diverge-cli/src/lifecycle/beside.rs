@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use super::Error;
 
 /// The path of `binary` in the directory this executable is in: the
-/// daemon and the provider are installed beside the CLI, and nothing
+/// civilization and the provider are installed beside the CLI, and nothing
 /// else — not the working directory, not `PATH` — is looked in. Where
 /// this executable is is the operating system's answer, and a host
 /// that will not say is [`Error::Executable`]; nothing checks that

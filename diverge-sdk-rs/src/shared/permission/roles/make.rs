@@ -10,6 +10,6 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum Make {
     /// Create a role, as
-    /// [`roles::create`](crate::daemon::endpoints::roles::create) does.
+    /// [`roles::create`](crate::civilization::endpoints::roles::create) does.
     Create,
 }

@@ -20,7 +20,7 @@ export interface Hooks<T> {
  * 1. Every item a consumer takes — from the queue, or handed straight
  *    to a reader already waiting — is told to `took`. That is what
  *    gives the far end room for one more, so what the queue holds is
- *    one item ahead of its reader and no more (`depth`).
+ *    at most `AHEAD` items ahead of its reader (`depth`).
  * 2. The stream is over for the reader once it takes the finish, or
  *    the end.
  * 3. `letGo` reads nothing more: the queue is emptied and closed, and

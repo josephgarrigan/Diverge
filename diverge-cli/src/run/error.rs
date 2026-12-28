@@ -23,14 +23,14 @@ pub enum Error {
     Arguments(serde_path_to_error::Error<serde_json::Error>),
     /// The root's identities could not be opened: what they said.
     Identities(String),
-    /// The daemon could not be dialled.
+    /// The civilization could not be dialled.
     Dial(String),
     /// The handshake did not complete: the account's token could not
-    /// be had, or the daemon closed on it.
+    /// be had, or the civilization closed on it.
     Handshake(String),
-    /// The daemon closed the connection with no answer, which is what
+    /// The civilization closed the connection with no answer, which is what
     /// it does to an identity it does not admit — and to nothing else
-    /// it says: the account may be none of the daemon's.
+    /// it says: the account may be none of the civilization's.
     Rejected,
     /// The exchange failed: the scope could not be opened, a frame
     /// could not be read.
@@ -74,11 +74,11 @@ impl fmt::Display for Error {
             Error::Body(error) => write!(f, "the body is not what the request takes: {error}"),
             Error::Arguments(error) => write!(f, "`--arguments` is not a JSON object: {error}"),
             Error::Identities(error) => write!(f, "the identities could not be opened: {error}"),
-            Error::Dial(error) => write!(f, "the daemon could not be dialled: {error}"),
+            Error::Dial(error) => write!(f, "the civilization could not be dialled: {error}"),
             Error::Handshake(error) => write!(f, "the handshake did not complete: {error}"),
             Error::Rejected => write!(
                 f,
-                "the daemon closed the connection without answering: the account may be none of the daemon's"
+                "the civilization closed the connection without answering: the account may be none of the civilization's"
             ),
             Error::Exchange(error) => write!(f, "the exchange failed: {error}"),
             Error::Io { path, source } => {

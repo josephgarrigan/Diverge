@@ -2,7 +2,7 @@
 //!
 //! One question with no parameters, and a stream kept open: every
 //! image the caller owns, the word that the listing is whole, then
-//! every image built, pushed, merged, published or deleted after,
+//! every image pushed, merged, published or deleted after,
 //! until the caller cancels.
 //! Split by who SENDS, as everywhere else: the question and the cancel
 //! are in [`client`], the answer in [`server`].

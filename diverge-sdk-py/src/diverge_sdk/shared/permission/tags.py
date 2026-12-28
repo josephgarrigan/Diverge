@@ -14,9 +14,9 @@ class Tags(Strict):
     every one of `all_tags` and any one of `any_tags`. A member that is
     empty is absent, and passes everything; both empty is every one of
     the kind, which `"any"` says more plainly. Read as a TEST, as the
-    daemon reads a `within`: a thing passes when it passes every member
-    given. The two words are the ones every list filter of the daemon's
-    already has, so a grant here and a grant of the daemon's read tags
+    civilization reads a `within`: a thing passes when it passes every member
+    given. The two words are the ones every list filter of the civilization's
+    already has, so a grant here and a grant of the civilization's read tags
     the same way. No other member validates: a `within` that named
     something beside its tags would otherwise read as no tags at all,
     which is everything, and a grant must never widen by being misread.

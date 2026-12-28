@@ -56,18 +56,18 @@ pub enum Error {
         /// The whole of its log.
         log: String,
     },
-    /// `cli.yaml` could not be read, or names no default daemon.
+    /// `cli.yaml` could not be read, or names no default civilization.
     Config(config::Error),
     /// `provider.yaml` could not be read as the provider reads it.
     Provider(diverge_provider::config::Error),
     /// The viewer's settings could not be read as the viewer reads
     /// them.
     Viewer(crate::document::Error),
-    /// The default daemon's address names a host that is not this
-    /// one, and a stop is honoured only from the host the daemon is
+    /// The default civilization's address names a host that is not this
+    /// one, and a stop is honoured only from the host the civilization is
     /// on.
     NotLocal(String),
-    /// The default daemon's address carries a port that is not one.
+    /// The default civilization's address carries a port that is not one.
     Address(String),
     /// Nothing is listening on the port: the program holds the root
     /// but has no listener yet, still starting.
@@ -139,12 +139,12 @@ impl fmt::Display for Error {
             Error::Viewer(error) => write!(f, "{error}"),
             Error::NotLocal(address) => write!(
                 f,
-                "the default daemon is at `{address}`, which is not this host, and a stop is honoured only from the daemon's own host"
+                "the default civilization is at `{address}`, which is not this host, and a stop is honoured only from the civilization's own host"
             ),
             Error::Address(address) => {
                 write!(
                     f,
-                    "the default daemon's address `{address}` carries no port"
+                    "the default civilization's address `{address}` carries no port"
                 )
             }
             Error::NotListening(port) => write!(

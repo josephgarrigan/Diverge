@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Literal, get_args
 
 if TYPE_CHECKING:
     from diverge_sdk.container_proxy.inside.register.request.request import Request
-    from diverge_sdk.daemon.endpoints.postgres.compartments.compartment import Compartment
+    from diverge_sdk.civilization.endpoints.postgres.compartments.compartment import Compartment
 
 __all__ = [
     "POSTGRES_INSTANCE_PORT",
@@ -152,7 +152,7 @@ def role_error(role: str) -> RoleError | None:
 def role_name(registered: Request, scope: Scope, role: str) -> str:
     """A role's name in Postgres, for the program's SQL (a `GRANT`'s `TO`,
     a row security policy's), computed from what the container was
-    registered with, as the daemon computes it: `registered`, the
+    registered with, as the civilization computes it: `registered`, the
     registration the program was handed; `scope`, which of its three
     compartments; and `role`, as a connection's user names it.
     `POSTGRES_USER` is the compartment's owner, whose name is the
@@ -160,7 +160,7 @@ def role_name(registered: Request, scope: Scope, role: str) -> str:
     that name, `_`, and the role's. Both are `[a-z0-9_]`, so the name is
     written in SQL as it is, unquoted.
 
-    The compartment is the one the daemon reaches for the scope: by the
+    The compartment is the one the civilization reaches for the scope: by the
     registration's `template`, its `index` or `owner`, its `kind`, and its
     image's digest. Raises the `RoleNameError` for what has no name."""
     error = role_error(role)
@@ -171,17 +171,17 @@ def role_name(registered: Request, scope: Scope, role: str) -> str:
 
 
 def _compartment_of(registered: Request, scope: Scope) -> Compartment:
-    """The compartment the daemon reaches for `scope` of the container
+    """The compartment the civilization reaches for `scope` of the container
     `registered` names, or the `RoleNameError` `no_instance`."""
     # Imported here: the compartment's module imports `Scope` from this
     # one, and the registration's imports the compartment's `Kind`.
     from diverge_sdk.container_proxy.inside.register.request.request import RequestIndex
-    from diverge_sdk.daemon.endpoints.postgres import container
-    from diverge_sdk.daemon.endpoints.postgres.compartments import compartment
-    from diverge_sdk.daemon.key.owner import AgentVariant as KeyOwnerAgent
-    from diverge_sdk.daemon.reference.agent import AgentTemplateIndex
-    from diverge_sdk.daemon.reference.owner import AgentVariant as OwnerAgent
-    from diverge_sdk.daemon.reference.tool import Tool
+    from diverge_sdk.civilization.endpoints.postgres import container
+    from diverge_sdk.civilization.endpoints.postgres.compartments import compartment
+    from diverge_sdk.civilization.key.owner import AgentVariant as KeyOwnerAgent
+    from diverge_sdk.civilization.reference.agent import AgentTemplateIndex
+    from diverge_sdk.civilization.reference.owner import AgentVariant as OwnerAgent
+    from diverge_sdk.civilization.reference.tool import Tool
 
     template = registered.template
     if scope == "instance":
@@ -189,8 +189,7 @@ def _compartment_of(registered: Request, scope: Scope) -> Compartment:
             return compartment.Instance(
                 instance=container.AgentVariant(agent=AgentTemplateIndex(template=template, index=registered.index))
             )
-        # Nobody's in particular has no compartment of its own, and
-        # another daemon's tool registers with that daemon.
+        # Nobody's in particular has no compartment of its own.
         if not isinstance(registered.owner, KeyOwnerAgent):
             raise RoleNameError("no_instance")
         agent = registered.owner.agent

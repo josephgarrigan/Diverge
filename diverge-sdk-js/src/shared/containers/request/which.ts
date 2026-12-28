@@ -1,7 +1,7 @@
 // Which record of its template a container is.
 
 import { z } from "zod";
-import { Owner } from "../../../daemon/key/owner.js";
+import { Owner } from "../../../civilization/key/owner.js";
 
 /**
  * Which of the records made from its template a container is: the

@@ -6,7 +6,7 @@ use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
 use crate::protocol::capacity_reporter::CapacityReporter;
 
-/// Answer with the four numbers, and end the scope.
+/// Answer with the five numbers, and end the scope.
 ///
 /// The reporter is asked once, for the connection's identity, and
 /// its answer is the response. Nothing is checked against the

@@ -20,7 +20,8 @@ use crate::wire::credit::Receiver;
 ///    the page says it took this one: a permit on `took`. Taking it
 ///    is what gives the far end room for another (see
 ///    [`credit`](crate::wire::credit)), so at most one frame waits
-///    here and one in the page. `took` closed is the page gone.
+///    here and one in the page, and the receiver holds at most
+///    [`AHEAD`](crate::AHEAD) behind them. `took` closed is the page gone.
 /// 4. `deliver` answers whether the page is still listening. The
 ///    first `false` ends the forwarding at once, and so does `took`
 ///    closed: the receiver is dropped, which sends its cancel where it

@@ -8,7 +8,7 @@ import { Key as Agent } from "../agents/key.js";
  * particular. Externally tagged on the wire, snake case:
  * `{"agent":{"template":…,"index":…}}`, or the string `"template"`. An
  * agent is named by its template and index and never by its name,
- * which may be given again. A tool another daemon runs has no form
+ * which may be given again. A tool another civilization runs has no form
  * here: no list names one.
  */
 export const Owner = z.union([
@@ -22,7 +22,7 @@ export type Owner = z.infer<typeof Owner>;
 
 /**
  * One tool a grant reaches, by what names it once and for all on the
- * daemon that holds it: the tool template it is made from, and whose
+ * civilization that holds it: the tool template it is made from, and whose
  * it is. One JSON object, `{"template":…,"owner":…}`. No other member
  * decodes.
  */

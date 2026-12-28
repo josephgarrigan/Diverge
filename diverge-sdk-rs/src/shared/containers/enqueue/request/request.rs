@@ -54,13 +54,16 @@ use crate::wire::encode::{Encode, Writer};
 /// # Chat, or a decision
 ///
 /// A request hands the agent one [`Item`]: a batch of chat messages,
-/// which everything above is about, or one structured decision. A
-/// decision is not queued onto a running loop. It waits until the
-/// agent's program is idle — no run open — and starts a run of its
-/// own, and while that run is open nothing else is handed over, chat
-/// included: its fate is `delivered` when the program accepts that
-/// run. So a decision is taken alone, after everything before it has
-/// finished, and finishes before anything after it starts.
+/// which everything above is about, or one structured decision. The
+/// two never share a run. A decision with no run open starts one of
+/// its own; with a run a decision started open, it is queued onto it,
+/// as chat is onto a chat run, and the agent's program answers it
+/// beside the others, several at once where it can and in any order;
+/// with any other run open, it waits for that run to end. Chat waits
+/// in the same way for a run a decision started. Neither passes what
+/// is ahead of it: the order below holds across both. A decision's
+/// fate is `delivered` when the program has it — the run it started,
+/// or its own queue.
 ///
 /// # The index
 ///

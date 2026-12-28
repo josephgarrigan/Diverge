@@ -5,9 +5,6 @@ from __future__ import annotations
 from diverge_sdk.shared.containers.enqueue.request import request as enqueue_request
 from diverge_sdk.shared.containers.enqueue.response import frame as enqueue_response
 from diverge_sdk.shared.containers.exec.request import request as exec_request
-from diverge_sdk.shared.containers.fuse.entry import Kind
-from diverge_sdk.shared.containers.fuse_mount.request import request as fuse_mount_request
-from diverge_sdk.shared.containers.fuse_mount.response import frame as fuse_mount_response
 from diverge_sdk.shared.containers.read.request import request as read_request
 from diverge_sdk.shared.containers.terminal import output as terminal_output
 from diverge_sdk.shared.containers.terminal import session
@@ -17,7 +14,7 @@ from diverge_sdk.shared.containers.usage.response import frame as usage_response
 from diverge_sdk.shared.containers.write_path.request import request as write_path_request
 from diverge_sdk.shared import error as shared_error
 
-from .....client.answered import Enqueue, FuseMount, TerminalDone, TerminalOpened, TerminalOutput, Usage
+from .....client.answered import Enqueue, TerminalDone, TerminalOpened, TerminalOutput, Usage
 from .....client.open_error import OpenError
 from .....client.scoped import Scoped
 from .....client.streams.channel_stream import ChannelStream
@@ -59,12 +56,12 @@ def _asking(frame: channel_request.Frame) -> bytes:
 class ExecuteHandle:
     """The scope a run opened, held for the container's life.
 
-    Every channel a caller may open into an agent container is a method
-    here: the tree watched, a file read or written, one more mount made,
-    the queue's one verb, and the cancel. What the agent says is not: it
-    is the `ExecuteStream` `execute` handed back beside this. Each opens
-    its own channel, so several may be in flight at once. Every holder of
-    one handle shares the scope, and `wait` reports the same end to all.
+    Every channel a caller may open into an agent container is a method here:
+    the tree watched, a file read or written, the queue's one verb, and the
+    cancel. What the agent says is not: it is the `ExecuteStream` `execute`
+    handed back beside this. Each opens its own channel, so several may be in
+    flight at once. Every holder of one handle shares the scope, and `wait`
+    reports the same end to all.
 
     # Letting go of it does nothing; letting go of the run's stream cancels
 
@@ -192,19 +189,10 @@ class ExecuteHandle:
 
         The request is whole: its `index` among the scope's enqueues, and
         its item: a batch of chat messages, which the lines above are
-        about, or one structured decision, which waits for the agent to be
-        idle and starts a run of its own."""
+        about, or one structured decision, which starts a run of its own
+        or joins an open one a decision started, and waits for any other
+        run to end."""
         return await self._scoped.unary(_asking(channel_request.Enqueue(enqueue=request)), Enqueue)
-
-    async def fuse_mount(self, container_path: list[str], id: str, kind: Kind) -> fuse_mount_response.Frame:
-        """One more file or directory served into the container at
-        `container_path`, under `id`, while it runs: the provider's one
-        answer (made, or why not) once the proxy has answered, and before
-        any ask of the id. The mount lives until the run ends."""
-        frame = channel_request.FuseMount(
-            fuse_mount=fuse_mount_request.Request(container_path=container_path, id=id, kind=kind)
-        )
-        return await self._scoped.unary(_asking(frame), FuseMount)
 
     def __repr__(self) -> str:
         return f"ExecuteHandle({self._scoped!r})"

@@ -21,10 +21,10 @@ pub(crate) enum Own<'a> {
     /// The proof that the caller holds an image: the nonce check of
     /// [`prove`](diverge_sdk::shared::containers::oci::prove).
     OciProve(&'a diverge_sdk::shared::containers::oci::prove::request::Request),
-    /// A daemon connection the proxy announced, by an id of this
+    /// A civilization connection the proxy announced, by an id of this
     /// end's own. See
-    /// [`daemon`](diverge_sdk::shared::containers::daemon).
-    Daemon(u32),
+    /// [`civilization`](diverge_sdk::shared::containers::civilization).
+    Civilization(u32),
     /// This end's half of a database connection, by the id it minted,
     /// and the scope the container's driver dialled, as the proxy
     /// said it.

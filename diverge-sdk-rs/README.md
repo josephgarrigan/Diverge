@@ -11,7 +11,7 @@ The Diverge SDK: one crate for everything that crosses a Diverge wire.
   specification at <https://protocol.diverge.network>: the Rust types
   here *are* the protocol, and where prose and crate disagree, the
   crate is correct.
-- `daemon` — the daemon protocol, over the same wire.
+- `civilization` — the civilization protocol, over the same wire.
 - `container_proxy` — the proxy beside every container's program,
   from both sides: `outside`, the WebSocket a provider opens into it;
   `inside`, the loopback the program dials it on.

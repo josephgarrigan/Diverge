@@ -2,20 +2,20 @@
 
 use clap::Subcommand;
 
-use super::{Daemon, Identities, IdentityDivergeNetwork, Own, Server, Update, Viewer};
+use super::{Civilization, Identities, IdentityDivergeNetwork, Own, Server, Update, Viewer};
 use crate::run::Run;
 
-/// The commands. Every request of the daemon's wire goes under
+/// The commands. Every request of the civilization's wire goes under
 /// [`Run`](Self::Run). Each program is its own command, and its
 /// settings are worked on one at a time, each
-/// setting a command beneath [`Daemon`](Self::Daemon),
+/// setting a command beneath [`Civilization`](Self::Civilization),
 /// [`Provider`](Self::Provider), [`Viewer`](Self::Viewer) or
-/// [`Cli`](Self::Cli); none is worked on whole. The daemon and the provider on this host
+/// [`Cli`](Self::Cli); none is worked on whole. The civilization and the provider on this host
 /// are also started and stopped under their commands. The host's identities are
 /// [`Identities`](Self::Identities).
 #[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
 pub enum Command {
-    /// Put one request to a daemon, as an account of it: see
+    /// Put one request to a civilization, as an account of it: see
     /// [`run`](crate::run).
     Run(Run),
     /// Sign in, list or remove an OpenID Connect identity under the
@@ -29,12 +29,12 @@ pub enum Command {
     /// [`identity_diverge_network`](crate::cli::identity_diverge_network).
     #[command(name = "identity.diverge.network", subcommand)]
     IdentityDivergeNetwork(IdentityDivergeNetwork),
-    /// Start or stop the daemon on the root, or read or write one
+    /// Start or stop the civilization on the root, or read or write one
     /// setting of it: see
     /// [`lifecycle`](crate::lifecycle) and
     /// [`setting`](crate::cli::setting).
     #[command(subcommand)]
-    Daemon(Daemon),
+    Civilization(Civilization),
     /// Start or stop the provider on the root, or read or write one
     /// setting of it: see
     /// [`lifecycle`](crate::lifecycle) and
@@ -47,13 +47,13 @@ pub enum Command {
     #[command(subcommand)]
     Viewer(Viewer),
     /// Read or write one setting of the CLI itself — its
-    /// daemons, what each is, and which is the default: see
+    /// civilizations, what each is, and which is the default: see
     /// [`own`](crate::cli::own).
     #[command(subcommand)]
     Cli(Own),
     /// Replace the Diverge programs on this host with another
     /// version's: the next one up, or the one named. Refused while
-    /// the daemon, the provider or the viewer is running. See
+    /// the civilization, the provider or the viewer is running. See
     /// [`update`](crate::cli::update).
     Update(Update),
 }

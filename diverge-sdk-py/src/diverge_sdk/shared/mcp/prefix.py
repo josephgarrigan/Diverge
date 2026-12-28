@@ -1,4 +1,4 @@
-"""The prefix a tool's MCP names are merged under."""
+"""The prefix a tool's MCP tools are merged under."""
 
 from __future__ import annotations
 
@@ -11,9 +11,10 @@ the one character a prefix never holds."""
 
 def fold(name: str) -> str | None:
     """A tool server's own name (its `serverInfo.name`, as it answered
-    `initialize`) folded to the prefix its tools, resources and prompts
-    are merged under in an agent's list; `None` for a name with nothing
-    left, which names no tool.
+    `server/discover` or `initialize`) folded to the prefix its tools are
+    merged under in an agent's list; `None` for a name with nothing left,
+    which names no tool. Its resources are merged as the server gave
+    them, under no prefix, and no prompt is merged.
 
     The rules:
 
@@ -46,8 +47,7 @@ def fold(name: str) -> str | None:
 
 
 def exposed(prefix: str, name: str) -> str:
-    """The exposed name of a tool's MCP tool, resource or prompt:
-    `<prefix>_<name>`."""
+    """The exposed name of a tool's MCP tool: `<prefix>_<name>`."""
     return f"{prefix}{SEPARATOR}{name}"
 
 

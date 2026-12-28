@@ -21,10 +21,9 @@ class Request(Model):
 
     id: str
     """The run's id: the one the `Id` response carries after the
-    registration, told here first so that the caller can serve the
-    container's own paths into the dependencies (a
-    `containers::fuse_serve` names a container by it) before the id is
-    answered. The provider has entered the container among those it runs
+    registration, told here first so that the caller knows the run by it before
+    the id is answered. The provider has entered the container among those it
+    runs
     by the time it asks."""
     dependencies: list[Template] = Field(default_factory=list[Template], exclude_if=is_empty)
     """The dependencies, in the order the program declared them. Absent

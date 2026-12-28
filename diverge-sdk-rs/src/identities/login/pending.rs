@@ -4,11 +4,9 @@ use std::time::Duration;
 
 use zeroize::Zeroizing;
 
-use crate::file_lock;
 use crate::identities::claims::now;
 use crate::identities::oauth::{Answer, Tokens, post};
-use crate::identities::record::{Record, write};
-use crate::identities::{Error, Identities, Key, Name};
+use crate::identities::{Error, Identities, Key, Name, Record, Turn};
 
 /// The seconds a `slow_down` adds to the interval, as RFC 8628 §3.5
 /// requires.
@@ -33,7 +31,7 @@ pub struct Pending {
     pub(super) name: Name,
     /// The identity's lock, held for the login's life and read by
     /// nothing: dropping it is letting it go.
-    pub(super) _held: file_lock::Held,
+    pub(super) _held: Turn,
     pub(super) issuer: String,
     pub(super) client_id: String,
     pub(super) token_endpoint: String,
@@ -93,7 +91,7 @@ impl Pending {
         if name != self.name {
             return Err(Error::OtherSubject { expected: self.name.clone(), answered: name });
         }
-        write(&self.identities.paths(&name), &record).await?;
+        self.identities.storage.signed_in(&record, &self.key).await?;
         Ok(name)
     }
 }

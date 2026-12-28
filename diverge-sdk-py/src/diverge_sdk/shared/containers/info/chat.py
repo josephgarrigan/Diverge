@@ -12,7 +12,7 @@ __all__ = ["Chat"]
 class Chat(Strict):
     """How an agent's program chats: one member, required, and no other.
 
-    Stated by an agent's image, in the frontmatter's `chat`. The daemon
+    Stated by an agent's image, in the frontmatter's `chat`. The civilization
     holds a message to it: one for an agent whose image states `false`
     is refused, and so is one carrying what `prompt_modalities` does
     not take, see `Modalities.lacking`."""

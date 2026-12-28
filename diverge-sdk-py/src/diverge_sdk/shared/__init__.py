@@ -9,13 +9,12 @@ each one its own channel. `filetree` is a live filesystem view, and
 the fold that keeps one current. `listing` is a list stream's
 vocabulary and the list a consumer keeps from it. `containers` is
 everything the three container scopes have in common. `permission` is
-what a grant is made of. `daemons` is what a daemon connecting to
-another daemon through a provider is made of. `description` is one
-short line of plain text; `announcement` whether a daemon announces
-itself on a provider. `canonical` is the one form a value is hashed
-in. `platform` is the string an image's platform is named by;
+what a grant is made of. `description` is one short line of plain
+text: what an image is described by. `canonical` is the one form a
+value is hashed in. `platform` is the string an image's platform is
+named by;
 `base64` and `nullable` how bytes and a clearable member ride JSON.
-`relay` is the member every daemon request may carry. `error` is the
+`relay` is the member every civilization request may carry. `error` is the
 one failure every endpoint answers with. `Identity` is at this level,
 as the Rust flattens it.
 
@@ -33,11 +32,9 @@ from .identity import *  # noqa: F403
 
 if TYPE_CHECKING:
     from . import (
-        announcement as announcement,
         base64 as base64,
         canonical as canonical,
         containers as containers,
-        daemons as daemons,
         description as description,
         error as error,
         filetree as filetree,
@@ -50,4 +47,4 @@ if TYPE_CHECKING:
     )
 
 if not TYPE_CHECKING:
-    __getattr__, __dir__ = submodules(__name__, ('announcement', 'base64', 'canonical', 'containers', 'daemons', 'description', 'error', 'filetree', 'listing', 'mcp', 'nullable', 'permission', 'platform', 'relay', ))
+    __getattr__, __dir__ = submodules(__name__, ('base64', 'canonical', 'containers', 'description', 'error', 'filetree', 'listing', 'mcp', 'nullable', 'permission', 'platform', 'relay', ))

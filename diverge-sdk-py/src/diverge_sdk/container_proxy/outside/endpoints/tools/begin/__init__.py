@@ -18,7 +18,7 @@ container goes active and inactive; the finish is the proxy ending.
 # Channels go both ways here
 
 The proxy opens them for everything the container asks of the world
-outside: its database connections, its daemon connection. The server
+outside: its database connections, its civilization connection. The server
 opens them for the family's own exchange (the five MCP exchanges into
 the container's server) and for its half of each database connection.
 Same scope, opposite directions, and neither side's channel numbers mean

@@ -1,6 +1,6 @@
 //! What `POST /register` answers with: the dependencies the program
 //! wants beside it, each one a tool container the caller deploys,
-//! and the permissions it holds over the daemon.
+//! and the permissions it holds over the civilization.
 
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +12,7 @@ use crate::shared::permission::Grant;
 /// Fixed for the container's life, as the arguments are: registration
 /// happens once, and this is what the program says it needs, once.
 /// An empty answer — `{}` is one — is a program that needs nothing
-/// and asks the daemon for nothing. The proxy carries
+/// and asks the civilization for nothing. The proxy carries
 /// the members to the provider on its `Begun`, and the provider asks
 /// the caller to deploy each dependency and to
 /// hold the program to its permissions; see [`Template`] for what a
@@ -24,10 +24,12 @@ pub struct Response {
     /// container's are ignored.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dependencies: Vec<Template>,
-    /// What the program may ask of the daemon, as grants: the whole of
+    /// What the program may ask of the civilization, as grants: the whole of
     /// its authority for this run, held to nothing else, and declared
     /// again at every start. Either kind of container's. Absent,
-    /// none: everything the program asks is refused.
+    /// none: everything the program asks that a grant judges is
+    /// refused. No grant judges the civilization's `info`: it is
+    /// served whatever is declared.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<Grant>,
 }

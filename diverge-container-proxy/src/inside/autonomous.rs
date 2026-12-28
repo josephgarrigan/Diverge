@@ -14,7 +14,7 @@ use crate::proxy::Proxy;
 /// states it. The rules:
 ///
 /// 1. **Asked of a container that has begun.** An ask before the
-///    begin waits for it, as a dial of the daemon does.
+///    begin waits for it, as a dial of the civilization does.
 /// 2. **An agent container's alone.** A tool container's proxy
 ///    answers `404`: it runs no loop.
 /// 3. **`204`: the ask is the driver's.** It starts the run when no

@@ -1,7 +1,7 @@
 // The console tab: an interactive shell in one entity's container, on
 // a terminal drawn by xterm.
 
-import { daemon } from "@diverge/sdk";
+import { civilization } from "@diverge/sdk";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
@@ -9,14 +9,14 @@ import { css } from "../lib/theme";
 import { handle, type Route, relayed } from "../lib/wire";
 import type { Files } from "../world/model";
 
-/** A container's files, which are whose shell it is: an agent's or a tool's. */
-export type Container = Exclude<Files, { volume: unknown }>;
+/** Whose shell it is: an agent's or a tool's, as its files are named. */
+export type Container = Files;
 
 /** One answer of a terminal, as the two families answer it alike. */
-type Item = daemon.endpoints.agents.terminal.server.response.Item;
+type Item = civilization.endpoints.agents.terminal.server.response.Item;
 
 /** The way into an open terminal, as the two families hand it back alike: each its own class, one shape. */
-type Way = Pick<daemon.endpoints.agents.terminal.client.Terminal, "stdin" | "resize" | "close">;
+type Way = Pick<civilization.endpoints.agents.terminal.client.Terminal, "stdin" | "resize" | "close">;
 
 /** How long the pane's size holds still before the terminal is told it, in milliseconds. */
 const SETTLE = 120;
@@ -24,10 +24,10 @@ const SETTLE = 120;
 /** The fewest characters across and lines down a terminal is opened or resized to. */
 const LEAST = { cols: 20, rows: 4 };
 
-/** Open a terminal, by the family the entity is of, on the daemon `route` reaches. */
+/** Open a terminal, by the family the entity is of, on the civilization `route` reaches. */
 function open(container: Container, route: Route, size: { cols: number; rows: number }): Promise<[AsyncIterable<Item>, Way]> {
-  if ("agent" in container) return daemon.endpoints.agents.terminal.client.execute(handle, { agent: container.agent, ...size, ...relayed(route) });
-  return daemon.endpoints.tools.terminal.client.execute(handle, { tool: container.tool, ...size, ...relayed(route) });
+  if ("agent" in container) return civilization.endpoints.agents.terminal.client.execute(handle, { agent: container.agent, ...size, ...relayed(route) });
+  return civilization.endpoints.tools.terminal.client.execute(handle, { tool: container.tool, ...size, ...relayed(route) });
 }
 
 /** The theme's mono stack (`--font-mono`), as the terminal's font; the same stack if the page has none. */
@@ -39,7 +39,7 @@ const mono = () => getComputedStyle(document.documentElement).getPropertyValue("
  * The rules:
  *
  * 1. It is one terminal filling the pane, at the size the pane holds
- *    (`fit`); the shell is opened at that size, on the daemon `route`
+ *    (`fit`); the shell is opened at that size, on the civilization `route`
  *    reaches (`relayed`), the container started if it was not up, and
  *    held up while the tab lives.
  * 2. What is typed or pasted goes to the shell's stdin at once, one

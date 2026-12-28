@@ -9,7 +9,7 @@
 // program declaring the tool's template at its registration, or its
 // record listing it — which no grant over this kind allows or
 // refuses. A listing is judged by a grant over tool templates
-// (`tools_templates`). The daemon's grants over tools are made of
+// (`tools_templates`). The civilization's grants over tools are made of
 // the same `Over`.
 
 export * from "./key.js";

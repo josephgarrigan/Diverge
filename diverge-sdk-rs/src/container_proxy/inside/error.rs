@@ -16,9 +16,9 @@ pub enum Error {
     /// An MCP exchange could not be carried: the session is gone, or
     /// the proxy answered something rmcp could not read.
     McpService(rmcp::ServiceError),
-    /// Dialing the proxy's `/daemon` failed: the socket, or the
+    /// Dialing the proxy's `/civilization` failed: the socket, or the
     /// upgrade.
-    DaemonDial(tokio_tungstenite::tungstenite::Error),
+    CivilizationDial(tokio_tungstenite::tungstenite::Error),
     /// Asking the proxy for a run of the program's own could not be
     /// carried: see [`Client::autonomous`](super::Client::autonomous).
     Autonomous(reqwest::Error),
@@ -36,8 +36,8 @@ impl fmt::Display for Error {
             Error::McpService(error) => {
                 write!(f, "an MCP exchange with the proxy failed: {error}")
             }
-            Error::DaemonDial(error) => {
-                write!(f, "dialing the proxy's daemon failed: {error}")
+            Error::CivilizationDial(error) => {
+                write!(f, "dialing the proxy's civilization failed: {error}")
             }
             Error::Autonomous(error) => {
                 write!(f, "asking the proxy for a run of the program's own failed: {error}")
@@ -54,7 +54,7 @@ impl error::Error for Error {
         match self {
             Error::McpConnect(error) => Some(error),
             Error::McpService(error) => Some(error),
-            Error::DaemonDial(error) => Some(error),
+            Error::CivilizationDial(error) => Some(error),
             Error::Autonomous(error) => Some(error),
             Error::AutonomousRefused(_) => None,
         }

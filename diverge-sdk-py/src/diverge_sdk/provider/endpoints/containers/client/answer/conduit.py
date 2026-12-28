@@ -1,7 +1,7 @@
 """A pair of channels carried between the provider and an answerer: the
 provider's half, answered with what the answerer says, and this end's own
 half, read into what the answerer hears. What the Rust's `postgres` and
-`daemon` answers each write out, written once."""
+`civilization` answers each write out, written once."""
 
 from __future__ import annotations
 

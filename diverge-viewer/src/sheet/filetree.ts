@@ -1,7 +1,6 @@
-// Reading one entity's files: a container's tree, watched live, or a
-// volume's, asked once.
+// Reading one entity's files: a container's tree, watched live.
 
-import { daemon, shared } from "@diverge/sdk";
+import { civilization, shared } from "@diverge/sdk";
 import { handle, type Route, relayed } from "../lib/wire";
 import type { Files } from "../world/model";
 import type { Following } from "./log";
@@ -10,16 +9,16 @@ import type { Following } from "./log";
 export type Root = shared.filetree.response.Root;
 
 /** A frame of a container's watch, as the two families answer it alike. */
-type Watched = daemon.endpoints.agents.filetree.server.response.Frame;
+type Watched = civilization.endpoints.agents.filetree.server.response.Frame;
 
-/** Open a container's watch, by the family the entity is of, on the daemon `route` reaches. */
-function open(files: Exclude<Files, { volume: unknown }>, route: Route) {
-  if ("agent" in files) return daemon.endpoints.agents.filetree.client.execute(handle, { agent: files.agent, ...relayed(route) });
-  return daemon.endpoints.tools.filetree.client.execute(handle, { tool: files.tool, ...relayed(route) });
+/** Open a container's watch, by the family the entity is of, on the civilization `route` reaches. */
+function open(files: Files, route: Route) {
+  if ("agent" in files) return civilization.endpoints.agents.filetree.client.execute(handle, { agent: files.agent, ...relayed(route) });
+  return civilization.endpoints.tools.filetree.client.execute(handle, { tool: files.tool, ...relayed(route) });
 }
 
 /**
- * Read `files`, on the daemon `route` reaches.
+ * Read `files`, on the civilization `route` reaches.
  *
  * The rules:
  *
@@ -28,19 +27,16 @@ function open(files: Exclude<Files, { volume: unknown }>, route: Route) {
  *    `changed` is told the root and the paths the frame named
  *    (`inserted` and `modified`; a `snapshot` or a `removed` names
  *    none).
- * 2. A volume's is asked once (`volumes.filetree`, the whole volume),
- *    and its tree is the root, told to `changed` naming no path.
- * 3. `not_found`, `not_directory`, `held`, `forbidden`, an error, a
+ * 2. `not_found`, `forbidden`, an error, a
  *    watch that ends and a connection that fails each end the read,
  *    said once to `ended` in words, with whether it failed: a refusal,
- *    a read the daemon could not make, a root that is no directory, or
- *    an error failed; a volume or container not there, one held, or a
- *    container that stopped is a state, not a failure. A volume's
- *    answer ends nothing.
- * 4. `stop` cancels a watch, at once if it is open and as soon as it
- *    opens if not, and gives up a volume's ask, which sends its cancel;
+ *    a read the civilization could not make, or
+ *    an error failed; a container not there, or one that
+ *    stopped, is a state, not a failure.
+ * 3. `stop` cancels a watch, at once if it is open and as soon as it
+ *    opens if not;
  *    after it, nothing more is told.
- * 5. The watch and the ask are both served along `route` (`relayed`).
+ * 4. The watch is served along `route` (`relayed`).
  */
 export function readTree(files: Files, route: Route, changed: (root: Root, touched: string[][]) => void, ended: (why: string, failed: boolean) => void): Following {
   let stopped = false;
@@ -48,32 +44,6 @@ export function readTree(files: Files, route: Route, changed: (root: Root, touch
   const fail = (error: unknown) => {
     if (!stopped) ended(error instanceof Error ? error.message : String(error), true);
   };
-  // Rule 2.
-  if ("volume" in files) {
-    const giving = new AbortController();
-    void (async () => {
-      try {
-        const answer = await daemon.endpoints.volumes.filetree.client.execute(handle, { volume: files.volume, path: [], ...relayed(route) }, giving.signal);
-        if (stopped) return;
-        if (typeof answer === "object" && "tree" in answer) return changed(new shared.filetree.response.Root(answer.tree), []);
-        // Rule 3.
-        if (answer === "not_found") return ended("the volume is not found", false);
-        if (answer === "not_directory") return ended("the volume's root is not a directory", true);
-        if (answer === "held") return ended("in use by a running container, or a transfer", false);
-        if (answer === "forbidden") return ended("this account may not read the volume", true);
-        ended("the daemon could not read the volume", true);
-      } catch (error) {
-        fail(error);
-      }
-    })();
-    // Rule 4.
-    return {
-      stop() {
-        stopped = true;
-        giving.abort();
-      },
-    };
-  }
   void (async () => {
     try {
       // Rule 1.
@@ -86,10 +56,10 @@ export function readTree(files: Files, route: Route, changed: (root: Root, touch
       const root = new shared.filetree.response.Root();
       for await (const frame of stream as AsyncIterable<Watched>) {
         if (stopped) return;
-        // Rule 3.
+        // Rule 2.
         if (frame === "not_found") return ended("not found", false);
         if (frame === "forbidden") return ended("this account may not read the files", true);
-        if ("error" in frame) return ended("the daemon could not read the files", true);
+        if ("error" in frame) return ended("the civilization could not read the files", true);
         const f = frame.filetree;
         root.update(f);
         changed(root, f.type === "inserted" || f.type === "modified" ? [f.path] : []);
@@ -101,7 +71,7 @@ export function readTree(files: Files, route: Route, changed: (root: Root, touch
     }
   })();
   return {
-    // Rule 4.
+    // Rule 3.
     stop() {
       stopped = true;
       void cancel?.cancel();

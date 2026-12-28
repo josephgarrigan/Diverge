@@ -6,13 +6,13 @@ from typing import Literal
 
 __all__ = ["Error", "ErrorKind"]
 
-ErrorKind = Literal["mcp_connect", "mcp_service", "daemon_dial", "autonomous", "autonomous_refused"]
+ErrorKind = Literal["mcp_connect", "mcp_service", "civilization_dial", "autonomous", "autonomous_refused"]
 """Which link failed."""
 
 _MESSAGES: dict[ErrorKind, str] = {
     "mcp_connect": "connecting to the proxy's MCP server failed",
     "mcp_service": "an MCP exchange with the proxy failed",
-    "daemon_dial": "dialing the proxy's daemon failed",
+    "civilization_dial": "dialing the proxy's civilization failed",
     "autonomous": "asking the proxy for a run of the program's own failed",
     "autonomous_refused": "the proxy refused a run of the program's own",
 }
@@ -29,7 +29,7 @@ class Error(Exception):
     - `mcp_service`: an MCP exchange could not be carried: the session is
       gone, the proxy answered something this end could not read, or it
       answered with a JSON-RPC error, which is `data`.
-    - `daemon_dial`: dialing the proxy's `/daemon` failed: the socket, or
+    - `civilization_dial`: dialing the proxy's `/civilization` failed: the socket, or
       the upgrade.
     - `autonomous`: asking the proxy for a run of the program's own could
       not be carried: see `Client.autonomous`.

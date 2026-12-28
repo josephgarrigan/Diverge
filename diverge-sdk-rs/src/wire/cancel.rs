@@ -37,9 +37,13 @@
 //!    [`Receiver::arm`](super::credit::Receiver::arm). A request that
 //!    answers once has none: nothing is left to stop.
 //! 7. **One way.** A client cancels what it asked for. No server sends
-//!    its client a cancel: where a server has no use for more of what
-//!    its client streams to it, it goes on taking it, and the client
-//!    stops at the outcome it is given.
+//!    its client a cancel of the wire's: where a server has no use for
+//!    more of what its client streams to it, it goes on taking it, and
+//!    the client stops at the outcome it is given. An endpoint whose
+//!    server needs to stop an answer its client streams defines a
+//!    request of its own for it, which is an ordinary channel request:
+//!    it needs room, it is read by whoever serves the scope's asks,
+//!    and none of these rules is about it.
 
 use bytes::Bytes;
 
@@ -166,7 +170,7 @@ pub fn channel_of(payload: &[u8]) -> Option<u32> {
 
 /// One protocol's table: what the request with this payload says of
 /// cancels. Each of the three request enums has one —
-/// [`daemon`](crate::daemon::endpoints::cancels),
+/// [`civilization`](crate::civilization::endpoints::cancels),
 /// [`provider`](crate::provider::endpoints::cancels) and
 /// [`container proxy`](crate::container_proxy::outside::endpoints::cancels)
 /// — and a connection is opened with its protocol's, at either end.

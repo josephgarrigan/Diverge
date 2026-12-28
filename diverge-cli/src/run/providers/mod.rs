@@ -1,7 +1,7 @@
 //! `diverge run providers …`.
 //!
 //! The requests over providers — the records of the providers the
-//! daemon works with. One file per
+//! civilization works with. One file per
 //! request, one folder per family within: the tree of files is the tree
 //! of subcommands.
 
@@ -10,7 +10,6 @@ use clap::Subcommand;
 use crate::run::{Emitter, Error, Target};
 
 pub mod add;
-pub mod daemons;
 pub mod delete;
 pub mod disable;
 pub mod edit;
@@ -27,17 +26,12 @@ pub enum Providers {
     Get(get::Arguments),
     /// Listing the providers.
     List(list::Arguments),
-    /// The daemons reached through the providers: listing them,
-    /// listening for the messages sent to the daemon, sending one.
-    #[command(subcommand)]
-    Daemons(daemons::Daemons),
     /// Adding a provider's record: dialled at once when it is outgoing
     /// and enabled.
     Add(add::Arguments),
-    /// Editing a provider's record — its announcement, whether the
-    /// daemon accepts daemons and hears messages through it, an
-    /// incoming one's ips, its description — on its connection as it
-    /// stands: only ips that no longer admit it close it.
+    /// Editing a provider's record — an incoming one's ips, its
+    /// description — on its connection as it stands: only ips that
+    /// no longer admit it close it.
     Edit(edit::Arguments),
     /// Deleting a disabled provider's record that nothing is pinned to.
     Delete(delete::Arguments),
@@ -62,7 +56,6 @@ pub async fn run(
     match command {
         Providers::Get(arguments) => get::run(arguments, target, emitter).await,
         Providers::List(arguments) => list::run(arguments, target, emitter).await,
-        Providers::Daemons(command) => daemons::run(command, target, emitter).await,
         Providers::Add(arguments) => add::run(arguments, target, emitter).await,
         Providers::Edit(arguments) => edit::run(arguments, target, emitter).await,
         Providers::Delete(arguments) => delete::run(arguments, target, emitter).await,

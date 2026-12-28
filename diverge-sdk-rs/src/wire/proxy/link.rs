@@ -12,7 +12,7 @@ use crate::wire::client::handle::{Handle, SendError};
 use crate::wire::handshake::Authenticator;
 
 /// What the link says when the socket ended under it.
-const ENDED: &str = "the connection to the daemon ended";
+const ENDED: &str = "the connection to the civilization ended";
 
 /// The link as it stands.
 enum State {
@@ -45,7 +45,7 @@ struct Shared {
     changed: Notify,
 }
 
-/// A daemon's address, the authenticator its handshake is made
+/// A civilization's address, the authenticator its handshake is made
 /// with, and the one connection to it, as a native side holds
 /// it for a page that speaks through the proxy. Every dial presents a
 /// token the authenticator gives it then, so a redial never presents
@@ -80,7 +80,7 @@ struct Shared {
 pub struct Link(Arc<Shared>);
 
 impl Link {
-    /// A link to the daemon at `address`, its handshake made through
+    /// A link to the civilization at `address`, its handshake made through
     /// `authenticator`, not yet dialled, redialling as
     /// `redial` says. See [`dial`] for what an address may be.
     pub fn new(address: impl Into<String>, authenticator: Arc<dyn Authenticator>, redial: Redial, protocol: Protocol) -> Link {

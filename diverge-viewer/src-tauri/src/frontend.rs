@@ -1,6 +1,6 @@
 //! A tool's frontend, served to the page's frame from a
 //! web server of the app's own on the loopback: every request the frame
-//! makes is one daemon frontend request (`tools frontend`), over the
+//! makes is one civilization frontend request (`tools frontend`), over the
 //! page's connection, and its
 //! answer comes back as it streams — a WebSocket's bytes both ways
 //! included. Nothing passes through the page. An agent has no
@@ -11,7 +11,7 @@
 //! 1. `frontend_open` serves one tool's frontend on a port of
 //!    its own, so every one is an origin of its own, and answers the address
 //!    the frame loads: `http://127.0.0.1:<port>/frontend/?__diverge=<key>`.
-//!    Its `relay` — the route to the daemon the tool is on, absent
+//!    Its `relay` — the route to the civilization the tool is on, absent
 //!    for our own — is on every request the frontend sends.
 //! 2. Every request is checked before it is sent on:
 //!    a. its `Host` is `127.0.0.1:<port>`, so a name made to point at
@@ -22,21 +22,21 @@
 //!       that does not is `403`;
 //!    c. a request no browser made (no `Sec-Fetch-Site`) is let through:
 //!       a program running as the person can read their identities and
-//!       speak to the daemon as them already.
+//!       speak to the civilization as them already.
 //! 3. The request goes on as it came — method, path and query, headers
 //!    — less the key and the hop-by-hop headers (`connection` and
-//!    `upgrade` kept on an upgrade); its body is streamed as the daemon
+//!    `upgrade` kept on an upgrade); its body is streamed as the civilization
 //!    takes it. The answer's head is the response's status and headers,
 //!    less the hop-by-hop ones, and its body is streamed as it comes.
 //! 4. An upgrade the program answers `101` is a two-way pipe on the
 //!    frame's connection: what the frame sends goes to the program, what
 //!    the program sends comes back, until either side ends.
-//! 5. A request the daemon refuses is a plain page saying why: not
+//! 5. A request the civilization refuses is a plain page saying why: not
 //!    found (`404`), forbidden (`403`), no frontend (`404`), or the
 //!    failure (`502`).
 //! 6. `frontend_close` ends the frontend: the server stops taking
 //!    requests and every request and pipe still open is ended, which
-//!    ends its daemon request — so a container the frontend held up is
+//!    ends its civilization request — so a container the frontend held up is
 //!    held no more. The page closes it when its tab goes, and a page
 //!    that starts loading closes every one (`close_all`).
 //! 7. `/diverge/theme.css` and `/diverge/theme.js` are the app's own
@@ -53,8 +53,8 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
-use diverge_sdk::daemon::endpoints::tools;
-use diverge_sdk::daemon::reference;
+use diverge_sdk::civilization::endpoints::tools;
+use diverge_sdk::civilization::reference;
 use diverge_sdk::shared::containers::frontend::output::Head as Answered;
 use diverge_sdk::shared::containers::frontend::request::Head;
 use diverge_sdk::shared::relay::Relay;
@@ -196,7 +196,7 @@ impl Writer {
         }
     }
 
-    /// Drop the request: the daemon lets its scope go.
+    /// Drop the request: the civilization lets its scope go.
     async fn cancel(&self) {
         match self {
             Writer::Tool(w) => {
@@ -209,7 +209,7 @@ impl Writer {
 /// An answer's frames, as one stream.
 type Answers = std::pin::Pin<Box<dyn Stream<Item = Said> + Send>>;
 
-/// Send the request to the daemon, along `relay`: its answers, and the way in.
+/// Send the request to the civilization, along `relay`: its answers, and the way in.
 async fn send(app: &AppHandle, target: &Target, relay: &Option<Relay>, head: Head) -> Result<(Answers, Writer), String> {
     let handle = app.state::<TauriProxy>().link().handle().await.map_err(|refusal| format!("{refusal:?}"))?;
     match target {
@@ -332,14 +332,14 @@ async fn forward(State(served): State<Arc<Served>>, mut request: Request) -> Res
     response.body(Body::from_stream(body)).unwrap_or_else(|_| page(StatusCode::BAD_GATEWAY, "the answer could not be made"))
 }
 
-/// Rule 3: a plain request's body, sent on as the daemon takes it.
+/// Rule 3: a plain request's body, sent on as the civilization takes it.
 ///
 /// The sending and the frontend closing are two futures, polled
 /// together, and neither waits on the other:
 ///
-/// 1. **The body.** Each piece goes on once the daemon has taken the
+/// 1. **The body.** Each piece goes on once the civilization has taken the
 ///    last, which keeps them in order; the body's end is the request's
-///    end. A piece the daemon will not take, or a body the frame broke
+///    end. A piece the civilization will not take, or a body the frame broke
 ///    off, ends the sending, and the request's end is not sent.
 /// 2. **The frontend closing** is watched for at all times, a piece
 ///    waiting for room included, and ends the sending.
@@ -354,8 +354,12 @@ async fn stream_body(body: Body, writer: Writer, mut ended: watch::Receiver<bool
             let Ok(bytes) = piece else {
                 return false;
             };
-            if !writer.body(&bytes).await {
-                return false;
+            // No frame carries more than one chunk, whatever size the
+            // piece came in.
+            for chunk in bytes.chunks(diverge_sdk::CHUNK_SIZE) {
+                if !writer.body(chunk).await {
+                    return false;
+                }
             }
         }
         true
@@ -391,16 +395,16 @@ fn async_stream(answers: Answers, ended: impl std::future::Future<Output = ()> +
 /// 1. **Down.** Each piece of the answer is written to the frame. The
 ///    answer's end, or a write the frame will not take, ends the pipe.
 /// 2. **Up.** What the frame sends goes on as one body piece at a
-///    time, each waited for until the daemon has taken it, which keeps
+///    time, each waited for until the civilization has taken it, which keeps
 ///    them in order; the frame's end ends the body, and the other way
-///    goes on. A piece the daemon will not take ends the pipe.
+///    goes on. A piece the civilization will not take ends the pipe.
 /// 3. **The frontend closing** is watched for at all times, and ends
 ///    the pipe.
-/// 4. **However it ends, the request is cancelled**, so the daemon lets
+/// 4. **However it ends, the request is cancelled**, so the civilization lets
 ///    its scope go, and the tool's connection with it.
 ///
 /// One loop serving both ways stops for good once both are busy: a
-/// piece going up waits for the daemon to take it, the daemon waits
+/// piece going up waits for the civilization to take it, the civilization waits
 /// for this end to read the answer, and the answer is never read. Nor
 /// does such a loop see the frame close, or the frontend.
 async fn pipe(upgrading: hyper::upgrade::OnUpgrade, mut answers: Answers, writer: Writer, mut ended: watch::Receiver<bool>) {
@@ -420,7 +424,7 @@ async fn pipe(upgrading: hyper::upgrade::OnUpgrade, mut answers: Answers, writer
     };
     // Rule 2.
     let up = async {
-        let mut buffer = vec![0u8; 64 * 1024];
+        let mut buffer = vec![0u8; diverge_sdk::CHUNK_SIZE];
         loop {
             match reading.read(&mut buffer).await {
                 Ok(n) if n > 0 => {

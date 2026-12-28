@@ -4,13 +4,15 @@
 // account — each a request and an answering frame, a tag byte the
 // whole of the distinction between them, shared by every scope that
 // carries them in either direction; the server's error, whole; and
-// the attestation every request a container makes and every
-// response a tool gives carries in its `_meta`, under one key. A
-// sixth exchange, `close_session`, is not MCP's: it ends a caller's
+// the attestation every request a container makes carries in its
+// `_meta`, and what a tool answers carries in its own — the result of
+// a call and of a read, each tool and each resource of a list, each
+// notification — under one key. A sixth exchange, `close_session`,
+// is not MCP's: it ends a caller's
 // session in a tool container, and `session` is which session an
 // exchange toward a tool container belongs to. A caller merges its
-// tools' servers into one list, each tool's names under the name its
-// own server gives itself: see `prefix`. The
+// tools' servers into one list, the names of each tool's tools under
+// the name its own server gives itself: see `prefix`. The
 // MCP shapes themselves — content blocks, tool results, params —
 // are the Model Context Protocol's own, from
 // `@modelcontextprotocol/core`, used where the Rust uses rmcp. Every

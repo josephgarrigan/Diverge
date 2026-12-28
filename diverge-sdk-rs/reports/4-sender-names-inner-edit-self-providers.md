@@ -2,18 +2,18 @@
 
 Covers the eighteen commits after report 3 on `p2p-provider-binary`,
 from `891246e5f` on 2026-10-03 to `159dc59d1` on 2026-10-04, all in
-`diverge-sdk-rs/src/daemon`. Every one of the protocol commits is a
-wire change. The daemon's tag table grew from thirty-seven requests to
-forty-seven, and the daemon's tools from twenty-nine members to
+`diverge-sdk-rs/src/civilization`. Every one of the protocol commits is a
+wire change. The civilization's tag table grew from thirty-seven requests to
+forty-seven, and the civilization's tools from twenty-nine members to
 forty-six.
 
 | commit | what |
 |---|---|
 | `891246e5f` | a user part in a log carries its sender |
-| `80f4b602f` | `name` is optional everywhere; `daemon::key`; a connected tool referenced by provider and id |
-| `ccf353d77`, `7fcf0c49c` | `daemon::create::Inner` shared by both creates; `DaemonTools` dissolved into it |
-| `1d8eae659`, `22e2c237e` | `daemon::edit::Edit` shared by both edits; every member an optional `Change` |
-| `ed52d6dcc` | daemon tools gain the four gets |
+| `80f4b602f` | `name` is optional everywhere; `civilization::key`; a connected tool referenced by provider and id |
+| `ccf353d77`, `7fcf0c49c` | `civilization::create::Inner` shared by both creates; `CivilizationTools` dissolved into it |
+| `1d8eae659`, `22e2c237e` | `civilization::edit::Edit` shared by both edits; every member an optional `Change` |
+| `ed52d6dcc` | civilization tools gain the four gets |
 | `edf444b4a`, `6c6efe36d`, `52d65b9af` | routes `set`; the `"self"` reference; the `agents_self` and `tools_self` permissions |
 | `276a94aeb` | a creator is one maker, not a chain |
 | `4b2298cb6`, `ffb18243d`, `18fafb5d4` | a template made again keeps its creator and its created time |
@@ -25,7 +25,7 @@ A log's `Item` gains a first variant, `User`: a user part — one of the
 five `user_*` chunks — with `sender` beside its flattened members.
 Every other chunk stays a `Chunk`, and `sender` is what tells the two
 apart on the untagged wire. The `agents::message` request names no
-sender; the daemon knows who sent from the scope the request arrived
+sender; the civilization knows who sent from the scope the request arrived
 on and records it. The provider's chunk types are untouched.
 
 ## 2. Optional names, and keys (`80f4b602f`)
@@ -35,7 +35,7 @@ on and records it. The provider's chunk types are untouched.
   creator structs. A create with no name is never refused for one.
 - `reference::Tool` gains a third form, `{"provider":…,"id":…}`, so a
   nameless connected tool, which has no template, is still reachable.
-- `daemon::key`: `Agent { template, index, name? }`,
+- `civilization::key`: `Agent { template, index, name? }`,
   `Tool { origin, index, name? }` and `Origin`, `created { template }`
   or `connected { provider, id }`. `Agent.tools` and `Tool.agents` are
   lists of keys rather than names, each with the name beside when it
@@ -43,14 +43,14 @@ on and records it. The provider's chunk types are untouched.
 
 ## 3. The shared create and edit (`ccf353d77` through `22e2c237e`)
 
-- `daemon::create::Inner`, flattened into both creates beside `name`:
-  `template`, `provider`, the two FUSE mount lists, the daemon's tools
-  and `deployer_agent`. `DaemonTools` is gone; its members are members
+- `civilization::create::Inner`, flattened into both creates beside `name`:
+  `template`, `provider`, the two FUSE mount lists, the civilization's tools
+  and `deployer_agent`. `CivilizationTools` is gone; its members are members
   of `Inner`, each `#[serde(default)]`, always present and `disabled`
   when not held, beside the mounts as the mounts are. A sparse create
   decodes with every tool disabled.
-- `daemon::edit::Edit`, flattened into both edits beside the
-  reference: `name`, `volume_mounts`, the two FUSE lists, every daemon
+- `civilization::edit::Edit`, flattened into both edits beside the
+  reference: `name`, `volume_mounts`, the two FUSE lists, every civilization
   tool, `deployer_agent`. Every member is `Option<Change<T>>`:
   absent keeps, `"delete"` takes away, `{"set":…}` replaces whole.
   `Change` is externally tagged because a name is itself a string.
@@ -63,7 +63,7 @@ on and records it. The provider's chunk types are untouched.
 ## 4. Gets, routes `set`, and `self` (`ed52d6dcc` through `52d65b9af`)
 
 - `agents_get`, `agents_templates_get`, `tools_get` and
-  `tools_templates_get` join the daemon's tools, each after its list,
+  `tools_templates_get` join the civilization's tools, each after its list,
   reaching by the list's filter.
 - `tools::routes::add` is `tools::routes::set`, with `Set` at byte 0;
   a position is routed once and not again until its route is deleted.
@@ -96,7 +96,7 @@ on and records it. The provider's chunk types are untouched.
 `endpoints::providers`, two sub-families, spelled as the provider
 server spells its own `auth`.
 
-- **Outgoing**, the providers the daemon dials, by address, which is
+- **Outgoing**, the providers the civilization dials, by address, which is
   the identity. `add` 37 takes `{ address, mode }` with the mode keyed
   by name, `{"unbrokered":{"authorization":…}}`; `get` 38; `list` 39
   narrowing by addresses, kinds, connected, creators and a created
@@ -122,10 +122,10 @@ server spells its own `auth`.
   through it.
 - Secrets are given and never answered: no list or get carries an
   authorization or a key.
-- Ten daemon tools, `providers_outgoing_*` and `providers_incoming_*`:
+- Ten civilization tools, `providers_outgoing_*` and `providers_incoming_*`:
   add as a `Switch`, the rest a `Reach` by the matching filter.
 
-## The daemon's tag table at `159dc59d1`
+## The civilization's tag table at `159dc59d1`
 
 | tags | requests |
 |---|---|
@@ -140,9 +140,9 @@ server spells its own `auth`.
 
 ## Open
 
-- `tools::connect` has no daemon tool, by ruling; every other endpoint
+- `tools::connect` has no civilization tool, by ruling; every other endpoint
   has one, forty-six in all.
-- What each daemon tool says to its caller, and how the daemon knows
+- What each civilization tool says to its caller, and how the civilization knows
   which container is calling, is not yet stated.
 - A `"self"` reference outside a get falls under `NotFound`; only the
   two gets answer `NoSelf`.

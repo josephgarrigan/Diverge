@@ -2,7 +2,7 @@
 //!
 //! On the wire a filetree is postcard, which knows a variant by its
 //! index and nothing else, so [`Frame`] and [`Node`] carry no tag of
-//! their own. For a client that prints what it reads — the daemon's
+//! their own. For a client that prints what it reads — the civilization's
 //! filetree answers — the same data is written tagged: every object
 //! carries `type`, snake case, beside its members —
 //! `{"type":"snapshot","children":[…]}`,
