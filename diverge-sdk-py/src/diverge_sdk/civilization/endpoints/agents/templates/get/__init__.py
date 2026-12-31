@@ -1,12 +1,13 @@
-"""Getting one agent template.
+"""Getting one template.
 
 One request, one answer. A client names a template of its own; the
 civilization answers with the template as a list would report it, that no
-template of the caller's is the one named, forbidden, or that it failed,
-and the scope finishes. The template is named by its id, its hash.
+template of the caller's is the one named, or that it failed, and
+the scope finishes. The template is named by its id, its hash.
 
-Split by who SENDS, as everywhere else: the question is in `client`, the
-answer in `server`."""
+Split by who SENDS, as everywhere else. A client asks - so the
+question is in `client` - and the civilization answers, so the answer
+is in `server`. Neither side holds both halves of the exchange."""
 
 from typing import TYPE_CHECKING
 

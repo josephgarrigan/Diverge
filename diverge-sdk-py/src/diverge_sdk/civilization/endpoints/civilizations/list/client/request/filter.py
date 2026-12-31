@@ -8,7 +8,6 @@ from diverge_sdk._model import Model, is_empty, is_none
 from diverge_sdk.civilization._time import UtcDateTime
 from diverge_sdk.civilization.creator.creator import Creator
 from diverge_sdk.civilization.endpoints.civilizations.id import CivilizationId
-from diverge_sdk.shared.permission.within import mixed
 
 __all__ = ["Filter"]
 
@@ -16,8 +15,7 @@ __all__ = ["Filter"]
 class Filter(Model):
     """The filter over remote civilizations: every member optional, and every one
     given a condition a civilization passes or does not. In a list request it
-    narrows what the civilization sends; in a grant it is how far the grant
-    reaches. A filter with no member given passes every civilization.
+    narrows what the civilization sends. A filter with no member given passes every civilization.
 
     # Any one of, every one of
 
@@ -41,9 +39,3 @@ class Filter(Model):
     """Added at or after this."""
     created_to: UtcDateTime | None = Field(default=None, exclude_if=is_none)
     """Added at or before this."""
-
-    def mixed(self) -> str | None:
-        """As a grant's `within`: `ids` names records, and `all_tags` and
-        `any_tags` are the tags. Every other member narrows. See
-        `shared.permission.Only`."""
-        return mixed([bool(self.ids)], bool(self.all_tags) or bool(self.any_tags))

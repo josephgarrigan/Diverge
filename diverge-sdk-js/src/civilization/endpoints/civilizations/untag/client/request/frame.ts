@@ -12,12 +12,14 @@ import { CivilizationId } from "../../../id.js";
  * list item reports.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The record, by its ID. */
   id: CivilizationId,
   /** The tags to take tags off, one by one. Empty changes nothing and is not a failure. */
   tags: z.array(z.string()),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

@@ -8,7 +8,7 @@ use diverge_sdk::shared::mcp;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, Implementation,
     ListResourcesResult, ListToolsResult, PaginatedRequestParams,
-    ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities,
+    ReadResourceRequestParams, ReadResourceResponse, RequestParamsMeta, ServerCapabilities,
     ServerConfig, SubscriptionFilter,
 };
 use rmcp::service::{NotificationContext, RequestContext, SubscriptionContext};
@@ -23,8 +23,9 @@ use crate::proxy::{Begun, Proxy};
 /// A compliant MCP server whose answers all live somewhere else.
 ///
 /// Each method puts the program's own `_meta`, which rmcp took off
-/// the wire into the context, back into the params and sets nothing
-/// else there, sends its exchange as one of the proxy's own asks on
+/// the wire into the context, back into the params, a `progressToken`
+/// there replaced as rule 6 of [`Peers`](super::peers::Peers) says and
+/// nothing else set, sends its exchange as one of the proxy's own asks on
 /// the begin scope, and decodes the one frame that answers it. The
 /// errors an MCP server on the far side sent travel through as
 /// themselves — their JSON-RPC codes are content — and the failures
@@ -46,7 +47,8 @@ impl Handler {
     /// finished. The failures are the ones no retry could cure, and
     /// there is no connection to retry on: the far side's deliberate
     /// empty finish, an answer this crate could not read, an ask that
-    /// would not encode, and the connection gone.
+    /// would not encode, and the connection gone. One over the limit is
+    /// not asked at all.
     async fn exchange<F>(&self, own: Own) -> Result<F, ErrorData>
     where
         F: for<'a> Decode<'a>,
@@ -54,6 +56,7 @@ impl Handler {
         self.proxy.gate.open();
         let bytes = ask::own(&self.proxy, own).await.map_err(|asked| match asked {
             Asked::Encode => ErrorData::internal_error("the exchange did not encode", None),
+            Asked::TooLarge => mcp::too_large("the request"),
             Asked::Empty => unserved(),
             Asked::Died => gone(),
         })?;
@@ -112,6 +115,7 @@ impl ServerHandler for Handler {
         {
             mcp::list_tools::response::Frame::Result(result) => Ok(result),
             mcp::list_tools::response::Frame::Error(error) => Err(error),
+            mcp::list_tools::response::Frame::TooLarge => Err(mcp::too_large("the answer")),
         }
     }
 
@@ -131,6 +135,7 @@ impl ServerHandler for Handler {
         {
             mcp::list_resources::response::Frame::Result(result) => Ok(result),
             mcp::list_resources::response::Frame::Error(error) => Err(error),
+            mcp::list_resources::response::Frame::TooLarge => Err(mcp::too_large("the answer")),
         }
     }
 
@@ -150,6 +155,9 @@ impl ServerHandler for Handler {
         }
         carry(&mut request, &context.meta);
         let token = self.proxy.peers.call(context.meta.get_progress_token(), context.peer.clone()).await;
+        if let Some(token) = &token {
+            request.set_progress_token(token.clone());
+        }
         let result = match self
             .exchange(Own::McpCallTool(
                 mcp::call_tool::request::Request(request),
@@ -158,6 +166,7 @@ impl ServerHandler for Handler {
         {
             Ok(mcp::call_tool::response::Frame::Result(result)) => result,
             Ok(mcp::call_tool::response::Frame::Error(error)) => failed(error),
+            Ok(mcp::call_tool::response::Frame::TooLarge) => failed(mcp::too_large("the answer")),
             Err(error) => failed(error),
         };
         self.proxy.peers.called(token).await;
@@ -172,6 +181,9 @@ impl ServerHandler for Handler {
         self.begun().await?;
         carry(&mut request, &context.meta);
         let token = self.proxy.peers.call(context.meta.get_progress_token(), context.peer.clone()).await;
+        if let Some(token) = &token {
+            request.set_progress_token(token.clone());
+        }
         let read = self
             .exchange(Own::McpReadResource(
                 mcp::read_resource::request::Request(request),
@@ -183,6 +195,7 @@ impl ServerHandler for Handler {
                 Ok(result.into())
             }
             mcp::read_resource::response::Frame::Error(error) => Err(error),
+            mcp::read_resource::response::Frame::TooLarge => Err(mcp::too_large("the answer")),
         }
     }
 

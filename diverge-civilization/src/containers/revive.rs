@@ -66,12 +66,7 @@ async fn revive(civilization: &Arc<Civilization>, key: ToolKey) {
         match start(civilization, key).await {
             Started::Up => {
                 // Rule 6.
-                for agent in civilization.live.agent_runs().await {
-                    let served = agent.served.lock().await;
-                    if served.entry(key).is_some() {
-                        served.started();
-                    }
-                }
+                hear(civilization, key).await;
                 break;
             }
             Started::Gone => break,
@@ -86,6 +81,18 @@ async fn revive(civilization: &Arc<Civilization>, key: ToolKey) {
     drop(held);
     drop(holds);
     civilization.live.release_holds(key).await;
+}
+
+/// Every running agent the tool is served to told that a run of it
+/// started, which is what brings back its relay of the tool's
+/// notifications.
+pub(super) async fn hear(civilization: &Civilization, key: ToolKey) {
+    for agent in civilization.live.agent_runs().await {
+        let served = agent.served.lock().await;
+        if served.entry(key).is_some() {
+            served.started();
+        }
+    }
 }
 
 /// Resolves once nothing holds the tool from outside its run.

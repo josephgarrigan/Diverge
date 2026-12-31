@@ -21,7 +21,7 @@
 //! # The answer is the frame
 //!
 //! A civilization response is one of several ANSWERS and one failure, and an
-//! executor returns the whole frame: `Forbidden`, `NotFound`, `InUse`
+//! executor returns the whole frame: `Unauthorized`, `NotFound`, `InUse`
 //! and the civilization's own `Error` are all values a caller matches, since
 //! each is something the civilization said. An executor's error is the
 //! absence of an answer — the request that would not encode, the

@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::wire::decode::Decode;
+use crate::wire::decode::{Decode, over};
 use crate::wire::encode::{Encode, Writer};
 use super::Id;
 use crate::shared::error::Error;
@@ -101,6 +101,12 @@ pub enum Frame {
     /// Nothing was run, and the provider removed what the attempt
     /// brought in.
     ProofFailed,
+    /// What the program registered with, its name or its error, is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE), and is not sent. The last
+    /// frame before the finish. Tag `11`.
+    ///
+    /// One sent over the limit all the same is read as this.
+    TooLarge,
 }
 
 /// Tag for [`Frame::Id`].
@@ -123,6 +129,9 @@ const UNSUPPORTED: u8 = 9;
 /// Tag for [`Frame::ProofFailed`].
 const PROOF_FAILED: u8 = 10;
 
+/// Tag for [`Frame::TooLarge`].
+const TOO_LARGE: u8 = 11;
+
 impl Encode for Frame {
     /// One failure per variant that carries JSON; the three bare words
     /// cannot fail.
@@ -135,6 +144,10 @@ impl Encode for Frame {
         out: &mut Writer<'_>,
     ) -> Result<(), FrameEncodeError> {
         match self {
+            Frame::TooLarge => {
+                out.extend_from_slice(&[TOO_LARGE]);
+                Ok(())
+            }
             Frame::Id(id) => {
                 out.extend_from_slice(&[ID]);
                 serde_json::to_writer(out, id).map_err(FrameEncodeError::Id)
@@ -201,8 +214,12 @@ impl Decode<'_> for Frame {
     // Spelled out for the same reason as `encode` above.
     fn decode(bytes: &[u8]) -> Result<Self, FrameError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
+        if over(rest) {
+            return Ok(Frame::TooLarge);
+        }
         match *tag {
-            ID => serde_json::from_slice(rest)
+            TOO_LARGE => Ok(Frame::TooLarge),
+            ID => crate::wire::decode::json(rest)
                 .map(Frame::Id)
                 .map_err(FrameError::Id),
             ERROR => Error::decode(rest)

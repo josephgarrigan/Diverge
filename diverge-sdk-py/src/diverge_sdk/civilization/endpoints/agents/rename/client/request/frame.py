@@ -17,6 +17,12 @@ class Frame(Model):
     """Ask the civilization to name an agent, or to leave it with no name,
     whatever the agent is doing."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     agent: reference.Agent
     """The agent: by its name, as it is now, or by its template and its
     index, which name it once and for all. See `reference.Agent`."""
@@ -24,8 +30,6 @@ class Frame(Model):
     """The name it is to have, unique among the civilization's agents:
     another's is `in_use`. `None`, the agent has no name from then on. The
     name it has already changes nothing."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 6

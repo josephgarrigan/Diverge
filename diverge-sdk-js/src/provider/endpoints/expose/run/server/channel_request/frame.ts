@@ -2,7 +2,7 @@
 // scope.
 
 import { z } from "zod";
-import { jsonOf } from "../../../../../../wire/decode.js";
+import { valueOf } from "../../../../../../wire/decode.js";
 import { json } from "../../../../../../wire/encode.js";
 import { Head, headed } from "../../../../../../shared/containers/frontend/request/head.js";
 
@@ -37,5 +37,5 @@ export function encode(frame: Frame): Uint8Array {
 
 /** The frame out of its JSON. */
 export function decode(bytes: Uint8Array): Frame {
-  return Frame.parse(jsonOf(bytes));
+  return Frame.parse(valueOf(bytes));
 }

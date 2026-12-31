@@ -1,4 +1,4 @@
-//! The tag response: the tags on, no such civilization, forbidden, or a
+//! The tag response: the tags on, no such civilization, unauthorized, or a
 //! failure.
 
 mod frame;

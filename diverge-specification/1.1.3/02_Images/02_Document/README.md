@@ -179,7 +179,8 @@ three members, each a boolean and each required.
 ## The members of a tool's
 
 A tool's frontmatter has the member `scope` besides the seven,
-required, and at most two members further: `frontend` and `api`.
+required, and at most three members further: `frontend`, `api` and
+`authorizer`.
 
 - **`scope`.** The value is exactly the string `instance` or exactly
   the string `template`. It states whose a tool of the image is, one
@@ -197,12 +198,19 @@ required, and at most two members further: `frontend` and `api`.
   `false`. The value `true` states that the program serves an
   [API](../07_Tool/03_API/). The value `false` states that it serves
   none.
+- **`authorizer`.** The value is a boolean. An absent `authorizer` has
+  the value `false`. The value `true` states that the program answers
+  whether a request of the civilization is authorized, as
+  [Authorizer](../07_Tool/05_Authorizer/) states. The value `false`
+  states that it does not, and then no account and no template names a
+  tool of the image as its
+  [authorizer](../04_Program/03_Authorizers/).
 
 ## No other member
 
 - **A member of the other type.** `chat` and `structured_decisions`
-  are members of an agent's frontmatter only. `scope`, `frontend` and
-  `api` are members of a tool's only. `mode` is a member of the
+  are members of an agent's frontmatter only. `scope`, `frontend`, `api` and
+  `authorizer` are members of a tool's only. `mode` is a member of the
   frontmatter of either type. A frontmatter
   that has a member of the type that is not its own, whatever the
   member's value, `false` among them, is not a document.

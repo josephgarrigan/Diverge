@@ -2,13 +2,14 @@
 
 A template is everything about an agent that is the same for every one made from
 it and that its image does not say of itself: the image, what a container of it
-is given beyond what the image needs, and the arguments. What the image says of
+is given beyond what the image needs, the arguments, and the tools every agent
+of it has. What the image says of
 itself, in its document, no template says again: the memory and the disk it
 needs. The shape is `Template`, written once here and typed by what it is for:
 its `type`, the first member, is `"agent"` for an agent template. A tool
-template is another shape, the `shared.containers.dependencies.Template` an
-agent's program declares, which carries no `type`: the two kinds never hash the
-same, and each family makes, lists and deletes its own.
+template is another shape, a `Template` of its own
+(`civilization.endpoints.tools.templates`), which carries no `type`: the two
+kinds never hash the same, and each family makes, lists and deletes its own.
 
 # The id is the template's hash
 
@@ -20,12 +21,11 @@ whitespace, every object key sorted at every depth; see
 create and answers it; a caller may compute it the same way and need
 not.
 
-# The arguments are shown only where asked, and allowed
+# The arguments are shown only where asked
 
 A get and a list answer a template as a `Shown`: the template, its
-`arguments` present only where the request said `"arguments": true`,
-which takes the `arguments` action over the template beside the `get`
-or the `list`."""
+`arguments` present only where the request said `"arguments": true`.
+Whoever may see the template may see them."""
 
 from .template import *  # noqa: F403
 from .shown import *  # noqa: F403

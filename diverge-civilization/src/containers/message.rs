@@ -5,9 +5,11 @@ use std::sync::Arc;
 use std::collections::HashMap;
 
 use diverge_sdk::civilization::creator::Creator;
+use diverge_sdk::civilization::lifecycle::Cause;
 use diverge_sdk::shared::containers::enqueue;
 use diverge_sdk::shared::containers::structured_decisions::{Decision, Question};
 use diverge_sdk::shared::error::Error;
+use diverge_sdk::wire::encode::{json_fits, json_size};
 use futures_util::FutureExt as _;
 use futures_util::StreamExt as _;
 use futures_util::future::BoxFuture;
@@ -15,7 +17,7 @@ use futures_util::stream::FuturesUnordered;
 use rmcp::model::ContentBlock;
 use tokio::sync::oneshot;
 
-use super::deploy::{self, Causes};
+use super::deploy;
 use super::{AgentRun, Message, StartError, events, hold_tools, inflight};
 use crate::civilization::Civilization;
 use crate::serve::reply;
@@ -81,6 +83,10 @@ pub enum What {
         questions: Vec<Question>,
     },
 }
+
+/// More than a batch takes up beside its messages: its `index`, its
+/// `type`, and the names of its members.
+const ENVELOPE: usize = 128;
 
 /// One request the pump sends: the keys of what it carries, and where
 /// their fates go — one of each for a decision, one for every message
@@ -193,13 +199,16 @@ async fn watched(civilization: Arc<Civilization>, id: AgentId) {
 ///    echoed, as its rule 5 states; then the run is touched.
 /// 6. **Group, and number.** What was taken becomes requests, in
 ///    order: every run of chat messages with no decision between them
-///    is one request, a batch; every structured decision is a request
+///    is one request, a batch, and as many as it takes for each to be
+///    within [`MAX_VALUE_SIZE`](diverge_sdk::MAX_VALUE_SIZE); every structured decision is a request
 ///    of its own. Each request takes the run's next `index` —
 ///    [`AgentRun::next_index`](super::AgentRun::next_index), one
 ///    counter for chat and decisions alike — which is the order the
 ///    container's proxy hands them over in, whatever order they reach
 ///    it in: see
-///    [`enqueue::request::Request`].
+///    [`enqueue::request::Request`]. A request that is over the limit
+///    by itself is answered so and takes no index: an index the
+///    container never hears of holds every later one back.
 /// 7. **Send them all, and look again.** Every request goes out at
 ///    once, each an enqueue of its own, and the turn's requests, with
 ///    its hold, are handed to a task of their own — [`answered`] —
@@ -222,7 +231,7 @@ async fn watched(civilization: Arc<Civilization>, id: AgentId) {
 /// ends it; a pump that dies is [`watched`]'s.
 async fn pump(civilization: Arc<Civilization>, id: AgentId) {
     while let Some(agent) = civilization.live.waiting(id).await {
-        let run = match super::agent(&civilization, &agent, diverge_sdk::civilization::lifecycle::Cause::Message).await {
+        let run = match super::agent(&civilization, &agent, Cause::Message).await {
             Ok(run) => run,
             Err(error) => {
                 answer(civilization.live.take_waiting(id).await, &Fate::Error(unstarted(&error)));
@@ -243,7 +252,7 @@ async fn pump(civilization: Arc<Civilization>, id: AgentId) {
         }
         // Rule 4.
         hold_tools(&civilization, &run).await;
-        if let Err((name, reason)) = deploy::served(&civilization, &run.served, Causes::MESSAGE).await {
+        if let Err((name, reason)) = deploy::served(&civilization, &run.served, Cause::AgentActive).await {
             answer(civilization.live.take_waiting(id).await, &Fate::Error(unstarted(&StartError::Tool { name, reason })));
             drop(pending);
             continue;
@@ -251,22 +260,30 @@ async fn pump(civilization: Arc<Civilization>, id: AgentId) {
         // Rules 5 and 6.
         let batch = civilization.live.take_waiting(id).await;
         let mut requests: Vec<(enqueue::request::Item, Sent)> = Vec::new();
+        // How much of the last batch is taken up.
+        let mut size = 0;
         for waiting in batch {
             events::record(&civilization, &waiting.sender, &run.stamp.agent.sender()).await;
             run.messages.lock().await.insert(waiting.key.clone(), Message::new(waiting.sender, waiting.echo, run.pending.enter(), *run.inactives.borrow()));
             match waiting.what {
                 What::Chat(content) => {
                     let message = enqueue::request::Message { key: waiting.key.clone(), content };
+                    // With the comma before it.
+                    let own = json_size(&message).unwrap_or(diverge_sdk::MAX_VALUE_SIZE) + 1;
                     match requests.last_mut() {
-                        Some((enqueue::request::Item::Chat { messages }, sent)) => {
+                        Some((enqueue::request::Item::Chat { messages }, sent)) if size + own <= diverge_sdk::MAX_VALUE_SIZE - ENVELOPE => {
+                            size += own;
                             messages.push(message);
                             sent.keys.push(waiting.key);
                             sent.fates.push(waiting.fate);
                         }
-                        _ => requests.push((
-                            enqueue::request::Item::Chat { messages: vec![message] },
-                            Sent { keys: vec![waiting.key], fates: vec![waiting.fate] },
-                        )),
+                        _ => {
+                            size = own;
+                            requests.push((
+                                enqueue::request::Item::Chat { messages: vec![message] },
+                                Sent { keys: vec![waiting.key], fates: vec![waiting.fate] },
+                            ));
+                        }
                     }
                 }
                 What::Decision { content, questions } => requests.push((
@@ -281,14 +298,22 @@ async fn pump(civilization: Arc<Civilization>, id: AgentId) {
         let mut unanswered: HashMap<u64, Sent> = HashMap::new();
         let asking: FuturesUnordered<BoxFuture<'static, (u64, Fate)>> = FuturesUnordered::new();
         for (item, sent) in requests {
-            let index = run.next_index().await;
+            // Rule 6: measured with the longest index there is.
+            let mut request = enqueue::request::Request { index: u64::MAX, item };
+            if !json_fits(&request) {
+                settle(&run, sent, &Fate::Error(Error::too_large("civilization", "the message, as the agent would be sent it,"))).await;
+                continue;
+            }
+            request.index = run.next_index().await;
+            let index = request.index;
             unanswered.insert(index, sent);
             let run = Arc::clone(&run);
             asking.push(
                 async move {
-                    let fate = match run.handle.enqueue(enqueue::request::Request { index, item }).await {
+                    let fate = match run.handle.enqueue(request).await {
                         Ok(enqueue::response::Frame::Delivered) => Fate::Delivered,
                         Ok(enqueue::response::Frame::Error(error)) => Fate::Error(error),
+                        Ok(enqueue::response::Frame::TooLarge) => Fate::Error(Error::too_large("agent", "the agent refused the messages, and its error")),
                         Err(error) => Fate::Error(Error(serde_json::json!({
                             "kind": "civilization",
                             "error": format!("the messages could not be enqueued: {error}"),

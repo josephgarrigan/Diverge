@@ -120,6 +120,22 @@ impl Connection {
     }
 }
 
+/// What a socket this process goes out and makes is opened with: a
+/// message of up to [`MAX_MESSAGE_SIZE`](crate::MAX_MESSAGE_SIZE), in
+/// one frame, since nothing here fragments. The library's own limit is
+/// 16 MiB a frame, which one value may pass.
+pub fn config() -> tokio_tungstenite::tungstenite::protocol::WebSocketConfig {
+    tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(crate::MAX_MESSAGE_SIZE))
+        .max_frame_size(Some(crate::MAX_MESSAGE_SIZE))
+}
+
+/// `upgrade`, reading what [`config`] says a socket does: for one that
+/// comes in.
+pub fn sized(upgrade: axum::extract::ws::WebSocketUpgrade) -> axum::extract::ws::WebSocketUpgrade {
+    upgrade.max_message_size(crate::MAX_MESSAGE_SIZE).max_frame_size(crate::MAX_MESSAGE_SIZE)
+}
+
 /// The binary payloads, one at a time, until the connection ends.
 ///
 /// # Everything that is not a payload is skipped

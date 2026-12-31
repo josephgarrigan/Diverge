@@ -8,6 +8,7 @@ use clap::Subcommand;
 use crate::run::{Emitter, Error, Target};
 
 pub mod api;
+pub mod delete;
 #[cfg(feature = "host")]
 pub mod download;
 pub mod exec;
@@ -29,6 +30,8 @@ pub mod upload;
 /// The requests over tools.
 #[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
 pub enum Tools {
+    /// Deleting a tool no agent has.
+    Delete(delete::Arguments),
     /// Downloading a file or a directory out of a tool.
     #[cfg(feature = "host")]
     Download(download::Arguments),
@@ -74,6 +77,7 @@ pub async fn run(
     emitter: &mut Emitter,
 ) -> Result<(), Error> {
     match command {
+        Tools::Delete(arguments) => delete::run(arguments, target, emitter).await,
         #[cfg(feature = "host")]
         Tools::Download(arguments) => download::run(arguments, target, emitter).await,
         Tools::Exec(arguments) => exec::run(arguments, target, emitter).await,

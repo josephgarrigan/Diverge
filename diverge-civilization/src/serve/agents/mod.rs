@@ -1,7 +1,7 @@
 //! The requests over agents, served: the ten over the records and
 //! the run — [`create`], [`get`], [`list`], [`rename`],
 //! [`attach`], [`detach`], [`delete`], [`tag`], [`untag`], [`message`] — an agent's log being read by the
-//! root [`logs`](crate::serve::logs) — the four over the
+//! [`logs`](crate::serve::logs) family — the four over the
 //! container's files — [`download`], [`upload`], [`transfer`],
 //! [`filetree`] — and [`templates`], what agents are made from. What an agent is doing now is
 //! [`state`]; what is attached to one is [`tools_of`]; and

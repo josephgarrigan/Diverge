@@ -6,7 +6,7 @@ import { Error } from "../../../../../../shared/error.js";
 
 /**
  * An edit's answer: the account is as the result states; no account
- * is the one named; no such role; forbidden; or a failure. Exactly
+ * is the one named; no such authorizer; unauthorized; or a failure. Exactly
  * one per scope, before the finish.
  */
 export const Frame = z.union([
@@ -14,10 +14,14 @@ export const Frame = z.union([
   z.literal("edited"),
   /** No account is the one named; nothing changed. Tag `1`. */
   z.literal("not_found"),
-  /** A role named is none the civilization has; nothing changed. Tag `2`. */
-  z.literal("no_role"),
-  /** The account the request is served for holds no grant allowing it; nothing changed. Tag `3`. */
-  z.literal("forbidden"),
+  /** The authorizer names a tool template, or a tool of an agent's, the civilization does not have; nothing changed. Tag `2`. */
+  z.literal("authorizer_not_found"),
+  /** The authorizer refused the request; nothing changed. Tag `3`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `5`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `6`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure. See `shared.error.Error` for why it says so little. Tag `4`. */
   z.strictObject({ error: Error }),
 ]);
@@ -25,8 +29,10 @@ export type Frame = z.infer<typeof Frame>;
 
 const EDITED = 0;
 const NOT_FOUND = 1;
-const NO_ROLE = 2;
-const FORBIDDEN = 3;
+const AUTHORIZER_NOT_FOUND = 2;
+const UNAUTHORIZED = 3;
+const UNAUTHORIZED_WITH_ERROR = 5;
+const UNAUTHORIZED_WITH_MESSAGE = 6;
 const ERROR = 4;
 
 /**
@@ -42,10 +48,14 @@ export function decode(bytes: Uint8Array): Frame {
       return "edited";
     case NOT_FOUND:
       return "not_found";
-    case NO_ROLE:
-      return "no_role";
-    case FORBIDDEN:
-      return "forbidden";
+    case AUTHORIZER_NOT_FOUND:
+      return "authorizer_not_found";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:

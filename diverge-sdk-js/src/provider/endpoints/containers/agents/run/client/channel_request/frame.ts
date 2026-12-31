@@ -1,7 +1,7 @@
 // What a client's channel request frame carries for an agent container
 // run.
 
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../wire/encode.js";
 import { channelCancel, channelOf, scope, withChannels, type Cancels } from "../../../../../../../wire/cancel.js";
 import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
@@ -193,13 +193,13 @@ export function decode(bytes: Uint8Array): Frame {
     case TERMINAL_OPEN:
       return { terminal_open: open.decode(rest) };
     case TERMINAL_ATTACH:
-      return { terminal_attach: session.Id.parse(jsonOf(rest)) };
+      return { terminal_attach: session.Id.parse(valueOf(rest)) };
     case TERMINAL_STDIN:
       return { terminal_stdin: session.decodeStdin(rest) };
     case TERMINAL_RESIZE:
-      return { terminal_resize: session.Resize.parse(jsonOf(rest)) };
+      return { terminal_resize: session.Resize.parse(valueOf(rest)) };
     case TERMINAL_CLOSE:
-      return { terminal_close: session.Id.parse(jsonOf(rest)) };
+      return { terminal_close: session.Id.parse(valueOf(rest)) };
     case CIVILIZATION:
       return { civilization: civilization.decode(rest) };
     case FILETREE_CANCEL:

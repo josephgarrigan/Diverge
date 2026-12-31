@@ -34,9 +34,9 @@ pub struct Arguments {
 /// a request without `--path` does not parse.
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 pub struct Regular {
-    /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another civilization
-    /// serve it. Absent, `{}`.
+    /// What the request carries, as a JSON object: see [`request::Frame`];
+    /// among its members, `justification` says why the command is being
+    /// run, and `relay` has another civilization serve it. Absent, `{}`.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// The local file a file upload reads, or the local directory a

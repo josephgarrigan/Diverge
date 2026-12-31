@@ -10,17 +10,19 @@ import { Head, headed } from "../../../../../../shared/containers/frontend/reque
  * One HTTP request to a tool's frontend: the tool, then the head's
  * own members — `method`, `path`, `headers` — as
  * `shared.containers.frontend.request.Head` states them. Whoever asks — an
- * account, an agent's container or a tool's, each under the same
- * grant — the program is told who, in the request's `diverge.network`
+ * account, an agent's container or a tool's —
+ * the program is told who, in the request's `diverge.network`
  * header: the `Caller` as the civilization attests it, set in place of any
  * the request carried.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** Whose frontend. */
   tool: Tool,
   ...Head.shape,
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 }).overwrite(headed);
 export type Frame = z.infer<typeof Frame>;
 

@@ -78,10 +78,7 @@ class DecodedError:
 
 
 Decoded: TypeAlias = "DecodedItem[T] | DecodedError | Literal['skip']"
-"""What one main-stream frame decodes to, for `Scoped.read`: something to
-hand back; the provider's error, which ends the scope; or `"skip"`, a
-frame that says nothing about the stream, a wire-forbidden repeat of a
-first response, on the families that have one."""
+"""What one main-stream frame decodes to, for `Scoped.read`."""
 
 WaitErrorKind: TypeAlias = Literal["closed", "frame", "misrouted", "response", "undecodable", "provider", "let_go"]
 """Why a scope stopped without ending as it should."""

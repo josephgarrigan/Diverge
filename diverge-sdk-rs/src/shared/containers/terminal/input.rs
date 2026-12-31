@@ -55,8 +55,8 @@ impl<'a> Decode<'a> for Input<'a> {
     fn decode(bytes: &'a [u8]) -> Result<Self, InputError> {
         let (&tag, rest) = bytes.split_first().ok_or(InputError::Empty)?;
         Ok(match tag {
-            STDIN => Input::Stdin(rest),
-            RESIZE => Input::Resize(serde_json::from_slice(rest).map_err(InputError::Body)?),
+            STDIN => Input::Stdin(crate::wire::decode::content(rest).map_err(InputError::TooLarge)?),
+            RESIZE => Input::Resize(crate::wire::decode::json(rest).map_err(InputError::Body)?),
             CANCEL => Input::Cancel,
             other => return Err(InputError::UnknownTag(other)),
         })
@@ -72,6 +72,8 @@ pub enum InputError {
     UnknownTag(u8),
     /// A size whose JSON did not parse.
     Body(serde_json::Error),
+    /// The content is over [`CHUNK_SIZE`](crate::CHUNK_SIZE).
+    TooLarge(crate::wire::decode::TooLarge),
 }
 
 impl fmt::Display for InputError {
@@ -80,6 +82,7 @@ impl fmt::Display for InputError {
             InputError::Empty => f.write_str("terminal input is empty"),
             InputError::UnknownTag(tag) => write!(f, "unknown terminal input tag {tag}"),
             InputError::Body(error) => write!(f, "terminal size did not parse: {error}"),
+            InputError::TooLarge(error) => write!(f, "content is not read: {error}"),
         }
     }
 }
@@ -87,6 +90,7 @@ impl fmt::Display for InputError {
 impl std::error::Error for InputError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            InputError::TooLarge(error) => Some(error),
             InputError::Body(error) => Some(error),
             InputError::Empty | InputError::UnknownTag(_) => None,
         }

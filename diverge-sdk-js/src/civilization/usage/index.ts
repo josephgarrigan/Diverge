@@ -16,7 +16,5 @@
 //    its capabilities and says `unsupported`. One whose capabilities
 //    hold the count out and which answers that it does not is an
 //    error, never `unsupported`.
-// 5. The `usage` action of the thing's kind of grant allows both
-//    questions.
 
 export * from "./frame.js";

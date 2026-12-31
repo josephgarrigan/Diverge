@@ -1,9 +1,8 @@
 ---
-summary: 'The proxy sends every program exactly one POST /register, before any other request: a JSON object of the arguments, the template id, which record of the template the container is, the image, and the kind of the container; the program answers 2xx with a JSON object of the dependencies it declares and the permissions it holds, or refuses.'
+summary: 'The proxy sends every program exactly one POST /register, before any other request: a JSON object of the arguments, the template id, which record of the template the container is, the image, and the kind of the container; the program accepts it with a 2xx, whose body no party reads, or refuses.'
 files:
   register: diverge-sdk-rs/src/container_proxy/inside/register/mod.rs
   request: diverge-sdk-rs/src/container_proxy/inside/register/request/request.rs
-  response: diverge-sdk-rs/src/container_proxy/inside/register/response/response.rs
   which: diverge-sdk-rs/src/shared/containers/request/which.rs
   image: diverge-sdk-rs/src/shared/containers/request/image.rs
   reference: diverge-sdk-rs/src/shared/containers/request/reference.rs
@@ -12,9 +11,8 @@ files:
 The **registration** is the request `POST /register`. The proxy sends
 it to the program of every container exactly once, before any other
 request. It hands the program what the container was made with, and
-the program answers with what it depends on and what it may ask of
-the civilization. This section states the request, the answer, the status,
-and what follows the answer.
+the program accepts it or refuses it. This section states the request,
+the answer, and what follows the answer.
 
 ## The request
 
@@ -38,10 +36,8 @@ of exactly five members.
   program is asked for no schema.
 - **`template`.** The value is the lowercase hexadecimal SHA-256 of
   the canonical bytes of the template: an agent template for an agent
-  container, and a [tool template](../02_Dependencies/#the-id) for a
-  tool container. The template of a tool container is one template,
-  whether an agent's program declared it or a caller made it by a
-  request.
+  container, and a [tool template](../02_Tools/#the-id) for a
+  tool container.
 - **`kind`.** The value is the string `agent` in the registration of
   an agent container, and the string `tool` in the registration of a
   tool container. No other string is a `kind`. The proxy fills the
@@ -79,7 +75,7 @@ Exactly one of the members `index` and `owner` is present, beside
     The image's `scope` is `instance`.
 - **A tool has no index.** No registration of a tool container
   carries `index`. A tool is named by its template and its owner, as
-  [Dependencies](../02_Dependencies/#the-id) states.
+  [Tools](../02_Tools/#the-id) states.
 - **The record's own name.** The `template` and the `index` of an
   agent, and the `template` and the `owner` of a tool, together name
   the record the container is of. A program names itself by them in
@@ -102,42 +98,20 @@ The value of `image` is a JSON object.
 
 ## The answer
 
-The program answers a registration it accepts with a status in the
-range `200` to `299` and a body that is exactly one JSON object.
-
-| Member | Value | Absent |
-|--------|-------|--------|
-| `dependencies` | an array of tool templates, as [Dependencies](../02_Dependencies/) defines one | the program declares no dependency |
-| `permissions` | an array of grants, as [Permissions](../03_Permissions/) defines one | the program holds no permission |
-
-- **Both are optional.** The object `{}` is a complete answer: the
-  program depends on nothing and may ask the civilization for nothing.
-- **An empty array is an absent member.** A member whose value is an
-  empty array states what its absence states.
-- **`dependencies` is an agent's.** The order of the array is the
-  order in which the program declares its dependencies. The proxy of
-  a tool container does not carry the member on: a tool's program
-  that answers with dependencies has declared none.
-- **`permissions` is either type's.** The array is every permission
-  the program holds over the civilization for the life of the container. A
-  program that answers with no permission is refused every request
-  of the civilization that a permission judges, as
-  [Permissions](../03_Permissions/#the-declaration) states.
-- **Fixed for the life of the container.** The answer is given once.
-  Nothing the program sends afterwards adds to it, removes from it or
-  replaces it.
-- **Declared again at every start.** The answer of one container does
-  not bind another. The program of every container of the image
-  answers its own registration.
-
-## The status
-
-- **`2xx` with the answer.** A status in the range `200` to `299`
-  whose body is the JSON object of [The answer](#the-answer) is the
-  registration accepted. The program holds the arguments, the
-  template, the record, the image and the kind from then on.
-- **`2xx` with any other body.** A status in that range whose body is
-  not such an object is a refusal. The registration has not happened.
+- **`2xx`.** A status in the range `200` to `299` is the registration
+  accepted. The program holds the arguments, the template, the record,
+  the image and the kind from then on.
+- **The body is not read.** The proxy reads nothing of the body of an
+  answer whose status is in that range, whatever the body is. An empty
+  body is a complete answer.
+- **The program declares no tool.** The tools an agent has are those
+  its template lists and those attached to it, as
+  [Tools](../02_Tools/#how-an-agent-has-a-tool) states. Nothing the
+  program answers adds one or removes one.
+- **The program declares nothing of its authority.** Which requests of
+  the civilization the program is served is decided by the authorizer
+  of the template its container was made from, as
+  [Authorizers](../03_Authorizers/) states.
 - **Any other status.** A status outside that range is the program
   refusing the registration, as
   [A refusal](../#a-refusal) states. The reason is the body. The
@@ -150,13 +124,6 @@ range `200` to `299` and a body that is exactly one JSON object.
 
 ## After the answer
 
-- **The proxy carries the answer on.** The proxy hands the
-  dependencies and the permissions to the provider's server, which
-  hands them to the caller. Neither reads them.
-- **The dependencies are deployed first.** The caller deploys every
-  dependency the program declared before the container is held out
-  as running. A dependency the caller cannot deploy ends the
-  container.
 - **A tool's server is asked its name.** When a tool's program has
   answered its registration, the proxy sends the program's MCP server
   exactly one `server/discover` on the protocol version `2026-07-28`,
@@ -179,12 +146,12 @@ range `200` to `299` and a body that is exactly one JSON object.
   connection is answered, is never answered. Such an image does not
   conform.
 
-**Remark.** A caller that is the reference civilization serves nothing a
-program asks of it until the registration is complete: until the
-permissions are held and every dependency is on record and deployed.
-A request the program makes of a dependency it declared a moment
-before is therefore answered by that dependency, and is not refused
-for arriving early.
+**Remark.** The reference civilization holds the tools of an agent on
+record before it asks for the agent's container. A request that the
+program makes of a tool of its agent as soon as it has answered its
+registration is answered by that tool. Where the tool is not running,
+the request waits until the start of the agent is complete, and is not
+refused for arriving early.
 
 The registration is stated by `diverge-sdk-rs/src/container_proxy/inside/register/mod.rs`:
 
@@ -196,12 +163,6 @@ The request is defined by `diverge-sdk-rs/src/container_proxy/inside/register/re
 
 ```rust
 {{ request }}
-```
-
-The answer is defined by `diverge-sdk-rs/src/container_proxy/inside/register/response/response.rs`:
-
-```rust
-{{ response }}
 ```
 
 Which record a container is, is defined by `diverge-sdk-rs/src/shared/containers/request/which.rs`:

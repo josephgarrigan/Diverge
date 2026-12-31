@@ -1,5 +1,7 @@
 // A piece of the file being written.
 
+import { content } from "../../../../wire/decode.js";
+
 /**
  * A piece of the file being written: bytes and nothing else — no
  * tag, because there is nothing here to discriminate. This is the
@@ -19,5 +21,5 @@ export function encode(frame: Frame): Uint8Array {
 
 /** The bytes, as they are: every payload is a piece. */
 export function decode(bytes: Uint8Array): Frame {
-  return bytes;
+  return content(bytes);
 }

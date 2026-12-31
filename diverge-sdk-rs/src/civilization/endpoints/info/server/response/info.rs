@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// What the civilization says it is: its version.
 ///
 /// ```json
-/// {"version":"1.1.2"}
+/// {"version":"1.1.3"}
 /// ```
 ///
 /// A member this version does not know is ignored, so a newer civilization's

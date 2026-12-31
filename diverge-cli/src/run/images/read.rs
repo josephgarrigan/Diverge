@@ -23,10 +23,11 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 #[command(group(ArgGroup::new("ask").args(["info", "icon", "manifest", "blob", "prove_nonce"]).multiple(false)))]
 pub struct Arguments {
-    /// What the request carries, as a JSON object: see
-    /// [`request::Frame`] — the image, the `platforms` wanted of it,
-    /// and the remote civilizations not to ask; `relay` among its members
-    /// has another civilization serve it.
+    /// What the request carries, as a JSON object: see [`request::Frame`] —
+    /// the image, the `platforms` wanted of it, and the remote
+    /// civilizations not to ask; among its members, `justification` says
+    /// why the command is being run, and `relay` has another civilization
+    /// serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// Once held, the image's DIVERGE.md, printed parsed: its name, the
@@ -165,7 +166,9 @@ pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitte
     let held = match execute::execute(&handle, &request).await {
         Ok(held) => held,
         Err(execute::ExecuteError::NotFound) => return emit(emitter, Line::Answer(response::Frame::NotFound)).await,
-        Err(execute::ExecuteError::Forbidden) => return emit(emitter, Line::Answer(response::Frame::Forbidden)).await,
+        Err(execute::ExecuteError::Unauthorized) => return emit(emitter, Line::Answer(response::Frame::Unauthorized)).await,
+        Err(execute::ExecuteError::UnauthorizedWithError(error)) => return emit(emitter, Line::Answer(response::Frame::UnauthorizedWithError(error))).await,
+        Err(execute::ExecuteError::UnauthorizedWithMessage(message)) => return emit(emitter, Line::Answer(response::Frame::UnauthorizedWithMessage(message))).await,
         Err(execute::ExecuteError::Civilization(error)) => {
             return emit(emitter, Line::Answer(response::Frame::Error(error))).await;
         }

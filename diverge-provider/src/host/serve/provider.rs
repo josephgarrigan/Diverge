@@ -6,6 +6,7 @@ use std::pin::pin;
 use std::sync::Arc;
 
 use futures_util::future::{self, Either};
+use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use diverge_sdk::shared::Identity;
@@ -283,12 +284,21 @@ impl Provider {
 }
 
 impl Provider {
-    /// The exposing port served until `stop` says so, on a provider
-    /// that exposes; done at once, with nothing listened on, on one
-    /// that does not. See [`expose::listen`].
-    pub(super) async fn expose(&self, stop: watch::Receiver<bool>) -> Result<(), Error> {
+    /// The exposing port bound, on a provider that exposes; `None` on
+    /// one that does not.
+    pub(super) async fn bind_exposing(&self) -> Result<Option<TcpListener>, Error> {
         match (&self.exposures, &self.exposing) {
-            (Some(exposures), Some(exposing)) => expose::listen(Arc::clone(exposures), exposing.url.clone(), exposing.prefix.clone(), exposing.port, stop).await,
+            (Some(_), Some(exposing)) => expose::bind(exposing.port).await.map(Some),
+            _ => Ok(None),
+        }
+    }
+
+    /// The exposing port, `listener`, served until `stop` says so, on a
+    /// provider that exposes; done at once, with nothing listened on, on
+    /// one that does not. See [`expose::listen`].
+    pub(super) async fn expose(&self, listener: Option<TcpListener>, stop: watch::Receiver<bool>) -> Result<(), Error> {
+        match (&self.exposures, &self.exposing, listener) {
+            (Some(exposures), Some(exposing), Some(listener)) => expose::listen(Arc::clone(exposures), exposing.url.clone(), exposing.prefix.clone(), listener, stop).await,
             _ => Ok(()),
         }
     }

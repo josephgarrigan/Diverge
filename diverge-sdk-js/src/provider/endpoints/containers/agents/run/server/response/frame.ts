@@ -1,7 +1,7 @@
 // What a server's response frame carries for an agent container run.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { DecodeError, over, splitTag, valueOf } from "../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../wire/encode.js";
 import { Id } from "../../../../../../../shared/containers/response/id.js";
 import { Error } from "../../../../../../../shared/error.js";
@@ -57,6 +57,14 @@ export const Frame = z.union([
   z.literal("unsupported"),
   /** Refused: the provider took the image from the caller, and the caller did not prove it holds it. Tag `11`. */
   z.literal("proof_failed"),
+  /**
+   * In the place of the `id`, the error there was to answer with is over
+   * `MAX_VALUE_SIZE`, and the run failed: the finish follows. After the
+   * `id`, one chunk is, and is not sent: the conversation goes on. Tag `12`.
+   *
+   * One sent over the limit all the same is read as this.
+   */
+  z.literal("too_large"),
 ]);
 export type Frame = z.infer<typeof Frame>;
 
@@ -70,9 +78,13 @@ export const ACTIVE = 8;
 export const INACTIVE = 9;
 const UNSUPPORTED = 10;
 const PROOF_FAILED = 11;
+const TOO_LARGE = 12;
 
 /** The tag, then the variant's JSON, or the tag alone for the four bare words. */
 export function encode(frame: Frame): Uint8Array {
+  if (frame === "too_large") {
+    return tagged(TOO_LARGE);
+  }
   switch (frame) {
     case "active":
       return tagged(ACTIVE);
@@ -91,13 +103,16 @@ export function encode(frame: Frame): Uint8Array {
 /** The frame out of its payload, each variant's JSON parsed by its schema; a tag that names no variant is the `unexpected_tag` error. */
 export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
+  if (over(rest)) {
+    return "too_large";
+  }
   switch (tag) {
     case ID:
-      return { id: Id.parse(jsonOf(rest)) };
+      return { id: Id.parse(valueOf(rest)) };
     case ERROR:
-      return { error: Error.parse(jsonOf(rest)) };
+      return { error: Error.parse(valueOf(rest)) };
     case CHUNK:
-      return { chunk: AgenticLoopChunk.parse(jsonOf(rest)) };
+      return { chunk: AgenticLoopChunk.parse(valueOf(rest)) };
     case ACTIVE:
       return "active";
     case INACTIVE:
@@ -106,6 +121,8 @@ export function decode(bytes: Uint8Array): Frame {
       return "unsupported";
     case PROOF_FAILED:
       return "proof_failed";
+    case TOO_LARGE:
+      return "too_large";
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

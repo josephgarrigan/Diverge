@@ -12,7 +12,6 @@ from diverge_sdk.shared.containers.oci.has.request import request as oci_has_req
 from diverge_sdk.shared.containers.oci.manifest.request import request as oci_manifest_request
 from diverge_sdk.shared.containers.oci.prove.request import request as oci_prove_request
 from diverge_sdk.shared.containers.postgres.request import connect as connect_request
-from diverge_sdk.shared.containers.registration.request import request as registration_request
 from diverge_sdk.shared.containers.write_bytes.request import request as write_bytes_request
 from diverge_sdk.wire.decode import DecodeError, split_tag
 from diverge_sdk.wire.encode import tagged
@@ -26,7 +25,6 @@ __all__ = [
     "Write",
     "Postgres",
     "Civilization",
-    "Registration",
     "OciProve",
     "encode",
     "decode",
@@ -96,19 +94,6 @@ class Civilization(Strict):
     civilization: civilization_request.Civilization
 
 
-class Registration(Strict):
-    """Register the container: hold it to the permissions it declared.
-    Tag `15`.
-
-    Opened once, after the proxy's `Begun` carried a non-empty list of
-    permissions, and before the id; its dependencies are empty, since a
-    tool container declares none, where an agent container's
-    registration carries both. Answered once, deployed or why not, and
-    the id follows a deploy. See `shared.containers.registration`."""
-
-    registration: registration_request.Request
-
-
 class OciProve(Strict):
     """The proof that the caller holds the image it supplied: the nonce
     check. Tag `16`.
@@ -130,7 +115,6 @@ Frame = (
     | Write
     | Postgres
     | Civilization
-    | Registration
     | OciProve
 )
 """What a provider asks a caller for while a tool container runs.
@@ -155,18 +139,16 @@ variant's own bytes.
 | `12` | unused |
 | `13` | unused |
 | `14` | unused |
-| `15` | `Registration` |
+| `15` | unused |
 | `16` | `OciProve` |
 
-Eight. Six are the provider's own asks (whether the caller holds an image, its
-manifest and blobs, a write's content, the container's registration, and the
-proof that the caller holds the image, the last two numbered after the rest
-because they came last) and the rest are the CONTAINER's, relayed: its database
+Seven. Five are the provider's own asks (whether the caller holds an image, its
+manifest and blobs, a write's content, and the proof that the caller holds the
+image, numbered last because it came last) and the rest are the CONTAINER's, relayed: its database
 connections and its civilization connection. The unused tags once carried what a
-mount asked of the caller, and are never given to another request. No tool call
+mount asked of the caller and a tool container's registration, and are never given to another request. No tool call
 outward: a tool container makes none, and only an agent container asks the
-caller's MCP servers; and no dependencies in the registration,
-which a tool container never declares."""
+caller's MCP servers."""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 
@@ -176,13 +158,12 @@ _OCI_HAS = 2
 _WRITE = 3
 _POSTGRES = 4
 _CIVILIZATION = 5
-_REGISTRATION = 15
 _OCI_PROVE = 16
 
 
 def encode(frame: Frame) -> bytes:
-    """One byte of tag, then the ask's own bytes: JSON for the OCI asks
-    and the registration, four big-endian bytes for a write's or a
+    """One byte of tag, then the ask's own bytes: JSON for the OCI asks,
+    four big-endian bytes for a write's or a
     civilization connection's id, the same four then the scope's one byte
     for a database connection."""
     if isinstance(frame, OciManifest):
@@ -197,8 +178,6 @@ def encode(frame: Frame) -> bytes:
         return tagged(_POSTGRES, connect_request.encode_connect(frame.postgres))
     if isinstance(frame, Civilization):
         return tagged(_CIVILIZATION, civilization_request.encode(frame.civilization))
-    if isinstance(frame, Registration):
-        return tagged(_REGISTRATION, registration_request.encode(frame.registration))
     return tagged(_OCI_PROVE, oci_prove_request.encode(frame.oci_prove))
 
 
@@ -227,8 +206,6 @@ def _decode(tag: int, rest: bytes) -> Frame:
         return Postgres(postgres=connect_request.decode_connect(rest))
     if tag == _CIVILIZATION:
         return Civilization(civilization=civilization_request.decode(rest))
-    if tag == _REGISTRATION:
-        return Registration(registration=registration_request.decode(rest))
     if tag == _OCI_PROVE:
         return OciProve(oci_prove=oci_prove_request.decode(rest))
     raise DecodeError("unexpected_tag", tag)

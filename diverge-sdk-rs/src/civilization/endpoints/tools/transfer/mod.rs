@@ -9,7 +9,7 @@
 //! — to the destination on its own connections, and answers once that
 //! it landed, that no tool is the one named or
 //! nothing is at the path, that the destination names an agent or
-//! a tool that is none, forbidden, or that it failed, and the scope
+//! a tool that is none, unauthorized, or that it failed, and the scope
 //! finishes. The bytes never reach the client. What lands where is the
 //! destination's to say. A tool whose container is not
 //! running is deployed for the operation, and held up while it is

@@ -54,7 +54,9 @@ export class Body implements AsyncIterable<Piece> {
       try {
         piece = input.decode(frame.payload);
       } catch {
-        continue;
+        // A piece missing is no body: it ends here, and no `end`
+        // precedes that.
+        break;
       }
       // A provider sends no cancel, and a frame that is none of the
       // three is not read as one of them.

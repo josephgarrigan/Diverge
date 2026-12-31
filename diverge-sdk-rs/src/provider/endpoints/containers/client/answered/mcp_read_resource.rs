@@ -3,7 +3,7 @@
 use bytes::Bytes;
 use rmcp::model::{ErrorData, ReadResourceResult};
 
-use super::Answered;
+use super::{Answered, Refused};
 use crate::wire::decode::Decode as _;
 use crate::shared::mcp;
 
@@ -16,10 +16,11 @@ impl Answered for McpReadResource {
     type Error = mcp::FrameError;
     type Refusal = ErrorData;
 
-    fn decode(payload: Bytes) -> Result<Result<ReadResourceResult, ErrorData>, mcp::FrameError> {
+    fn decode(payload: Bytes) -> Result<Result<ReadResourceResult, Refused<ErrorData>>, mcp::FrameError> {
         Ok(match mcp::read_resource::response::Frame::decode(&payload)? {
             mcp::read_resource::response::Frame::Result(result) => Ok(result),
-            mcp::read_resource::response::Frame::Error(error) => Err(error),
+            mcp::read_resource::response::Frame::Error(error) => Err(Refused::With(error)),
+            mcp::read_resource::response::Frame::TooLarge => Err(Refused::TooLarge),
         })
     }
 }

@@ -1,7 +1,7 @@
 // What a server's response frame carries for an expose run.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../wire/encode.js";
 import { Error } from "../../../../../../shared/error.js";
 
@@ -57,7 +57,7 @@ export function decode(bytes: Uint8Array): Frame {
     case EXPOSED:
       return "exposed";
     case ERROR:
-      return { error: Error.parse(jsonOf(rest)) };
+      return { error: Error.parse(valueOf(rest)) };
     case UNSUPPORTED:
       return "unsupported";
     case ALREADY_EXPOSED:

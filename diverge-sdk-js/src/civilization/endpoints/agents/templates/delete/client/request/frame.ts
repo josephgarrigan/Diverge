@@ -10,10 +10,12 @@ import { Relay } from "../../../../../../../shared/relay.js";
  * is `in_use` and stays.
  */
 export const Frame = z.object({
-  /** The template, by its id: the hash of the template itself. */
-  id: z.string(),
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+  /** The template, by its id: the hash of the template itself. */
+  id: z.string(),
 });
 export type Frame = z.infer<typeof Frame>;
 

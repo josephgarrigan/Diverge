@@ -14,9 +14,9 @@ use tokio::task::JoinSet;
 
 use super::agents::message::arrive;
 use super::dispatch;
-use super::relay::Relays;
 use crate::containers::Inflight;
 use crate::civilization::Civilization;
+use crate::commands::Commander;
 use crate::store::AccountId;
 use crate::judge::{Admitted, Expected, Who};
 use crate::providers;
@@ -75,7 +75,7 @@ pub struct Held {
 /// socket ends.
 ///
 /// The connection counts itself in as its account — a container's,
-/// served under the grants its program declared, is no account's,
+/// is no account's,
 /// and with `held` each scope it opens holds the container up until
 /// the scope ends — and every
 /// scope the client opens is read as a request and handed to
@@ -112,9 +112,6 @@ pub async fn client(connection: Connection, who: Who, civilization: Arc<Civiliza
         None => (None, tokio::sync::watch::channel(false).1),
     };
     let mut scopes = JoinSet::new();
-    // The relayed requests this connection reads, handed on in the
-    // order they were read: see `Relays`.
-    let relays = Relays::default();
     loop {
         let received = tokio::select! {
             received = session.next() => received,
@@ -128,8 +125,8 @@ pub async fn client(connection: Connection, who: Who, civilization: Arc<Civiliza
         let Received::Request(payload, scope) = received else {
             break;
         };
-        let arrival = arrive(&civilization, &payload).await;
-        let relayed = relays.place(&payload).await;
+        let arrival = arrive(&civilization, &payload, &who).await;
+        let relayed = civilization.live.relays.place(&payload, Commander::of(&who)).await;
         let civilization = Arc::clone(&civilization);
         let who = who.clone();
         // A tool's own scope holds the tool's run for the scope's

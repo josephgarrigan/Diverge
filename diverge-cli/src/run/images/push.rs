@@ -21,12 +21,12 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
-    /// What the request carries, as a JSON object: see
-    /// [`request::Frame`] — the provider, the image by its digest and
-    /// the references its bytes may be fetched under, and the `source`
-    /// its bytes come from — `civilization`, and never `client`; `relay`
-    /// among its members has another civilization
-    /// serve it.
+    /// What the request carries, as a JSON object: see [`request::Frame`] —
+    /// the provider, the image by its digest and the references its bytes
+    /// may be fetched under, and the `source` its bytes come from —
+    /// `civilization`, and never `client`; among its members,
+    /// `justification` says why the command is being run, and `relay` has
+    /// another civilization serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// What is beneath the request: `request-schema`, the JSON Schema
@@ -66,8 +66,10 @@ pub async fn run(arguments: Arguments, target: &Target<'_>, emitter: &mut Emitte
     }
     let handle = target.dial().await?;
     let mut answers = execute(&handle, &request, Arc::new(Nothing)).await.map_err(shape::exchange::open)?;
+    let mut answered = false;
     while let Some(item) = answers.next().await {
-        let answer = item.map_err(shape::exchange::stream)?;
+        let answer = item.map_err(|error| shape::exchange::broken(error, answered))?;
+        answered = true;
         emitter.emit(&answer).await?;
     }
     Ok(())

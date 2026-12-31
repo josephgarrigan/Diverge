@@ -1,5 +1,5 @@
 //! The create response: created, there already, nothing to make it
-//! of, forbidden, or a failure.
+//! of, unauthorized, or a failure.
 
 mod frame;
 

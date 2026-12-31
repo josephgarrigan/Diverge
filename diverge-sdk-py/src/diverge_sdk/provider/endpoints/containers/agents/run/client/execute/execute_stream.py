@@ -14,7 +14,7 @@ __all__ = ["ExecuteStream"]
 def _decode(payload: bytes) -> Decoded[Event]:
     """One main-stream frame as the run's response frame: a chunk and the
     two words are items, the provider's error is the end, and the id or
-    the refusal (forbidden after the first response) is read past."""
+    the refusal (unauthorized after the first response) is read past."""
     frame = response.decode(payload)
     if isinstance(frame, response.Chunk):
         return DecodedItem[Event](ChunkEvent(frame.chunk))

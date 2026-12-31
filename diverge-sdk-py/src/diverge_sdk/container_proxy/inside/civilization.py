@@ -35,8 +35,8 @@ async def dial() -> SocketHandle:
     as it would for any client: the program mints scopes and channels,
     the civilization answers, and the proxy carries every frame between them.
     No credential is presented and none is asked for (the connection is
-    served under the permissions the container's program declared in its
-    `register` answer, and the proxy is the trust boundary) so there is no
+    served as the container's own, each request put to its template's
+    authorizer, and the proxy is the trust boundary) so there is no
     handshake, and the first frame on the socket is the first request. The
     router that reads the socket runs as a task of its own until the
     socket closes; `SocketHandle.close` ends the connection."""

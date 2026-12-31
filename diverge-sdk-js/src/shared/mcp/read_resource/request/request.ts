@@ -3,7 +3,7 @@
 import type { z } from "zod";
 import { ReadResourceRequestParamsSchema } from "../../rmcp.js";
 import { json } from "../../../../wire/encode.js";
-import { jsonOf } from "../../../../wire/decode.js";
+import { valueOf } from "../../../../wire/decode.js";
 
 /** `resources/read`: the params, MCP's own — the resource's URI. */
 export type Request = z.infer<typeof ReadResourceRequestParamsSchema>;
@@ -15,5 +15,5 @@ export function encode(request: Request): Uint8Array {
 
 /** The request out of its JSON: MCP's params, parsed. */
 export function decode(bytes: Uint8Array): Request {
-  return ReadResourceRequestParamsSchema.parse(jsonOf(bytes));
+  return ReadResourceRequestParamsSchema.parse(valueOf(bytes));
 }

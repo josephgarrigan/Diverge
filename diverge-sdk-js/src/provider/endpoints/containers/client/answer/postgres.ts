@@ -26,7 +26,10 @@ export function answer(handle: Handle, scope: number, channel: number, connect: 
     scope,
     channel,
     encoders.postgres_half(connect.connection_id),
-    postgres.decode,
+    // As it came, whatever its size: a piece over `CHUNK_SIZE` is the
+    // dialer's to refuse, which has the words of the database's own
+    // protocol.
+    (payload) => payload,
     (fromContainer) => dialer.dial(connect.connection_id, connect.scope, fromContainer),
     (piece) => respondPieces(handle, scope, channel, piece, postgres.encode),
   );

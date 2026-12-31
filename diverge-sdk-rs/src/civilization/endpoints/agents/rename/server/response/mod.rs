@@ -1,5 +1,5 @@
 //! The rename response: named, no such agent, the name in use,
-//! forbidden, or a failure.
+//! unauthorized, or a failure.
 
 mod frame;
 

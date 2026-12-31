@@ -7,10 +7,12 @@ import { Relay } from "../../../../../../shared/relay.js";
 
 /** Ask the civilization for one provider it keeps a record of, by identity. */
 export const Frame = z.object({
-  /** The provider's identity. */
-  identity: Identity,
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+  /** The provider's identity. */
+  identity: Identity,
 });
 export type Frame = z.infer<typeof Frame>;
 

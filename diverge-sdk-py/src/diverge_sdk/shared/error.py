@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from pydantic import JsonValue, TypeAdapter
 
-__all__ = ["Error", "ERROR", "JsonValue", "encode", "decode"]
+from diverge_sdk import MAX_VALUE_SIZE
+
+__all__ = ["Error", "ERROR", "JsonValue", "too_large", "encode", "decode"]
 
 Error = JsonValue
 """A failure, as every endpoint answers one: a JSON value and nothing
@@ -15,6 +17,12 @@ It is JSON even inside a postcard payload, since an arbitrary value has
 no form in a format with no self-description."""
 
 ERROR: TypeAdapter[JsonValue] = TypeAdapter(JsonValue)
+
+
+def too_large(kind: str, what: str) -> Error:
+    """The failure of what is over `MAX_VALUE_SIZE`: `kind` whose it is,
+    `what` what was. The same words whoever finds it."""
+    return {"kind": kind, "error": f"{what} is over {MAX_VALUE_SIZE} bytes"}
 
 
 def encode(error: Error) -> bytes:

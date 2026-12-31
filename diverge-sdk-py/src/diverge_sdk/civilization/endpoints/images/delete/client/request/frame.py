@@ -18,6 +18,12 @@ class Frame(Model):
     of its platforms: the provider and the digest name the image, as
     `list` answers them. See `delete` for the rules."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     provider: Identity
     """The provider whose Store of the civilization's the image is deleted from:
     see `Identity`."""
@@ -29,8 +35,6 @@ class Frame(Model):
     a platform the civilization holds of the image there, or the delete is
     `platform_not_held` and nothing is deleted. Naming every platform held
     deletes the image."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 163

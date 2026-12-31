@@ -23,6 +23,12 @@ class Frame(Model):
     kept, and keeps connections to it open for whatever uses the record:
     the answer waits for none."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     description: str | None = Field(default=None, exclude_if=is_none)
     """What it is, in the caller's words. Absent, none."""
     civilization: Identity
@@ -36,8 +42,6 @@ class Frame(Model):
     `civilizations`."""
     tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """The tags to put on it. Absent, none."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 130

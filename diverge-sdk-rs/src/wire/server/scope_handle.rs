@@ -11,7 +11,6 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::channel::Channel;
 use super::notice::Notice;
-use super::verdict::{Hook, Verdict};
 use crate::wire::connection::Connection;
 use crate::wire::credit::{Ended, Kind, Post, Receiver, Window};
 use crate::wire::encode::{Encode, Writer};
@@ -190,9 +189,6 @@ pub struct ScopeHandle {
     /// taken afterwards and separately, which is the whole point of the
     /// buffer being per scope.
     buffer: Mutex<Vec<u8>>,
-    /// Who is told the scope's [`Verdict`], once, if anyone is: taken
-    /// out before it is called.
-    verdict: Mutex<Option<Hook>>,
     /// Whether [`send_response_finish`](Self::send_response_finish) has
     /// run: a handle dropped without it finishes its scope from the
     /// drop.
@@ -244,25 +240,7 @@ impl ScopeHandle {
             notice_sender,
             sink,
             buffer: Mutex::new(Vec::new()),
-            verdict: Mutex::new(None),
             finished: Mutex::new(false),
-        }
-    }
-
-    /// Have `hook` told this scope's [`Verdict`]: whichever comes first
-    /// of [`allowed`](Self::allowed), the first response, and the scope
-    /// ending with none. A second hook replaces the first, untold.
-    pub async fn on_verdict(&self, hook: Hook) {
-        *self.verdict.lock().await = Some(hook);
-    }
-
-    /// Say the request was let through, before any answer: for a scope
-    /// whose first response is long in coming. Tells the hook
-    /// [`Verdict::Allowed`] if it has not been told yet.
-    pub async fn allowed(&self) {
-        let hook = self.verdict.lock().await.take();
-        if let Some(hook) = hook {
-            hook(Verdict::Allowed);
         }
     }
 
@@ -365,10 +343,6 @@ impl ScopeHandle {
     /// handle serves every scope on the connection; here the handle IS
     /// the scope, and a misdirected response is not expressible.
     pub async fn send_response(&self, payload: &[u8]) {
-        let hook = self.verdict.lock().await.take();
-        if let Some(hook) = hook {
-            hook(Verdict::Response(payload));
-        }
         // Without room this waits; with no scope, it is nothing (see
         // `credit`).
         if self.responses.take().await.is_err() {
@@ -428,10 +402,6 @@ impl ScopeHandle {
     /// begun. Closing before the frame goes out means the number reads
     /// as free from the moment the client could possibly act on it.
     pub async fn send_response_finish(&self) {
-        let hook = self.verdict.lock().await.take();
-        if let Some(hook) = hook {
-            hook(Verdict::Nothing);
-        }
         self.channel_request_receiver.lock().await.close();
         *self.finished.lock().await = true;
         // A scope the client cancelled was finished where the cancel
@@ -744,9 +714,6 @@ impl Drop for Unspent<'_> {
 /// would still look live, and would never be removed at all.
 impl Drop for ScopeHandle {
     fn drop(&mut self) {
-        if let Some(hook) = self.verdict.get_mut().take() {
-            hook(Verdict::Nothing);
-        }
         self.channel_request_receiver.get_mut().close();
         let _ = self.notice_sender.send(Notice::Closed(self.scope, None));
         // A handle dropped unfinished — its task aborted, or panicked —

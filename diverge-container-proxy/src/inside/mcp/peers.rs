@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use rmcp::RoleServer;
-use rmcp::model::{ProgressToken, ServerNotification};
+use rmcp::model::{NumberOrString, ProgressToken, ServerNotification};
 use rmcp::service::{Peer, SubscriptionSendError, SubscriptionSink};
 use tokio::sync::Mutex;
 
@@ -32,11 +32,14 @@ use tokio::sync::Mutex;
 ///    list changes it accepted) is kept: those belong on a request, not
 ///    on a listen stream.
 /// 6. **Progress goes to the call it is about.** A call or a read in
-///    flight that carried a `progressToken` is registered under it, by
-///    its request's own peer, which writes to that request's own
-///    response whichever version the client speaks. Progress with a
-///    registered token goes there alone; progress with no registered
-///    token is broadcast as everything else.
+///    flight that carried a `progressToken` is registered under a
+///    token minted here, which it is sent on with in place of its own:
+///    each client picks its tokens, and two in one container pick the
+///    same. It is registered by its request's own peer, which writes to
+///    that request's own response whichever version the client speaks.
+///    Progress with a registered token goes there alone, under the
+///    client's own token again; progress with no registered token is
+///    broadcast as everything else.
 ///
 /// There is nothing else here: no per-session state, no queue, no
 /// replay. A notification is shipped to whoever is registered at the
@@ -48,7 +51,8 @@ pub struct Peers {
 struct Registry {
     peers: HashMap<u64, Peer<RoleServer>>,
     sinks: HashMap<u64, SubscriptionSink>,
-    calls: HashMap<ProgressToken, Peer<RoleServer>>,
+    /// By the token minted for the call: its peer, and its own token.
+    calls: HashMap<ProgressToken, (Peer<RoleServer>, ProgressToken)>,
     /// The next id. Counted here, under the same lock that uses it.
     next: u64,
 }
@@ -98,14 +102,17 @@ impl Peers {
     }
 
     /// A call or read in flight, its progress sent to its own request
-    /// (rule 6) until it ends. Nothing is registered without a token.
+    /// (rule 6) until it ends: the token to send it on with. Nothing is
+    /// registered without a token.
     pub async fn call(&self, token: Option<ProgressToken>, peer: Peer<RoleServer>) -> Option<ProgressToken> {
-        let token = token?;
-        self.inner.lock().await.calls.insert(token.clone(), peer);
-        Some(token)
+        let own = token?;
+        let mut registry = self.inner.lock().await;
+        let minted = ProgressToken(NumberOrString::Number(registry.mint() as i64));
+        registry.calls.insert(minted.clone(), (peer, own));
+        Some(minted)
     }
 
-    /// The call of `token` ended (rule 6).
+    /// The call sent on with `token` ended (rule 6).
     pub async fn called(&self, token: Option<ProgressToken>) {
         if let Some(token) = token {
             self.inner.lock().await.calls.remove(&token);
@@ -128,13 +135,14 @@ impl Peers {
     /// removed after it (rule 5): either way there is nobody behind it
     /// to address. Removal after the round is by id, so a registration
     /// that happened during the round is untouched.
-    pub async fn broadcast(&self, notification: ServerNotification) {
+    pub async fn broadcast(&self, mut notification: ServerNotification) {
         let (peers, sinks) = {
             let mut registry = self.inner.lock().await;
-            if let ServerNotification::ProgressNotification(progress) = &notification
-                && let Some(peer) = registry.calls.get(&progress.params.progress_token).cloned()
+            if let ServerNotification::ProgressNotification(progress) = &mut notification
+                && let Some((peer, own)) = registry.calls.get(&progress.params.progress_token).cloned()
             {
                 drop(registry);
+                progress.params.progress_token = own;
                 let _ = peer.send_notification(notification).await;
                 return;
             }

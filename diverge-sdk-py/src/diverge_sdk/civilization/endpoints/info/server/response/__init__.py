@@ -1,4 +1,4 @@
-"""The info response: what the civilization is, forbidden, or a failure."""
+"""The info response: the civilization's version, unauthorized, or a failure."""
 
 from typing import TYPE_CHECKING
 

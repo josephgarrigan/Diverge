@@ -3,7 +3,7 @@
 
 use bytes::Bytes;
 
-use super::Answered;
+use super::{Answered, Refused};
 use crate::shared::containers::frontend;
 use crate::shared::containers::terminal::{output, session};
 use crate::shared::error::Error;
@@ -18,10 +18,10 @@ impl Answered for TerminalOpened {
     type Error = session::AnswerError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<u32, Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<u32, Refused<Error>>, Self::Error> {
         Ok(match session::Opened::decode(&payload)? {
             session::Opened::Opened(id) => Ok(id),
-            session::Opened::Error(error) => Err(error),
+            session::Opened::Error(error) => Err(Refused::With(error)),
         })
     }
 }
@@ -36,10 +36,10 @@ impl Answered for TerminalDone {
     type Error = session::AnswerError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<(), Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<(), Refused<Error>>, Self::Error> {
         Ok(match session::Answer::decode(&payload)? {
             session::Answer::Done => Ok(()),
-            session::Answer::Error(error) => Err(error),
+            session::Answer::Error(error) => Err(Refused::With(error)),
         })
     }
 }
@@ -54,7 +54,7 @@ impl Answered for TerminalOutput {
     type Error = output::FrameError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<output::Owned, Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<output::Owned, Refused<Error>>, Self::Error> {
         Ok(Ok(output::Frame::decode(&payload)?.owned(&payload)))
     }
 }
@@ -69,7 +69,7 @@ impl Answered for FrontendOutput {
     type Error = frontend::output::FrameError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<frontend::output::Owned, Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<frontend::output::Owned, Refused<Error>>, Self::Error> {
         Ok(Ok(frontend::output::Frame::decode(&payload)?.owned(&payload)))
     }
 }

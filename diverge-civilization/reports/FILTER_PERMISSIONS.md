@@ -1,5 +1,10 @@
 # Permissions that change what a request does
 
+> **This describes the system before authorizers.** Roles, grants and declared permissions are gone. Every account and
+> template names an authorizer instead, which answers yes or no to a whole request, so none of the filters below
+> exists any more. See `diverge-sdk-rs/src/civilization/authorizer/mod.rs`. Kept as the record that system was
+> designed from.
+
 Every permission in the civilization that does more than allow or refuse, as of 2026-12-27. Written to
 inform the new permissions system. Paths are under `diverge-civilization/src/`.
 
@@ -15,13 +20,12 @@ Every use of a grant in the civilization was checked. The filters are:
 | # | Requests | Grant | What the grant changes | Is the caller told? |
 |---|---|---|---|---|
 | 1 | Eleven `list` requests | `list` over the kind (for images, over providers) | Which items are listed | No |
-| 2 | `agents templates list`, `tools list`, `tools templates list`, with `arguments: true` | `arguments`, beside `list` | Refuses at the start; hides items later | At the start only |
-| 3 | `images read` | `read` over providers, `relay` over civilizations | Where the image is looked for | No |
-| 4 | `images publish`, with no provider named | `publish` over images | Which provider does it | Only which one was picked |
-| 5 | `requests create` | `request` over accounts, agents and tools | Who receives the question | No |
-| 6 | `requests list`, `requests respond` | **The asker's** `request` grant, not the caller's | Which questions the caller sees and may answer | No |
+| 2 | `images read` | `read` over providers, `relay` over civilizations | Where the image is looked for | No |
+| 3 | `images publish`, with no provider named | `publish` over images | Which provider does it | Only which one was picked |
+| 4 | `requests create` | `request` over accounts, agents and tools | Who receives the question | No |
+| 5 | `requests list`, `requests respond` | **The asker's** `request` grant, not the caller's | Which questions the caller sees and may answer | No |
 
-So lists are the main example, but not the only one. Everything else is a gate (section 8).
+So lists are the main example, but not the only one. Everything else is a gate (section 7).
 
 ### What they share
 
@@ -42,9 +46,9 @@ depending on whether the request names its target.
 | Request | Where | Judged by |
 |---|---|---|
 | `agents list` | `serve/agents/list.rs:80` | the agent |
-| `agents templates list` | `serve/agents/templates/list.rs:97` | the template |
-| `tools list` | `serve/tools/list.rs:131` | the tool |
-| `tools templates list` | `serve/tools/templates/list.rs:95` | the template |
+| `agents templates list` | `serve/agents/templates/list.rs` | the template |
+| `tools list` | `serve/tools/list.rs` | the tool |
+| `tools templates list` | `serve/tools/templates/list.rs` | the template |
 | `accounts list` | `serve/accounts/list.rs:76` | the account |
 | `roles list` | `serve/roles/list.rs:72` | the role |
 | `providers list` | `serve/providers/list.rs:70` | the provider |
@@ -82,23 +86,7 @@ They filter lists like any other reach, with one difference: `attached` counts a
 is attached (`judge/standing.rs`, rule 4). A tool whose only `list` grant is `attached` gets `forbidden`
 when no agent has it, not an empty list.
 
-## 3. `arguments` on lists
-
-Template arguments can hold credentials, so asking for them takes a second grant. With `arguments: true`,
-the same missing grant has two different effects:
-
-- **When the list opens, it is a gate.** If any item the list would show is not reached by `arguments`, the
-  whole list is `forbidden`. This is checked before `count`, so an item that `count` would have cut still
-  refuses it.
-- **While the list is open, it is a filter.** An item that appears later without `arguments` reaching it is
-  silently left out, and one that leaves that reach is `removed`.
-
-No answer ever lists an item with its arguments missing because of a grant. The three matching `get`
-requests are plain gates: `arguments: true` without the grant is `forbidden`.
-
-Code: `serve/agents/templates/list.rs:100`, `serve/tools/list.rs:134`, `serve/tools/templates/list.rs:98`.
-
-## 4. `images read`
+## 3. `images read`
 
 The caller names an image and no source. The civilization searches for one, and the grants choose where
 (`serve/images/read.rs`, `open`):
@@ -119,7 +107,7 @@ provider for `images push`, `merge` or `publish`, it searches everywhere, whatev
 (`Reach::Full`: `containers/provider.rs:105`, `serve/images/bring.rs:147`, `serve/images/join.rs:80`). So a
 caller may be unable to read an image and still able to have it pushed to a provider.
 
-## 5. `images publish`
+## 4. `images publish`
 
 Naming the provider is optional (`serve/images/publish.rs:189`, `candidates`):
 
@@ -132,7 +120,7 @@ names the provider picked.
 
 This is the only filter that decides **where work is done**, not only what is seen.
 
-## 6. `requests create`
+## 5. `requests create`
 
 A question is put `to` everyone, or to named accounts, agents, tools and tags. It is made of those who are
 **addressed and reached** by the caller's `request` grant for their kind (`serve/requests/eligible.rs:49`).
@@ -142,7 +130,7 @@ A question is put `to` everyone, or to named accounts, agents, tools and tags. I
   one, and the answer is `created`. Everywhere else, naming something out of reach is `forbidden`.
 - `no_recipient` when nobody is left. It does not say why.
 
-## 7. `requests list` and `requests respond`
+## 6. `requests list` and `requests respond`
 
 Neither takes a grant. What a party sees is decided by **the asker's** grant
 (`serve/requests/list.rs:71`, `serve/requests/respond.rs:55`):
@@ -154,7 +142,7 @@ Neither takes a grant. What a party sees is decided by **the asker's** grant
 
 This is the only place where one party's grants filter another party's answer.
 
-## 8. Not filters
+## 7. Not filters
 
 Checked because they look as if they might be.
 
@@ -174,7 +162,7 @@ Checked because they look as if they might be.
 | `agents connect` | Shows the agent's own tools, whatever the caller's grants over tools. |
 | `relay` | A gate here. The other civilization then applies its own grants, filters included, to the account it knows this civilization by. |
 
-## 9. What this means for a new design
+## 8. What this means for a new design
 
 Observations, not decisions.
 
@@ -186,12 +174,10 @@ Observations, not decisions.
    `roles list` names the accounts that hold each role, whether or not the caller may list those.
 4. **The same situation has three answers.** A target out of reach is `forbidden` for most requests, dropped
    by `requests create`, and `not_found` for `requests respond`.
-5. **`arguments` is both kinds at once** (section 3). One rule would be simpler: either always refuse, or
-   always leave the item out.
-6. **When grants are read differs.** A new request reads them fresh, an open list keeps them from when it
+5. **When grants are read differs.** A new request reads them fresh, an open list keeps them from when it
    opened, and a question keeps them for as long as it is pending. Editing a
    role does not reach the last two. Editing or disconnecting the account does, by closing its connections.
-7. **Events and database connections cannot be narrowed.** `events list` and `postgres list` are
+6. **Events and database connections cannot be narrowed.** `events list` and `postgres list` are
    the only lists whose grant has no `within`.
-8. **Any permission that is only yes or no loses these six.** If the new system has no `within`, each needs an
+7. **Any permission that is only yes or no loses these five.** If the new system has no `within`, each needs an
    answer: everything, nothing, or a rule other than the grant, such as "only what you made".

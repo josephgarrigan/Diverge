@@ -1,6 +1,6 @@
 //! Putting tags on a compartment. One request, one answer. A client names
 //! a compartment and the tags; the civilization answers that they are
-//! on it, that there is no such compartment, forbidden, or that it
+//! on it, that there is no such compartment, unauthorized, or that it
 //! failed, and the scope finishes.
 //!
 //! Split by who SENDS, as everywhere else. A client asks — so the

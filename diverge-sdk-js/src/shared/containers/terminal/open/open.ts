@@ -1,7 +1,7 @@
 // What a terminal starts at.
 
 import { z } from "zod";
-import { jsonOf } from "../../../../wire/decode.js";
+import { valueOf } from "../../../../wire/decode.js";
 import { json } from "../../../../wire/encode.js";
 
 /**
@@ -23,5 +23,5 @@ export function encode(open: Open): Uint8Array {
 
 /** The size out of its JSON. */
 export function decode(bytes: Uint8Array): Open {
-  return Open.parse(jsonOf(bytes));
+  return Open.parse(valueOf(bytes));
 }

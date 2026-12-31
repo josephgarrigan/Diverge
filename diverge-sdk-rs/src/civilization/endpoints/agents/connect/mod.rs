@@ -10,7 +10,7 @@
 //! response and the finish, the notifications with one per
 //! notification until the scope ends — and the disconnect, which ends
 //! the scope. Or the civilization answers that no agent is the one named,
-//! forbidden, or that it failed — the agent's container would not
+//! unauthorized, or that it failed — the agent's container would not
 //! start among the failures — and finishes.
 //!
 //! # The scope holds the agent, and makes it nothing

@@ -5,7 +5,7 @@ use std::fmt;
 use crate::wire::client::handle::{Handle, SendError};
 use crate::wire::frame;
 
-use super::Answered;
+use super::{Answered, Refused};
 
 /// Open a channel with `payload` and take its one answer.
 ///
@@ -42,7 +42,8 @@ pub async fn unary<A: Answered>(
     };
     match A::decode(bytes.slice_ref(payload)).map_err(UnaryError::Response)? {
         Ok(item) => Ok(item),
-        Err(refusal) => Err(UnaryError::Refused(refusal)),
+        Err(Refused::With(refusal)) => Err(UnaryError::Refused(refusal)),
+        Err(Refused::TooLarge) => Err(UnaryError::TooLarge),
     }
 }
 
@@ -66,6 +67,9 @@ pub enum UnaryError<A: Answered> {
     Response(A::Error),
     /// The provider refused, in the wire's own words.
     Refused(A::Refusal),
+    /// What there was to answer with is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE).
+    TooLarge,
 }
 
 impl<A: Answered> fmt::Display for UnaryError<A> {
@@ -80,7 +84,8 @@ impl<A: Answered> fmt::Display for UnaryError<A> {
                 f.write_str("a frame arrived that does not belong on a channel")
             }
             UnaryError::Response(error) => write!(f, "channel answer did not parse: {error}"),
-            UnaryError::Refused(_) => f.write_str("the provider refused"),
+            UnaryError::Refused(refusal) => write!(f, "{refusal}"),
+            UnaryError::TooLarge => write!(f, "what there was to answer with is over {} bytes", crate::MAX_VALUE_SIZE),
         }
     }
 }
@@ -95,7 +100,8 @@ impl<A: Answered> std::error::Error for UnaryError<A> {
             UnaryError::Closed
             | UnaryError::Unanswered
             | UnaryError::Misrouted
-            | UnaryError::Refused(_) => None,
+            | UnaryError::Refused(_)
+            | UnaryError::TooLarge => None,
         }
     }
 }

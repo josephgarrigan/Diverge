@@ -17,8 +17,9 @@ pub struct Arguments {
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// The resource to read, by its URI in the agent's list.
-    #[arg(long, value_name = "URI")]
-    pub uri: String,
+    /// Always there but beside a schema, which takes none.
+    #[arg(long, value_name = "URI", required = true)]
+    pub uri: Option<String>,
     /// What is beneath the exchange: `request-schema`, the JSON Schema
     /// of the connect request every exchange takes as its body, or
     /// `response-schema`, the JSON Schema of every line it prints —
@@ -53,7 +54,7 @@ pub async fn run(
     }
     let request: request::Frame = body(arguments.body.as_deref())?;
     let handle = target.dial().await?;
-    let params = ReadResourceRequestParams::new(arguments.uri);
+    let params = ReadResourceRequestParams::new(arguments.uri.unwrap_or_default());
     shape::mcp::agent(
         &handle,
         &request,

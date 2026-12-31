@@ -8,12 +8,12 @@ use super::execute_handle::ExecuteHandle;
 use super::ExecuteStream;
 use crate::wire::client::handle::{Handle, SendError};
 use crate::provider::client::{
-    Answerers, Civilization, McpServer, OciStore, PostgresDialer, Registrar,
+    Answerers, Civilization, McpServer, OciStore, PostgresDialer,
 };
 use crate::wire::decode::Decode as _;
 use crate::wire::encode::{Encode, Writer};
 use crate::provider::endpoints::containers::agents::run::server;
-use crate::provider::endpoints::containers::client::{Ask, Encoders, Scoped, Writes, encoded, serve};
+use crate::provider::endpoints::containers::client::{Ask, Encoders, Scoped, Unanswered, Writes, encoded, serve};
 use crate::wire::frame;
 use crate::shared::containers::civilization;
 use crate::shared::containers::postgres;
@@ -33,14 +33,13 @@ use crate::shared::error::Error;
 ///
 /// # The serving task starts before the first frame is read
 ///
-/// The provider asks before it answers: the image's manifest and
-/// blobs, the container's registration — its dependencies
-/// deployed, its permissions held — are all channels it opens on the scope before it sends the id. A
-/// run that read the id first and served the channels after would
-/// wait for an id the provider is waiting on it to earn, and neither
-/// would move. So the serving task is spawned right after the request
-/// goes out; a refusal ends it with the scope, since the router
-/// closes the scope's request stream with the scope.
+/// The provider asks before it answers: the image's manifest and blobs
+/// are channels it opens on the scope before it sends the id. A run that read
+/// the id first and served the channels after would wait for an id the
+/// provider is waiting on it to earn, and neither would move. So the
+/// serving task is spawned right after the request goes out; a refusal
+/// ends it with the scope, since the router closes the scope's request
+/// stream with the scope.
 ///
 /// # What comes back, and what does not
 ///
@@ -52,6 +51,13 @@ use crate::shared::error::Error;
 /// chunk by chunk until the run ends — the end
 /// [`ExecuteHandle::wait`] reports.
 ///
+/// # A wait given up cancels the run
+///
+/// This future dropped before the run was answered sends the run's
+/// cancel, and so does an answer this end cannot place: there is no
+/// handle to end the run by, and the provider would bring up a
+/// container nobody holds.
+///
 /// # Dropping the handle ends nothing
 ///
 /// The scope lives until the provider finishes it, which a
@@ -61,14 +67,13 @@ use crate::shared::error::Error;
 /// the serving task goes on answering the provider's asks until the
 /// scope's request stream ends, which the router closes with the
 /// scope.
-pub async fn execute<O, T, P, D, M>(
+pub async fn execute<O, P, D, M>(
     handle: &Handle,
     request: &request::Frame,
-    answerers: Answerers<O, T, P, D, M>,
+    answerers: Answerers<O, P, D, M>,
 ) -> Result<(Id, ExecuteHandle, ExecuteStream), ExecuteError>
 where
     O: OciStore + 'static,
-    T: Registrar + 'static,
     P: PostgresDialer + 'static,
     D: Civilization + 'static,
     M: McpServer + 'static,
@@ -81,8 +86,8 @@ where
         .send_request(&payload)
         .await
         .map_err(ExecuteError::Send)?;
-    // Served from here on: the provider's asks precede its id, and
-    // the registration among them is answered by this end.
+    let unanswered = Unanswered::new(handle.clone(), scope.scope, encoded(&channel_request::Frame::Cancel).unwrap_or_default());
+    // Served from here on: the provider's asks precede its id.
     let writes = Arc::new(Writes::new());
     tokio::spawn(serve::serve(
         scope.request_receiver,
@@ -105,22 +110,13 @@ where
         frame::server::ServerFrame::ResponseFinish { .. } => return Err(ExecuteError::Unanswered),
         _ => return Err(ExecuteError::Misrouted),
     };
-    let frame = match server::response::Frame::decode(payload) {
-        Ok(frame) => frame,
-        Err(error) => {
-            // The provider believes the run started. A caller that
-            // cannot read the id cannot name the container either, so
-            // the run is cancelled rather than left to the connection's
-            // end.
-            cancel(handle, scope.scope).await;
-            return Err(ExecuteError::Response(error));
-        }
-    };
+    let frame = server::response::Frame::decode(payload).map_err(ExecuteError::Response)?;
     let id = match frame {
-        server::response::Frame::Id(id) => id,
-        server::response::Frame::Unsupported => return Err(ExecuteError::Unsupported),
-        server::response::Frame::ProofFailed => return Err(ExecuteError::ProofFailed),
-        server::response::Frame::Error(error) => return Err(ExecuteError::Provider(error)),
+        server::response::Frame::Id(id) => Ok(id),
+        server::response::Frame::Unsupported => Err(ExecuteError::Unsupported),
+        server::response::Frame::ProofFailed => Err(ExecuteError::ProofFailed),
+        server::response::Frame::Error(error) => Err(ExecuteError::Provider(error)),
+        server::response::Frame::TooLarge => Err(ExecuteError::TooLarge),
         // The agent speaks only after the id, and no loop runs before
         // it; any of the three first is a provider out of order,
         // which is a frame this end cannot place.
@@ -128,17 +124,11 @@ where
             return Err(ExecuteError::Misrouted);
         }
     };
+    unanswered.answered();
+    let id = id?;
 
     let scoped = Arc::new(Scoped::new(handle.clone(), scope.scope, writes, scope.response_receiver));
     Ok((id, ExecuteHandle::new(Arc::clone(&scoped)), ExecuteStream::new(scoped)))
-}
-
-/// The cancel, sent for a run this end cannot hold.
-async fn cancel(handle: &Handle, scope: u32) {
-    let mut payload = Vec::new();
-    if channel_request::Frame::Cancel.encode(&mut Writer::new(&mut payload)).is_ok() {
-        let _ = handle.send_channel_request(scope, &payload).await;
-    }
 }
 
 /// This family's server-opened ask, read into the one owned form.
@@ -206,6 +196,9 @@ pub enum ExecuteError {
     ProofFailed,
     /// The provider could not run the container, and said so.
     Provider(Error),
+    /// What the program registered with, its name or its error, is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE): it is not begun.
+    TooLarge,
 }
 
 impl fmt::Display for ExecuteError {
@@ -222,7 +215,8 @@ impl fmt::Display for ExecuteError {
             ExecuteError::Response(error) => write!(f, "agents run answer did not parse: {error}"),
             ExecuteError::Unsupported => f.write_str("the provider runs no containers"),
             ExecuteError::ProofFailed => f.write_str("the caller did not prove it holds the image"),
-            ExecuteError::Provider(_) => f.write_str("the provider could not run the container"),
+            ExecuteError::Provider(error) => write!(f, "the provider could not run the container: {error}"),
+            ExecuteError::TooLarge => write!(f, "what the program registered with is over {} bytes", crate::MAX_VALUE_SIZE),
         }
     }
 }
@@ -242,7 +236,8 @@ impl std::error::Error for ExecuteError {
             | ExecuteError::Misrouted
             | ExecuteError::Unsupported
             | ExecuteError::ProofFailed
-            | ExecuteError::Provider(_) => None,
+            | ExecuteError::Provider(_)
+            | ExecuteError::TooLarge => None,
         }
     }
 }

@@ -15,7 +15,7 @@ of it.
 | The program dials | It reaches | Offered to | Defined by |
 |-------------------|------------|------------|------------|
 | `http://127.0.0.1:80/mcp` | an MCP server whose tools and resources are those of every tool the agent is served | an agent's program | [MCP](01_MCP/) |
-| `ws://127.0.0.1:80/civilization` | the civilization, under the permissions the program declared | the program of either type | [Civilization](02_Civilization/) |
+| `ws://127.0.0.1:80/civilization` | the civilization, as its template’s authorizer decides | the program of either type | [Civilization](02_Civilization/) |
 | `http://127.0.0.1:80/autonomous` | a run of the program's own, by `POST` | an agent's program | [Autonomous](../06_Agent/06_Autonomous/) |
 | `127.0.0.1:81` | a Postgres server: the compartment of the scope `instance` of the container | the program of either type | [Postgres](03_Postgres/) |
 | `127.0.0.1:82` | a Postgres server: the compartment of the scope `template` of the container | the program of either type | [Postgres](03_Postgres/) |
@@ -35,9 +35,10 @@ of it.
 
 - **No credential.** The program presents no token, no password and
   no key to the proxy, and the proxy asks for none. The proxy is the
-  boundary of trust: what a connection may do is decided by what the
-  program [declared](../04_Program/03_Permissions/) and by the
-  container it is in.
+  boundary of trust: what a connection may do is decided by the
+  container the program is in and by the
+  [authorizer](../04_Program/03_Authorizers/) of the template that
+  container was made from.
 - **No TLS.** No connection to the proxy is encrypted. Each stays on
   the loopback of the container.
 - **Nothing to open and nothing to close.** The program opens a

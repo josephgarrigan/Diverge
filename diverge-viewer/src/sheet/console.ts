@@ -7,6 +7,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { css } from "../lib/theme";
 import { handle, type Route, relayed } from "../lib/wire";
+import { refused, unanswered } from "../lib/words";
 import type { Files } from "../world/model";
 
 /** Whose shell it is: an agent's or a tool's, as its files are named. */
@@ -51,7 +52,7 @@ const mono = () => getComputedStyle(document.documentElement).getPropertyValue("
  *    terminal's, and the shell is told when it changed; never smaller
  *    than `LEAST`, and not while the pane is hidden.
  * 5. The shell ending says how, dimmed; so does a container that is
- *    not found, forbidden, or failing. Then any key opens a new shell
+ *    not found, unauthorized, or failing. Then any key opens a new shell
  *    on a cleared screen.
  * 6. `dispose` closes the shell, which kills it, and empties the pane.
  *    Nothing is told after it.
@@ -164,10 +165,12 @@ export class Console {
     try {
       for await (const item of output) {
         if (this.disposed) return;
-        if (typeof item === "string") why = item === "not_found" ? "not found" : "forbidden";
+        if (typeof item === "string") why = item === "not_found" ? "not found" : "this account is not authorized to open a terminal here";
         else if ("stdout" in item) this.term.write(item.stdout);
         else if ("exited" in item) why = `exited ${item.exited}`;
         else if ("signaled" in item) why = `killed by signal ${item.signaled}`;
+        else if ("unauthorized_with_error" in item) why = unanswered(item);
+        else if ("unauthorized_with_message" in item) why = refused(item);
         else why = typeof item.error === "string" ? item.error : JSON.stringify(item.error);
       }
     } catch (error) {

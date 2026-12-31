@@ -4,7 +4,7 @@ use std::convert::Infallible;
 
 use bytes::Bytes;
 
-use super::Answered;
+use super::{Answered, Refused};
 use crate::wire::decode::Decode as _;
 use crate::shared::containers::enqueue;
 
@@ -20,7 +20,7 @@ impl Answered for Enqueue {
     type Error = enqueue::response::FrameError;
     type Refusal = Infallible;
 
-    fn decode(payload: Bytes) -> Result<Result<Self::Item, Infallible>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<Self::Item, Refused<Infallible>>, Self::Error> {
         enqueue::response::Frame::decode(&payload).map(Ok)
     }
 }

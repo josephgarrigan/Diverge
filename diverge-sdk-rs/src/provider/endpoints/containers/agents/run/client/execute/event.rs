@@ -4,7 +4,7 @@
 use crate::provider::endpoints::containers::agents::run::server::response::AgenticLoopChunk;
 
 /// What a reader of an agent's conversation gets, one at a time: the
-/// three things the main stream carries after its opening, as
+/// four things the main stream carries after its opening, as
 /// [`Frame`](crate::provider::endpoints::containers::agents::run::server::response::Frame)
 /// carries them — a chunk the agent produced, or the proxy's own
 /// [`Active`](Self::Active) before a loop's first chunk and
@@ -12,7 +12,7 @@ use crate::provider::endpoints::containers::agents::run::server::response::Agent
 ///
 /// One type for both layers: the provider reads it off the proxy's
 /// begin stream, and the caller reads it off the run's, so a relay
-/// between the two is a match with three arms and no translation.
+/// between the two is a match with four arms and no translation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// One chunk of the agent's conversation, within a loop.
@@ -24,4 +24,7 @@ pub enum Event {
     /// A loop ended, however it ended. The agent is quiet until the
     /// next message.
     Inactive,
+    /// One chunk that is over [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE),
+    /// and is not here. The loop goes on.
+    TooLarge,
 }

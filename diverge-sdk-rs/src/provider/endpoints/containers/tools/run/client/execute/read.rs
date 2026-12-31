@@ -4,7 +4,7 @@ use bytes::Bytes;
 
 use crate::wire::decode::Decode as _;
 use crate::provider::endpoints::containers::tools::run::server::channel_response;
-use crate::provider::endpoints::containers::client::{Answered, ChannelStream};
+use crate::provider::endpoints::containers::client::{Answered, Refused, ChannelStream};
 use crate::shared::error::Error;
 
 /// The file's pieces in order until the finish; an `Error` is the
@@ -17,10 +17,10 @@ impl Answered for Read {
     type Error = channel_response::read::FrameError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<Bytes, Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<Bytes, Refused<Error>>, Self::Error> {
         Ok(match channel_response::read::Frame::decode(&payload)? {
             channel_response::read::Frame::Body(body) => Ok(payload.slice_ref(body.0)),
-            channel_response::read::Frame::Error(error) => Err(error),
+            channel_response::read::Frame::Error(error) => Err(Refused::With(error)),
         })
     }
 }

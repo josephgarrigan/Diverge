@@ -9,7 +9,7 @@ use crate::wire::encode::{Encode, Writer};
 use crate::shared::mcp;
 use crate::shared::mcp::session::Sessioned;
 use crate::shared::containers::exec;
-use crate::shared::containers::api;
+use crate::shared::containers::{api, authorizer};
 use crate::shared::containers::frontend;
 use crate::shared::containers::terminal;
 use crate::shared::containers::{postgres, read, transfer, write_path};
@@ -57,6 +57,7 @@ use crate::shared::containers::civilization;
 /// | `32` | [`TransferCancel`](Self::TransferCancel) |
 /// | `33` | [`MemoryUsage`](Self::MemoryUsage) |
 /// | `34` | [`DiskUsage`](Self::DiskUsage) |
+/// | `35` | [`Authorizer`](Self::Authorizer) |
 ///
 /// The first seven tags are the same in every container scope — the
 /// seventh unused in each, where an image's document was once asked
@@ -384,6 +385,15 @@ pub enum Frame {
     /// Answered as [`MemoryUsage`](Self::MemoryUsage) is, `Unsupported`
     /// where the provider does not hold `disk_usage` out.
     DiskUsage,
+    /// Ask the program whether a request is authorized. Tag `35`.
+    ///
+    /// Answered once, by an
+    /// [`authorizer::response::Frame`](crate::shared::containers::authorizer::response::Frame),
+    /// and then the finish. The provider relays the question to the
+    /// container's proxy as it came, and the proxy's answer back. It is
+    /// not the container's activity. See
+    /// [`authorizer`](crate::shared::containers::authorizer).
+    Authorizer(authorizer::request::Request),
 }
 
 /// Tag for [`Frame::Cancel`].
@@ -481,6 +491,9 @@ const MEMORY_USAGE: u8 = 33;
 
 /// Tag for [`Frame::DiskUsage`].
 const DISK_USAGE: u8 = 34;
+
+/// Tag for [`Frame::Authorizer`].
+const AUTHORIZER: u8 = 35;
 
 /// What the request says of cancels: [`Frame::Cancel`] ends its scope,
 /// and each of these channels is stopped by a cancel of its own —
@@ -622,6 +635,10 @@ impl Encode for Frame {
                 out.extend_from_slice(&[DISK_USAGE]);
                 Ok(())
             }
+            Frame::Authorizer(request) => {
+                out.extend_from_slice(&[AUTHORIZER]);
+                request.encode(out)
+            }
         }
     }
 }
@@ -675,25 +692,25 @@ impl Decode<'_> for Frame {
             TERMINAL_OPEN => terminal::open::Open::decode(rest)
                 .map(Frame::TerminalOpen)
                 .map_err(FrameError::Terminal),
-            TERMINAL_ATTACH => serde_json::from_slice(rest)
+            TERMINAL_ATTACH => crate::wire::decode::json(rest)
                 .map(Frame::TerminalAttach)
                 .map_err(FrameError::Terminal),
             TERMINAL_STDIN => terminal::session::Stdin::decode(rest)
                 .map(|stdin| Frame::TerminalStdin { id: stdin.id, bytes: stdin.bytes.to_vec() })
                 .map_err(|_| FrameError::TerminalStdin),
-            TERMINAL_RESIZE => serde_json::from_slice(rest)
+            TERMINAL_RESIZE => crate::wire::decode::json(rest)
                 .map(Frame::TerminalResize)
                 .map_err(FrameError::Terminal),
-            TERMINAL_CLOSE => serde_json::from_slice(rest)
+            TERMINAL_CLOSE => crate::wire::decode::json(rest)
                 .map(Frame::TerminalClose)
                 .map_err(FrameError::Terminal),
-            FRONTEND => serde_json::from_slice(rest)
+            FRONTEND => crate::wire::decode::json(rest)
                 .map(Frame::Frontend)
                 .map_err(FrameError::Frontend),
             MCP_CLOSE_SESSION => Sessioned::<mcp::close_session::request::Request>::decode(rest)
                 .map(Frame::McpCloseSession)
                 .map_err(FrameError::McpParams),
-            API => serde_json::from_slice(rest)
+            API => crate::wire::decode::json(rest)
                 .map(Frame::Api)
                 .map_err(FrameError::Api),
             FILETREE_CANCEL => crate::wire::cancel::channel_of(bytes).map(Frame::FiletreeCancel).ok_or(FrameError::Cancel),
@@ -707,6 +724,7 @@ impl Decode<'_> for Frame {
             TRANSFER_CANCEL => crate::wire::cancel::channel_of(bytes).map(Frame::TransferCancel).ok_or(FrameError::Cancel),
             MEMORY_USAGE => Ok(Frame::MemoryUsage),
             DISK_USAGE => Ok(Frame::DiskUsage),
+            AUTHORIZER => authorizer::request::Request::decode(rest).map(Frame::Authorizer).map_err(FrameError::Authorizer),
             tag => Err(FrameError::UnknownTag(tag)),
         }
     }
@@ -747,6 +765,8 @@ pub enum FrameError {
     Frontend(serde_json::Error),
     /// The API request did not parse.
     Api(serde_json::Error),
+    /// The authorizer request did not parse.
+    Authorizer(serde_json::Error),
     /// A channel's cancel that held no channel number.
     Cancel,
 }
@@ -788,6 +808,9 @@ impl fmt::Display for FrameError {
             FrameError::Api(error) => {
                 write!(f, "API request did not parse: {error}")
             }
+            FrameError::Authorizer(error) => {
+                write!(f, "authorizer request did not parse: {error}")
+            }
         }
     }
 }
@@ -803,7 +826,8 @@ impl Error for FrameError {
             | FrameError::Exec(error)
             | FrameError::Terminal(error)
             | FrameError::Frontend(error)
-            | FrameError::Api(error) => Some(error),
+            | FrameError::Api(error)
+            | FrameError::Authorizer(error) => Some(error),
             FrameError::Postgres(error) => Some(error),
             FrameError::Civilization(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) | FrameError::TerminalStdin => None,

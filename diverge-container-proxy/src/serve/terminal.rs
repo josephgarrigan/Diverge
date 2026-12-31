@@ -1,6 +1,7 @@
 //! A terminal: one shell on a pseudo-terminal, its output streamed and
 //! its input taken at any time.
 
+use std::collections::HashSet;
 use std::io;
 use std::os::fd::{AsRawFd as _, FromRawFd as _, OwnedFd};
 use std::os::unix::process::ExitStatusExt as _;
@@ -24,6 +25,12 @@ use crate::encode::encoded;
 /// The shells tried, in order: the first the image has is the one.
 const SHELLS: [&str; 2] = ["/bin/bash", "/bin/sh"];
 
+/// The most sent of what a terminal still holds once its shell is
+/// gone, in bytes: more than a pseudo-terminal keeps unread, so nothing
+/// is lost, and an end, where a process that left the session goes on
+/// writing.
+const HELD: usize = 256 * 1024;
+
 /// Run a shell on a terminal and serve it, as
 /// [`terminal`](diverge_sdk::shared::containers::terminal) states.
 ///
@@ -40,10 +47,12 @@ const SHELLS: [&str; 2] = ["/bin/bash", "/bin/sh"];
 ///    channel request is `Stdin`, written to the terminal whole, in the
 ///    order the requests came; `Resize`, which sets the terminal's
 ///    size; or `Cancel`. Each is answered by a bare finish once done.
-/// 4. When the shell exits, what remains in its process group is
-///    killed, what the terminal still holds is sent, and `Exited` or
-///    `Signaled` is last.
-/// 5. A cancel or the client gone kills the group at once: nothing
+/// 4. When the shell exits, what remains in its session is killed: its
+///    own process group, and every job's, which an interactive shell
+///    gives a group each. A process meant to outlive the terminal
+///    leaves the session first. What the terminal still holds is sent,
+///    [`HELD`] bytes of it at most, and `Exited` or `Signaled` is last.
+/// 5. A cancel or the client gone kills the session at once: nothing
 ///    more but the finish.
 pub async fn terminal(scope: ScopeHandle, frame: request::Frame) {
     let scope = Arc::new(scope);
@@ -96,7 +105,7 @@ pub async fn terminal(scope: ScopeHandle, frame: request::Frame) {
     let master = match nonblocking(master) {
         Ok(master) => Arc::new(master),
         Err(reason) => {
-            kill(group);
+            kill(group).await;
             let _ = child.wait().await;
             return error(&scope, "pty", &reason.to_string()).await;
         }
@@ -117,13 +126,14 @@ pub async fn terminal(scope: ScopeHandle, frame: request::Frame) {
             },
             // Rule 4.
             waited = child.wait() => {
-                kill(group);
-                // What the terminal still holds, and no more: a job
-                // left holding it is gone with the group.
-                while let Ok(Some(n)) = read_now(&master, &mut buffer) {
+                kill(group).await;
+                // What the terminal still holds, and no more.
+                let mut held = 0;
+                while held < HELD && let Ok(Some(n)) = read_now(&master, &mut buffer) {
                     if n == 0 {
                         break;
                     }
+                    held += n;
                     send(&scope, &Frame::Stdout(&buffer[..n])).await;
                 }
                 break waited;
@@ -174,29 +184,46 @@ async fn take_input(scope: Arc<ScopeHandle>, master: Arc<AsyncFd<OwnedFd>>, stop
     stopped.notify_one();
 }
 
-/// Rule 5: the group killed, the shell reaped, the input let go, and
+/// Rule 5: the session killed, the shell reaped, the input let go, and
 /// the finish.
 async fn stop(scope: &ScopeHandle, child: &mut tokio::process::Child, group: Option<i32>, input: tokio::task::JoinHandle<()>) {
-    kill(group);
+    kill(group).await;
     let _ = child.wait().await;
     input.abort();
     scope.send_response_finish().await;
 }
 
 /// A new pseudo-terminal of `size`: its master, and the slave the shell
-/// takes.
+/// takes. Neither is inherited by a program started from here: the
+/// shell is given the slave as its three streams, and an exec beside a
+/// terminal holds no end of it.
 fn open_pty(size: Open) -> io::Result<(OwnedFd, OwnedFd)> {
-    let mut master = -1;
-    let mut slave = -1;
+    let flags = libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC;
+    // SAFETY: a plain open, whose descriptor is new and owned by nothing
+    // else.
+    let master = unsafe {
+        let master = libc::posix_openpt(flags);
+        if master == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        OwnedFd::from_raw_fd(master)
+    };
     let window = libc::winsize { ws_row: size.rows, ws_col: size.cols, ws_xpixel: 0, ws_ypixel: 0 };
-    // SAFETY: `openpty` writes two descriptors into the integers given
-    // and reads the window size; no name is asked for, nor any mode.
-    let made = unsafe { libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null(), &window) };
-    if made != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    // SAFETY: both descriptors are new and owned by nothing else.
-    Ok(unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) })
+    // SAFETY: each call is on the master held above; `TIOCSWINSZ` reads
+    // one `winsize` from the pointer given, and `TIOCGPTPEER` answers a
+    // descriptor that is new and owned by nothing else.
+    let slave = unsafe {
+        let fd = master.as_raw_fd();
+        if libc::grantpt(fd) != 0 || libc::unlockpt(fd) != 0 || libc::ioctl(fd, libc::TIOCSWINSZ as _, &window) == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        let slave = libc::ioctl(fd, libc::TIOCGPTPEER as _, flags);
+        if slave == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        OwnedFd::from_raw_fd(slave)
+    };
+    Ok((master, slave))
 }
 
 /// The master, non-blocking and watched by the runtime, so reads and
@@ -272,14 +299,59 @@ fn resize(master: &AsyncFd<OwnedFd>, size: Open) -> io::Result<()> {
     Ok(())
 }
 
-/// Kill the shell's whole process group. A group already gone is nothing.
-fn kill(group: Option<i32>) {
-    if let Some(group) = group {
-        // SAFETY: `killpg` takes plain integers and touches no memory.
-        unsafe {
-            libc::killpg(group, libc::SIGKILL);
+/// Kill the shell's whole session, `leader` its shell's process: its
+/// own group first, and then every process of the session, looked for
+/// again until a look finds none not already killed, so one forked
+/// meanwhile is found too. A session already gone is nothing.
+async fn kill(leader: Option<i32>) {
+    let Some(leader) = leader else {
+        return;
+    };
+    // SAFETY: `killpg` and `kill` take plain integers and touch no
+    // memory.
+    unsafe {
+        libc::killpg(leader, libc::SIGKILL);
+    }
+    let mut killed = HashSet::new();
+    loop {
+        let found: Vec<i32> = of_session(leader).await.into_iter().filter(|process| killed.insert(*process)).collect();
+        if found.is_empty() {
+            return;
+        }
+        for process in found {
+            // SAFETY: as above.
+            unsafe {
+                libc::kill(process, libc::SIGKILL);
+            }
         }
     }
+}
+
+/// Every process of the session `leader` leads, by `/proc`.
+async fn of_session(leader: i32) -> Vec<i32> {
+    let mut found = Vec::new();
+    let Ok(mut processes) = tokio::fs::read_dir("/proc").await else {
+        return found;
+    };
+    while let Ok(Some(entry)) = processes.next_entry().await {
+        let Some(process) = entry.file_name().to_str().and_then(|name| name.parse::<i32>().ok()) else {
+            continue;
+        };
+        // One gone since is none.
+        if let Ok(stat) = tokio::fs::read_to_string(entry.path().join("stat")).await
+            && session(&stat) == Some(leader)
+        {
+            found.push(process);
+        }
+    }
+    found
+}
+
+/// The session a process's `stat` names: the fourth field after the
+/// program's name, which is in parentheses and may hold anything, a
+/// parenthesis included.
+fn session(stat: &str) -> Option<i32> {
+    stat.rsplit_once(')')?.1.split_ascii_whitespace().nth(3)?.parse().ok()
 }
 
 /// One frame, as the scope's response.

@@ -19,6 +19,12 @@ class Frame(Model):
     a file's chunks carry the empty path, a directory's each file's path
     within it; see `civilization.download.Chunk`."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     agent: reference.Agent
     """The agent: by its name, or by its template and its index. See
     `reference.Agent`."""
@@ -26,8 +32,6 @@ class Frame(Model):
     """The file or directory to send, as components from the container's
     root: empty, the whole root. Each component a name: not empty, not
     `.` or `..`, holding no `/` and no NUL."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 59

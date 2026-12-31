@@ -5,7 +5,7 @@
 // channels the proxy opens. `execute`, flattened here, performs the
 // exchange rather than describing it: hand it the `Handle` to the
 // proxy, and get back the scope's handle, the asks the proxy opens,
-// the container's activity and what its program declared.
+// the container's activity and the name its MCP server gives itself.
 
 export * as channel_request from "./channel_request/index.js";
 export * as channel_response from "./channel_response/index.js";

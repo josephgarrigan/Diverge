@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from diverge_sdk._model import Model
-from diverge_sdk.wire.decode import parse
+from diverge_sdk.wire.decode import value_of
 from diverge_sdk.wire.encode import json
 
 __all__ = ["Request", "encode", "decode"]
@@ -37,4 +37,4 @@ def encode(request: Request) -> bytes:
 
 def decode(data: bytes) -> Request:
     """The request out of its JSON."""
-    return parse(Request, data)
+    return value_of(Request, data)

@@ -3,21 +3,23 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::civilization::authorizer::Authorizer;
 use crate::civilization::creator::Creator;
 use crate::shared::Identity;
 use crate::shared::listing::Keyed;
 
-/// One account: its identity, what it is for, the roles it holds,
+/// One account: its identity, what it is for, its authorizer,
 /// whether a client is connected as it now, its tags, when it was
 /// created and by whom, and whether the civilization's configuration names it
 /// an administrator. A list sends them oldest created first.
 ///
-/// An administrator is an account like any other, but that it holds
-/// every grant there is, whatever its roles, and is not deleted. The
+/// An administrator is an account like any other, but that every request
+/// of its is authorized, whatever its authorizer, and it is not deleted. The
 /// civilization settles which accounts are administrators at its start, from
 /// its configuration: an identity named there with no account is given
-/// one, and an account no longer named is an administrator no more, and
-/// otherwise as it was.
+/// one, its authorizer `"none"`, and an account no longer named is an
+/// administrator no more, and otherwise as it was: what its own
+/// authorizer allows is all it may do.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Account {
@@ -28,9 +30,10 @@ pub struct Account {
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// The roles it holds, by name, sorted bytewise. Absent when empty.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub roles: Vec<String>,
+    /// What authorizes every request it puts to the civilization: see
+    /// [`authorizer`](crate::civilization::authorizer). Of an administrator,
+    /// what will once it is one no more.
+    pub authorizer: Authorizer,
     /// Whether a client is connected as it now.
     pub connected: bool,
     /// When that last changed: the time the first connection now up
@@ -55,7 +58,7 @@ pub struct Account {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub creator: Option<Creator>,
     /// Whether the civilization's configuration names the identity an
-    /// administrator, holding every grant there is. Absent, `false`.
+    /// administrator, whose every request is authorized. Absent, `false`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub admin: bool,
 }

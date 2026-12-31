@@ -18,6 +18,12 @@ class Frame(Model):
     The id is the template's hash, as a `templates.create` answered it.
     A tag the template held already is held still, and is not a failure."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     id: str
     """The template's id: its hash, as its create answered it."""
 
@@ -25,8 +31,6 @@ class Frame(Model):
     """The tags to put on, one by one. Empty changes nothing and is not
     a failure."""
 
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 29

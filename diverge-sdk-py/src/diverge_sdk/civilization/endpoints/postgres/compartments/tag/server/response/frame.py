@@ -8,10 +8,24 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.wire.decode import DecodeError, split_tag
-from diverge_sdk.wire.encode import tagged
+from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.encode import json, tagged
 
-__all__ = ["Frame", "FRAME", "ErrorVariant", "encode", "decode"]
+__all__ = ["Frame", "FRAME", "UnauthorizedWithError", "UnauthorizedWithMessage", "ErrorVariant", "encode", "decode"]
+
+
+class UnauthorizedWithError(Strict):
+    """The authorizer gave no answer, so the request was not let
+    through; nothing changed. The error says why. Tag `4`."""
+
+    unauthorized_with_error: shared_error.Error
+
+
+class UnauthorizedWithMessage(Strict):
+    """The authorizer refused the request, and says more; nothing
+    changed. Its message, as it wrote it. Tag `5`."""
+
+    unauthorized_with_message: str
 
 
 class ErrorVariant(Strict):
@@ -22,49 +36,60 @@ class ErrorVariant(Strict):
     error: shared_error.Error
 
 
-Frame = Literal["tagged"] | Literal["not_found"] | Literal["forbidden"] | ErrorVariant
-"""A tag's answer: done, no compartment is the one named, forbidden, or a
-failure.
+Frame = Literal["tagged"] | Literal["not_found"] | Literal["unauthorized"] | UnauthorizedWithError | UnauthorizedWithMessage | ErrorVariant
+"""A tag's answer: done, no compartment is the one named, unauthorized,
+or a failure.
 
-One question and one reply, so there is exactly one of these per
-scope, before the finish that ends it. A payload leads with one byte
-saying which — `0` for `Tagged`, `1` for `NotFound`, `2` for
-`Forbidden`, `3` for `Error` — and only the error carries anything
-after it.
+One question and one reply, so there is exactly one of these per scope,
+before the finish that ends it. A payload leads with one byte saying
+which - `0` for `Tagged`, `1` for
+`NotFound`, `2` for
+`Unauthorized`, `4` for
+`UnauthorizedWithError`, `5` for
+`UnauthorizedWithMessage`, `3` for
+`Error` - and only the error carries anything after it.
 
-# Forbidden
+# Unauthorized
 
-`Forbidden` is an answer every endpoint has: the account the request
-is served for — the connection's — or the tool the request came from
-holds no grant allowing what the request asks over what it names, and
-nothing changed. Where the answer is a stream it comes as an error
-does: exactly one, with nothing before it, then the finish. Nothing is
-retried. See `grant`.
+`Unauthorized`,
+`UnauthorizedWithMessage` and
+`UnauthorizedWithError` are answers
+every endpoint has: the authorizer of whoever the request is served
+for refused it, saying more or not,
+or gave no answer, and nothing was done. Each
+comes alone, with nothing before it, then the finish. Nothing is
+retried. See `authorizer`.
 
 # As JSON
 
-For a client that prints what the civilization answered: the variant, snake
-case, over its payload — `{"found":…}`, `{"error":…}` — and a bare
-variant the string alone — `"not_found"`. The wire is the tag byte and
-the payload, never this."""
+For a client that prints what the civilization answered: the variant,
+snake case, over its payload - `{"found":...}`, `{"error":...}` - and
+a bare variant the string alone - `"not_found"`. The wire is the
+tag byte and the payload, never this."""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 
 TAGGED = 0
 NOT_FOUND = 1
-FORBIDDEN = 2
+UNAUTHORIZED = 2
+UNAUTHORIZED_WITH_ERROR = 4
+UNAUTHORIZED_WITH_MESSAGE = 5
 ERROR = 3
 
 
 def encode(frame: Frame) -> bytes:
     """A tag, then the variant's own JSON, if it has any."""
+    if isinstance(frame, UnauthorizedWithError):
+        return tagged(UNAUTHORIZED_WITH_ERROR, shared_error.encode(frame.unauthorized_with_error))
+    if isinstance(frame, UnauthorizedWithMessage):
+        return tagged(UNAUTHORIZED_WITH_MESSAGE, json(frame.unauthorized_with_message))
     if isinstance(frame, ErrorVariant):
         return tagged(ERROR, shared_error.encode(frame.error))
     if frame == "tagged":
         return tagged(TAGGED)
     if frame == "not_found":
         return tagged(NOT_FOUND)
-    return tagged(FORBIDDEN)
+    return tagged(UNAUTHORIZED)
 
 
 def decode(data: bytes) -> Frame:
@@ -75,8 +100,12 @@ def decode(data: bytes) -> Frame:
         return "tagged"
     if tag == NOT_FOUND:
         return "not_found"
-    if tag == FORBIDDEN:
-        return "forbidden"
+    if tag == UNAUTHORIZED:
+        return "unauthorized"
+    if tag == UNAUTHORIZED_WITH_ERROR:
+        return UnauthorizedWithError(unauthorized_with_error=shared_error.decode(rest))
+    if tag == UNAUTHORIZED_WITH_MESSAGE:
+        return UnauthorizedWithMessage(unauthorized_with_message=parse(str, rest))
     if tag == ERROR:
         return ErrorVariant(error=shared_error.decode(rest))
     raise DecodeError("unexpected_tag", tag)

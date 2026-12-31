@@ -17,13 +17,16 @@ export type Kind = z.infer<typeof Kind>;
 /**
  * One compartment: what a container's connection reaches on the
  * listener of its scope, `instance`, `template` or `image`.
- * Externally tagged, the member naming which of the three it is:
- * `{"instance":<container>}`, one container's own —
- * `{"instance":{"agent":{…}}}` or
- * `{"instance":{"tool":{"template":…,"owner":{"agent":{…}}}}}`;
- * `{"template":{"kind":…,"template":…}}`, every container's made from
- * one template; `{"image":{"digest":…}}`, every container's of one
- * image.
+ * Externally tagged on the wire, snake case, the member naming which
+ * of the three it is:
+ *
+ * - `{"instance":{"agent":{…}}}` or
+ *   `{"instance":{"tool":{"template":…,"owner":{"agent":{…}}}}}`:
+ *   one container's own, see `Container`.
+ * - `{"template":{"kind":…,"template":…}}`: every container's made
+ *   from one template, the template by id.
+ * - `{"image":{"digest":…}}`: every container's of one image, the
+ *   image by digest.
  *
  * # Whose each is
  *
@@ -33,9 +36,9 @@ export type Kind = z.infer<typeof Kind>;
  * | a tool whose owner is an agent | the tool: its template and that agent | its tool template | its image |
  * | a tool whose owner is `template` | none: the connection is refused | its tool template | its image |
  *
- * A request names an agent either way, by name or by template and
- * index; the civilization answers template and index, and a filter and a
- * grant match that form alone.
+ * A request names an agent either way, by name or by template and index;
+ * the civilization answers the form that always names, template and
+ * index. A filter matches the answered form alone.
  */
 export const Compartment = z.union([
   /** One container's own: see `Container`. A tool's owner is an agent, never `"template"`: a tool that is nobody's in particular has none. */

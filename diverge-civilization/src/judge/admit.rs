@@ -67,8 +67,8 @@ pub enum Expected {
 ///    each; an account's are its clients, and the civilizations that
 ///    dialled this one as it. None is refused for another.
 /// 5. **Accounts.** An identity that is an account's is admitted as a
-///    client. An administrator is an account, one that holds every
-///    grant there is: which are is settled at the start — see
+///    client. An administrator is an account, one whose
+///    every request is authorized: which are is settled at the start — see
 ///    [`sync_admins`](accounts::sync_admins) — and is what makes a fresh
 ///    civilization reachable, its administrators making the other accounts.
 /// 6. **Refusing.** Anyone else is refused inside the handshake, which

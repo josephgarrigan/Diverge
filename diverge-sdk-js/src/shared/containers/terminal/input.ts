@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { type Cancels, scope } from "../../../wire/cancel.js";
-import { DecodeError, jsonOf, splitTag } from "../../../wire/decode.js";
+import { content, DecodeError, splitTag, valueOf } from "../../../wire/decode.js";
 import { json, tagged } from "../../../wire/encode.js";
 import { Open } from "./open/open.js";
 
@@ -44,9 +44,9 @@ export function decode(bytes: Uint8Array): Input {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case STDIN:
-      return { stdin: rest };
+      return { stdin: content(rest) };
     case RESIZE:
-      return { resize: Open.parse(jsonOf(rest)) };
+      return { resize: Open.parse(valueOf(rest)) };
     case CANCEL:
       return "cancel";
     default:

@@ -39,7 +39,7 @@ class ExecuteStreamError(Exception):
 
 def _fail(kind: StreamFailure, refusal: None) -> Exception:
     del refusal
-    return ExecuteStreamError("response" if kind == "refused" else kind)
+    return ExecuteStreamError("response" if kind in ("refused", "too_large") else kind)
 
 
 class ExecuteStream(MainStream[Owned, Never]):

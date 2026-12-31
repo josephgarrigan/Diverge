@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 from ..document import DOCUMENT, Document
@@ -72,7 +72,7 @@ def decode(data: bytes) -> Frame:
     parsed as what the tag promised."""
     tag, rest = split_tag(data)
     if tag == INFO:
-        return InfoVariant(info=parse(DOCUMENT, rest))
+        return InfoVariant(info=value_of(DOCUMENT, rest))
     if tag == MISSING:
         return "missing"
     if tag == ERROR:

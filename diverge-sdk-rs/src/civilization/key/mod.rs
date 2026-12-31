@@ -9,10 +9,13 @@
 //! civilization — and has no name. The agents list names an agent's tools
 //! this way and the tools list a tool's agents, and a
 //! [`creator`](crate::civilization::creator) names a maker the same way.
+//! [`exact`] is the same less the name.
 
 mod agent;
 mod owner;
 mod tool;
+
+pub mod exact;
 
 pub use agent::*;
 pub use owner::*;

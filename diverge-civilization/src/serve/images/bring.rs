@@ -121,12 +121,16 @@ pub enum Brought {
 ///    pushed to among them, and every remote civilization recorded is asked
 ///    at once which platforms of the image it can supply, as
 ///    [`images::search`] asks. The provider pushed to answers with
-///    what the civilization owns there already and what its registries
-///    serve, so a platform held there needs no other source.
+///    what the civilization owns there already, or, where it owns
+///    nothing of the image there, with what its registries serve.
 /// 2. **Nothing moves until every platform is found.** The search is
-///    waited for to its end. A platform named that no source supplies
-///    is [`Failure::Unavailable`]: every source found is let go, and
-///    nothing is asked of the provider.
+///    waited for to its end. The platforms named that no source
+///    supplies are put to the provider first, as one push with nobody
+///    to ask: a provider holding some platforms of an image offers
+///    those alone, and its push still takes the others from its
+///    registries. That push adds all of them or none, and its failure
+///    is the end: every source found is let go, and nothing else is
+///    asked of the provider.
 /// 3. **One push for each source.** Each source's platforms are one
 ///    push to the provider, naming those and no other, answered
 ///    through that source alone: see [`from_source`]. They run at
@@ -144,7 +148,7 @@ pub enum Brought {
 ///    for as rule 5 has it.
 pub async fn bring(civilization: &Arc<Civilization>, handle: &Handle, image: &Image, platforms: &[String], steps: &Steps, stop: &Stop) -> Brought {
     // Rule 1.
-    let reach = images::Reach::Full { except: None };
+    let reach = images::Reach { except: None };
     let mut search = images::search(civilization, image, reach, &[], images::Wanted::Every(platforms.to_vec()));
     let mut sources: Vec<(Arc<images::Source>, Vec<String>)> = Vec::new();
     let mut over = false;
@@ -173,12 +177,20 @@ pub async fn bring(civilization: &Arc<Civilization>, handle: &Handle, image: &Im
         return Brought::Failed(Failure::Error(reply::failure(&"the request was cancelled")));
     }
     // Rule 2.
-    let found: usize = sources.iter().map(|(_, platforms)| platforms.len()).sum();
-    if found != platforms.len() {
-        for (source, _) in sources {
-            images::let_go(source);
+    let mut pushed: Option<(u64, Came)> = None;
+    let missing: Vec<String> = platforms.iter().filter(|platform| !sources.iter().any(|(_, found)| found.contains(platform))).cloned().collect();
+    if !missing.is_empty() {
+        let ask = Ask {
+            image: image.clone(),
+            platforms: missing.clone(),
+        };
+        let ended = from_source(handle.clone(), ask, None, steps.clone(), stop.clone()).await;
+        if let Some(failure) = told(ended, missing, steps, &mut pushed) {
+            for (source, _) in sources {
+                images::let_go(source);
+            }
+            return Brought::Failed(failure);
         }
-        return Brought::Failed(Failure::Unavailable);
     }
     // Rule 3.
     let mut pushes = JoinSet::new();
@@ -188,10 +200,9 @@ pub async fn bring(civilization: &Arc<Civilization>, handle: &Handle, image: &Im
             platforms: platforms.clone(),
         };
         let (handle, steps, stop) = (handle.clone(), steps.clone(), stop.clone());
-        pushes.spawn(async move { (platforms, from_source(handle, ask, source, steps, stop).await) });
+        pushes.spawn(async move { (platforms, from_source(handle, ask, Some(source), steps, stop).await) });
     }
     // Rules 4 and 5.
-    let mut pushed: Option<(u64, Came)> = None;
     let mut failed: Option<Failure> = None;
     while let Some(joined) = pushes.join_next().await {
         let (platforms, ended) = match joined {
@@ -201,26 +212,8 @@ pub async fn bring(civilization: &Arc<Civilization>, handle: &Handle, image: &Im
                 continue;
             }
         };
-        match ended {
-            Ended::Pushed(said) => {
-                let _ = steps.send(Step::Added(Added {
-                    platforms,
-                    bytes: Some(said.bytes),
-                    source: said.source.clone(),
-                }));
-                let bytes = pushed.as_ref().map_or(said.bytes, |(bytes, _)| said.bytes.max(*bytes));
-                pushed = Some((bytes, said.source));
-            }
-            Ended::Exists(_) => {
-                let _ = steps.send(Step::Added(Added {
-                    platforms,
-                    bytes: None,
-                    source: Came::Store,
-                }));
-            }
-            Ended::Failed(failure) => {
-                failed.get_or_insert(failure);
-            }
+        if let Some(failure) = told(ended, platforms, steps, &mut pushed) {
+            failed.get_or_insert(failure);
         }
     }
     match (failed, pushed) {
@@ -230,13 +223,34 @@ pub async fn bring(civilization: &Arc<Civilization>, handle: &Handle, image: &Im
     }
 }
 
+/// How the push of `platforms` ended, told on `steps` as rule 4 of
+/// [`bring`] has it and counted in `pushed`; its failure, where it
+/// failed.
+fn told(ended: Ended, platforms: Vec<String>, steps: &Steps, pushed: &mut Option<(u64, Came)>) -> Option<Failure> {
+    let (bytes, source) = match ended {
+        Ended::Pushed(said) => (Some(said.bytes), said.source),
+        Ended::Exists(_) => (None, Came::Store),
+        Ended::Failed(failure) => return Some(failure),
+    };
+    if let Some(bytes) = bytes {
+        let most = pushed.as_ref().map_or(bytes, |(before, _)| bytes.max(*before));
+        *pushed = Some((most, source.clone()));
+    }
+    let _ = steps.send(Step::Added(Added { platforms, bytes, source }));
+    None
+}
+
 /// One push to the provider whose asks are answered from the one
 /// `source` it is for: the provider's own push executor answers each
 /// from that source's read scope, through [`Sourced`]. The source is
-/// released when the push ends, however it ends.
-async fn from_source(handle: Handle, ask: Ask, source: Arc<images::Source>, steps: Steps, stop: Stop) -> Ended {
+/// released when the push ends, however it ends. With no source every
+/// ask is answered with nothing, and the push has what the provider's
+/// own registries serve.
+async fn from_source(handle: Handle, ask: Ask, source: Option<Arc<images::Source>>, steps: Steps, stop: Stop) -> Ended {
     let pulls = Arc::new(images::Pulls::new());
-    pulls.keep(source).await;
+    if let Some(source) = source {
+        pulls.keep(source).await;
+    }
     let ended = put(&handle, ask, &steps, &stop, |asks, remote, image| {
         let sourced = Arc::new(Sourced { pulls: Arc::clone(&pulls) });
         tokio::spawn(supply(asks, handle.clone(), remote, Arc::new(image), sourced))

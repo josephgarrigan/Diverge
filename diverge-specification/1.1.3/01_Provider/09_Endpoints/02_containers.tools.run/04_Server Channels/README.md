@@ -23,7 +23,7 @@ The server opens each of these channels on the scope, as [Channels](../../../03_
 | `12` | unused |
 | `13` | unused |
 | `14` | unused |
-| `15` | [registration](16_Registration/) |
+| `15` | unused |
 | `16` | [oci-prove](17_OCI%20prove/) |
 
 The channel request is defined by `diverge-sdk-rs/src/provider/endpoints/containers/tools/run/server/channel_request/frame.rs`:

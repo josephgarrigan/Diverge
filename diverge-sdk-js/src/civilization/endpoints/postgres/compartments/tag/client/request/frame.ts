@@ -10,12 +10,14 @@ import { Compartment } from "../../../compartment.js";
  * is not a failure.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** Which compartment. An agent is named by its name or by its template and index. */
   compartment: Compartment,
   /** The tags, one by one. Empty changes nothing and is not a failure. */
   tags: z.array(z.string()),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

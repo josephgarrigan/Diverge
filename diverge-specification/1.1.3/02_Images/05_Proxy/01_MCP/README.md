@@ -49,13 +49,17 @@ notifications that [The notifications](#the-notifications) states.
   server, and the caller merges the tools and the resources of every
   tool the agent is served into the one list of each.
 - **The tools an agent is served.** An agent is served every tool it
-  has: every tool its program declared at its latest registration,
-  and every tool its record lists, as
-  [Dependencies](../../04_Program/02_Dependencies/#what-a-registration-does)
-  states the two. A tool the agent has both ways is served once.
+  has: every tool its template lists, and every tool attached to it, as
+  [Tools](../../04_Program/02_Tools/#how-an-agent-has-a-tool) states the
+  two. The tools its template lists come first, in the order the
+  template lists them. The tools attached to it follow, in the order
+  they were attached.
 - **Relayed as sent.** The proxy relays the parameters of each
   exchange as the program sent them, the program's own `_meta`
-  included, and sets nothing in them.
+  included, and sets nothing in them except the `progressToken` of a
+  `tools/call` and of a `resources/read`, which it replaces with one of
+  its own. The program is notified of progress under the token that
+  the program sent.
 - **Pages.** The cursor of a `tools/list` and of a `resources/list`
   is relayed as the program sent it, and the cursor of the answer is
   the caller's.
@@ -158,6 +162,12 @@ the character `_`, and the name the tool server gave that tool:
   server's answer, with the code that tool's server gave it. A
   failure of the relay is answered as an internal error of the
   protocol.
+- **An exchange that is too large.** An exchange whose parameters are
+  more than 67108864 bytes as JSON is not relayed, and an answer of
+  more than 67108864 bytes does not reach the program. A `tools/call`
+  of either kind is answered as a result whose `isError` is `true`,
+  and each of the other three with an error of the protocol. Each
+  states that the size is over the limit.
 - **Not asked again by the proxy.** The proxy relays an exchange
   once. An exchange the caller could not serve is answered as failed,
   and the proxy does not send it a second time.
@@ -179,7 +189,7 @@ the character `_`, and the name the tool server gave that tool:
   [The image](../../04_Program/01_Registration/#the-image) states
   one.
 - **`template`.** The id of the
-  [tool template](../../04_Program/02_Dependencies/#the-id) the tool
+  [tool template](../../04_Program/02_Tools/#the-id) the tool
   is made from.
 - **`owner`.** Whose the tool is, in exactly one of two forms: the
   string `template`, for a tool that is no one agent's; or the object

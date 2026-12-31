@@ -41,12 +41,14 @@ mod encoders;
 
 pub(crate) mod answer;
 pub(crate) mod serve;
+mod unanswered;
 
-pub use answered::Answered;
+pub use answered::{Answered, Refused};
 pub use ask::*;
 pub use encoders::*;
 pub use open_error::*;
 pub use scoped::*;
 pub use streams::*;
 pub use unary::*;
+pub(crate) use unanswered::*;
 pub use writes::*;

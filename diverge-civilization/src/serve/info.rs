@@ -1,7 +1,7 @@
 //! Saying what the civilization is: its version.
 //!
-//! Served here, it needs no grant and reads nothing: every connection
-//! the civilization admitted is answered, as the provider's `info` is. A
+//! Served here, it reads nothing: every request the caller's authorizer
+//! authorizes is answered, as the provider's `info` is. A
 //! relayed one never reaches this — the dispatch hands it to the
 //! [`relay`](super::relay) conduit first.
 

@@ -1,5 +1,5 @@
 ---
-summary: 'The channels the client opens on a tool container’s begin scope, by tag: its half of a database connection, its half of a civilization connection, the four MCP exchanges into the container’s own MCP server and its notifications, the close of a caller’s MCP session, and the cancel of a notifications channel.'
+summary: 'The channels the client opens on a tool container’s begin scope, by tag: its half of a database connection, its half of a civilization connection, the four MCP exchanges into the container’s own MCP server and its notifications, the close of a caller’s MCP session, the cancel of a notifications channel, and the question put to a tool that is an authorizer.'
 files:
   frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/tools/begin/client/channel_request/frame.rs
 ---
@@ -71,6 +71,7 @@ server removes and closes that caller's MCP session.
 | `8` | unused |
 | `9` | [mcp-close-session](08_MCP%20close%20session/) |
 | `10` | [mcp-notifications-cancel](09_Mcp%20Notifications%20Cancel/) |
+| `11` | [authorizer](10_Authorizer/) |
 
 The channel request is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/tools/begin/client/channel_request/frame.rs`:
 

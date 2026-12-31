@@ -48,7 +48,7 @@ pub struct Agent {
     /// A container's limit is this and what its template adds — the
     /// `extra_memory` of a
     /// [civilization's template](crate::civilization::template::Template) or of a
-    /// [dependency's declaration](crate::shared::containers::dependencies::Template)
+    /// [tool template](crate::civilization::endpoints::tools::templates::Template)
     /// — summed, and the sum is the
     /// [`memory`](crate::shared::containers::request::Container::memory)
     /// of the run request. So an image run with nothing added runs

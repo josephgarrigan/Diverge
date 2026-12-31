@@ -136,6 +136,6 @@ impl Decode<'_> for Frame {
     type Error = postcard::Error;
 
     fn decode(bytes: &[u8]) -> Result<Self, Self::Error> {
-        postcard::from_bytes(bytes)
+        crate::wire::decode::postcard(bytes)
     }
 }

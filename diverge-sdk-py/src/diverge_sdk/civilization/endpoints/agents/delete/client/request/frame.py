@@ -23,12 +23,16 @@ class Frame(Model):
     caller acts on it differently from a failure: wait for the loop to
     end, and ask again."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     agent: reference.Agent
     """The agent: by its name, as its create gave it, or by its template
     and its index, which name it once and for all. See
     `reference.Agent`."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 2

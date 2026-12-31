@@ -13,7 +13,8 @@ use diverge_sdk::shared::error::Error;
 use tokio::task::JoinSet;
 
 use super::Family;
-use crate::encode::encoded;
+use crate::encode::{encoded, fitting};
+use crate::program::Failed;
 use crate::proxy::{Begun, Proxy};
 use crate::{agent, inside, program};
 
@@ -23,8 +24,7 @@ use crate::{agent, inside, program};
 /// the first goes on. Otherwise the arguments, the template and the
 /// image are registered with the program's server — its refusal is the `Error`,
 /// in its own words, and the connection has not begun — and then
-/// `Begun` goes out carrying the dependencies and the permissions
-/// the program answered with.
+/// `Begun` goes out.
 /// The scope is published to
 /// every surface inside the container, the queue's driver and the
 /// resident notifications ask are started, and every channel the
@@ -42,23 +42,16 @@ use crate::{agent, inside, program};
 /// which aborts this task, aborts every one of them with it.
 pub async fn agents(proxy: Arc<Proxy>, scope: ScopeHandle, frame: request::Frame) {
     if !proxy.claim_begin().await {
-        refuse(&scope, begun()).await;
+        refuse(&scope, Failed::Error(begun())).await;
         return;
     }
-    let registered = match program::register(&proxy.upstream, frame.arguments, frame.template, frame.which, frame.image, Kind::Agent).await {
-        Ok(registered) => registered,
-        Err(error) => {
-            proxy.release_begin().await;
-            refuse(&scope, error).await;
-            return;
-        }
-    };
+    if let Err(error) = program::register(&proxy.upstream, frame.arguments, frame.template, frame.which, frame.image, Kind::Agent).await {
+        proxy.release_begin().await;
+        refuse(&scope, error).await;
+        return;
+    }
     let scope = Arc::new(scope);
-    let begun = response::Registered {
-        dependencies: registered.dependencies,
-        permissions: registered.permissions,
-    };
-    if let Some(payload) = encoded(&response::Frame::Begun(begun)) {
+    if let Some(payload) = encoded(&response::Frame::Begun) {
         scope.send_response(&payload).await;
     }
     // The driver before the publish: whoever the publish releases — a
@@ -102,9 +95,14 @@ pub async fn agents(proxy: Arc<Proxy>, scope: ScopeHandle, frame: request::Frame
     while tasks.join_next().await.is_some() {}
 }
 
-/// The `Error`, then the finish: the connection has not begun.
-async fn refuse(scope: &ScopeHandle, error: Error) {
-    if let Some(payload) = encoded(&response::Frame::Error(error)) {
+/// The `Error`, or `TooLarge` for one over the limit, then the finish:
+/// the connection has not begun.
+async fn refuse(scope: &ScopeHandle, failed: Failed) {
+    let frame = match failed {
+        Failed::Error(error) => response::Frame::Error(error),
+        Failed::TooLarge => response::Frame::TooLarge,
+    };
+    if let Some(payload) = fitting(&frame, &response::Frame::TooLarge) {
         scope.send_response(&payload).await;
     }
     scope.send_response_finish().await;

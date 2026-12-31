@@ -31,14 +31,16 @@ import { Relay } from "../../../../../../shared/relay.js";
  *    other change is the record's alone.
  */
 export const Frame = z.strictObject({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The provider, by the identity its token establishes. */
   identity: Identity,
   /** The source IPs an incoming provider may dial from, in place of the record's: rules 2 and 5. `null`, any IP. */
   ips: z.array(Ip).nullable().optional(),
   /** The description — the operator's note — in place of the record's. */
   description: z.string().optional(),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

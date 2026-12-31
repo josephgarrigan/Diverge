@@ -1,20 +1,36 @@
 """The civilization protocol: what a caller asks the Diverge civilization for.
 
 The civilization speaks the same frames, scopes and channels the provider
-protocol does, over the same `wire`, and defines its own `endpoints` on top:
-agents, the tools they have, the templates both are made from (an agent's a
-`template`, a tool's the template an agent's program declares), what an agent's
-create names, a `create`, and what an edit carries, a `patch`, the providers it
-dials and the credentials of those that dial it, and the one database it serves
-into every container. Who may ask for any of it is an account, holding roles of
-`grant`s. Who made each of those is `creator`, carried by every list item; how
-one list item points at another is `key`, and how a request names one of them,
-by name or once and for all, is `reference`. What a download sends, one piece of
-one file with its path, is `download`'s chunk, and where a transfer lands is
-`transfer`'s destination. How a program points a reader at one tab of one of
-these is `link`: a `diverge://` URI, read against the civilization it was shown
-from. Every endpoint's exchange is performed by its `client.execute`,
-the shapes of which are `client`'s."""
+protocol does, over the same `wire` - its
+`frame`,
+`connection`,
+`encode` and `decode`,
+the one error shape in `shared.error`, and
+the frame-level cores of each half - and defines its own
+`endpoints` on top, as the `provider` defines
+its own: agents, the tools they have, the templates both are
+made from - an agent's a `template`, a tool's another, of
+`endpoints.tools.templates` - what an agent's create names, a
+`create`, and what an edit carries, a
+`patch` - the providers
+it dials and the credentials of
+those that dial it, and the one
+database it serves into every container, its
+own or a remote one. Who may ask for any of it is an
+account, or a container of the civilization's own,
+and what each may ask is its `authorizer`'s to say. Who made each of those is `creator`, carried
+by every list item; how one list item points at another is `key`,
+and how a request names one of them, by name or once and for all, is
+`reference`. What a download sends, one piece of
+one file with its path, is `download`'s chunk, and
+where a transfer lands is `transfer`'s destination.
+How a program points a reader at one tab of one of these is
+`link`: a `diverge://` URI, read against the civilization it was shown
+from.
+Every endpoint's exchange is performed by its `client.execute`, the
+four shapes of which are `client`'s. The provider's endpoints are
+not the civilization's, and nothing here names them but what a civilization
+spawns an agent from."""
 
 from typing import TYPE_CHECKING
 
@@ -39,6 +55,7 @@ see `file_lock`."""
 if TYPE_CHECKING:
     from . import (
         agent_log as agent_log,
+        authorizer as authorizer,
         client as client,
         command_log as command_log,
         create as create,
@@ -46,7 +63,6 @@ if TYPE_CHECKING:
         download as download,
         endpoints as endpoints,
         expose as expose,
-        grant as grant,
         key as key,
         lifecycle as lifecycle,
         link as link,
@@ -62,7 +78,7 @@ if not TYPE_CHECKING:
     __getattr__, __dir__ = submodules(
         __name__,
         (
-            "agent_log",
+            "agent_log", "authorizer",
             "client",
             "command_log",
             "create",
@@ -70,8 +86,7 @@ if not TYPE_CHECKING:
             "download",
             "endpoints",
             "expose",
-            "grant",
-            "key",
+                        "key",
             "lifecycle",
             "link",
             "patch",

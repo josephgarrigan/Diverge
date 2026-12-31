@@ -5,7 +5,7 @@ use std::convert::Infallible;
 use bytes::Bytes;
 
 use crate::provider::client::Manifest;
-use crate::provider::endpoints::containers::client::Answered;
+use crate::provider::endpoints::containers::client::{Answered, Refused};
 use crate::shared::containers::oci::manifest::response;
 use crate::wire::decode::Decode as _;
 
@@ -19,7 +19,7 @@ impl Answered for OciManifest {
     type Error = response::FrameError;
     type Refusal = Infallible;
 
-    fn decode(payload: Bytes) -> Result<Result<Manifest, Infallible>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<Manifest, Refused<Infallible>>, Self::Error> {
         let frame = response::Frame::decode(&payload)?;
         Ok(Ok(Manifest {
             media_type: frame.media_type.to_string(),

@@ -8,7 +8,7 @@ use std::task::{Context, Poll, ready};
 use futures_util::Stream;
 use futures_util::stream::FusedStream;
 
-use super::super::Answered;
+use super::super::{Answered, Refused};
 use crate::wire::frame;
 
 /// A channel this end opened, and the answers coming back on it.
@@ -101,7 +101,8 @@ impl<A: Answered> Stream for ChannelStream<A> {
         // the bytes rather than copy them.
         match A::decode(bytes.slice_ref(payload)) {
             Ok(Ok(item)) => Poll::Ready(Some(Ok(item))),
-            Ok(Err(refusal)) => this.end(ChannelStreamError::Refused(refusal)),
+            Ok(Err(Refused::With(refusal))) => this.end(ChannelStreamError::Refused(refusal)),
+            Ok(Err(Refused::TooLarge)) => this.end(ChannelStreamError::TooLarge),
             Err(error) => this.end(ChannelStreamError::Response(error)),
         }
     }
@@ -138,6 +139,9 @@ pub enum ChannelStreamError<A: Answered> {
     /// a kind, but not one of the channel's items, which is why it is
     /// not the stream simply ending.
     Refused(A::Refusal),
+    /// What there was to answer with is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE).
+    TooLarge,
 }
 
 impl<A: Answered> fmt::Display for ChannelStreamError<A> {
@@ -153,7 +157,8 @@ impl<A: Answered> fmt::Display for ChannelStreamError<A> {
             ChannelStreamError::Response(error) => {
                 write!(f, "channel frame did not parse: {error}")
             }
-            ChannelStreamError::Refused(_) => f.write_str("the provider refused to go on"),
+            ChannelStreamError::Refused(refusal) => write!(f, "the provider refused to go on: {refusal}"),
+            ChannelStreamError::TooLarge => write!(f, "what there was to answer with is over {} bytes", crate::MAX_VALUE_SIZE),
         }
     }
 }
@@ -168,7 +173,8 @@ impl<A: Answered> std::error::Error for ChannelStreamError<A> {
             ChannelStreamError::Response(error) => Some(error),
             ChannelStreamError::Closed
             | ChannelStreamError::Misrouted
-            | ChannelStreamError::Refused(_) => None,
+            | ChannelStreamError::Refused(_)
+            | ChannelStreamError::TooLarge => None,
         }
     }
 }

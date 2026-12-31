@@ -60,6 +60,11 @@ impl ImageSource {
         ImageSource { scope, manifest, blob, prove }
     }
 
+    /// The scope over: the caller's cancel, or its connection gone.
+    pub async fn over(&self) {
+        self.scope.over().await;
+    }
+
     /// The caller's proof that it holds the scope's image, at the
     /// request's platform and keyed by its nonce:
     /// exactly one frame of 32 bytes, then the finish. `None` for the

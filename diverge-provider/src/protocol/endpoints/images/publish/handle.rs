@@ -30,8 +30,9 @@ use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 /// 3. Every listing open is told of the image, by digest, when it is
 ///    published: its references may have gained one.
 /// 4. The caller's cancel, or its connection gone, ends the publish
-///    where it is: the
-///    stream is dropped, and what the registry already took it keeps.
+///    where it is, and what the registry already took it keeps. The
+///    stream is read to its end all the same: a publish that was done
+///    already is told by rule 3.
 /// 5. A publish whose stream ended without saying how is an error,
 ///    and nothing is known to be published.
 /// 6. The finish.
@@ -54,8 +55,15 @@ pub async fn handle<M>(
         scope.send_response_finish().await;
         return;
     }
+    let scope = Arc::new(scope);
+    let gone = Box::pin({
+        let scope = Arc::clone(&scope);
+        async move {
+            scope.over().await;
+        }
+    });
     let publish = manager
-        .publish(client_identity, &request.digest, &request.reference, &request.tags, request.credential.as_ref())
+        .publish(client_identity, &request.digest, &request.reference, &request.tags, request.credential.as_ref(), gone)
         .await;
     let mut publish = Box::pin(publish);
     let mut ended = false;
@@ -63,6 +71,12 @@ pub async fn handle<M>(
         let item = tokio::select! {
             item = publish.next() => item,
             _ = scope.over() => {
+                // Rule 4.
+                while let Some(item) = publish.next().await {
+                    if let Ok(Publishing::Published(published)) = item {
+                        changes.changed(client_identity, &published.digest);
+                    }
+                }
                 ended = true;
                 break;
             }

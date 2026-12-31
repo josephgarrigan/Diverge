@@ -2,7 +2,7 @@
 // stream.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../wire/encode.js";
 import { Error } from "../../../../../../shared/error.js";
 import { errorPayload, readError } from "../../../codec.js";
@@ -57,7 +57,7 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case HELD:
-      return { held: { platforms: z.array(z.string()).parse(jsonOf(rest)) } };
+      return { held: { platforms: z.array(z.string()).parse(valueOf(rest)) } };
     case NOT_FOUND:
       return "not_found";
     case UNSUPPORTED:

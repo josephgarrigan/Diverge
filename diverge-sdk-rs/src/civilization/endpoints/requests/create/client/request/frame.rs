@@ -15,6 +15,14 @@ use super::To;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    /// Served by another civilization: see [`Relay`]. Absent, served here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<Relay>,
     /// The request: its content, in order, as a chat message's is.
     /// The civilization reads none of it, and every party it is made of
     /// lists it as it is.
@@ -28,9 +36,6 @@ pub struct Frame {
     pub respondable: bool,
     /// Whom it is made of: see [`To`].
     pub to: To,
-    /// Served by another civilization: see [`Relay`]. Absent, served here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<Relay>,
 }
 
 /// This frame's tag among the scope-opening requests.

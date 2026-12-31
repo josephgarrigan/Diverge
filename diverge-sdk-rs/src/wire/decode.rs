@@ -50,3 +50,64 @@ pub trait Decode<'a>: Sized {
     /// channel, and cannot be confused about where the payload starts.
     fn decode(bytes: &'a [u8]) -> Result<Self, Self::Error>;
 }
+
+/// A payload over the limit of what it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TooLarge {
+    /// A piece of content over [`CHUNK_SIZE`](crate::CHUNK_SIZE).
+    Content(usize),
+    /// A whole value over [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE).
+    Value(usize),
+}
+
+impl std::fmt::Display for TooLarge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            TooLarge::Content(size) => write!(f, "a frame's content is {size} bytes, over the {} it may be", crate::CHUNK_SIZE),
+            TooLarge::Value(size) => write!(f, "a value is {size} bytes, over the {} it may be", crate::MAX_VALUE_SIZE),
+        }
+    }
+}
+
+impl std::error::Error for TooLarge {}
+
+/// The bytes of a frame that carries content, `bytes` the whole of
+/// them: refused over [`CHUNK_SIZE`](crate::CHUNK_SIZE). Every
+/// [`Decode`] of content reads it with this, and so nobody reads more
+/// of it than a frame may carry.
+pub fn content(bytes: &[u8]) -> Result<&[u8], TooLarge> {
+    match bytes.len() > crate::CHUNK_SIZE {
+        true => Err(TooLarge::Content(bytes.len())),
+        false => Ok(bytes),
+    }
+}
+
+/// `bytes`, the whole of a value: refused over
+/// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE).
+pub fn value(bytes: &[u8]) -> Result<&[u8], TooLarge> {
+    match over(bytes) {
+        true => Err(TooLarge::Value(bytes.len())),
+        false => Ok(bytes),
+    }
+}
+
+/// Whether `bytes`, the whole of a value, is over
+/// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE). What the `decode` of a
+/// frame that has a `TooLarge` asks first: a value over it is read as
+/// the `TooLarge` that should have been sent, so whoever reads the frame
+/// handles the two as one.
+pub fn over(bytes: &[u8]) -> bool {
+    bytes.len() > crate::MAX_VALUE_SIZE
+}
+
+/// The JSON value `bytes` are the whole of, refused as [`value`] does.
+/// Every [`Decode`] of JSON reads it with this.
+pub fn json<'a, T: serde::Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, serde_json::Error> {
+    serde_json::from_slice(value(bytes).map_err(serde::de::Error::custom)?)
+}
+
+/// The postcard value `bytes` are the whole of, refused as [`value`]
+/// does. Every [`Decode`] of postcard reads it with this.
+pub fn postcard<'a, T: serde::Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, ::postcard::Error> {
+    ::postcard::from_bytes(value(bytes).map_err(|_| ::postcard::Error::SerdeDeCustom)?)
+}

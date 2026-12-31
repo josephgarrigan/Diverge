@@ -1,4 +1,4 @@
-"""The tag response: the tags on, none is the one named, forbidden, or
-a failure."""
+"""The tag response: the tags on, no such agent, unauthorized, or a
+failure."""
 
 from .frame import *  # noqa: F403

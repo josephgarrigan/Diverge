@@ -20,7 +20,8 @@ ends the scope by the response finish. The client opens the one channel of [Clie
    contains `/` or NUL, is answered by exactly one error response and
    the finish.
 2. **The server opens the file.** As the operating system opens it, a
-   symbolic link followed. A file that cannot be opened, and a path
+   symbolic link followed. The open waits for nothing: a named pipe
+   that no process writes does not hold it. A file that cannot be opened, and a path
    that is not a regular file once opened, are answered by exactly
    one error response and the finish.
 3. **The server sends the bytes.** As responses, each at most

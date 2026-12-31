@@ -15,8 +15,11 @@
 //!    image in it.
 //! 2. **One pull.** The deployer mints a token before its `podman
 //!    pull` and revokes it when the pull answers, whichever way. A
-//!    path under a token never minted, or one revoked, is `404`; so is
-//!    every path under the old per-identity pools.
+//!    path under a token never minted, or one revoked, is `404`. A
+//!    token revoked is minted again for the next pull of the same
+//!    image, and of no other: podman keeps every name an image was ever
+//!    pulled by, so a name of its own for every pull would add one to it
+//!    at every start of a container.
 //! 3. **One origin.** A token maps to exactly one [`Origin`]: the
 //!    [Store](Origin::Store), whose blobs it serves and nothing else;
 //!    or a [run's caller](Origin::Client), read through.

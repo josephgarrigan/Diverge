@@ -2,7 +2,7 @@
 // be one.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../../wire/decode.js";
+import { content, DecodeError, splitTag, valueOf } from "../../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../../wire/encode.js";
 import { Error } from "../../../../../../../../shared/error.js";
 
@@ -43,10 +43,10 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case BODY:
-      return { body: rest };
+      return { body: content(rest) };
     case ERROR:
       try {
-        return { error: Error.parse(jsonOf(rest)) };
+        return { error: Error.parse(valueOf(rest)) };
       } catch (cause) {
         throw new DecodeError("body", undefined, cause);
       }

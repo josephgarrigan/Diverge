@@ -59,6 +59,9 @@ export class ChannelStream<T, R> implements AsyncIterable<T> {
     } catch (cause) {
       throw this.#end(new ChannelStreamError<R>("response", cause));
     }
+    if (answer === "too_large") {
+      throw this.#end(new ChannelStreamError<R>("too_large"));
+    }
     if ("refusal" in answer) {
       throw this.#end(new ChannelStreamError<R>("refused", undefined, answer.refusal));
     }

@@ -17,13 +17,12 @@
 //! [`write_path`] one file in — its content on a channel the provider
 //! opens, [`write_bytes`] — [`transfer`] one file into another
 //! container it is running, and [`filetree`] for its filesystem; [`exec`] one command run in it, its output
-//! streamed; and a [`terminal`], an interactive shell on a pseudo-terminal.
+//! streamed; and a [`terminal`], an interactive shell on a pseudo-terminal. Of a tool's
+//! alone it asks the [`frontend`] and the [`api`] its program serves, and
+//! whether a request is authorized: [`authorizer`].
 //!
 //! The CONTAINER asks the caller, through the provider: [`postgres`]
-//! carries each database connection it opens, [`civilization`] a frame of the program's civilization connection — the two verbs against its queue —
-//! here beside the rest of the wire they ride; and once, before the
-//! id, its [`registration`] — the [`dependencies`] it declared and the
-//! permissions it holds. What the agent says is
+//! carries each database connection it opens, [`civilization`] a frame of the program's civilization connection. What the agent says is
 //! no exchange: it rides the run scope's own main stream, and its
 //! chunks are defined beside that stream, in
 //! [`agents::run::server::response`](crate::provider::endpoints::containers::agents::run::server::response).
@@ -34,6 +33,7 @@
 //! container, whose own channels carry both.
 
 pub mod api;
+pub mod authorizer;
 pub mod civilization;
 pub mod enqueue;
 pub mod exec;
@@ -44,12 +44,10 @@ pub mod info;
 pub mod oci;
 pub mod postgres;
 pub mod read;
-pub mod registration;
 pub mod request;
 pub mod response;
 pub mod structured_decisions;
 pub mod terminal;
-pub mod dependencies;
 pub mod transfer;
 pub mod upload;
 pub mod usage;

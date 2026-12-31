@@ -5,7 +5,6 @@ import type { Receiver } from "../client/receiver.js";
 import { encodeServerFrame, type ServerFrame } from "../frame/server.js";
 import { Channel } from "./channel.js";
 import type { Minter, Notice } from "./notice.js";
-import type { Hook } from "./verdict.js";
 
 /**
  * A scope a client opened, and the means to answer it: what a
@@ -70,8 +69,6 @@ export class ScopeHandle {
   readonly #minter: Minter;
   readonly #notice: Notice;
   readonly #outbox: Outbox;
-  /** Who is told the scope's verdict, once, if anyone is. */
-  #verdict: Hook | undefined;
   /** Whether `sendResponseFinish` has run. */
   #finished = false;
   /** Whether `close` has run. */
@@ -92,23 +89,6 @@ export class ScopeHandle {
     this.#minter = minter;
     this.#notice = notice;
     this.#outbox = notice.outbox;
-  }
-
-  /** The hook, taken out to be told: whoever comes first tells it. */
-  #tell(verdict: Parameters<Hook>[0]): void {
-    const hook = this.#verdict;
-    this.#verdict = undefined;
-    hook?.(verdict);
-  }
-
-  /** Have `hook` told this scope's verdict: whichever comes first of `allowed`, the first response, and the scope ending with none. A second hook replaces the first, untold. */
-  onVerdict(hook: Hook): void {
-    this.#verdict = hook;
-  }
-
-  /** Say the request was let through, before any answer: for a scope whose first response is long in coming. */
-  allowed(): void {
-    this.#tell({ kind: "allowed" });
   }
 
   /**
@@ -159,7 +139,6 @@ export class ScopeHandle {
    * written as given, tag and all.
    */
   async sendResponse(payload: Uint8Array): Promise<void> {
-    this.#tell({ kind: "response", payload });
     if ((await this.#responses.take()) !== undefined) {
       return;
     }
@@ -178,7 +157,6 @@ export class ScopeHandle {
    * session, and nothing is sent.
    */
   async sendResponseFinish(): Promise<void> {
-    this.#tell({ kind: "nothing" });
     this.#requests.close();
     this.#finished = true;
     // Ending the responses here settles, with a cancel arriving at
@@ -266,7 +244,6 @@ export class ScopeHandle {
       return;
     }
     this.#closed = true;
-    this.#tell({ kind: "nothing" });
     this.#requests.close();
     const finish = !this.#finished && (this.#responses.end("scope") || this.#responses.ended() !== "cancelled");
     this.#notice.closed();

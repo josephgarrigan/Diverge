@@ -11,7 +11,7 @@ import type { Event } from "./event.js";
  */
 function decode(payload: Uint8Array): Decoded<Event> {
   const frame = response.decode(payload);
-  if (frame === "active" || frame === "inactive") {
+  if (frame === "active" || frame === "inactive" || frame === "too_large") {
     return { item: frame };
   }
   if (typeof frame === "string") {

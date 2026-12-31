@@ -18,6 +18,10 @@ class Frame(Model):
     there is nothing to name and nothing to narrow: the request is `{}` on
     the wire."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
     relay: Relay | None = Field(default=None, exclude_if=is_none)
     """Served by another civilization: see `Relay`. Absent, served here."""
 

@@ -9,6 +9,16 @@ agent, or nobody in particular) and has no name. The
 agents list names an agent's tools this way and the tools list a tool's
 agents, and a `creator` names a maker the same way."""
 
+from typing import TYPE_CHECKING
+
+from diverge_sdk._lazy import submodules
+
 from .agent import *  # noqa: F403
 from .owner import *  # noqa: F403
 from .tool import *  # noqa: F403
+
+if TYPE_CHECKING:
+    from . import exact as exact
+
+if not TYPE_CHECKING:
+    __getattr__, __dir__ = submodules(__name__, ("exact",))

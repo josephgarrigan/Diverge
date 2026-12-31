@@ -43,6 +43,15 @@ impl Postgres {
         matches!(self, Postgres::Local(_))
     }
 
+    /// Waits for the local cluster to end by itself, which nobody told it
+    /// to. A remote's end is not this civilization's to know: for ever.
+    pub async fn ended(&mut self) {
+        match self {
+            Postgres::Local(local) => local.ended().await,
+            Postgres::Remote => std::future::pending().await,
+        }
+    }
+
     /// Stop what is held: the local cluster, cleanly; nothing for a
     /// remote.
     pub async fn stop(self) {

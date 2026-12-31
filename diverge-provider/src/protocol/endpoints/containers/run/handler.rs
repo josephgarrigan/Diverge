@@ -30,9 +30,8 @@ use diverge_sdk::shared::error::Error;
 /// 1. The container is brought up — see
 ///    [`setup::prepare`](super::setup::prepare): the
 ///    deploy, the proxy dialled, the family's begin, the id minted
-///    and the container entered in the directory — with its proxy
-///    connection, for transfers — then the container
-///    registered with the caller, the id told. A failed nonce check is the
+///    and the container entered in the directory, with its proxy
+///    connection, for transfers. A failed nonce check is the
 ///    family's `ProofFailed`, any other failure the run's error, and
 ///    the scope finishes on it.
 /// 2. The id is sent, with the source the image was taken from. From here the container is running for the
@@ -78,6 +77,7 @@ pub(crate) async fn run<R, D>(
         Err(failed) => {
             match failed {
                 setup::Failed::ProofFailed => send(&scope, R::proof_failed()).await,
+                setup::Failed::TooLarge => send(&scope, R::too_large()).await,
                 setup::Failed::Error(error) => send(&scope, R::error(&error)).await,
             }
             scope.send_response_finish().await;
@@ -88,15 +88,11 @@ pub(crate) async fn run<R, D>(
     let id = prepared.id.clone();
     send(&scope, R::id(&Id { id: id.clone(), source: prepared.source.clone() }, prepared.begun.name.as_deref())).await;
 
-    // The container was registered with the caller in the setup; what
-    // it declared is not needed again.
     let Begun {
         begin,
         asks,
         chunks,
         activity,
-        dependencies: _,
-        permissions: _,
         name: _,
     } = prepared.begun;
     let run = Arc::new(Run::new(

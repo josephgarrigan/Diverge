@@ -525,7 +525,8 @@ Older entries are loaded 25 at a time as you scroll up.
   opened: a wrench, dim while the call runs, grey once answered, red
   when it failed; the tool's name, its server's prefix dimmed; and a
   line of what was asked and, once answered, what came back. Opened, its
-  arguments and its result.
+  arguments and its result. A result that comes only after the agent
+  went inactive is not put in the call's card: it stands alone.
 - **JSON** — a call's arguments, a structured result, a command's
   request, an error — is coloured wherever a log shows it: keys,
   strings, numbers, `true`/`false`/`null` and the punctuation each in
@@ -621,9 +622,10 @@ refused, in sections by stretch of time, each with when it began.
   until the sheet is full or the log's start is reached.
 - If a load fails, the line says so and the next scroll to the top
   tries again. Entries arriving live are not affected.
-- Entries the sheet draws nothing for (an agent or a tool going active
-  or inactive) are never loaded, so each 25 is 25 there is
-  something to see of.
+- Entries the sheet has no use for (an agent or a tool going active, a
+  tool going inactive) are never loaded. An agent going inactive is,
+  though nothing is drawn for it, since it ends the agent's tool calls:
+  so each 25 of an agent's may show a few less.
 - Loading older entries closes any tool-call card you had opened.
 
 ---

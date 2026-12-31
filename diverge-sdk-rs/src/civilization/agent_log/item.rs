@@ -25,7 +25,7 @@ use super::{Active, Command, Deployed, Error, Inactive, StructuredDecisionsRespo
 /// and carries `sender` beside its members; no other item does, and
 /// `sender` is what tells a user part from any other chunk.
 ///
-/// [`types`]: crate::civilization::endpoints::logs::client::request::Frame::types
+/// [`types`]: crate::civilization::endpoints::logs::list::client::request::Frame::types
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[serde(untagged)]

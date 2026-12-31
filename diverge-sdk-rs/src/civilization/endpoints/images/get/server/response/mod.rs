@@ -1,4 +1,4 @@
-//! The get response: the image, none, forbidden, or a failure.
+//! The get response: the image, none, unauthorized, or a failure.
 //!
 //! [`Frame`] is what a response frame holds. The image comes back as
 //! [`Image`](crate::civilization::endpoints::images::list::server::response::Image),

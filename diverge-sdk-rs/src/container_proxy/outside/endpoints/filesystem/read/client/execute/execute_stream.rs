@@ -87,7 +87,7 @@ impl fmt::Display for ExecuteStreamError {
             ExecuteStreamError::Frame(error) => write!(f, "frame did not decode: {error}"),
             ExecuteStreamError::Misrouted => f.write_str("a frame that cannot be on a main stream arrived"),
             ExecuteStreamError::Response(error) => write!(f, "{error}"),
-            ExecuteStreamError::Refused(_) => f.write_str("the proxy ended the scope with an error"),
+            ExecuteStreamError::Refused(error) => write!(f, "the proxy ended the scope: {error}"),
         }
     }
 }

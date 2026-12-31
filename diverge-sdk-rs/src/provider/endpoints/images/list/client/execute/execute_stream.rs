@@ -108,7 +108,7 @@ impl fmt::Display for ExecuteStreamError {
             ExecuteStreamError::Response(error) => write!(f, "{error}"),
             ExecuteStreamError::Unsupported => f.write_str("the provider has no Store"),
             ExecuteStreamError::AlreadyOpen => f.write_str("this connection has an image listing open already"),
-            ExecuteStreamError::Refused(_) => f.write_str("the provider ended the image listing with an error"),
+            ExecuteStreamError::Refused(error) => write!(f, "the provider ended the image listing: {error}"),
         }
     }
 }

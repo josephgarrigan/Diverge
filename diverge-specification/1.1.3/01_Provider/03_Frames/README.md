@@ -65,38 +65,54 @@ states; the frame that is sealed is the frame this layer defines.
   [cancel](06_Cancels/) of what a stream belongs to ends the stream
   before its own finish, and the end of the connection ends every
   stream on it with no finish, as [Credits](05_Credits/) states.
-- **The size of a frame.** A party sends no frame whose payload carries
-  more than 65536 bytes of data. The data of a payload is the part
-  that runs to the end of the payload after the fields of fixed width
-  that the layer defining the payload places at its start, such as a
-  tag byte or a four-byte integer. Those fields are not data. Where
-  that layer carries data in pieces, each piece is at most 65536
-  bytes.
-- **The exceptions for whole values.** In this revision the limit does
-  not apply to a payload whose data is exactly one of the following
-  four kinds of value. A party sends such a value in exactly one frame,
-  whatever its length.
+- **The size of content.** Data is **content** where the layer
+  defining the payload carries it in pieces, as the bytes of a file,
+  of an output, of a body, of a database connection or of a blob. A
+  party sends no frame whose payload carries more than 65536 bytes of
+  content. The data of a payload is the part that runs to the end of
+  the payload after the fields of fixed width that the layer defining
+  the payload places at its start, such as a tag byte or a four-byte
+  integer. Those fields are not data.
+- **The size of a whole value.** All other data is exactly one **whole
+  value**. A party sends a whole value in exactly one frame, and sends
+  no whole value of more than 67108864 bytes. The value is measured as
+  the bytes the frame carries. A whole value is one of the following
+  four kinds.
   - **One JSON value.** The layer defining the payload marks such data
     as `JSON` in its layout, as in `[2][code JSON]` or
     `[1][error JSON …]`.
   - **One postcard value.** The layer defining the payload marks such
     data as `postcard` in its layout, as in
     `[0][filetree frame, postcard …]` or `[0][image, postcard …]`.
-  - **One OCI manifest.** The data of an OCI manifest response whose
-    layout is
-    `[media_type_len: u16, big-endian][media_type: utf8 …][manifest bytes …]`:
-    the media type and the bytes of one manifest.
-
-  No other data is excepted. A future revision of this specification
-  removes these exceptions.
+  - **One OCI manifest.** The layout of an OCI manifest response is
+    `[media_type_len: u16, big-endian][media_type: utf8 …][manifest bytes …]`.
+    The value measured is the bytes of the manifest.
+  - **One file of an image.** The layout of the response marks such
+    data as the bytes of the file. The page of the response states a
+    limit of its own, which is lower.
+- **A value that is larger.** A party that has a whole value of more
+  than 67108864 bytes does not send it, does not send a part of it,
+  and does not divide it. Where the layer defining the payload has a
+  response that states that the value is too large, the party sends
+  that response in its place.
+- **A larger frame that arrives.** The receiving party measures the
+  data of every payload, and does not use, relay or keep data that is
+  over its limit. It reads a payload over the limit as follows, and by
+  the first of the three that applies.
+  1. A response whose layer has a response that states that the value is
+     too large is read as that response.
+  2. Any other response fails the exchange its stream belongs to. The
+     receiving party reads nothing further of that stream, and does not
+     read the stream as if the frame had not been sent.
+  3. A request is not served.
+- **The connection goes on.** A payload over its limit ends nothing
+  but the exchange it belongs to. Every other scope, every other
+  channel and the connection itself are unaffected.
 - **A frame carried whole.** Where the data of a payload is one frame
   of another connection, carried whole with its header, as on the
-  Civilization channels of the container proxy, the limit applies to
-  the frame carried, by this rule, and not to the payload that carries
-  it.
-- **The limit binds the sender alone.** A receiving party may take a
-  frame without measuring its data, and may accept a frame whose data
-  exceeds the limit.
+  Civilization channels of the container proxy, the limits apply to
+  the frame carried, as the layer defining that frame states, and not
+  to the payload that carries it.
 - **Payloads are opaque at this layer.** Their contents are defined by
   higher layers. This revision defines no frame type other than the
   eight.

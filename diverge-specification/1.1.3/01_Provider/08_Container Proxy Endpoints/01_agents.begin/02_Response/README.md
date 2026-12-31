@@ -1,29 +1,30 @@
 ---
-summary: 'The server sends Begun once, carrying the dependencies and the permissions the container declared, or an error and the finish; after Begun it sends Active before each loop, every chunk of that loop as a response, and Inactive after it, and the finish when the server ends.'
+summary: 'The server sends Begun once, or an error and the finish; after Begun it sends Active before each loop, every chunk of that loop as a response, and Inactive after it, and the finish when the server ends.'
 files:
   frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/agents/begin/server/response/frame.rs
-  registered: diverge-sdk-rs/src/container_proxy/outside/endpoints/agents/begin/server/response/registered.rs
 ---
 
 ```text
-[0][registration JSON …]    begun: the container holds its arguments, and these are its dependencies and its permissions
+[0]                         begun: the container holds its arguments
 [1][error JSON …]           not begun: the connection had begun, or the arguments were refused
 [2][chunk JSON …]           one chunk of the conversation
 [3]                         active: a loop began
 [4]                         inactive: that loop ended
+[5]                         too large: one chunk, or the error, is not sent
 ```
 
 - **The sequence.** Exactly one response whose first byte is `0`,
-  followed by zero or more loops, followed by the response finish
-  when the server ends; or exactly one response whose first byte is
-  `1`, followed by the response finish. A loop is exactly one
-  response whose payload is the byte `3` and nothing else, followed
-  by zero or more responses whose first byte is `2`, in the order the
+  followed by zero or more loops, followed by the response finish when
+  the server ends; or exactly one response whose first byte is `1` or
+  `5`, followed by the response finish. A loop is exactly one response
+  whose payload is the byte `3` and nothing else, followed by zero or
+  more responses whose first byte is `2` or `5`, in the order the
   container produced them, followed by exactly one response whose
   payload is the byte `4` and nothing else. The server sends no
-  response whose first byte is `1` after `Begun`, and no response whose first
-  byte is `2`, `3` or `4` before `Begun`, none whose first byte is
-  `2` outside a loop, and none after the finish.
+  response whose first byte is `1` after `Begun`, and no response
+  whose first byte is `2`, `3` or `4` before `Begun`, none whose first
+  byte is `2` outside a loop, none whose first byte is `5` after
+  `Begun` and outside a loop, and none after the finish.
 - **Active and inactive.** The server sends the byte `3` when the
   agent's server answers the loop's `POST /run` with `2xx`, before
   the first chunk of that loop, and the byte `4` when the event
@@ -34,18 +35,8 @@ files:
   no event is read as either. Neither byte carries anything after it.
   The server sends no byte `3` while a loop is open, and no byte `4`
   while none is.
-- **The registration.** The bytes after the byte `0` are a JSON
-  object of exactly two members, each absent when empty.
-  `dependencies` is an
-  array of the tool templates the container's program
-  answered its registration with, each as the
-  [registration](../../../09_Endpoints/01_containers.agents.run/04_Server%20Channels/04_Registration/)
-  channel of the run defines one, in the order the program declared
-  them. `permissions` is an array of grants, in the order the program
-  declared them, in the form the
-  [registration request](../../../09_Endpoints/02_containers.tools.run/04_Server%20Channels/16_Registration/01_Request/)
-  of a tools run states. The server sends both exactly as
-  the program produced them and reads none of either.
+- **Begun.** The payload is the byte `0` and nothing else. The server
+  sends it when the container's program has accepted its registration.
 - **The chunk.** The bytes after the byte `2` are one chunk as the
   [containers.agents.run response](../../../09_Endpoints/01_containers.agents.run/02_Response/)
   defines it, as JSON, which the server sends as the agent's server
@@ -63,6 +54,12 @@ files:
   form defined on the [images.list response](../../../09_Endpoints/15_images.list/02_Response/)
   page. Refused arguments carry the container's own words. The
   finish follows the error.
+- **Too large.** The payload is the byte `5` and nothing else. After
+  `Begun`, it stands in the place of exactly one chunk of more than
+  67108864 bytes. No part of the chunk is sent, and the loop goes on.
+  Before `Begun`, it stands in the place of the error, where the error
+  is more than 67108864 bytes. The connection has not begun, and the
+  finish follows it.
 - **A finish with nothing.** A response finish that no response
   precedes states that the server could not read the request.
 
@@ -70,10 +67,4 @@ The response is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints
 
 ```rust
 {{ frame }}
-```
-
-and by `diverge-sdk-rs/src/container_proxy/outside/endpoints/agents/begin/server/response/registered.rs`:
-
-```rust
-{{ registered }}
 ```

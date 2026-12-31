@@ -74,7 +74,7 @@ FORM of the type, what serde writes, never the wire bytes.
   (`class Found(Strict): found: Agent`), each unit variant a
   `Literal["not_found"]`. The union is a type alias under the Rust name,
   with a module-level `TypeAdapter`:
-  `Frame = Found | Literal["not_found"] | Forbidden | Error`,
+  `Frame = Found | Literal["not_found", "unauthorized"] | UnauthorizedWithError | Error`,
   `FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)`. Variant model class
   names are the variant's own; where one would collide with an imported
   type, suffix the variant class with `Variant`.

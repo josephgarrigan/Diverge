@@ -2,7 +2,8 @@
 //! the records of remote civilizations do: the identities they are
 //! reached as.
 //!
-//! A template is in use while a container made from it exists. It is
+//! A template is in use while a container made from it exists, and a tool
+//! template while an agent template lists it as well. It is
 //! a fact of the records, not of what runs, so it survives a restart
 //! as the records do.
 
@@ -18,9 +19,10 @@ pub async fn agents_templates(conn: &mut PgConnection) -> Result<HashSet<String>
     ids(conn, "SELECT DISTINCT template AS id FROM diverge.agents").await
 }
 
-/// The ids of every tool template some tool is made from.
+/// The ids of every tool template some tool is made from, or some agent
+/// template lists.
 pub async fn tools_templates(conn: &mut PgConnection) -> Result<HashSet<String>, Error> {
-    ids(conn, "SELECT DISTINCT template AS id FROM diverge.tools").await
+    ids(conn, "SELECT template AS id FROM diverge.tools UNION SELECT tools_template FROM diverge.agents_templates_tools").await
 }
 
 /// Whether a record of a remote civilization names the identity as our

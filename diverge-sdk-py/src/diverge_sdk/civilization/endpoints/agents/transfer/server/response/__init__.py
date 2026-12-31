@@ -1,4 +1,4 @@
-"""The transfer response: it landed, nothing is the one named, no
-destination,  forbidden, or a failure."""
+"""The transfer response: landed, no such agent or path, no such destination,
+unauthorized, or a failure."""
 
 from .frame import *  # noqa: F403

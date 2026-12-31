@@ -3,7 +3,7 @@
 import type { z } from "zod";
 import { CallToolRequestParamsSchema } from "../../rmcp.js";
 import { json } from "../../../../wire/encode.js";
-import { jsonOf } from "../../../../wire/decode.js";
+import { valueOf } from "../../../../wire/decode.js";
 
 /** `tools/call`: the params, MCP's own — the tool's name and its arguments. */
 export type Request = z.infer<typeof CallToolRequestParamsSchema>;
@@ -15,5 +15,5 @@ export function encode(request: Request): Uint8Array {
 
 /** The request out of its JSON: MCP's params, parsed. */
 export function decode(bytes: Uint8Array): Request {
-  return CallToolRequestParamsSchema.parse(jsonOf(bytes));
+  return CallToolRequestParamsSchema.parse(valueOf(bytes));
 }

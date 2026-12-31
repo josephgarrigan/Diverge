@@ -56,6 +56,9 @@ pub enum Error {
     ImageCache,
     /// `podman run` refused.
     Run(tools::Error),
+    /// The container's program ended, with this status, before the
+    /// proxy beside it answered.
+    Exited(i64),
     /// The proxy inside the container ended before it answered.
     Proxy,
     /// Podman could not be asked something.
@@ -65,6 +68,10 @@ pub enum Error {
     Tunnel,
     /// The host's `ssh` could not be started for the tunnel.
     Ssh(tools::Error),
+    /// The provider is stopping, and makes no container.
+    Stopping,
+    /// The work was not done to its end.
+    Unfinished,
     /// A file of the provider's could not be written or read.
     Io(io::Error),
     /// The proxy binary is not beside the provider's executable.
@@ -116,10 +123,13 @@ impl fmt::Display for Error {
             Error::Pull(error) => write!(f, "the image could not be pulled: {error}"),
             Error::ImageCache => write!(f, "the image cache is full"),
             Error::Run(error) => write!(f, "the container could not be started: {error}"),
+            Error::Exited(status) => write!(f, "the container's program exited with status {status} before it registered"),
             Error::Proxy => write!(f, "the proxy ended before it listened"),
             Error::Podman(error) => write!(f, "podman could not be asked: {error}"),
             Error::Tunnel => write!(f, "the tunnel into the podman machine is not open"),
             Error::Ssh(error) => write!(f, "the tunnel could not be started: {error}"),
+            Error::Stopping => f.write_str("the provider is stopping"),
+            Error::Unfinished => f.write_str("the container was not made: the work ended part way"),
             Error::Io(error) => write!(f, "a file of the provider could not be used: {error}"),
             Error::Missing(path) => write!(f, "the proxy is not at `{}`", path.display()),
             Error::Machine(path) => write!(
@@ -154,7 +164,7 @@ fn which(machine: bool) -> &'static str {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::Name(_) => None,
+            Error::Stopping | Error::Unfinished | Error::Name(_) => None,
             Error::Unavailable { .. } => None,
             Error::Malformed { .. } => None,
             Error::ProofFailed => None,
@@ -165,6 +175,7 @@ impl std::error::Error for Error {
             Error::Pull(error) => Some(error),
             Error::ImageCache => None,
             Error::Run(error) => Some(error),
+            Error::Exited(_) => None,
             Error::Proxy => None,
             Error::Podman(error) => Some(error),
             Error::Tunnel => None,
@@ -205,10 +216,13 @@ impl From<Error> for error::Error {
             Error::Pull(_) => "pull",
             Error::ImageCache => "image_cache",
             Error::Run(_) => "run",
+            Error::Exited(_) => "exited",
             Error::Proxy => "proxy",
             Error::Podman(_) => "podman",
             Error::Tunnel => "tunnel",
             Error::Ssh(_) => "ssh",
+            Error::Stopping => "stopping",
+            Error::Unfinished => "unfinished",
             Error::Io(_) => "io",
             Error::Missing(_) => "missing",
             Error::Machine(_) => "machine",

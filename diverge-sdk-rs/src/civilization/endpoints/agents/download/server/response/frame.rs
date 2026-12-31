@@ -12,20 +12,23 @@ use crate::wire::encode::{Encode, Writer};
 use crate::civilization::download::{self, Chunk, ChunkError};
 use crate::shared::error::Error;
 
-/// A download's answer: one chunk, nothing is the one named, forbidden,
+/// A download's answer: one chunk, nothing is the one named, unauthorized,
 /// or a failure.
 ///
-/// A download is a stream: zero or more chunks, each one piece of one
-/// file with the file's path — see [`Chunk`] for the order and what a
-/// path is relative to — then the finish; or exactly one
+/// A download is a stream: zero or more chunks, each one piece of one file
+/// with the file's path — see [`Chunk`] for the order and what a path is
+/// relative to — then the finish; or exactly one
 /// [`NotFound`](Self::NotFound), then the finish; or exactly one
-/// [`Forbidden`](Self::Forbidden), then the finish; or chunks and then
-/// exactly one error, then the finish. A payload leads with one byte
+/// [`Unauthorized`](Self::Unauthorized), then the finish; or chunks and
+/// then exactly one error, then the finish. A payload leads with one byte
 /// saying which — `0` for [`Chunk`](Self::Chunk), `1` for
 /// [`NotFound`](Self::NotFound), `2` for
-/// [`Forbidden`](Self::Forbidden), `3` for [`Error`](Self::Error) — and
-/// the rest is that variant's own bytes: the chunk as [`Chunk`] lays it
-/// out, nothing for the next two, the error's JSON for the last.
+/// [`Unauthorized`](Self::Unauthorized), `4` for
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError), `5` for
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), `3` for
+/// [`Error`](Self::Error) — and the rest is that variant's own bytes: the
+/// chunk as [`Chunk`] lays it out, nothing for the next two, the error's
+/// JSON for the last.
 ///
 /// # A finish with nothing is an answer
 ///
@@ -38,15 +41,16 @@ use crate::shared::error::Error;
 /// sent before the failure precede the error; none follow it, and what
 /// was sent is not whole.
 ///
-/// # Forbidden
+/// # Unauthorized
 ///
-/// [`Forbidden`](Self::Forbidden) is an answer every endpoint has: the
-/// account the request is served for — the connection's — or the tool
-/// the request came from holds no grant allowing
-/// what the request asks over what it names, and nothing changed. Where
-/// the answer is a stream it comes as an error does: exactly one, with
-/// nothing before it, then the finish. Nothing is retried. See
-/// [`grant`](crate::civilization::grant).
+/// [`Unauthorized`](Self::Unauthorized),
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage) and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError) are answers
+/// every endpoint has: the authorizer of whoever the request is served
+/// for refused it, saying more or not,
+/// or gave no answer, and nothing was done. Each
+/// comes alone, with nothing before it, then the finish. Nothing is
+/// retried. See [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
@@ -59,9 +63,14 @@ pub enum Frame<'a> {
     /// No agent is the one named, or nothing is at the path; nothing
     /// was sent. Tag `1`.
     NotFound,
-    /// The account the request is served for holds no grant allowing
-    /// it; nothing was sent. Tag `2`.
-    Forbidden,
+    /// The authorizer refused the request; nothing was sent. Tag `2`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `4`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `5`.
+    UnauthorizedWithMessage(String),
     /// A failure. Tag `3`.
     ///
     /// See [`shared::error::Error`](crate::shared::error::Error) for
@@ -75,8 +84,14 @@ const CHUNK: u8 = 0;
 /// Tag for [`Frame::NotFound`].
 const NOT_FOUND: u8 = 1;
 
-/// Tag for [`Frame::Forbidden`].
-const FORBIDDEN: u8 = 2;
+/// Tag for [`Frame::Unauthorized`].
+const UNAUTHORIZED: u8 = 2;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 4;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 5;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 3;
@@ -99,9 +114,17 @@ impl Encode for Frame<'_> {
                 out.extend_from_slice(&[NOT_FOUND]);
                 Ok(())
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -121,7 +144,9 @@ impl<'a> Decode<'a> for Frame<'a> {
         match *tag {
             CHUNK => Chunk::decode(rest).map(Frame::Chunk).map_err(FrameError::Chunk),
             NOT_FOUND => Ok(Frame::NotFound),
-            FORBIDDEN => Ok(Frame::Forbidden),
+            UNAUTHORIZED => Ok(Frame::Unauthorized),
+            UNAUTHORIZED_WITH_ERROR => Error::decode(rest).map(Frame::UnauthorizedWithError).map_err(FrameError::Error),
+            UNAUTHORIZED_WITH_MESSAGE => serde_json::from_slice(rest).map(Frame::UnauthorizedWithMessage).map_err(FrameError::Error),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -133,11 +158,11 @@ impl<'a> Decode<'a> for Frame<'a> {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's four.
+    /// A tag that is none of this frame's six.
     UnknownTag(u8),
     /// The chunk did not parse.
     Chunk(ChunkError),
-    /// The error did not parse.
+    /// The error or the message did not parse.
     Error(serde_json::Error),
 }
 
@@ -191,7 +216,17 @@ impl Serialize for Frame<'_> {
                 map.end()
             }
             Frame::NotFound => serializer.serialize_str("not_found"),
-            Frame::Forbidden => serializer.serialize_str("forbidden"),
+            Frame::Unauthorized => serializer.serialize_str("unauthorized"),
+            Frame::UnauthorizedWithError(error) => {
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry("unauthorized_with_error", error)?;
+                map.end()
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry("unauthorized_with_message", message)?;
+                map.end()
+            }
             Frame::Error(error) => {
                 let mut map = serializer.serialize_map(Some(1))?;
                 map.serialize_entry("error", error)?;

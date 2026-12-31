@@ -21,13 +21,15 @@ pub(super) async fn send(connection: &mut Connection, payload: &impl Encode<Erro
 
 /// The other end's next frame, which must be a type `0` frame: its
 /// payload, for the caller to read as the one the handshake expects
-/// there. The connection ending first is [`Error::Ended`]; any other
-/// frame — a transport error, a frame that will not decode, a frame of
+/// there. The connection ending first, or breaking, is
+/// [`Error::Ended`]: an end that accepts nothing of what it was sent
+/// only closes. Any other
+/// frame — a frame that will not decode, a frame of
 /// another type — is [`Error::NotAuth`].
 pub(super) async fn receive(connection: &mut Connection) -> Result<Bytes, Error> {
     let bytes = match connection.next().await {
         None => return Err(Error::Ended),
-        Some(Err(_)) => return Err(Error::NotAuth),
+        Some(Err(_)) => return Err(Error::Ended),
         Some(Ok(bytes)) => bytes,
     };
     let Ok(ClientFrame::Auth { payload }) = ClientFrame::decode(&bytes) else {

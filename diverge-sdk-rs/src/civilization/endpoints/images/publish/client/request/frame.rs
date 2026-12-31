@@ -16,6 +16,14 @@ use super::{Credential, Part};
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    /// Served by another civilization: see [`Relay`]. Absent, served here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<Relay>,
     /// The images, and the platforms taken of each: one or more. One
     /// that takes every platform its manifest names is published as it
     /// is; anything else is merged into one new image first. A
@@ -42,9 +50,6 @@ pub struct Frame {
     /// picks one. Named, it must be one that could have been picked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<Identity>,
-    /// Served by another civilization: see [`Relay`]. Absent, served here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<Relay>,
 }
 
 /// One or more parts: a list that is empty does not parse.

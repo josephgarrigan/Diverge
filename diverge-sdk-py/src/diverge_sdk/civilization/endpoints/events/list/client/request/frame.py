@@ -7,7 +7,7 @@ from typing import Annotated
 from pydantic import Field
 
 from diverge_sdk._model import is_none
-from diverge_sdk.shared.relay import Relay
+from diverge_sdk.civilization._request import RequestHead
 from diverge_sdk.wire.decode import DecodeError, parse, split_tag
 from diverge_sdk.wire.encode import json, tagged
 
@@ -16,7 +16,7 @@ from .filter import Filter
 __all__ = ["Frame", "TAG", "encode", "decode"]
 
 
-class Frame(Filter):
+class Frame(Filter, RequestHead):
     """Ask the civilization for the events, narrowed.
 
     Everything is optional, and a request with none of it - `{}` on the
@@ -38,8 +38,6 @@ class Frame(Filter):
     arrives as added, since the client has not seen it. `0` is a
     listing of nothing, told whole at once, and watched. Absent, no
     cap: every event that matches."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 109

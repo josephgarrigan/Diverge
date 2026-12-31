@@ -45,13 +45,6 @@ Kind = Literal[
     "accounts_edit",
     "accounts_tag",
     "accounts_untag",
-    "roles_create",
-    "roles_get",
-    "roles_list",
-    "roles_delete",
-    "roles_edit",
-    "roles_tag",
-    "roles_untag",
     "agents_download",
     "agents_upload",
     "agents_transfer",
@@ -64,13 +57,14 @@ Kind = Literal[
     "tools_get",
     "tools_tag",
     "tools_untag",
+    "tools_delete",
     "tools_filetree",
     "tools_download",
     "tools_upload",
     "tools_transfer",
     "events_list",
     "info",
-    "logs",
+    "logs_list",
     "agents_exec",
     "tools_exec",
     "agents_terminal",
@@ -115,6 +109,10 @@ Kind = Literal[
     "agents_disk_usage",
     "tools_memory_usage",
     "tools_disk_usage",
+    "logs_accounts_delete",
+    "logs_tools_delete",
+    "logs_agents_delete",
+    "logs_size",
     "tools_api",
     "invalid",
 ]
@@ -154,13 +152,6 @@ Kind = Literal[
 - `accounts_edit`: Tag `49`. Change an account.
 - `accounts_tag`: Tag `50`. Put tags on an account.
 - `accounts_untag`: Tag `51`. Take tags off an account.
-- `roles_create`: Tag `52`. Create a role.
-- `roles_get`: Tag `53`. Get one role.
-- `roles_list`: Tag `54`. List the roles, narrowed, and keep the list.
-- `roles_delete`: Tag `55`. Delete a role.
-- `roles_edit`: Tag `56`. Change a role.
-- `roles_tag`: Tag `57`. Put tags on a role.
-- `roles_untag`: Tag `58`. Take tags off a role.
 - `agents_download`: Tag `59`. Send the client files out of an agent's container.
 - `agents_upload`: Tag `60`. Put files into an agent's container.
 - `agents_transfer`: Tag `61`. Copy files out of an agent's container elsewhere.
@@ -173,13 +164,14 @@ Kind = Literal[
 - `tools_get`: Tag `90`. Get one tool.
 - `tools_tag`: Tag `92`. Put tags on a tool.
 - `tools_untag`: Tag `93`. Take tags off a tool.
+- `tools_delete`: Tag `19`. Delete a tool.
 - `tools_filetree`: Tag `94`. Watch a running tool's container whole.
 - `tools_download`: Tag `95`. Download out of a running tool's container.
 - `tools_upload`: Tag `96`. Upload into a running tool's container.
 - `tools_transfer`: Tag `97`. Transfer out of a running tool's container.
 - `events_list`: Tag `109`. List the events, narrowed, and keep the list.
 - `info`: Tag `111`. Say what the civilization is: its version.
-- `logs`: Tag `114`. Read an agent's or a tool's log, and perhaps watch it.
+- `logs_list`: Tag `114`. Read an agent's or a tool's log, and perhaps watch it.
 - `agents_exec`: Tag `115`. Run one command in an agent's container, its output streamed.
 - `tools_exec`: Tag `117`. Run one command in a tool's container, its output streamed.
 - `agents_terminal`: Tag `118`. An interactive shell in an agent's container, on a terminal.
@@ -223,6 +215,10 @@ Kind = Literal[
 - `agents_disk_usage`: Tag `178`. How much of its own disk an agent's container is using.
 - `tools_memory_usage`: Tag `181`. How much memory a tool's container is using.
 - `tools_disk_usage`: Tag `182`. How much of its own disk a tool's container is using.
+- `logs_accounts_delete`: Tag `195`. Delete the oldest entries of accounts' logs, or all.
+- `logs_tools_delete`: Tag `196`. Delete the oldest entries of tools' logs, or all.
+- `logs_agents_delete`: Tag `197`. Delete the oldest entries of agents' logs, or all.
+- `logs_size`: Tag `198`. How much disk logs take up: some, or all.
 - `tools_api`: Tag `174`. One HTTP request to a tool's API.
 - `invalid`: no tag of its own. It is not a request a client sends; it
   is what a request BECOMES when the civilization cannot make one of the
@@ -252,6 +248,7 @@ _TABLE: tuple[_Row, ...] = (
     _Row(6, "agents_rename", "agents/rename", "agents rename", "diverge_sdk.civilization.endpoints.agents.rename"),
     _Row(17, "agents_attach", "agents/attach", "agents attach", "diverge_sdk.civilization.endpoints.agents.attach"),
     _Row(18, "agents_detach", "agents/detach", "agents detach", "diverge_sdk.civilization.endpoints.agents.detach"),
+    _Row(19, "tools_delete", "tools/delete", "tools delete", "diverge_sdk.civilization.endpoints.tools.delete"),
     _Row(7, "agents_tag", "agents/tag", "agents tag", "diverge_sdk.civilization.endpoints.agents.tag"),
     _Row(8, "agents_untag", "agents/untag", "agents untag", "diverge_sdk.civilization.endpoints.agents.untag"),
     _Row(9, "agents_templates_create", "agents/templates/create", "agents templates create", "diverge_sdk.civilization.endpoints.agents.templates.create"),
@@ -277,13 +274,6 @@ _TABLE: tuple[_Row, ...] = (
     _Row(49, "accounts_edit", "accounts/edit", "accounts edit", "diverge_sdk.civilization.endpoints.accounts.edit"),
     _Row(50, "accounts_tag", "accounts/tag", "accounts tag", "diverge_sdk.civilization.endpoints.accounts.tag"),
     _Row(51, "accounts_untag", "accounts/untag", "accounts untag", "diverge_sdk.civilization.endpoints.accounts.untag"),
-    _Row(52, "roles_create", "roles/create", "roles create", "diverge_sdk.civilization.endpoints.roles.create"),
-    _Row(53, "roles_get", "roles/get", "roles get", "diverge_sdk.civilization.endpoints.roles.get"),
-    _Row(54, "roles_list", "roles/list", "roles list", "diverge_sdk.civilization.endpoints.roles.list"),
-    _Row(55, "roles_delete", "roles/delete", "roles delete", "diverge_sdk.civilization.endpoints.roles.delete"),
-    _Row(56, "roles_edit", "roles/edit", "roles edit", "diverge_sdk.civilization.endpoints.roles.edit"),
-    _Row(57, "roles_tag", "roles/tag", "roles tag", "diverge_sdk.civilization.endpoints.roles.tag"),
-    _Row(58, "roles_untag", "roles/untag", "roles untag", "diverge_sdk.civilization.endpoints.roles.untag"),
     _Row(59, "agents_download", "agents/download", "agents download", "diverge_sdk.civilization.endpoints.agents.download"),
     _Row(60, "agents_upload", "agents/upload", "agents upload", "diverge_sdk.civilization.endpoints.agents.upload"),
     _Row(61, "agents_transfer", "agents/transfer", "agents transfer", "diverge_sdk.civilization.endpoints.agents.transfer"),
@@ -302,7 +292,7 @@ _TABLE: tuple[_Row, ...] = (
     _Row(97, "tools_transfer", "tools/transfer", "tools transfer", "diverge_sdk.civilization.endpoints.tools.transfer"),
     _Row(109, "events_list", "events/list", "events list", "diverge_sdk.civilization.endpoints.events.list"),
     _Row(111, "info", "info", "info", "diverge_sdk.civilization.endpoints.info"),
-    _Row(114, "logs", "logs", "logs", "diverge_sdk.civilization.endpoints.logs"),
+    _Row(114, "logs_list", "logs/list", "logs list", "diverge_sdk.civilization.endpoints.logs.list"),
     _Row(115, "agents_exec", "agents/exec", "agents exec", "diverge_sdk.civilization.endpoints.agents.exec"),
     _Row(117, "tools_exec", "tools/exec", "tools exec", "diverge_sdk.civilization.endpoints.tools.exec"),
     _Row(118, "agents_terminal", "agents/terminal", "agents terminal", "diverge_sdk.civilization.endpoints.agents.terminal"),
@@ -346,6 +336,10 @@ _TABLE: tuple[_Row, ...] = (
     _Row(178, "agents_disk_usage", "agents/disk_usage", "agents disk usage", "diverge_sdk.civilization.endpoints.agents.disk_usage"),
     _Row(181, "tools_memory_usage", "tools/memory_usage", "tools memory usage", "diverge_sdk.civilization.endpoints.tools.memory_usage"),
     _Row(182, "tools_disk_usage", "tools/disk_usage", "tools disk usage", "diverge_sdk.civilization.endpoints.tools.disk_usage"),
+    _Row(195, "logs_accounts_delete", "logs/accounts/delete", "logs accounts delete", "diverge_sdk.civilization.endpoints.logs.accounts.delete"),
+    _Row(196, "logs_tools_delete", "logs/tools/delete", "logs tools delete", "diverge_sdk.civilization.endpoints.logs.tools.delete"),
+    _Row(197, "logs_agents_delete", "logs/agents/delete", "logs agents delete", "diverge_sdk.civilization.endpoints.logs.agents.delete"),
+    _Row(198, "logs_size", "logs/size", "logs size", "diverge_sdk.civilization.endpoints.logs.size"),
     _Row(174, "tools_api", "tools/api", "tools api", "diverge_sdk.civilization.endpoints.tools.api"),
 )
 """The table, as a type: one row per request, in the Rust's variant
@@ -390,15 +384,29 @@ class ClientRequest:
     def __str__(self) -> str:
         return "an invalid request" if self.kind == "invalid" else _BY_KIND[self.kind].display
 
-    def forbidden(self) -> bytes | None:
-        """The request's own `forbidden` answer, encoded: the one answer
-        every endpoint has, as the response frame of whichever request
-        this is. For a civilization that will not serve the request as asked
-        (a relay it may not make) before any handler. `None` for an
-        invalid request, which has no vocabulary."""
-        from .refusal import forbidden
+    def unauthorized(self) -> bytes | None:
+        """The request's own `unauthorized` answer, encoded: the authorizer
+        refused it, and nothing was done. `None` for an invalid request,
+        which has no vocabulary."""
+        from .refusal import unauthorized
 
-        return forbidden(self)
+        return unauthorized(self)
+
+    def unauthorized_with_error(self, error: shared_error.Error) -> bytes | None:
+        """The request's own `unauthorized_with_error` answer, encoded,
+        carrying why the authorizer gave no answer. `None` for an invalid
+        request."""
+        from .refusal import unauthorized_with_error
+
+        return unauthorized_with_error(self, error)
+
+    def unauthorized_with_message(self, message: str) -> bytes | None:
+        """The request's own `unauthorized_with_message` answer, encoded,
+        carrying what the authorizer said with its refusal. `None` for an
+        invalid request."""
+        from .refusal import unauthorized_with_message
+
+        return unauthorized_with_message(self, message)
 
     def error(self, error: shared_error.Error) -> bytes | None:
         """The request's own `error` answer, encoded, carrying `error`:

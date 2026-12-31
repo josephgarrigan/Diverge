@@ -402,7 +402,7 @@ impl Through {
     async fn close(&self) {
         if self.whole().await {
             if self.blobs.cache(&self.digest).await.is_ok() {
-                let _ = self.blobs.make_room(0).await;
+                let _ = self.blobs.trim().await;
             }
         }
         self.blobs.leave(self.attempt).await;

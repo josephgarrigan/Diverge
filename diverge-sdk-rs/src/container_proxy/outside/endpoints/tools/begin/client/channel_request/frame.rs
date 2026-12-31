@@ -6,7 +6,7 @@ use std::fmt;
 
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
-use crate::shared::containers::postgres;
+use crate::shared::containers::{authorizer, postgres};
 use crate::shared::containers::civilization;
 use crate::shared::mcp;
 use crate::shared::mcp::session::Sessioned;
@@ -30,11 +30,13 @@ use crate::shared::mcp::session::Sessioned;
 /// | `8` | unused |
 /// | `9` | [`McpCloseSession`](Self::McpCloseSession) |
 /// | `10` | [`McpNotificationsCancel`](Self::McpNotificationsCancel) |
+/// | `11` | [`Authorizer`](Self::Authorizer) |
 ///
 /// The first two tags are the same in both begin scopes — the second
 /// unused in each — so a reader of
 /// one is a reader of both; what follows is this family's own
-/// exchange, and then the close of a caller's MCP session. All
+/// exchange, the close of a caller's MCP session, and the question a
+/// tool that is an authorizer is asked. All
 /// of them reach INTO the container: the last hop of what a caller
 /// opened on the provider.
 #[derive(Debug, Clone, PartialEq)]
@@ -110,6 +112,14 @@ pub enum Frame {
     /// 4. A client that lets go of that channel's answer before its
     ///    finish sends it by itself.
     McpNotificationsCancel(u32),
+    /// Ask the program whether a request is authorized. Tag `11`.
+    ///
+    /// The last hop of the question: the proxy puts it to the program on
+    /// `POST /authorizer`, and answers once, by an
+    /// [`authorizer::response::Frame`](crate::shared::containers::authorizer::response::Frame),
+    /// and then the finish. It marks the container neither active nor
+    /// inactive. See [`authorizer`](crate::shared::containers::authorizer).
+    Authorizer(authorizer::request::Request),
 }
 
 /// Tag for [`Frame::Postgres`].
@@ -138,6 +148,9 @@ const MCP_CLOSE_SESSION: u8 = 9;
 
 /// Tag for [`Frame::McpNotificationsCancel`].
 const MCP_NOTIFICATIONS_CANCEL: u8 = 10;
+
+/// Tag for [`Frame::Authorizer`].
+const AUTHORIZER: u8 = 11;
 
 /// What the request says of cancels: its scope has none — a tool's
 /// begin ends with its connection — and a stream of notifications is
@@ -188,6 +201,10 @@ impl Encode for Frame {
                 out.extend_from_slice(&crate::wire::cancel::channel_cancel(MCP_NOTIFICATIONS_CANCEL, *channel));
                 Ok(())
             }
+            Frame::Authorizer(request) => {
+                out.extend_from_slice(&[AUTHORIZER]);
+                request.encode(out)
+            }
         }
     }
 }
@@ -228,6 +245,7 @@ impl Decode<'_> for Frame {
                 .map(Frame::McpCloseSession)
                 .map_err(FrameError::McpParams),
             MCP_NOTIFICATIONS_CANCEL => crate::wire::cancel::channel_of(bytes).map(Frame::McpNotificationsCancel).ok_or(FrameError::Cancel),
+            AUTHORIZER => authorizer::request::Request::decode(rest).map(Frame::Authorizer).map_err(FrameError::Authorizer),
             tag => Err(FrameError::UnknownTag(tag)),
         }
     }
@@ -250,6 +268,8 @@ pub enum FrameError {
     /// One variant for six tags, because they fail the same way and
     /// the tag already said which was meant.
     McpParams(serde_json::Error),
+    /// The authorizer request did not parse.
+    Authorizer(serde_json::Error),
     /// A channel's cancel that held no channel number.
     Cancel,
 }
@@ -269,6 +289,9 @@ impl fmt::Display for FrameError {
             FrameError::McpParams(error) => {
                 write!(f, "mcp request params did not parse: {error}")
             }
+            FrameError::Authorizer(error) => {
+                write!(f, "authorizer request did not parse: {error}")
+            }
         }
     }
 }
@@ -277,7 +300,7 @@ impl Error for FrameError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             FrameError::Cancel => None,
-            FrameError::McpParams(error) => Some(error),
+            FrameError::McpParams(error) | FrameError::Authorizer(error) => Some(error),
             FrameError::Postgres(error) => Some(error),
             FrameError::Civilization(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,

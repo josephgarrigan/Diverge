@@ -28,10 +28,12 @@ const KEY_SETS: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 /// loopback `POST /stop` on the port, which is the same stop (see
 /// [`stop`](super::stop)).
 ///
-/// In order: the root is locked — one civilization per root, the lock file
-/// stamped with this process's id, and a root another civilization holds
-/// refused at once, before anything is made or started, naming the
-/// holder's id where it left one; a lock file a dead civilization left is
+/// In order: the root is locked — one civilization per root, and a root
+/// another civilization holds refused at once, before anything is made or
+/// started, naming the holder's id where it left one; the lock file is
+/// emptied, and stamped with this process's id only once the port is
+/// listened on, so that a start that reads the id knows the civilization
+/// is up; a lock file a dead civilization left is
 /// taken like any other, since the kernel let its lock go with it —
 /// the database the configuration names is
 /// started, or named, the root's identities opened before it where the
@@ -50,20 +52,22 @@ const KEY_SETS: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 /// the route exists only then too, so a stop asked during a slow
 /// start is refused by the kernel, not by the civilization. A store that
 /// cannot be opened stops the database it just started before the
-/// error is returned.
+/// error is returned. The database that was started ending by itself is
+/// a stop too, and an error.
 pub async fn run(config: Config, root: PathBuf) -> Result<(), Error> {
     let lock = root.join(diverge_sdk::civilization::LOCK_FILE);
     let Some(held) = file_lock::try_exclusive(&lock).await.map_err(Error::Lock)? else {
         let holder = file_lock::holder(&lock).await.map_err(Error::Lock)?;
         return Err(Error::Locked { root, holder });
     };
-    held.write(std::process::id().to_string().into_bytes()).await.map_err(Error::Lock)?;
+    // What a civilization that is gone left is not this one's word.
+    held.write(Vec::new()).await.map_err(Error::Lock)?;
     let key_sets = KeySets::new(KEY_SETS).map_err(Error::KeySets)?;
     let files = match config.filesystem_identities {
         true => Some(Identities::open(&root).await.map_err(Error::Identities)?),
         false => None,
     };
-    let (postgres, url) = postgres::start(&config.postgres, &root).await.map_err(Error::Postgres)?;
+    let (mut postgres, url) = postgres::start(&config.postgres, &root).await.map_err(Error::Postgres)?;
     let store = match store::open(&url, postgres.is_local()).await {
         Ok(store) => store,
         Err(error) => {
@@ -134,33 +138,44 @@ pub async fn run(config: Config, root: PathBuf) -> Result<(), Error> {
         postgres.stop().await;
         return Err(Error::Store(error));
     }
-    // A tool no agent has is kept by nothing: removed before anything
-    // is asked for it.
-    if let Err(error) = containers::sweep(&civilization).await {
-        postgres.stop().await;
-        return Err(Error::Store(error));
-    }
     // What every tool exposes, asked for before any tool is started:
     // a tool is started only with every exposure of its open.
-    crate::exposures::sync(&civilization).await;
+    crate::exposures::sync(&civilization, None).await;
     if let Err(error) = containers::eager::boot(&civilization).await {
         postgres.stop().await;
         return Err(Error::Store(error));
     }
-    let listening = pin!(listen(config.port, civilization.stop.subscribe(), Arc::clone(&civilization)));
-    let signal = pin!(shutdown());
-    let outcome = match future::select(listening, signal).await {
-        Either::Left((outcome, _)) => outcome,
-        Either::Right(((), listening)) => {
-            civilization.stop.send_replace(true);
-            listening.await
+    let listening = pin!(listen(config.port, &held, civilization.stop.subscribe(), Arc::clone(&civilization)));
+    let outcome = {
+        let signal = pin!(shutdown());
+        let lost = pin!(postgres.ended());
+        match future::select(listening, future::select(signal, lost)).await {
+            Either::Left((outcome, _)) => outcome,
+            Either::Right((Either::Left(_), listening)) => {
+                civilization.stop.send_replace(true);
+                listening.await
+            }
+            // Nothing can be asked of the civilization, or kept, without
+            // its database, and no other will come: it stops, and says
+            // why. The next start starts one, and closes the runs that
+            // could not be.
+            Either::Right((Either::Right(_), listening)) => {
+                civilization.store.close();
+                civilization.stop.send_replace(true);
+                let _ = listening.await;
+                Err(Error::Postgres(postgres::Error::Lost))
+            }
         }
     };
     containers::stop_all(&civilization).await;
     providers::stop_all(&civilization).await;
     crate::civilizations::stop_all(&civilization).await;
+    // What the database would not take before, tried once more. What it
+    // still will not is let go, as at a crash: the next start closes
+    // every run whose log is cut short.
+    civilization.logs.flush().await;
     postgres.stop().await;
-    drop(held);
+    // `held` is let go as this returns, after everything declared below it.
     outcome
 }
 

@@ -1,6 +1,6 @@
 // What a client's request frame carries for a tool container run.
 
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../wire/encode.js";
 import { Container } from "../../../../../../../shared/containers/request/container.js";
 
@@ -40,7 +40,7 @@ export function decode(bytes: Uint8Array): Frame {
     throw new DecodeError("unexpected_tag", tag);
   }
   try {
-    return Container.parse(jsonOf(rest));
+    return Container.parse(valueOf(rest));
   } catch (cause) {
     throw new DecodeError("body", undefined, cause);
   }

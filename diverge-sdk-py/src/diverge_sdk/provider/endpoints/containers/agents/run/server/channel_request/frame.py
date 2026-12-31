@@ -15,7 +15,6 @@ from diverge_sdk.shared.containers.oci.has.request import request as oci_has
 from diverge_sdk.shared.containers.oci.manifest.request import request as oci_manifest
 from diverge_sdk.shared.containers.oci.prove.request import request as oci_prove
 from diverge_sdk.shared.containers.postgres.request import connect as connect_req
-from diverge_sdk.shared.containers.registration.request import request as registration
 from diverge_sdk.shared.containers.write_bytes.request import request as write_bytes
 from diverge_sdk.shared.mcp._json import plain
 from diverge_sdk.shared.mcp.call_tool.request import request as call_tool
@@ -32,7 +31,6 @@ __all__ = [
     "OciManifest",
     "OciBlob",
     "OciHas",
-    "Registration",
     "Write",
     "Postgres",
     "McpListTools",
@@ -74,18 +72,6 @@ class OciHas(Strict):
     asks for anything of it; see `shared.containers.oci.has`."""
 
     oci_has: oci_has.Request
-
-
-class Registration(Strict):
-    """Register the container: deploy the dependencies it declared, and
-    hold it to the permissions it declared. Tag `3`.
-
-    Opened once, after the proxy's `Begun` carried a non-empty list of
-    dependencies or of permissions, and before the id; answered once,
-    deployed or why not, and the id follows a deploy. See
-    `shared.containers.registration`."""
-
-    registration: registration.Request
 
 
 class Write(Strict):
@@ -175,7 +161,6 @@ Frame = (
     OciManifest
     | OciBlob
     | OciHas
-    | Registration
     | Write
     | Postgres
     | McpListTools
@@ -196,7 +181,7 @@ variant's own bytes.
 | `0` | `OciManifest` |
 | `1` | `OciBlob` |
 | `2` | `OciHas` |
-| `3` | `Registration` |
+| `3` | unused |
 | `4` | `Write` |
 | `5` | `Postgres` |
 | `6` | `McpListTools` |
@@ -216,14 +201,13 @@ variant's own bytes.
 | `20` | `OciProve` |
 | `21` | `Civilization` |
 
-Thirteen. Six are the provider's own asks (whether the caller holds an image,
-its manifest and blobs, the container's registration, a write's content, and the
-proof that the caller holds the image, numbered last because it came last) and
+Twelve. Five are the provider's own asks (whether the caller holds an image,
+its manifest and blobs, a write's content, and the proof that the caller holds the image, numbered last because it came last) and
 the rest are the CONTAINER's, relayed: its database connections, its tool calls
 outward to the caller's MCP servers, and its civilization connection, numbered
-after the proof because it came after. The unused tags once carried what a mount
-asked of the caller, and are never given to another request. The OCI,
-registration and MCP bodies are JSON; a write's and a civilization connection's
+after the proof because it came after. The unused tags once carried a
+container's registration and what a mount asked of the caller, and are never given to another request. The OCI and
+MCP bodies are JSON; a write's and a civilization connection's
 id four bytes, big-endian; a database connection's id the same four, then its
 scope's one byte.
 
@@ -235,7 +219,6 @@ FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 _OCI_MANIFEST = 0
 _OCI_BLOB = 1
 _OCI_HAS = 2
-_REGISTRATION = 3
 _WRITE = 4
 _POSTGRES = 5
 _MCP_LIST_TOOLS = 6
@@ -255,8 +238,6 @@ def encode(frame: Frame) -> bytes:
         return tagged(_OCI_BLOB, oci_blob.encode(frame.oci_blob))
     if isinstance(frame, OciHas):
         return tagged(_OCI_HAS, oci_has.encode(frame.oci_has))
-    if isinstance(frame, Registration):
-        return tagged(_REGISTRATION, registration.encode(frame.registration))
     if isinstance(frame, Write):
         return tagged(_WRITE, write_bytes.encode(frame.write))
     if isinstance(frame, Postgres):
@@ -286,8 +267,6 @@ def decode(data: bytes) -> Frame:
         return OciBlob(oci_blob=oci_blob.decode(rest))
     if tag == _OCI_HAS:
         return OciHas(oci_has=oci_has.decode(rest))
-    if tag == _REGISTRATION:
-        return Registration(registration=registration.decode(rest))
     if tag == _WRITE:
         return Write(write=write_bytes.decode(rest))
     if tag == _POSTGRES:

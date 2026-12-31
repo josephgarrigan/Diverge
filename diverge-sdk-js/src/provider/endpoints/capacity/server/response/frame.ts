@@ -1,7 +1,7 @@
 // What a server's response frame carries for a capacity request.
 
 import { z } from "zod";
-import { jsonOf } from "../../../../../wire/decode.js";
+import { valueOf } from "../../../../../wire/decode.js";
 import { json } from "../../../../../wire/encode.js";
 
 /**
@@ -30,5 +30,5 @@ export function encode(frame: Frame): Uint8Array {
 
 /** The frame out of its payload: the JSON, parsed by the schema. */
 export function decode(bytes: Uint8Array): Frame {
-  return Frame.parse(jsonOf(bytes));
+  return Frame.parse(valueOf(bytes));
 }

@@ -72,9 +72,9 @@ pub async fn standing<B: RunBook>(conn: &mut PgConnection, records: &str) -> Res
 /// - `active` or `inactive`, the last of either: whether the run was
 ///   working.
 /// - `call` or `read`: an ask, open until an answer names its index:
-///   `call_result`, `call_error` or `call_interrupted` by their `call`,
-///   and `read_result`, `read_error` or `read_interrupted` by their
-///   `read`.
+///   `call_result`, `call_error` or `call_interrupted`, and
+///   `read_result`, `read_error` or `read_interrupted`, each by the
+///   `answers` it is kept with.
 ///
 /// Then what the run's own end keeps is kept, in its order — rule 4
 /// of [`lifecycle`](crate::containers::lifecycle): every open ask
@@ -93,7 +93,7 @@ pub async fn close<B: RunBook>(conn: &mut PgConnection, book: B, deployed: i32) 
     let mut open = BTreeMap::new();
     {
         let mut rows = sqlx::query(
-            "SELECT index, type::TEXT AS type, item FROM diverge.logs
+            "SELECT index, type::TEXT AS type, answers, CASE WHEN type = 'deployed' THEN item END AS item FROM diverge.logs
               WHERE owner = $1 AND owner_type = $2::TEXT::diverge.log_owner_type AND index >= $3 AND type = ANY($4::TEXT[]::diverge.log_type[])
               ORDER BY index",
         )
@@ -114,15 +114,13 @@ pub async fn close<B: RunBook>(conn: &mut PgConnection, book: B, deployed: i32) 
                 "read" => {
                     open.insert(index, Ask::Read);
                 }
-                other => {
+                "deployed" => {
                     let Json(item): Json<Value> = row.try_get("item")?;
-                    if other == "deployed" {
-                        provider = item.get("identity").cloned().and_then(|identity| serde_json::from_value::<Identity>(identity).ok());
-                    } else {
-                        let ask = if other.starts_with("call") { "call" } else { "read" };
-                        if let Some(ask) = item.get(ask).and_then(Value::as_u64) {
-                            open.remove(&ask);
-                        }
+                    provider = item.get("identity").cloned().and_then(|identity| serde_json::from_value::<Identity>(identity).ok());
+                }
+                _ => {
+                    if let Some(ask) = row.try_get::<Option<i32>, _>("answers")? {
+                        open.remove(&u64::try_from(ask).unwrap_or(0));
                     }
                 }
             }
@@ -132,8 +130,8 @@ pub async fn close<B: RunBook>(conn: &mut PgConnection, book: B, deployed: i32) 
         return Err(Error::Deployed { owner_type: B::OWNER_TYPE, owner: book.owner() });
     };
     for (index, ask) in open {
-        if let Some(item) = B::interrupted(index, ask) {
-            logs::append(conn, book, item).await?;
+        if let Some(make) = B::interrupted(ask) {
+            logs::append(conn, book, make(index)).await?;
         }
     }
     if active {

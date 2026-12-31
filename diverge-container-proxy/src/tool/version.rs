@@ -34,6 +34,7 @@ use diverge_sdk::shared::mcp::{KEY, attest_request};
 use diverge_sdk::shared::mcp::attestation::Caller;
 use rmcp::model::{ClientConfig, ErrorCode, ProtocolVersion, ServerCapabilities, SubscriptionFilter};
 use rmcp::service::{RunningService, Subscription};
+use diverge_sdk::container_proxy::inside::transport;
 use rmcp::transport::StreamableHttpClientTransport;
 
 use tokio::sync::watch;
@@ -84,7 +85,7 @@ pub async fn dial<S: Service<RoleClient> + Clone>(url: &str, service: S, caller:
         Some(caller) => {
             serve_client_with_lifecycle(
                 service.clone(),
-                Attesting::new(StreamableHttpClientTransport::from_uri(url.to_string()), caller),
+                Attesting::new(StreamableHttpClientTransport::from_config(transport(url.to_string())), caller),
                 ClientLifecycleMode::Discover { preferred_versions: vec![ProtocolVersion::V_2026_07_28] },
             )
             .await
@@ -92,7 +93,7 @@ pub async fn dial<S: Service<RoleClient> + Clone>(url: &str, service: S, caller:
         None => {
             serve_client_with_lifecycle(
                 service.clone(),
-                StreamableHttpClientTransport::from_uri(url.to_string()),
+                StreamableHttpClientTransport::from_config(transport(url.to_string())),
                 ClientLifecycleMode::Discover { preferred_versions: vec![ProtocolVersion::V_2026_07_28] },
             )
             .await
@@ -123,7 +124,7 @@ pub async fn dial<S: Service<RoleClient> + Clone>(url: &str, service: S, caller:
 /// The `initialize` handshake, on the version `service` asks for: rule
 /// 4. Everything sent on it attested where it is a caller's: rule 5.
 async fn legacy<S: Service<RoleClient>>(url: &str, service: S, caller: Option<&watch::Receiver<Caller>>) -> Result<Dialled<S>, String> {
-    let transport = StreamableHttpClientTransport::from_uri(url.to_string());
+    let transport = StreamableHttpClientTransport::from_config(transport(url.to_string()));
     let client = match caller {
         Some(caller) => service.serve(Attesting::new(transport, caller)).await,
         None => service.serve(transport).await,

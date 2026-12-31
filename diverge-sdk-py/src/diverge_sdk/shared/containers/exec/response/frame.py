@@ -9,7 +9,7 @@ from pydantic import Field, TypeAdapter
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
 from diverge_sdk.shared.base64 import Base64, serialize
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, content, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = [
@@ -108,13 +108,13 @@ def decode(data: bytes) -> Stdout | Stderr | Exited | Signaled | ErrorVariant:
     the tag promised."""
     tag, rest = split_tag(data)
     if tag == STDOUT:
-        return Stdout(stdout=rest)
+        return Stdout(stdout=content(rest))
     if tag == STDERR:
-        return Stderr(stderr=rest)
+        return Stderr(stderr=content(rest))
     if tag == EXITED:
-        return Exited(exited=parse(_I32, rest))
+        return Exited(exited=value_of(_I32, rest))
     if tag == SIGNALED:
-        return Signaled(signaled=parse(_I32, rest))
+        return Signaled(signaled=value_of(_I32, rest))
     if tag == ERROR:
         return ErrorVariant(error=shared_error.decode(rest))
     raise DecodeError("unexpected_tag", tag)

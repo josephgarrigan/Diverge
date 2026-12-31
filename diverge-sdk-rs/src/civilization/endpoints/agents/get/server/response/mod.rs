@@ -1,4 +1,4 @@
-//! The get response: the agent, no such agent, forbidden, or a failure.
+//! The get response: the agent, no such agent, unauthorized, or a failure.
 //!
 //! [`Frame`] is what a response frame holds. The agent comes back as
 //! [`Agent`](crate::civilization::endpoints::agents::list::server::response::Agent),

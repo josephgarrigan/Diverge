@@ -30,10 +30,8 @@ use serde::{Deserialize, Serialize};
 ///    over several sources is pushed from all of them: one push to
 ///    the provider for each source, naming that source's platforms,
 ///    all at once. See [`push`](super::super::super).
-/// 5. **Judged as a run's image is.** The civilization asks as itself, of
-///    every source it reaches, whatever the caller's grants are: a
-///    push needs `push` over images reaching the provider pushed to,
-///    and nothing more, whichever the source is.
+/// 5. **Asked for as a run's image is.** The civilization asks as itself,
+///    of every source it reaches.
 /// 6. **All found, or nothing moved.** A civilization that finds no source
 ///    for a platform named asks nothing of the provider, and the push
 ///    is `Unavailable`. A client that does not answer, or a source

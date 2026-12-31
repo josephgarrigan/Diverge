@@ -38,7 +38,7 @@ pub struct Config {
     /// Absent means true.
     pub filesystem_identities: bool,
     /// The identities that are administrators: each an account, made at
-    /// the start where it is none, holding every grant there is. What
+    /// the start where it is none, everything it asks authorized. What
     /// makes a fresh civilization, which has no other account, reachable at
     /// all. Read at the start: one no longer named is an administrator
     /// no more, and stays an account. Absent, none.

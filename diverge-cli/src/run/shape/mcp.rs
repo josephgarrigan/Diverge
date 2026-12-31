@@ -25,7 +25,7 @@ pub enum Line<T> {
 /// The agent connected to, the one `exchange` put through the scope as
 /// it, its result printed as a [`Line`], and the scope disconnected and
 /// waited to its end. A connect the civilization refuses — no such
-/// agent, forbidden, or its own error — is printed as the answer it is,
+/// agent, unauthorized, or its own error — is printed as the answer it is,
 /// and the run ends there. Which exchange, and with what, is the leaf's:
 /// the shape holds the scope around it.
 pub async fn agent<F, T, E>(
@@ -44,8 +44,14 @@ where
         Err(agent_execute::ExecuteError::NotFound) => {
             return emit(emitter, Line::<T>::Answer(Answer::NotFound)).await;
         }
-        Err(agent_execute::ExecuteError::Forbidden) => {
-            return emit(emitter, Line::<T>::Answer(Answer::Forbidden)).await;
+        Err(agent_execute::ExecuteError::Unauthorized) => {
+            return emit(emitter, Line::<T>::Answer(Answer::Unauthorized)).await;
+        }
+        Err(agent_execute::ExecuteError::UnauthorizedWithError(error)) => {
+            return emit(emitter, Line::<T>::Answer(Answer::UnauthorizedWithError(error))).await;
+        }
+        Err(agent_execute::ExecuteError::UnauthorizedWithMessage(message)) => {
+            return emit(emitter, Line::<T>::Answer(Answer::UnauthorizedWithMessage(message))).await;
         }
         Err(agent_execute::ExecuteError::Civilization(error)) => {
             return emit(emitter, Line::<T>::Answer(Answer::Error(error))).await;

@@ -8,11 +8,16 @@ import { skipEmpty } from "../../../../../../../wire/encode.js";
 /**
  * The filter over compartments: every member optional, and every one
  * given a condition a compartment passes or does not. In a list
- * request it is flattened into the request and narrows what the
- * civilization sends; in a grant it is read as a test. A filter with no
- * member given passes everything. A member that lists candidates
- * matches any one of them; an empty list is absent, and matches
- * everything.
+ * request it is flattened into the request and narrows
+ * what the civilization sends. A filter with no member given passes every
+ * compartment.
+ *
+ * # Any one of, every one of
+ *
+ * A member that lists candidates matches a compartment that is any
+ * one of them; `all_tags` one that carries every one of them,
+ * `any_tags` one that carries any one of them. An empty list is
+ * absent, and matches every compartment.
  */
 export const Filter = z.object({
   /** Exactly these, each as the civilization answers it: an agent by its template and index, never by name. */

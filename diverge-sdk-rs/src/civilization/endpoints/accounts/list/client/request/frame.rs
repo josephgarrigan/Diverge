@@ -10,15 +10,23 @@ use super::Filter;
 /// Ask the civilization for the accounts, narrowed.
 ///
 /// Everything is optional, and a request with none of it — `{}` on the
-/// wire — is every account the caller's grants reach. The members but
-/// `count` together are the filter. The civilization applies the filter,
-/// oldest first, and sends each account it lets through as an
+/// wire — is every account. The members but `count` together are the
+/// filter. The civilization applies the filter, oldest first, and sends
+/// each account it lets through as an
 /// [`Account`](crate::civilization::endpoints::accounts::list::server::response::Account),
-/// and keeps sending as the accounts change. The count keeps the
-/// list to the first that many that match.
+/// and keeps sending as the accounts change. The count keeps the list to
+/// the first that many that match.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    /// Served by another civilization: see [`Relay`]. Absent, served here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<Relay>,
     /// The filter: see [`Filter`]. Flattened, so its members are this
     /// object's own.
     #[serde(flatten)]
@@ -30,9 +38,6 @@ pub struct Frame {
     /// once. Absent, no cap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count: Option<u64>,
-    /// Served by another civilization: see [`Relay`]. Absent, served here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<Relay>,
 }
 
 /// This frame's tag among the scope-opening requests.

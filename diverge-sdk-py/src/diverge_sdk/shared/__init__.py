@@ -1,28 +1,48 @@
-"""What more than one endpoint is made of.
+"""Shapes that more than one endpoint is made of.
 
-Nothing here is something a client can ask for. An endpoint is a scope
-somebody opens; these are the pieces several of them turn out to be
-built from, factored out so that one definition serves all of them.
+Nothing here is something a client can ask for. An
+`endpoint` is a scope somebody opens; these are
+the pieces several of them turn out to be built from, factored out
+so that one definition serves all of them.
 
-`mcp` is the five exchanges an MCP server answers, each one typed and
-each one its own channel. `filetree` is a live filesystem view, and
-the fold that keeps one current. `listing` is a list stream's
-vocabulary and the list a consumer keeps from it. `containers` is
-everything the three container scopes have in common. `permission` is
-what a grant is made of. `description` is one short line of plain
-text: what an image is described by. `canonical` is the one form a
-value is hashed in. `platform` is the string an image's platform is
-named by;
-`base64` and `nullable` how bytes and a clearable member ride JSON.
-`relay` is the member every civilization request may carry. `error` is the
-one failure every endpoint answers with. `Identity` is at this level,
-as the Rust flattens it.
+`mcp` is the five exchanges an MCP server answers, each one typed
+and each one its own channel. It was once a tunneled HTTP exchange;
+removing the tunnel lost nothing, because MCP over HTTP is JSON-RPC
+with a transport under it and the transport was the only part
+being carried - and it took with it every bug that came of
+rebuilding a request rather than forwarding one. The image pull
+went the same way later, into
+`containers.oci`.
 
-They live here rather than beside whichever endpoint used them first
-because a shape defined twice is two shapes that agree until they do
-not, and the folds are exactly the kind of thing that would stop
-agreeing quietly.
-"""
+`filetree` is a live filesystem view - a container's filetree
+channel answers with one, and so does the proxy's tree channel
+that feeds it.
+
+`listing` is a list stream's vocabulary and the list a consumer
+keeps from it - every list of the civilization's and the provider's
+tells the same changes, and is folded the same way.
+`containers` is everything the three container scopes have in
+common, which is everything but one exchange each: asking for a
+container, working with its files, and the asks it makes back.
+
+`description` is one short line of plain text: what an image
+is described by.
+
+`canonical` is the one form a value is hashed in - compact JSON
+with every object key sorted at every depth - which every id that
+is a hash is computed over.
+
+`error` is the odd one out: a shape nothing carries yet. It is
+here rather than beside whichever frame first needs it, because a
+failure that means different things in different modules is a
+failure every consumer has to learn twice.
+
+The reason they live here rather than in whichever endpoint used
+them first: a shape defined twice is two shapes that agree until
+they do not, and the folds in
+`Root.update` and
+`Listing.push` are exactly the kind of
+thing that would stop agreeing quietly."""
 
 from typing import TYPE_CHECKING
 
@@ -41,10 +61,9 @@ if TYPE_CHECKING:
         listing as listing,
         mcp as mcp,
         nullable as nullable,
-        permission as permission,
         platform as platform,
         relay as relay,
     )
 
 if not TYPE_CHECKING:
-    __getattr__, __dir__ = submodules(__name__, ('base64', 'canonical', 'containers', 'description', 'error', 'filetree', 'listing', 'mcp', 'nullable', 'permission', 'platform', 'relay', ))
+    __getattr__, __dir__ = submodules(__name__, ('base64', 'canonical', 'containers', 'description', 'error', 'filetree', 'listing', 'mcp', 'nullable', 'platform', 'relay', ))

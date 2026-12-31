@@ -19,7 +19,7 @@ from typing import Literal
 
 from diverge_sdk._model import Strict
 from diverge_sdk.wire import cancel
-from diverge_sdk.wire.decode import DecodeError, split_tag
+from diverge_sdk.wire.decode import DecodeError, content, split_tag
 from diverge_sdk.wire.encode import tagged
 
 __all__ = ["Frame", "Body", "BODY", "END", "CANCEL", "CANCELS", "encode", "decode"]
@@ -57,7 +57,7 @@ def decode(data: bytes) -> Frame:
     promised; anything after a bare tag is ignored."""
     tag, rest = split_tag(data)
     if tag == BODY:
-        return Body(body=rest)
+        return Body(body=content(rest))
     if tag == END:
         return "end"
     if tag == CANCEL:

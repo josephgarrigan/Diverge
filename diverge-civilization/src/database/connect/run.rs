@@ -12,7 +12,7 @@ use tokio::sync::watch;
 use super::{AUTHENTICATION_OK, Packet, auth, cancel, dial, error_response, read_startup, relay};
 use crate::containers::{self, Key};
 use crate::civilization::Civilization;
-use crate::database::{Holder, Making, Refusal, Scope, member_provisioned, provisioned, scope};
+use crate::database::{Holder, Refusal, Scope, member_provisioned, provisioned, scope};
 use diverge_sdk::container_proxy::inside::{self, POSTGRES_USER, role_error};
 
 /// Who asks for a connection, and so which compartment it reaches.
@@ -37,10 +37,6 @@ pub struct Client {
     pub compartment: Compartment,
     /// What kind of container it is of.
     pub kind: Kind,
-    /// Whether it was on record when the request was admitted. One
-    /// that was not is made by this connection, and only while what
-    /// it is of is there.
-    pub made: bool,
 }
 
 impl Asker {
@@ -201,8 +197,7 @@ async fn reach(civilization: &Civilization, asker: &Asker, seen: u64) -> Result<
     match asker {
         Asker::Container(key, reached) => scope(civilization, *key, *reached, seen).await.map_err(refused),
         Asker::Client(client) => {
-            let making = Making { tool: None, of: !client.made };
-            let (scope, generation) = provisioned(civilization, &client.compartment, client.kind, making, seen).await.map_err(refused)?;
+            let (scope, generation) = provisioned(civilization, &client.compartment, client.kind, None, seen).await.map_err(refused)?;
             Ok((scope, generation, client.compartment.clone()))
         }
     }
@@ -212,7 +207,7 @@ async fn reach(civilization: &Civilization, asker: &Asker, seen: u64) -> Result<
 /// container's that is an agent's, and no other holder's.
 async fn note(civilization: &Civilization, holder: &Holder, why: &str) {
     if let Holder::Container(Key::Agent(id)) = *holder {
-        let _ = containers::append_for(
+        containers::append_for(
             civilization,
             id,
             crate::logs::agent_error(diverge_sdk::shared::error::Error(serde_json::json!({

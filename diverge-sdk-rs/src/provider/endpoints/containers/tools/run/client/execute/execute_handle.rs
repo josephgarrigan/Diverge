@@ -14,7 +14,7 @@ use super::super::channel_request;
 use super::{Exec, ExecStream, Filetree, FiletreeStream, Read, ReadStream, Transfer, WritePath};
 use crate::wire::encode::{Encode, Writer};
 use crate::provider::endpoints::containers::client::answered::{
-    McpCallTool, McpCloseSession, McpListResources, McpListTools, McpNotifications, McpReadResource,
+    Authorizer, McpCallTool, McpCloseSession, McpListResources, McpListTools, McpNotifications, McpReadResource,
 };
 use crate::provider::endpoints::containers::client::{ChannelStream, OpenError, Scoped, UnaryError, WaitError};
 use crate::provider::endpoints::containers::tools::run::server;
@@ -23,7 +23,7 @@ use crate::shared::containers::terminal;
 use crate::shared::containers::usage;
 use crate::provider::endpoints::containers::client::answered::Usage;
 use crate::provider::endpoints::containers::client::answered::{ApiOutput, FrontendOutput, TerminalDone, TerminalOpened, TerminalOutput};
-use crate::shared::containers::api;
+use crate::shared::containers::{api, authorizer};
 use crate::shared::containers::frontend;
 use crate::shared::containers::{read, transfer, write_path};
 use crate::shared::mcp;
@@ -315,5 +315,13 @@ impl ExecuteHandle {
         let payload = payload(&channel_request::Frame::McpCloseSession(request))
             .map_err(UnaryError::Request)?;
         self.0.unary::<McpCloseSession>(&payload).await
+    }
+
+    /// Ask the program whether a request is authorized. Resolves once it
+    /// has answered, however long that takes; why it gave no answer is
+    /// [`Refused`](UnaryError::Refused).
+    pub async fn authorize(&self, request: authorizer::request::Request) -> Result<authorizer::response::Answer, UnaryError<Authorizer>> {
+        let payload = payload(&channel_request::Frame::Authorizer(request)).map_err(UnaryError::Request)?;
+        self.0.unary::<Authorizer>(&payload).await
     }
 }

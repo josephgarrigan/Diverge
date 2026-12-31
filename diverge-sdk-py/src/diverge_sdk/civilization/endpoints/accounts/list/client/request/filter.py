@@ -9,7 +9,6 @@ from diverge_sdk._model import Model, is_empty, is_none
 from diverge_sdk.civilization._time import UtcDateTime
 from diverge_sdk.civilization.creator.creator import Creator
 from diverge_sdk.shared.identity import Identity
-from diverge_sdk.shared.permission.within import mixed
 
 __all__ = ["Filter"]
 
@@ -37,12 +36,8 @@ class Filter(Model):
     identities: list[Identity] = Field(default_factory=list[Identity], exclude_if=is_empty)
     """Any one of these identities."""
     own: bool = Field(default=False, alias="self", exclude_if=_not)
-    """`True`: only the account the request is served for. As a grant's
-    `within`, the account that holds the grant, so a role may allow each
-    account what it does to itself, and nothing over any other. Absent, `False`, and every account. `self`
-    on the wire."""
-    roles: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
-    """Holding any one of these roles, by name."""
+    """`true`: only the account the request is served for. Absent,
+    `false`, and every account."""
     connected: bool | None = Field(default=None, exclude_if=is_none)
     """Whether a client is connected as it now: `True`, or none, `False`;
     absent, either."""
@@ -59,9 +54,3 @@ class Filter(Model):
     """The earliest `created` to list, inclusive; absent, no earliest."""
     created_to: UtcDateTime | None = Field(default=None, exclude_if=is_none)
     """The latest `created` to list, inclusive; absent, no latest."""
-
-    def mixed(self) -> str | None:
-        """As a grant's `within`: `identities` and `self` name records,
-        and `all_tags` and `any_tags` are the tags. Every other member
-        narrows. See `shared.permission.Only`."""
-        return mixed([bool(self.identities), self.own], bool(self.all_tags) or bool(self.any_tags))

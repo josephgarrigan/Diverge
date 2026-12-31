@@ -45,6 +45,9 @@ export async function unary<T, R>(handle: Handle, scope: number, payload: Uint8A
   } catch (cause) {
     throw new UnaryError<R>("response", cause);
   }
+  if (answer === "too_large") {
+    throw new UnaryError<R>("too_large");
+  }
   if ("refusal" in answer) {
     throw new UnaryError<R>("refused", undefined, answer.refusal);
   }

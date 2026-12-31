@@ -2,8 +2,7 @@
 //!
 //! A container's program sees its proxy as one MCP server. What that
 //! server holds is the union of the tools the civilization serves the
-//! container — the tools attached to it and the dependencies it
-//! declared — each under a prefix of its own from the run's
+//! container — the tools of its template and those attached to it — each under a prefix of its own from the run's
 //! [`Registry`], every MCP tool [`exposed`] as `<prefix>_<name>` and
 //! every call routed back by its first `_`, [`split`]. [`Served`] is
 //! the set for one run, changing live as tools are attached and

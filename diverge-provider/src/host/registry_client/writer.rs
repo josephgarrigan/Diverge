@@ -2,6 +2,7 @@
 
 use reqwest::{Body, RequestBuilder, Response, StatusCode, header};
 use serde_json::Value;
+use tokio::sync::RwLock;
 
 use super::registry_client::{RegistryClient, api, json, parse};
 
@@ -24,8 +25,16 @@ enum Auth {
     None,
     /// The username and password, on every request.
     Basic(String, String),
-    /// The token its token service gave for this repository.
-    Bearer(String),
+    /// The token its token service gave for this repository last, and
+    /// what another is asked for with: rule 5 of [`Writer`].
+    Bearer {
+        /// The token.
+        token: RwLock<String>,
+        /// The challenge's parameters, which name the token service.
+        parameters: String,
+        /// The username and password, where there is one.
+        credential: Option<(String, String)>,
+    },
 }
 
 /// One publish's hold on one repository of a registry: the repository,
@@ -46,6 +55,12 @@ enum Auth {
 /// 4. **Blobs first, then manifests.** A registry takes a manifest
 ///    only once it holds what the manifest names; the order is the
 ///    caller's to keep.
+/// 5. **A token lives minutes, and an upload may take longer.** A
+///    `401` to a request a token was presented on, and that can be sent
+///    again, has another token asked for and the request sent once
+///    more; its second answer is the one that counts, by rule 3. Every
+///    request but a blob's own bytes can be, and those are sent right
+///    after one that can.
 pub struct Writer<'a> {
     client: &'a RegistryClient,
     /// The host the API is reached at.
@@ -72,7 +87,11 @@ impl RegistryClient {
                         None => return Err(Refused::Unauthorized),
                     }
                 } else if scheme.eq_ignore_ascii_case("bearer") {
-                    Auth::Bearer(self.token(parameters, &name, credential).await?)
+                    Auth::Bearer {
+                        token: RwLock::new(self.token(parameters, &name, credential).await?),
+                        parameters: parameters.to_string(),
+                        credential: credential.map(|(username, password)| (username.to_string(), password.to_string())),
+                    }
                 } else {
                     return Err(Refused::Other(format!("the registry's challenge `{challenge}` is not one the provider answers")));
                 }
@@ -174,14 +193,25 @@ impl Writer<'_> {
         }
     }
 
-    /// The request sent, presenting what the registry takes.
+    /// The request sent, presenting what the registry takes, and once
+    /// more with a new token by rule 5.
     async fn send(&self, request: RequestBuilder) -> Result<Response, Refused> {
-        let request = match &self.auth {
-            Auth::None => request,
-            Auth::Basic(username, password) => request.basic_auth(username, Some(password)),
-            Auth::Bearer(token) => request.bearer_auth(token),
+        let (token, parameters, credential) = match &self.auth {
+            Auth::None => return request.send().await.map_err(other),
+            Auth::Basic(username, password) => return request.basic_auth(username, Some(password)).send().await.map_err(other),
+            Auth::Bearer { token, parameters, credential } => (token, parameters, credential),
         };
-        request.send().await.map_err(other)
+        // `None` for a body that streams.
+        let again = request.try_clone();
+        let presented = token.read().await.clone();
+        let response = request.bearer_auth(presented).send().await.map_err(other)?;
+        let Some(again) = again.filter(|_| response.status() == StatusCode::UNAUTHORIZED && !challenge(&response).contains("insufficient_scope")) else {
+            return Ok(response);
+        };
+        let credential = credential.as_ref().map(|(username, password)| (username.as_str(), password.as_str()));
+        let renewed = self.client.token(parameters, &self.name, credential).await?;
+        *token.write().await = renewed.clone();
+        again.bearer_auth(renewed).send().await.map_err(other)
     }
 }
 

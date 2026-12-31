@@ -7,7 +7,7 @@ from typing import Annotated
 from pydantic import Field
 
 from diverge_sdk._model import Model
-from diverge_sdk.wire.decode import parse
+from diverge_sdk.wire.decode import value_of
 from diverge_sdk.wire.encode import json
 
 __all__ = ["Open", "encode", "decode"]
@@ -32,4 +32,4 @@ def encode(open_: Open) -> bytes:
 
 def decode(data: bytes) -> Open:
     """The size out of its JSON."""
-    return parse(Open, data)
+    return value_of(Open, data)

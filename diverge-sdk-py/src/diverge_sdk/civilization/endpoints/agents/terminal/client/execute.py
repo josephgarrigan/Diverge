@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from diverge_sdk import CHUNK_SIZE
 from diverge_sdk.civilization.client import one_shot, stream
 from diverge_sdk.civilization.client.error import OpenError
 from diverge_sdk.shared.containers.terminal.open import Open
@@ -35,7 +36,9 @@ class Terminal:
     async def stdin(self, data: bytes) -> None:
         """Write `data` to the shell's stdin; resolves once written. The
         next is sent once this resolves, which keeps them in order."""
-        await self._send(channel_request.Stdin(stdin=data), True)
+        # Pieces of the size of one, in order.
+        for at in range(0, len(data), CHUNK_SIZE):
+            await self._send(channel_request.Stdin(stdin=data[at : at + CHUNK_SIZE]), True)
 
     async def resize(self, size: Open) -> None:
         """Set the terminal's size; resolves once set."""

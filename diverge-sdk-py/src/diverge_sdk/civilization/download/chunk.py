@@ -83,11 +83,18 @@ class ChunkError(Exception):
 def answer_schema() -> dict[str, Any]:
     """The JSON Schema of a download's answer as JSON writes it, the
     shape the download response frames and items share: `"not_found"`,
-    `"forbidden"`, `{"error":...}`, or `{"chunk":{"path":...,"bytes":...}}`."""
+    `"unauthorized"`, `{"unauthorized_with_error":...}`,
+    `{"unauthorized_with_message":...}`, `{"error":...}`, or `{"chunk":{"path":...,"bytes":...}}`."""
     any_of: list[dict[str, Any]] = [
         {"type": "string", "const": "not_found"},
-        {"type": "string", "const": "forbidden"},
+        {"type": "string", "const": "unauthorized"},
     ]
+    any_of.append(
+        {"type": "object", "properties": {"unauthorized_with_error": {}}, "required": ["unauthorized_with_error"], "additionalProperties": False}
+    )
+    any_of.append(
+        {"type": "object", "properties": {"unauthorized_with_message": {"type": "string"}}, "required": ["unauthorized_with_message"], "additionalProperties": False}
+    )
     any_of.append({"type": "object", "properties": {"error": {}}, "required": ["error"], "additionalProperties": False})
     any_of.append(
         {"type": "object", "properties": {"chunk": ChunkJson.model_json_schema()}, "required": ["chunk"], "additionalProperties": False}

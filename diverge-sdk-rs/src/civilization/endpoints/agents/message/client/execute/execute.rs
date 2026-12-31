@@ -19,7 +19,7 @@ pub type OpenError = stream::OpenError<serde_json::Error>;
 pub type ExecuteStream = stream::ExecuteStream<response::Frame, response::FrameError>;
 
 /// Send a request that does not watch and hand back the civilization's one
-/// answer, whenever its fate is known — delivered, forbidden, the
+/// answer, whenever its fate is known — delivered, unauthorized, the
 /// civilization's error, or the refusal the agent's image's document makes
 /// of it: see [`response::Frame`], and
 /// [`one_shot`](crate::civilization::client::one_shot) for the exchange. A

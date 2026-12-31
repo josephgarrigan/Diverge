@@ -10,12 +10,12 @@ use crate::store::Error;
 /// anything reads an account. The rules:
 ///
 /// 1. **One no longer named is an administrator no more**, and otherwise
-///    as it was: an account, with the roles, the tags and the log it
-///    has. One this made has no roles, so it may do nothing until it is
-///    given some.
+///    as it was: an account, with the authorizer, the tags and the log
+///    it has. One this made has `None`, and so may do nothing from
+///    then on, unless its authorizer was edited.
 /// 2. **One named is an administrator.** The account its identity is,
-///    where there is one, its roles kept and of no account while it
-///    holds every grant; else an account made here, with no role and no
+///    where there is one, its authorizer kept and asked nothing while it
+///    is one; else an account made here, its authorizer `None`, with no
 ///    creator.
 ///
 /// Both are the caller's one transaction.
@@ -36,8 +36,8 @@ pub async fn sync_admins(conn: &mut PgConnection, admins: &[Identity]) -> Result
     .await?;
     // Rule 2.
     sqlx::query(
-        "INSERT INTO diverge.accounts AS account (issuer, subject, admin)
-         SELECT DISTINCT named.issuer, named.subject, true FROM unnest($1::TEXT[], $2::TEXT[]) AS named (issuer, subject)
+        "INSERT INTO diverge.accounts AS account (issuer, subject, authorizer, admin)
+         SELECT DISTINCT named.issuer, named.subject, '\"none\"'::jsonb, true FROM unnest($1::TEXT[], $2::TEXT[]) AS named (issuer, subject)
          ON CONFLICT (issuer, subject) DO UPDATE SET admin = true WHERE NOT account.admin",
     )
     .bind(&issuers)

@@ -2,17 +2,20 @@
 //! registry the provider uses — blob by blob, only what the Store
 //! lacks.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use bytes::Bytes;
-use futures_util::Stream;
+use futures_util::{Stream, StreamExt as _};
 
 use super::manifest::{self, Descriptor, Parsed, select};
 use super::{Attempt, Error, Store};
 use crate::host::image_registry::Digest;
 use crate::host::registry_client::RegistryClient;
 use crate::protocol::image_source::ImageSource;
+use diverge_sdk::MAX_VALUE_SIZE;
 use diverge_sdk::shared::containers::oci;
 
 /// A blob's pieces, as a supplier hands them.
@@ -66,22 +69,6 @@ pub struct Plan {
     pub blobs: Vec<Descriptor>,
 }
 
-impl Plan {
-    /// The bytes of the blobs the Store does not hold, each distinct
-    /// blob once, as their descriptors declare them: what a push's
-    /// capacity is checked against before any of them moves.
-    pub async fn missing(&self, store: &Store) -> u64 {
-        let mut seen = std::collections::HashSet::new();
-        let mut total = 0;
-        for blob in &self.blobs {
-            if seen.insert(blob.digest.to_string()) && store.blob_size(&blob.digest).await.is_none() {
-                total += blob.size;
-            }
-        }
-        total
-    }
-}
-
 /// The manifests of the image `digest` names, in the Store, pinned for
 /// the attempt, and its plan.
 ///
@@ -132,17 +119,12 @@ pub struct Planned {
 }
 
 impl Planned {
-    /// The bytes of the blobs the Store does not hold across every
-    /// part, each distinct blob once.
-    pub async fn missing(&self, store: &Store) -> u64 {
-        let mut seen = std::collections::HashSet::new();
-        let mut total = 0;
-        for blob in self.parts.iter().flat_map(|part| &part.blobs) {
-            if seen.insert(blob.digest.to_string()) && store.blob_size(&blob.digest).await.is_none() {
-                total += blob.size;
-            }
-        }
-        total
+    /// The blobs across every part, each distinct one once, with the
+    /// size its descriptor declares: what a push asks room for before
+    /// any of them moves — see [`Store::make_room`], which counts those
+    /// the Store does not hold.
+    pub fn wanted(&self) -> HashMap<String, u64> {
+        self.parts.iter().flat_map(|part| &part.blobs).map(|blob| (blob.digest.to_string(), blob.size)).collect()
     }
 }
 
@@ -158,12 +140,19 @@ impl Planned {
 ///    is planned, its manifest fetched the same way; an entry that is
 ///    an index itself is [`Fetch::Malformed`].
 /// 3. **An image that is not an index.** Its one platform is the one
-///    its config states, so the config is fetched here, verified and
-///    kept; `wanted` is exactly that platform, or the whole is
-///    [`Fetch::PlatformNotFound`]. A config that states none is
+///    its config states, so the config is fetched here, a blob as
+///    every config is, verified and kept, with `fetched` told of it as
+///    [`fill`] tells; `wanted` is exactly that platform, or the whole
+///    is [`Fetch::PlatformNotFound`]. A config that states none, or
+///    one of more than [`MAX_VALUE_SIZE`] bytes, is
 ///    [`Fetch::Malformed`].
 /// 4. No layer is fetched here.
-pub async fn plans<S: Supplier>(store: &Store, attempt: Attempt, supplier: &S, digest: &Digest, wanted: &[String]) -> Result<Planned, Fetch> {
+pub async fn plans<S, F, T>(store: &Store, attempt: Attempt, supplier: &S, digest: &Digest, wanted: &[String], fetched: F) -> Result<Planned, Fetch>
+where
+    S: Supplier,
+    F: FnMut(&Descriptor, u64) -> T,
+    T: Future<Output = ()>,
+{
     let body = manifest(store, attempt, supplier, digest).await?;
     match Parsed::parse(&body).ok_or(Fetch::Malformed)? {
         Parsed::Index(entries) => {
@@ -186,9 +175,12 @@ pub async fn plans<S: Supplier>(store: &Store, attempt: Attempt, supplier: &S, d
             Ok(Planned { named, parts })
         }
         Parsed::Image { config, layers } => {
-            // The config is a blob like any other, and small: fetched
-            // as a manifest is, since its platform is asked of it now.
-            let stated = manifest(store, attempt, supplier, &config.digest).await?;
+            // Read whole, so its size is held first.
+            if config.size > MAX_VALUE_SIZE as u64 {
+                return Err(Fetch::Malformed);
+            }
+            blob(store, attempt, supplier, &config, fetched).await?;
+            let stated = store.read_blob(&config.digest).await.ok_or(Fetch::Unavailable)?;
             let platform = manifest::config_platform(&stated).ok_or(Fetch::Malformed)?;
             if wanted.len() != 1 || wanted[0] != platform {
                 return Err(Fetch::PlatformNotFound);
@@ -265,19 +257,39 @@ where
     F: FnMut(&Descriptor, u64) -> T,
     T: Future<Output = ()>,
 {
-    for blob in &plan.blobs {
-        if store.hold(attempt, &blob.digest).await.is_some() {
-            continue;
-        }
-        let pieces = supplier.blob(&blob.digest).await.map_err(Fetch::Supplier)?.ok_or(Fetch::Unavailable)?;
-        let Some(size) = store.write_stream(attempt, &blob.digest, pieces).await? else {
-            return Err(Fetch::Corrupt);
-        };
-        if size != blob.size {
-            return Err(Fetch::Malformed);
-        }
-        fetched(blob, size).await;
+    for one in &plan.blobs {
+        blob(store, attempt, supplier, one, &mut fetched).await?;
     }
+    Ok(())
+}
+
+/// One blob, as [`fill`] brings each in. No more of it is written than
+/// its descriptor declares: what goes on past that is
+/// [`Fetch::Malformed`], and no further piece is taken.
+async fn blob<S, F, T>(store: &Store, attempt: Attempt, supplier: &S, blob: &Descriptor, mut fetched: F) -> Result<(), Fetch>
+where
+    S: Supplier,
+    F: FnMut(&Descriptor, u64) -> T,
+    T: Future<Output = ()>,
+{
+    if store.hold(attempt, &blob.digest).await.is_some() {
+        return Ok(());
+    }
+    let pieces = supplier.blob(&blob.digest).await.map_err(Fetch::Supplier)?.ok_or(Fetch::Unavailable)?;
+    let taken = AtomicU64::new(0);
+    let declared = pieces.take_while(|piece| {
+        let size = piece.len() as u64;
+        std::future::ready(taken.fetch_add(size, Ordering::Relaxed) + size <= blob.size)
+    });
+    let written = store.write_stream(attempt, &blob.digest, declared).await?;
+    if taken.load(Ordering::Relaxed) > blob.size {
+        return Err(Fetch::Malformed);
+    }
+    let size = written.ok_or(Fetch::Corrupt)?;
+    if size != blob.size {
+        return Err(Fetch::Malformed);
+    }
+    fetched(blob, size).await;
     Ok(())
 }
 

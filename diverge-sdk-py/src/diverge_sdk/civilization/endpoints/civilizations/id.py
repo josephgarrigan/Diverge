@@ -67,12 +67,36 @@ def _checked(text: str) -> str:
 
 CivilizationId = Annotated[str, AfterValidator(_checked)]
 """A remote civilization's record, by the hash of what it reaches and as
-whom: the one way every relay, every list filter and grant names a record. On
-the wire a base62 string, `0-9A-Za-z`, the shortest form, one to eleven
-characters, of a 64-bit value: the first eight bytes, big-endian, of the SHA-256
-`of` states, over the record's `civilization` and `identity`. The civilization
-computes it and answers it on an add; this SDK
-carries it."""
+whom: the one way every relay, every key, reference and attestation,
+and every list filter names a record. On the wire a base62 string -
+`0-9A-Za-z`, the shortest form, one to eleven characters. The rules of
+`CivilizationId.of`:
+
+1. **What it covers.** `civilization` and `identity`, and nothing else: no
+   address, no description, no tags, no creator, no time.
+2. **The digest.** SHA-256 over the
+   canonical bytes of one object
+   of five members - `civilization`, `identity`, and `providers`, `ips`
+   and `addresses`, each the empty list; the ID is its first eight
+   bytes, big-endian.
+3. **The three empty lists are hashed as they are.** A record once
+   carried three filters of the routes it might be reached by, and
+   they were hashed here. None has them now. They stay in the
+   digest, empty, so that the ID of two identities is what it was
+   for a record that had no filter: a record made again is the
+   record it was, and whatever named the one names the other.
+4. **What it buys.** The ID names the target. A record cannot be
+   changed to reach another civilization, or as another account, under
+   the same ID - its description, its address and its tags change
+   - so a hop that resolves an ID resolves exactly the record the
+   caller meant, or none.
+
+# The string
+
+The value in base62, most significant digit first, with no leading
+zero but for `0` itself: each ID has exactly one spelling. A string
+of any other character, empty, longer than eleven, with a leading
+zero, or above `u64.MAX` is not an ID."""
 
 
 def to_string(value: int) -> CivilizationId:

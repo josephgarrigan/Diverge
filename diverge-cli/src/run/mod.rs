@@ -20,7 +20,8 @@
 //! Every body may carry `relay`, naming a civilization record and an
 //! account on it: the civilization dialled then serves the request on that
 //! civilization as that account, a conduit, and the answers come back as
-//! the request's own.
+//! the request's own. Every body may carry `justification` too: why the
+//! command is being run, for the caller's authorizer to read.
 //!
 //! The selected civilization is the [`Target`], dialled with the SDK's
 //! [`dial`](diverge_sdk::wire::client::dial::dial) as the selected
@@ -89,7 +90,6 @@ pub mod logs;
 pub mod postgres;
 pub mod providers;
 pub mod requests;
-pub mod roles;
 pub mod tools;
 
 pub use below::*;
@@ -232,8 +232,9 @@ pub enum Command {
     Identities(identities::Identities),
     /// Asking what the civilization is: its version.
     Info(info::Arguments),
-    /// Reading a log: an agent's or a tool's, the subject named.
-    Logs(logs::Arguments),
+    /// The requests over logs: an agent's, a tool's or an account's.
+    #[command(subcommand)]
+    Logs(logs::Logs),
     /// The requests over the database.
     #[command(subcommand)]
     Postgres(postgres::Postgres),
@@ -245,9 +246,6 @@ pub enum Command {
     /// and hearing and answering the ones made of this account.
     #[command(subcommand)]
     Requests(requests::Requests),
-    /// The requests over roles.
-    #[command(subcommand)]
-    Roles(roles::Roles),
     /// The requests over tools, and their templates.
     #[command(subcommand)]
     Tools(tools::Tools),
@@ -293,11 +291,10 @@ pub async fn dispatch(
         Command::Images(command) => images::run(command, target, emitter).await,
         Command::Identities(command) => identities::run(command, target, emitter).await,
         Command::Info(arguments) => info::run(arguments, target, emitter).await,
-        Command::Logs(arguments) => logs::run(arguments, target, emitter).await,
+        Command::Logs(command) => logs::run(command, target, emitter).await,
         Command::Postgres(command) => postgres::run(command, target, emitter).await,
         Command::Providers(command) => providers::run(command, target, emitter).await,
         Command::Requests(command) => requests::run(command, target, emitter).await,
-        Command::Roles(command) => roles::run(command, target, emitter).await,
         Command::Tools(command) => tools::run(command, target, emitter).await,
     }
 }

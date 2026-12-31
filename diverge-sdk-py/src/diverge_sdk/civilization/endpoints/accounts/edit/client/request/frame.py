@@ -16,19 +16,23 @@ __all__ = ["Frame", "TAG", "encode", "decode"]
 
 class Frame(Model):
     """Ask the civilization to change an account: a patch to its editable
-    members - its description and its roles.
+    members - its description and its authorizer.
 
     The patch is applied to the account's `Editable`
     document, whole or not at all, and the result is the account from
     then on."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     account: Reference
     """The account to change: see `Reference`."""
     patch: Patch
     """The patch: see `Patch`, and `Editable` for the document it
     is applied to. Empty, nothing changes."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 49

@@ -1,18 +1,19 @@
-"""Postgres: where the driver dials, and as whom.
+"""Postgres: where the driver dials.
 
-The proxy is a database to the program beside it: three pgwire
-listeners on the container's loopback, one per `Scope`, each carrying
-every connection to that scope's compartment, raw, one connection one
-session. No function here speaks the protocol: the program's driver
-does, as it would to any Postgres, and what it needs from this package
-is where (the address, or the whole URL) and as whom. The port names
-the scope; the user names the role, `POSTGRES_USER` for the
-compartment's owner or a name of the program's own, see `role_error`,
-whose name in Postgres `role_name` computes. The proxy reads no byte of
-a connection: it says which scope by the listener the socket arrived
-on, in the channel request it opens, and the caller reads the user from
-the driver's startup message.
-"""
+The proxy is a database to the program beside it - three pgwire
+listeners on the container's loopback, one per `Scope`, each
+carrying every connection to that scope's compartment, raw, one
+connection one session. No method here speaks the protocol: the
+program's driver does, as it would to any Postgres, and what it
+needs from this crate is where - the address, or the whole URL -
+and as whom. The port names the scope; the user names the role,
+`POSTGRES_USER` for the compartment's owner or a name of the
+program's own, see `role_error`, whose name in Postgres
+`role_name` computes. The proxy reads no byte of a
+connection: it says which scope by the listener the socket
+arrived on, in the channel request it opens - see
+`Connect` -
+and the caller reads the user from the driver's startup message."""
 
 from __future__ import annotations
 
@@ -92,9 +93,7 @@ def _debug_char(character: str) -> str:
 
 
 class RoleError(ValueError):
-    """Why a user is no role of a compartment: no name at all; more than
-    `ROLE_MAX_LEN` bytes, with how many; or a character other than
-    `a`-`z`, `0`-`9` and `_`, with it."""
+    """Why a user is no role of a compartment."""
 
     kind: RoleErrorKind
     """Which."""
@@ -211,11 +210,7 @@ RoleNameErrorKind = Literal["role", "no_instance"]
 
 
 class RoleNameError(ValueError):
-    """Why `role_name` has no name: `role`, the role is no role (see
-    `role_error`; the `RoleError` is its `role` and its cause); or
-    `no_instance`, the `instance` scope of a tool that is nobody's in
-    particular, its owner `template`: it runs for no one agent, and has
-    no `instance`."""
+    """Why `role_name` has no name."""
 
     kind: RoleNameErrorKind
     """Which."""

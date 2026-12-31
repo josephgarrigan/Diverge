@@ -4,6 +4,7 @@
 
 import { civilization, shared } from "@diverge/sdk";
 import { handle, type Route, relayed } from "../lib/wire";
+import { unanswered, unauthorized } from "../lib/words";
 import { askImages } from "./names";
 import type { Snapshot } from "./snapshot";
 import type { Watching } from "./watch";
@@ -24,8 +25,8 @@ type Spec<T, F> = {
   change: (frame: F) => shared.listing.Change<T> | null;
 };
 
-/** One list kept: what it holds, whether it has been whole once, and whether the account may read it. */
-type Kept<T> = { listing: shared.listing.Listing<T>; listed: boolean; forbidden: boolean };
+/** One list kept: what it holds, whether it has been whole once, and whether the account is refused it. */
+type Kept<T> = { listing: shared.listing.Listing<T>; listed: boolean; unauthorized: boolean };
 
 const e = civilization.endpoints;
 
@@ -42,8 +43,8 @@ const e = civilization.endpoints;
  * 2. A list opened again tells every item it holds once more, and
  *    never what was removed while it was closed: the items it does not
  *    tell again before its `listed` are taken out then.
- * 3. A list the account may not read is empty, and named among the
- *    `forbidden`.
+ * 3. A list the account is not authorized to read is empty, and named among the
+ *    `unauthorized`.
  * 4. Every image an agent or a tool runs — an agent template's, and a
  *    tool's template's, which its list item carries — is asked its name
  *    once, and whether it serves a frontend, the first time it is seen
@@ -88,7 +89,7 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
   const waiting: shared.listing.Change<Event>[] = [];
   let frame = 0;
 
-  const kept = <T>(key: shared.listing.Keyed<T>): Kept<T> => ({ listing: new shared.listing.Listing<T>(key), listed: false, forbidden: false });
+  const kept = <T>(key: shared.listing.Keyed<T>): Kept<T> => ({ listing: new shared.listing.Listing<T>(key), listed: false, unauthorized: false });
   const accounts = kept(e.accounts.list.server.response.key);
   const agents = kept(e.agents.list.server.response.key);
   const agentTemplates = kept(e.agents.templates.list.server.response.key);
@@ -96,7 +97,7 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
   const events = kept(e.events.key);
   const providers = kept(e.providers.list.server.response.key);
   const civilizations = kept(e.civilizations.list.server.response.key);
-  const all: [string, { listed: boolean; forbidden: boolean }][] = [
+  const all: [string, { listed: boolean; unauthorized: boolean }][] = [
     ["accounts", accounts],
     ["agents", agents],
     ["agent templates", agentTemplates],
@@ -115,7 +116,7 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
     events: [...events.listing.items],
     providers: [...providers.listing.items],
     civilizations: [...civilizations.listing.items],
-    forbidden: all.filter(([, list]) => list.forbidden).map(([name]) => name),
+    unauthorized: all.filter(([, list]) => list.unauthorized).map(([name]) => name),
     names: new Map(names),
     frontends: new Set(frontends),
   });
@@ -179,10 +180,10 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
           let told: shared.listing.Key[] | null = [];
           for await (const frame of stream) {
             if (stopped) break;
-            if (frame === "forbidden") {
+            if (unauthorized(frame)) {
               // Rule 3.
               list.listing.items = [];
-              list.forbidden = true;
+              list.unauthorized = true;
               list.listed = true;
               // Rule 8.
               failures.delete(spec.name);
@@ -194,7 +195,7 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
             if (change === null) {
               // Rule 8: an answer that is no change is the list's failure, in its own words.
               if (!list.listed) {
-                failures.set(spec.name, typeof frame === "string" ? frame : JSON.stringify(frame));
+                failures.set(spec.name, typeof frame === "string" ? frame : typeof frame === "object" && frame !== null && "unauthorized_with_error" in frame ? unanswered(frame) : JSON.stringify(frame));
                 tellFailed();
               }
               break;
@@ -205,7 +206,7 @@ export function follow(route: Route, changed: (world: Snapshot) => void, event: 
                 list.listing.items = list.listing.items.filter((item) => keys.some((key) => shared.listing.sameKey(key, spec.key(item))));
                 told = null;
               }
-              list.forbidden = false;
+              list.unauthorized = false;
               list.listed = true;
               // Rule 8.
               failures.delete(spec.name);

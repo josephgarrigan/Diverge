@@ -17,13 +17,9 @@
 //!    cancelling, or its connection ending, takes the request back: it
 //!    is removed from every list. The civilization keeps no request past the
 //!    scope that made it, and none across a restart.
-//! 3. **Who may be asked** is the creator's grants': the `request`
-//!    action over accounts, over agents and over tools, each with its
-//!    own reach. A request is made of those it addresses that the
-//!    grants, as they were at the create, reach, and is refused only
-//!    where that is nobody. See [`grant`](crate::civilization::grant).
-//!    Listing and answering take no grant: a party lists and answers
-//!    only what is made of it.
+//! 3. **Who may be asked** is everyone the request addresses, and it is
+//!    refused only where that is nobody. A party lists and answers only
+//!    what is made of it.
 //! 4. **A request takes an answer, or takes none**, as its creator
 //!    says at its create: `respondable`, which every create states.
 //!    One that takes none is listed as any other, each party told that

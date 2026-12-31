@@ -19,6 +19,12 @@ __all__ = ["Frame", "FRAME", "Incoming", "Outgoing", "TAG", "encode", "decode"]
 class _Head(Model):
     """The members before the direction."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     identity: Identity
     """The provider, by the identity its token establishes."""
 
@@ -33,8 +39,6 @@ class _Tail(Model):
     provider never sees. Absent, none."""
     tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """The tags to put on it. Absent, none."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 class Incoming(_Tail, direction.Incoming, _Head):

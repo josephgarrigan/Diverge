@@ -22,8 +22,8 @@
 //! files into it, and [`transfer`] copies out of it into another agent
 //! or a tool, the bytes never reaching the client; [`connect`] runs MCP
 //! exchanges as one, as its own container would. The MCP servers an
-//! agent calls are [`tools`](super::tools): those its program declares
-//! at its registration, and those its record lists.
+//! agent calls are [`tools`](super::tools): those its
+//! template lists, and those attached to it.
 //!
 //! [`memory_usage`] and [`disk_usage`] ask how much memory, and how
 //! much of its own disk, one's container is using now: see

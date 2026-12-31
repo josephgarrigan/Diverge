@@ -16,7 +16,7 @@ __all__ = ["unary", "UnaryError", "UnaryErrorKind"]
 T = TypeVar("T")
 R = TypeVar("R")
 
-UnaryErrorKind: TypeAlias = Literal["request", "send", "closed", "frame", "unanswered", "misrouted", "response", "refused"]
+UnaryErrorKind: TypeAlias = Literal["request", "send", "closed", "frame", "unanswered", "misrouted", "response", "refused", "too_large"]
 """Why a unary exchange did not produce its answer."""
 
 _SAYS: dict[UnaryErrorKind, str] = {
@@ -28,6 +28,7 @@ _SAYS: dict[UnaryErrorKind, str] = {
     "misrouted": "a frame arrived that does not belong on a channel",
     "response": "channel answer did not parse",
     "refused": "the provider refused",
+    "too_large": "what there was to answer with is over the limit",
 }
 
 
@@ -39,8 +40,9 @@ class UnaryError(Exception, Generic[R]):
     answer in it, the provider could not serve the exchange and said
     nothing else (`unanswered`); a frame arrived that does not belong on
     a channel's stream (`misrouted`); the answer did not parse
-    (`response`); or the provider refused, in the wire's own words
-    (`refused`, carried as `refusal`). The parser's or the sender's own
+    (`response`); the provider refused, in the wire's own words
+    (`refused`, carried as `refusal`); or it said that what there was to
+    answer with is over `MAX_VALUE_SIZE` (`too_large`). The parser's or the sender's own
     error is the cause."""
 
     kind: UnaryErrorKind
@@ -94,6 +96,8 @@ async def unary(handle: Handle, scope: int, payload: bytes, answered: Answered[T
         answer = answered(frame.payload)
     except Exception as cause:
         raise UnaryError[R]("response") from cause
+    if answer == "too_large":
+        raise UnaryError[R]("too_large")
     if isinstance(answer, Refusal):
         raise UnaryError("refused", answer.refusal)
     return answer.item

@@ -1,6 +1,7 @@
 //! One account, as the store holds it.
 
 use chrono::{DateTime, Utc};
+use diverge_sdk::civilization::authorizer::Authorizer;
 use diverge_sdk::civilization::creator::Creator;
 use diverge_sdk::civilization::endpoints::accounts::list::server::response;
 use diverge_sdk::shared::Identity;
@@ -8,7 +9,7 @@ use diverge_sdk::shared::Identity;
 use crate::store::AccountId;
 
 /// One account, as the store holds it: the identity it is, what it is
-/// for, the roles it holds, its tags, when and by whom it was made, and whether
+/// for, its authorizer, its tags, when and by whom it was made, and whether
 /// it is an administrator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
@@ -18,8 +19,9 @@ pub struct Account {
     pub identity: Identity,
     /// What it is for.
     pub description: Option<String>,
-    /// The roles it holds, by name, sorted.
-    pub roles: Vec<String>,
+    /// Its authorizer, which nothing is asked of while the account is
+    /// an administrator.
+    pub authorizer: Authorizer,
     /// Its tags, sorted.
     pub tags: Vec<String>,
     /// When a client's first connection as it last began, or its last
@@ -41,7 +43,7 @@ impl Account {
         response::Account {
             identity: self.identity.clone(),
             description: self.description.clone(),
-            roles: self.roles.clone(),
+            authorizer: self.authorizer.clone(),
             connected,
             last_connected: self.last_connected,
             tags: self.tags.clone(),

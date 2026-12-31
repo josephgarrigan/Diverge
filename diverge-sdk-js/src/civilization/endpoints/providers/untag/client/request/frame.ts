@@ -7,12 +7,14 @@ import { Relay } from "../../../../../../shared/relay.js";
 
 /** Ask the civilization to take tags off a provider's record, by its identity. */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The provider, by the identity its token establishes. */
   identity: Identity,
   /** The tags to take off, one by one. */
   tags: z.array(z.string()),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

@@ -18,6 +18,14 @@ use super::Source;
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    /// Served by another civilization: see [`Relay`]. Absent, served here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<Relay>,
     /// The provider to push to, and whose Store of the civilization's the
     /// image goes into: see [`Identity`].
     pub provider: Identity,
@@ -39,9 +47,6 @@ pub struct Frame {
     /// lacked.
     #[serde(deserialize_with = "crate::shared::platform::some")]
     pub platforms: Vec<String>,
-    /// Served by another civilization: see [`Relay`]. Absent, served here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<Relay>,
 }
 
 /// This frame's tag among the scope-opening requests.

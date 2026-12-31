@@ -61,7 +61,7 @@ impl<'a> Decode<'a> for Frame<'a> {
     fn decode(bytes: &'a [u8]) -> Result<Self, Self::Error> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
-            BODY => Ok(Frame::Body(rest)),
+            BODY => crate::wire::decode::content(rest).map(Frame::Body).map_err(FrameError::TooLarge),
             END => Ok(Frame::End),
             CANCEL => Ok(Frame::Cancel),
             tag => Err(FrameError::UnknownTag(tag)),
@@ -76,12 +76,15 @@ pub enum FrameError {
     Empty,
     /// A tag no variant is.
     UnknownTag(u8),
+    /// Its bytes are over [`CHUNK_SIZE`](crate::CHUNK_SIZE).
+    TooLarge(crate::wire::decode::TooLarge),
 }
 
 impl fmt::Display for FrameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             FrameError::Empty => f.write_str("tools frontend channel request frame is empty"),
+            FrameError::TooLarge(error) => write!(f, "content is not read: {error}"),
             FrameError::UnknownTag(tag) => write!(f, "unknown tools frontend channel request tag {tag}"),
         }
     }

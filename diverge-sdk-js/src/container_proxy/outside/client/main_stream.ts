@@ -9,14 +9,16 @@ import { decodeServerFrame } from "../../../wire/frame/server.js";
 import type { Receiver } from "../../../wire/client/receiver.js";
 
 /** Why a main stream stopped short of its finish. */
-export type StreamFailure = "closed" | "frame" | "misrouted" | "response" | "refused";
+export type StreamFailure = "closed" | "frame" | "misrouted" | "response" | "refused" | "too_large";
 
 /**
  * How one response is read: the item it is, the proxy's refusal that
- * ends the stream, or a response that cannot be on this stream at all.
+ * ends the stream, its word that what comes next is over
+ * `MAX_VALUE_SIZE`, which ends it too, or a response that cannot be on
+ * this stream at all.
  * A throw is a response that would not decode.
  */
-export type Read<T, R> = (payload: Uint8Array) => { readonly item: T } | { readonly refusal: R } | "misrouted";
+export type Read<T, R> = (payload: Uint8Array) => { readonly item: T } | { readonly refusal: R } | "misrouted" | "too_large";
 
 /** The error a stream ends with, made by the stream's own class. */
 export type Fail<R, E> = (kind: StreamFailure, cause?: unknown, refusal?: R) => E;
@@ -31,7 +33,8 @@ export type Fail<R, E> = (kind: StreamFailure, cause?: unknown, refusal?: R) => 
  * 2. The connection ending with the scope open is `closed`; a frame
  *    that would not decode, `frame`; a frame that is not a response,
  *    `misrouted`; a response this stream cannot read, `response`; the
- *    proxy's refusal, `refused`, carrying it.
+ *    proxy's refusal, `refused`, carrying it; its word that what
+ *    comes next is over the limit, `too_large`.
  * 3. There is no timeout: a quiet scope is a scope still running.
  * 4. Leaving a loop early, or `close`, lets go of the scope's answer,
  *    which sends the request's cancel where it has one.
@@ -83,8 +86,8 @@ export class MainStream<T, R, E> implements AsyncIterable<T> {
     } catch (cause) {
       throw this.#end("response", cause);
     }
-    if (read === "misrouted") {
-      throw this.#end("misrouted");
+    if (read === "misrouted" || read === "too_large") {
+      throw this.#end(read);
     }
     if ("refusal" in read) {
       throw this.#end("refused", undefined, read.refusal);

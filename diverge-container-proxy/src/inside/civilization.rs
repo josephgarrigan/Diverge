@@ -36,11 +36,16 @@ use crate::ask;
 use crate::own::Own;
 use crate::proxy::Proxy;
 
-/// The upgrade, and nothing before it: the connection is served
-/// under the permissions the container's program declared, so there
+/// The most one of the program's frames may be: the wire's header, a
+/// request's tag, and one value of
+/// [`MAX_VALUE_SIZE`](diverge_sdk::MAX_VALUE_SIZE).
+const REQUEST: usize = diverge_sdk::wire::frame::HEADER_LEN + 1 + diverge_sdk::MAX_VALUE_SIZE;
+
+/// The upgrade, and nothing before it: the connection is the
+/// container's own, so there
 /// is no credential to take and nothing to refuse here.
 pub async fn serve(State(proxy): State<Arc<Proxy>>, upgrade: WebSocketUpgrade) -> Response {
-    upgrade.on_upgrade(move |socket| connection(socket, proxy)).into_response()
+    diverge_sdk::wire::connection::sized(upgrade).on_upgrade(move |socket| connection(socket, proxy)).into_response()
 }
 
 /// The server opened its half of `connection_id` on `channel`: hand
@@ -69,7 +74,7 @@ pub async fn attach(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, channel: u32, co
 /// Once paired, a writer task feeds the socket with every frame the
 /// ask carries and closes it when the ask ends, and this task reads
 /// the program's frames onto the server's half until the socket closes
-/// or a frame will not decode, and finishes the half — how the server
+/// or a frame will not decode or is over the limit, and finishes the half — how the server
 /// learns the program hung up. Each direction is ordered on its own
 /// and neither waits on the other: the frames of one connection
 /// interleave freely with every other connection's on the wire.
@@ -170,6 +175,11 @@ async fn connection(socket: WebSocket, proxy: Arc<Proxy>) {
             _ => continue,
         };
         if civilization::client::Frame::decode(&bytes).is_err() {
+            break;
+        }
+        // A request over the limit is not carried, and ends the
+        // connection: the SDKs refuse to send one.
+        if bytes.len() > REQUEST {
             break;
         }
         begun.scope.send_channel_response(server_channel, &bytes).await;

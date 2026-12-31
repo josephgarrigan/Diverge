@@ -1,4 +1,4 @@
-//! The delete response: deleted, no such identity, forbidden, one that is
+//! The delete response: deleted, no such identity, unauthorized, one that is
 //! not deleted here, or a failure.
 
 mod frame;

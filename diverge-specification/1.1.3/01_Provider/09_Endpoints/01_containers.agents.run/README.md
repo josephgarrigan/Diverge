@@ -1,5 +1,5 @@
 ---
-summary: 'Tag 0: a client asks the server to run an agent container from an image with limits; the server obtains the image from the client’s Store, a registry or the client, makes the nonce check where the client supplied it, deploys, injects the proxy, connects to it and begins it with the arguments, mints the id and has the client register the container — deploy the tools it declared — sends exactly one id, and relays and serves every channel until the run ends.'
+summary: 'Tag 0: a client asks the server to run an agent container from an image with limits; the server obtains the image from the client’s Store, a registry or the client, makes the nonce check where the client supplied it, deploys, injects the proxy, connects to it and begins it with the arguments, mints the id and sends it exactly once, and relays and serves every channel until the run ends.'
 ---
 
 A client opens the scope with a request whose payload is the tag byte
@@ -69,23 +69,12 @@ about the client, which may open any channel at any time.
    begin with an error, is a container that did not come up: the
    server stops the container, and the failure is the run's error.
    The server opens no second connection to a container.
-5. **The server registers the container.** The `Begun` the proxy
-   answers carries the dependencies and the permissions the container's program declared. The server
-   mints the id of step 7 first and enters the container among those
-   it runs. When the list of dependencies or the list of
-   permissions is not empty,
-   the server opens exactly one
-   [registration](04_Server%20Channels/04_Registration/) channel on the scope
-   carrying the id and both lists verbatim, and reads
-   the answer to its finish. A deploy lets the run go on.
-   An error on the channel, a channel response finish that no
-   channel response precedes on it, and a client that is gone
-   are the run's error, and the server stops the container. When
-   both lists are empty the server opens no registration channel.
+5. **The server mints the id.** When the proxy has answered `Begun`,
+   the server mints the id of step 7 and enters the container among
+   those it runs.
 6. **The server holds what the client opened.** A channel the client
    opens before the server sends the id is served after the id, in
-   the order opened, and is neither refused nor read before the
-   registration channel, when one was opened, has ended.
+   the order opened, and is neither refused nor read before then.
 7. **The server sends the id.** The id is a string the server chose in
    step 5, unique among the containers it is running, and not derivable
    from the request, from the identity of the connection, or from any

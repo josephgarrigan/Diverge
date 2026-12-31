@@ -417,7 +417,7 @@ export class Board extends Phaser.Scene {
     const counts: Counts = { account: 0, agent: 0, tool: 0, provider: 0, civilization: 0, call: 0, attachment: 0, creator: 0 };
     for (const e of made.entities) counts[e.kind]++;
     for (const e of this.edges) counts[e.type]++;
-    this.say(STATUS, { kind: "drawn", counts, forbidden: read.forbidden } satisfies Status);
+    this.say(STATUS, { kind: "drawn", counts, unauthorized: read.unauthorized } satisfies Status);
   }
 
   /** Rule 2: a node moved; its links and its corners follow. */

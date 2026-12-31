@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, over, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 from .registered import Registered
@@ -18,16 +18,11 @@ __all__ = ["Frame", "FRAME", "Begun", "ErrorVariant", "ACTIVE", "INACTIVE", "enc
 
 class Begun(Strict):
     """The connection has begun, the container holds its arguments for its
-    life, and this is what its program declared. Tag `0`.
+    life, and this is the name its server gives itself. Tag `0`.
 
     Arrives once, when the container's server has taken the arguments,
-    answered its registration and named itself: as JSON, a `Registered`,
-    the name its MCP server gives itself, and the permissions it holds (a
-    list, empty for a program that asks the civilization nothing); a
-    tool container declares no dependencies, and a list its program
-    answers with is ignored. See `shared.containers.registration` for what
-    the provider does with it. A channel on this scope is opened only
-    after it."""
+    answered its registration and named itself: as JSON, a `Registered`.
+    A channel on this scope is opened only after it."""
 
     begun: Registered
 
@@ -43,7 +38,7 @@ class ErrorVariant(Strict):
     error: shared_error.Error
 
 
-Frame = Begun | ErrorVariant | Literal["active", "inactive"]
+Frame = Begun | ErrorVariant | Literal["active", "inactive", "too_large"]
 """A begin's answer: that the connection has begun, then the proxy's word
 whenever the container goes active and inactive, for as long as the
 connection lives; or a failure.
@@ -55,7 +50,7 @@ the byte.
 
 | the scope | means |
 |-----------|-------|
-| a begun, then quiet, and stays open | the connection has begun, what its program declared is known, and no exchange has been in flight |
+| a begun, then quiet, and stays open | the connection has begun, its server has named itself, and no exchange has been in flight |
 | a begun, an active, and stays open | one or more MCP exchanges are in flight: the container is serving |
 | ...an active, an inactive, and stays open | the last in flight has been answered; the container is idle until the next |
 | an error, then a finish | it has not begun: this connection had already begun, the arguments were refused, or its server gave itself no name |
@@ -75,7 +70,12 @@ program says is read as either word.
 Everything else the server reads from the container (the family's own
 exchange, the asks the container makes) is a channel, not this stream.
 It carries no readiness signal beyond `Begun`: the proxy is here, the
-arguments are held, and channels may be opened."""
+arguments are held, and channels may be opened.
+
+`"too_large"` (tag `4`, nothing after it): what the program registered with,
+or the error it gave, is over `MAX_VALUE_SIZE`, and it has not begun: the
+finish follows. One sent over the limit all the same is read as this.
+"""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 
@@ -87,10 +87,13 @@ the whole frame."""
 INACTIVE = 3
 """Tag for `"inactive"`. Public, so the proxy writes the one byte that is
 the whole frame."""
+_TOO_LARGE = 4
 
 
 def encode(frame: Frame) -> bytes:
     """A tag, and that variant's own JSON, or the tag alone."""
+    if frame == "too_large":
+        return tagged(_TOO_LARGE)
     if frame == "active":
         return tagged(ACTIVE)
     if frame == "inactive":
@@ -103,12 +106,16 @@ def encode(frame: Frame) -> bytes:
 def decode(data: bytes) -> Frame:
     """A frame out of its payload."""
     tag, rest = split_tag(data)
+    if over(rest):
+        return "too_large"
     if tag == _BEGUN:
-        return Begun(begun=parse(Registered, rest))
+        return Begun(begun=value_of(Registered, rest))
     if tag == _ERROR:
         return ErrorVariant(error=shared_error.decode(rest))
     if tag == ACTIVE:
         return "active"
     if tag == INACTIVE:
         return "inactive"
+    if tag == _TOO_LARGE:
+        return "too_large"
     raise DecodeError("unexpected_tag", tag)

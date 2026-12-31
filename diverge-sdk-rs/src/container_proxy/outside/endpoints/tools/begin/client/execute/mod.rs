@@ -9,7 +9,7 @@
 //! opens on the scope, to relay; the [`Events`], which are the main
 //! stream after `Begun` — the proxy's word whenever the container
 //! goes active and inactive, and how its end is heard and told apart
-//! from the connection dying; and what the program declared, a
+//! from the connection dying; and what the program is, a
 //! [`Registered`](super::super::server::response::Registered).
 //!
 //! Its own files are flattened into it, so everything is named

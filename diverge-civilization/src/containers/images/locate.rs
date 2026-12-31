@@ -1,7 +1,6 @@
 //! Finding the sources that can supply an image: providers, and remote
 //! civilizations, platform by platform.
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use diverge_sdk::civilization::endpoints::civilizations::CivilizationId;
@@ -22,17 +21,14 @@ use crate::civilizations;
 use crate::store;
 use crate::store::civilizations::Record;
 
-/// Whom an ask may reach.
-pub enum Reach {
-    /// Every connected provider but `except`, and every remote civilization
-    /// recorded: a provider asking on a run — which has looked in its
-    /// own Store and its own registries already, and is `except` — or
-    /// the civilization asking for itself, `except` then `None`. A provider
-    /// asking needs no grant.
-    Full { except: Option<Identity> },
-    /// Exactly these providers and these remote civilizations' records: what a
-    /// command's grants reach.
-    Granted { providers: HashSet<Identity>, civilizations: Vec<Record> },
+/// Whom an ask may reach: every connected provider but `except`, and
+/// every remote civilization recorded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reach {
+    /// The provider asking on a run, which has looked in its own Store
+    /// and its own registries already; `None` where the civilization asks
+    /// for itself or for a client.
+    pub except: Option<Identity>,
 }
 
 /// Which platforms of the image a search is for.
@@ -165,8 +161,8 @@ impl Search {
 ///    civilization kept that is still looking is told `enough`, so that it
 ///    lets go of what it asks in turn; and every one of these is sent
 ///    without its answer being awaited.
-/// 7. **Everything else is no.** A not found, an unsupported, a
-///    forbidden, an error and a scope that would not open are all no.
+/// 7. **Everything else is no.** A not found, an unsupported, an
+///    unauthorized, an error and a scope that would not open are all no.
 pub fn search(civilization: &Arc<Civilization>, image: &Image, reach: Reach, ignore: &[Identity], wanted: Wanted) -> Search {
     let (found, receiver) = mpsc::unbounded_channel();
     let (enough, stopped) = watch::channel(false);
@@ -202,7 +198,7 @@ pub async fn locate(civilization: &Arc<Civilization>, image: &Image, reach: Reac
 /// 2. **Found as [`locate`] finds one**, over the full reach: every
 ///    connected provider but `asking` — which has looked in its own
 ///    Store and its own registries already — and every remote civilization
-///    recorded. A provider asking needs no grant.
+///    recorded.
 /// 3. **Kept.** The source found is kept in `pulls`, through which
 ///    the image's manifests, blobs and proof are then taken; a `pulls`
 ///    released already keeps none, and the answer is `None`.
@@ -214,7 +210,7 @@ pub async fn held(civilization: &Arc<Civilization>, pulls: &super::Pulls, image:
         Some(platforms) if !platforms.is_empty() => Wanted::Every(platforms),
         _ => Wanted::Any,
     };
-    let reach = Reach::Full { except: Some(asking.clone()) };
+    let reach = Reach { except: Some(asking.clone()) };
     let source = locate(civilization, image, reach, &[], wanted).await?;
     pulls.keep(source).await.then(|| super::name(&image.digest))
 }
@@ -362,11 +358,7 @@ async fn asks(civilization: &Arc<Civilization>, image: &Image, reach: &Reach, ig
     let asking: Asks = FuturesUnordered::new();
     let frame = Arc::new(request::Frame(oci::has::request::Request { image: image.clone() }));
     for identity in civilization.live.connected_providers().await {
-        let reached = match reach {
-            Reach::Full { except } => except.as_ref() != Some(&identity),
-            Reach::Granted { providers, .. } => providers.contains(&identity),
-        };
-        if !reached {
+        if reach.except.as_ref() == Some(&identity) {
             continue;
         }
         let supplies = civilization
@@ -389,10 +381,7 @@ async fn asks(civilization: &Arc<Civilization>, image: &Image, reach: &Reach, ig
             .boxed(),
         );
     }
-    let records = match reach {
-        Reach::Full { .. } => recorded(civilization).await,
-        Reach::Granted { civilizations, .. } => civilizations.clone(),
-    };
+    let records = recorded(civilization).await;
     let mut passed: Vec<Identity> = ignore.to_vec();
     passed.extend(own.clone());
     let passed = Arc::new(passed);
@@ -412,7 +401,7 @@ async fn asks(civilization: &Arc<Civilization>, image: &Image, reach: &Reach, ig
         asking.push(
             async move {
                 let picked = civilizations::pick(&civilization, &record).await.ok()?;
-                let frame = civilization_request::Frame { image, platforms, ignore: passed.to_vec(), relay: None };
+                let frame = civilization_request::Frame { image, platforms, ignore: passed.to_vec(), justification: None, relay: None };
                 let scope = civilization_execute::execute(&picked, &frame).await.ok()?;
                 Some(Source { holder: Holder::Civilization(record.id), scope })
             }

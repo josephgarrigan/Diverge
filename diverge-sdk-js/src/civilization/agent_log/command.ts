@@ -10,7 +10,7 @@ export type CommandType = z.infer<typeof CommandType>;
 
 /**
  * One request the agent's own container put to the civilization, over its
- * civilization connection, under the permissions its program declared.
+ * civilization connection, put to its template's authorizer.
  * `type` is the string `command`, and the command's members — its
  * path, its body, whether it was let through — lie beside it: see
  * `command_log.Command`, and `command_log` for the rules it is kept

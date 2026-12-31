@@ -7,26 +7,16 @@ import { Compartment } from "../../../compartment.js";
 
 /**
  * Ask the civilization to make a compartment before any connection has:
- * its record, its role and its database, exactly as the first
- * connection that names it would. The rules, in order:
- *
- * 1. `forbidden` with no `create` grant at all.
- * 2. A compartment on record already is `exists`, or `forbidden`
- *    where the grants do not reach it; nothing changes.
- * 3. `not_found` where what the compartment would be of is not
- *    there: an `instance`'s agent or tool; a `template`'s template
- *    — an agent's or a tool's that is not deleted; an `image` no
- *    template there is contains. What it is of is also what states its kind.
- * 4. `forbidden` where the grants do not reach it, judged as the
- *    compartment it would be: with no tag, since it has none yet. A
- *    grant that reaches by tag alone reaches no compartment unmade.
- * 5. Else `created`.
+ * its record, its role and its database. See
+ * `create` for the rules.
  */
 export const Frame = z.object({
-  /** Which compartment. An agent is named by its name or by its template and index. */
-  compartment: Compartment,
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+  /** Which compartment. An agent is named by its name or by its template and index. */
+  compartment: Compartment,
 });
 export type Frame = z.infer<typeof Frame>;
 

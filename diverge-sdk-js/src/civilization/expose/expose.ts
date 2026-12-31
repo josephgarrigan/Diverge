@@ -6,12 +6,12 @@ import { Door } from "./door.js";
 
 /**
  * One door of a tool, to be reached at a public URL. An exposure
- * lasts as long as its tool is there to expose, its container running
+ * lasts as long as an agent has its tool, the container running
  * or not; a request to it wakes the tool, and reaches the tool's
  * program with the caller `public`.
  */
 export const Expose = z.strictObject({
-  /** Which door. The image's document must state it. */
+  /** Which door: one the image's document states. No agent is given a tool whose template exposes a door its image does not state. */
   door: Door,
   /** The provider that serves the URL. Absent, the civilization picks once: one at random among the connected providers that offer `expose`. */
   provider: Identity.optional(),

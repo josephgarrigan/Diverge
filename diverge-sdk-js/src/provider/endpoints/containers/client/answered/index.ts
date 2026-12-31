@@ -8,6 +8,7 @@
 // `exec` — have their readings beside that family's `execute`.
 
 export { type Answered } from "../answered.js";
+export * from "./authorizer.js";
 export * from "./civilization.js";
 export * from "./enqueue.js";
 export * from "./info.js";

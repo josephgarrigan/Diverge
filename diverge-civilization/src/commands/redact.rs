@@ -18,6 +18,9 @@ pub const REDACTED: &str = "[redacted]";
 /// 4. `images/publish`: the `password` of `credential`, which is what
 ///    the registry takes; the username stays.
 ///
+/// A `justification` is kept as written, on every request: it is no
+/// place for a secret.
+///
 /// A body that is not JSON is kept as `null`. A request that carries a
 /// secret value adds its rule here.
 pub fn body(path: &str, payload: &[u8]) -> serde_json::Value {

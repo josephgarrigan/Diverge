@@ -4,7 +4,7 @@ use rmcp::ErrorData;
 use rmcp::model::ServerNotification;
 
 use super::super::super::FrameError;
-use crate::wire::decode::Decode;
+use crate::wire::decode::{Decode, over};
 use crate::wire::encode::{Encode, Writer};
 
 /// One thing the server said on its own account, or the reason it will
@@ -69,6 +69,12 @@ pub enum Frame {
     Notification(ServerNotification),
     /// The stream ended early, and this is why. Tag `1`.
     Error(ErrorData),
+    /// One notification, or the error that would end the stream, is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE), and is not sent.
+    /// Whoever reads it lets it go, and reads on. Tag `2`.
+    ///
+    /// One sent over the limit all the same is read as this.
+    TooLarge,
 }
 
 /// Tag for [`Frame::Notification`].
@@ -76,6 +82,9 @@ const NOTIFICATION: u8 = 0;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 1;
+
+/// Tag for [`Frame::TooLarge`].
+const TOO_LARGE: u8 = 2;
 
 impl Encode for Frame {
     /// The ordinary JSON failure. Both variants are serialized and the
@@ -94,6 +103,10 @@ impl Encode for Frame {
                 out.extend_from_slice(&[ERROR]);
                 serde_json::to_writer(out, error)
             }
+            Frame::TooLarge => {
+                out.extend_from_slice(&[TOO_LARGE]);
+                Ok(())
+            }
         }
     }
 }
@@ -105,13 +118,17 @@ impl Decode<'_> for Frame {
     // Spelled out for the same reason as `encode` above.
     fn decode(bytes: &[u8]) -> Result<Self, FrameError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
+        if over(rest) {
+            return Ok(Frame::TooLarge);
+        }
         match *tag {
-            NOTIFICATION => serde_json::from_slice(rest)
+            NOTIFICATION => crate::wire::decode::json(rest)
                 .map(Frame::Notification)
                 .map_err(FrameError::Body),
-            ERROR => serde_json::from_slice(rest)
+            ERROR => crate::wire::decode::json(rest)
                 .map(Frame::Error)
                 .map_err(FrameError::Body),
+            TOO_LARGE => Ok(Frame::TooLarge),
             tag => Err(FrameError::UnknownTag(tag)),
         }
     }

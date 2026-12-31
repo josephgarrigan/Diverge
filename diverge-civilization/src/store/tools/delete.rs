@@ -2,8 +2,7 @@
 
 use sqlx::PgConnection;
 
-use super::{Tool, of_owner_agent};
-use crate::store::{AgentId, Error, ToolId};
+use crate::store::{Error, ToolId};
 
 /// The lock on a tool template's tools, held to the transaction's
 /// end: taken by everything that makes a tool of the template or
@@ -36,21 +35,10 @@ pub async fn lock_all(conn: &mut PgConnection, templates: &[String]) -> Result<(
     Ok(())
 }
 
-/// Remove one tool's row, its holds and its edges with it. That
-/// nothing has it is the caller's to have found under the template's
+/// Remove one tool's row, its holds and its edges with it. What
+/// allows it is the caller's to have found under the template's
 /// [`lock`].
 pub async fn delete(conn: &mut PgConnection, id: ToolId) -> Result<(), Error> {
     sqlx::query("DELETE FROM diverge.tools WHERE id = $1").bind(id.0).execute(&mut *conn).await?;
     Ok(())
-}
-
-/// Remove every tool the agent owns, and answer them: what its delete
-/// takes, whatever is connected to them.
-pub async fn delete_of_owner_agent(conn: &mut PgConnection, agent: AgentId) -> Result<Vec<Tool>, Error> {
-    let removed = of_owner_agent(conn, agent).await?;
-    sqlx::query("DELETE FROM diverge.tools WHERE owner_agent = $1")
-        .bind(agent.0)
-        .execute(&mut *conn)
-        .await?;
-    Ok(removed)
 }

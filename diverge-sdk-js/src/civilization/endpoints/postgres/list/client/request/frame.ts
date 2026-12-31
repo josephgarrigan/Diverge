@@ -6,9 +6,11 @@ import { Relay } from "../../../../../../shared/relay.js";
 
 /** Ask the civilization for every container connection open through the database now. Nothing narrows or caps it. */
 export const Frame = z.object({
-
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+
 });
 export type Frame = z.infer<typeof Frame>;
 

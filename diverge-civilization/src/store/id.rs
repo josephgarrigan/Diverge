@@ -2,13 +2,9 @@
 
 /// An account's row id. Never on the wire — accounts are named there
 /// by identity — and a type of its own so that it cannot be
-/// handed to a query about roles.
+/// handed to a query about agents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AccountId(pub i64);
-
-/// A role's row id, likewise.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct RoleId(pub i64);
 
 /// An agent's row id. Never on the wire — an agent is named there by
 /// its name, or by its template and index.

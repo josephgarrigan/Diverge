@@ -8,9 +8,7 @@
 // short line of plain text, what an image is described by. `relay` is
 // the member every civilization request may carry; `canonical` the one form
 // a value is hashed in;
-// `permission` the grants that name nothing and the actions every
-// grant is made of; `containers` the image and the dependencies a
-// record embeds; `mcp` the attestation this SDK puts in an MCP
+// `containers` the image a record embeds; `mcp` the attestation this SDK puts in an MCP
 // `_meta`;
 // `platform` the string an image's platform is named by; `base64` and
 // `nullable` how bytes and a clearable member ride JSON. `Identity` is
@@ -30,7 +28,6 @@ export * as identity from "./identity.js";
 export * as listing from "./listing/index.js";
 export * as mcp from "./mcp/index.js";
 export * as nullable from "./nullable.js";
-export * as permission from "./permission/index.js";
 export * as platform from "./platform.js";
 export * as relay from "./relay.js";
 export { Identity } from "./identity.js";

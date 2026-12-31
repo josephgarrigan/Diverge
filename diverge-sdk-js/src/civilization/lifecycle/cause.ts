@@ -11,7 +11,7 @@ import { z } from "zod";
  * An agent's run is deployed by a `message`, a `connect`, a `create` or a `restart` of an eager agent's, or
  * one of the six requests into its container: a download, an upload, a
  * transfer, a file tree, a command, a terminal. A tool's run is
- * deployed by a `registration`, an `agent_deployed`, an
+ * deployed by an `agent_deployed`, an
  * `agent_active`, an `attachment`, a `restart`, a `connect` or one of
  * the eight requests into its container: those six, a `frontend`
  * request and an `api` request.
@@ -21,18 +21,14 @@ import { z } from "zod";
  * - `connect`: an agent's connect scope: on the agent, the scope's
  *   opening; on a tool the agent is served, an exchange run as the
  *   agent on that scope that found the tool down.
- * - `registration`: an agent's container started and its program
- *   declared the tool at its registration. A tool's alone.
  * - `agent_deployed`: an agent the tool is served to was deployed:
- *   every tool an agent is served is deployed with it. A tool's the
- *   agent's record lists; one the agent's program declared is a `registration`, whether or not the
- *   record lists it too.
+ *   every tool an agent is served is deployed with it. A tool's alone.
  * - `agent_active`: a tool an agent is served had gone down while
  *   the agent's container stayed up, and was brought back for the
  *   agent: before a message was delivered to it, or by an exchange
  *   of its own container that found the tool down. A tool's alone.
- * - `attachment`: an agent came to have the tool: an eager tool an
- *   agent now declares or lists, or any tool listed on an agent while
+ * - `attachment`: an agent came to have the tool: an eager tool, by the
+ *   agent's create or an attach, or any tool attached to an agent while
  *   that agent's container runs. A tool's alone.
  * - `restart`: an eager agent, or an eager tool that is still held,
  *   was started again: after its container ended, or at the civilization's
@@ -46,11 +42,13 @@ import { z } from "zod";
  *   tool's alone: an agent's program serves none.
  * - `api`: a request to the API the tool's program serves. A tool's
  *   alone.
+ * - `authorizer`: a request the tool was to authorize, or, of an eager
+ *   tool, an account or a template that came to name it its authorizer.
+ *   A tool's alone.
  */
 export const Cause = z.enum([
   "message",
   "connect",
-  "registration",
   "agent_deployed",
   "agent_active",
   "attachment",
@@ -64,5 +62,6 @@ export const Cause = z.enum([
   "terminal",
   "frontend",
   "api",
+  "authorizer",
 ]);
 export type Cause = z.infer<typeof Cause>;

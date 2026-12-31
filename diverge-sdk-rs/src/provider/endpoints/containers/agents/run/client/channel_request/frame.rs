@@ -478,16 +478,16 @@ impl Decode<'_> for Frame {
             TERMINAL_OPEN => terminal::open::Open::decode(rest)
                 .map(Frame::TerminalOpen)
                 .map_err(FrameError::Terminal),
-            TERMINAL_ATTACH => serde_json::from_slice(rest)
+            TERMINAL_ATTACH => crate::wire::decode::json(rest)
                 .map(Frame::TerminalAttach)
                 .map_err(FrameError::Terminal),
             TERMINAL_STDIN => terminal::session::Stdin::decode(rest)
                 .map(|stdin| Frame::TerminalStdin { id: stdin.id, bytes: stdin.bytes.to_vec() })
                 .map_err(|_| FrameError::TerminalStdin),
-            TERMINAL_RESIZE => serde_json::from_slice(rest)
+            TERMINAL_RESIZE => crate::wire::decode::json(rest)
                 .map(Frame::TerminalResize)
                 .map_err(FrameError::Terminal),
-            TERMINAL_CLOSE => serde_json::from_slice(rest)
+            TERMINAL_CLOSE => crate::wire::decode::json(rest)
                 .map(Frame::TerminalClose)
                 .map_err(FrameError::Terminal),
             CIVILIZATION => civilization::request::Civilization::decode(rest)

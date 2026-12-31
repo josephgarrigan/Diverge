@@ -9,40 +9,51 @@ use crate::wire::encode::{Encode, Writer};
 
 use super::Identity;
 
-/// An identities list's answer: the identities, forbidden, or a
+/// An identities list's answer: the identities, unauthorized, or a
 /// failure.
 ///
-/// One question and one reply, so there is exactly one of these per
-/// scope, before the finish that ends it. A payload leads with one byte
-/// saying which — `0` for [`Listed`](Self::Listed), `1` for
-/// [`Forbidden`](Self::Forbidden), `2` for [`Error`](Self::Error) — and
-/// the rest is that variant's own JSON: the array of [`Identity`] for
-/// the first, nothing for the second, the error for the third.
+/// One question and one reply, so there is exactly one of these per scope,
+/// before the finish that ends it. A payload leads with one byte saying
+/// which — `0` for [`Listed`](Self::Listed), `1` for
+/// [`Unauthorized`](Self::Unauthorized), `3` for
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError), `4` for
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), `2` for
+/// [`Error`](Self::Error) — and the rest is that variant's own JSON: the
+/// array of [`Identity`] for the first, nothing for the second, the error
+/// for the third.
 ///
-/// # Forbidden
+/// # Unauthorized
 ///
-/// [`Forbidden`](Self::Forbidden) is an answer every endpoint has: the
-/// account the request is served for — the connection's — or the tool
-/// the request came from holds no grant allowing what the request
-/// asks, and nothing changed. Nothing is retried. See
-/// [`grant`](crate::civilization::grant).
+/// [`Unauthorized`](Self::Unauthorized),
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage) and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError) are answers
+/// every endpoint has: the authorizer of whoever the request is served
+/// for refused it, saying more or not,
+/// or gave no answer, and nothing was done. Each
+/// comes alone, with nothing before it, then the finish. Nothing is
+/// retried. See [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
 /// For a client that prints what the civilization answered: the variant,
 /// snake case, over its payload — `{"listed":[…]}`, `{"error":…}` — and
-/// a bare variant the string alone — `"forbidden"`. The wire is the
+/// a bare variant the string alone — `"unauthorized"`. The wire is the
 /// tag byte and the payload, never this.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Frame {
-    /// Every identity the filter lets through and the grants reach, each
-    /// with its tags, by issuer and then subject. Tag `0`.
+    /// Every identity the filter lets through, each with its tags, by issuer
+    /// and then subject. Tag `0`.
     Listed(Vec<Identity>),
-    /// The account the request is served for holds no grant allowing
-    /// it; nothing was read. Tag `1`.
-    Forbidden,
+    /// The authorizer refused the request; nothing was read. Tag `1`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `3`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `4`.
+    UnauthorizedWithMessage(String),
     /// A failure: the identities could not be read. Tag `2`.
     ///
     /// See [`shared::error::Error`](crate::shared::error::Error)
@@ -53,8 +64,14 @@ pub enum Frame {
 /// Tag for [`Frame::Listed`].
 const LISTED: u8 = 0;
 
-/// Tag for [`Frame::Forbidden`].
-const FORBIDDEN: u8 = 1;
+/// Tag for [`Frame::Unauthorized`].
+const UNAUTHORIZED: u8 = 1;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 3;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 4;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 2;
@@ -72,9 +89,17 @@ impl Encode for Frame {
                 out.extend_from_slice(&[LISTED]);
                 serde_json::to_writer(out, items)
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -93,7 +118,9 @@ impl Decode<'_> for Frame {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
             LISTED => serde_json::from_slice(rest).map(Frame::Listed).map_err(FrameError::Listed),
-            FORBIDDEN => Ok(Frame::Forbidden),
+            UNAUTHORIZED => Ok(Frame::Unauthorized),
+            UNAUTHORIZED_WITH_ERROR => Error::decode(rest).map(Frame::UnauthorizedWithError).map_err(FrameError::Error),
+            UNAUTHORIZED_WITH_MESSAGE => serde_json::from_slice(rest).map(Frame::UnauthorizedWithMessage).map_err(FrameError::Error),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -105,11 +132,11 @@ impl Decode<'_> for Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's three.
+    /// A tag that is none of this frame's five.
     UnknownTag(u8),
     /// The identities did not parse.
     Listed(serde_json::Error),
-    /// The error did not parse.
+    /// The error or the message did not parse.
     Error(serde_json::Error),
 }
 

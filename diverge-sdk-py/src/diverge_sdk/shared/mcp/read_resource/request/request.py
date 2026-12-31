@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from mcp_types import ReadResourceRequestParams
 
-from diverge_sdk.wire.decode import parse
+from diverge_sdk.wire.decode import value_of
 
 from ..._json import dump
 
@@ -26,4 +26,4 @@ def decode(data: bytes) -> Request:
     """The request out of its JSON. There is no tag to be unknown and no
     empty case: no bytes at all is a JSON document that ended too early,
     the `body` `DecodeError`."""
-    return parse(ReadResourceRequestParams, data)
+    return value_of(ReadResourceRequestParams, data)

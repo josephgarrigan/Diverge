@@ -26,8 +26,7 @@
 //! of that template it is, and the image
 //! it runs, as the server's begin carried them,
 //! with the program's own server on the loopback when the server
-//! begins, and hands the server the dependencies the program answered
-//! with and the permissions it holds.
+//! begins.
 //! What the arguments may be is the image's `/.diverge/DIVERGE.md`, which is
 //! read of the image and not of the container: the proxy answers it
 //! to nobody, and reads it only to learn whether the image serves a
@@ -71,8 +70,9 @@ use std::sync::Arc;
 use diverge_sdk::container_proxy::inside::{INSIDE_PORT, Scope};
 use diverge_sdk::container_proxy::outside::OUTSIDE_PORT;
 use futures_util::future;
-use rmcp::transport::streamable_http_server::StreamableHttpService;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use axum::serve::ListenerExt as _;
 use tokio::net::TcpListener;
 
 fn main() {
@@ -106,13 +106,17 @@ async fn run() {
     let mut sessions = LocalSessionManager::default();
     sessions.session_config.keep_alive = None;
     sessions.session_config.init_timeout = None;
+    // Nor is a request of the program's refused for its size here:
+    // rmcp's bound is 4 MiB, and the protocol's is stated where the
+    // request goes out.
+    let requests = StreamableHttpServerConfig::default().with_max_request_body_bytes(usize::MAX);
     let mcp = StreamableHttpService::new(
         {
             let proxy = Arc::clone(&proxy);
             move || Ok(inside::mcp::Handler::new(Arc::clone(&proxy)))
         },
         Arc::new(sessions),
-        Default::default(),
+        requests,
     );
 
     // The server's side: the one connection, at the root.
@@ -147,9 +151,14 @@ async fn run() {
         tokio::spawn(inside::postgres::accept(listener, scope, Arc::clone(&proxy)));
     }
 
+    // What is written is sent at once, by either listener: a frame held
+    // back for an acknowledgement would wait on every exchange.
+    let at_once = |socket: &mut tokio::net::TcpStream| {
+        let _ = socket.set_nodelay(true);
+    };
     future::try_join(
-        axum::serve(outside_listener, outside).into_future(),
-        axum::serve(inside_listener, inside).into_future(),
+        axum::serve(outside_listener.tap_io(at_once), outside).into_future(),
+        axum::serve(inside_listener.tap_io(at_once), inside).into_future(),
     )
     .await
     .expect("the server stopped unexpectedly");

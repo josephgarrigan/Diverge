@@ -25,7 +25,7 @@ from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Model, Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.wire.decode import DecodeError, split_tag
+from diverge_sdk.wire.decode import DecodeError, content, split_tag
 from diverge_sdk.wire.encode import tagged
 
 __all__ = [
@@ -144,7 +144,7 @@ def decode_stdin(data: bytes) -> Stdin:
     """A stdin out of its bytes; fewer than four is `Short`."""
     if len(data) < 4:
         raise Short()
-    return Stdin(id=struct.unpack(">I", data[:4])[0], bytes=data[4:])
+    return Stdin(id=struct.unpack(">I", data[:4])[0], bytes=content(data[4:]))
 
 
 def encode_opened(opened: OpenedVariant | ErrorVariant) -> bytes:

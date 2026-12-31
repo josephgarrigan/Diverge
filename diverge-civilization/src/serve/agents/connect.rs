@@ -7,7 +7,6 @@ use std::sync::Arc;
 use diverge_sdk::civilization::endpoints::agents::connect::client::channel_request;
 use diverge_sdk::civilization::endpoints::agents::connect::client::request;
 use diverge_sdk::civilization::endpoints::agents::connect::server::response::Frame;
-use diverge_sdk::civilization::grant::agents::Over;
 use diverge_sdk::civilization::lifecycle::Cause;
 use diverge_sdk::shared::mcp;
 use diverge_sdk::wire::decode::Decode as _;
@@ -17,19 +16,17 @@ use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use futures_util::StreamExt as _;
 use tokio::task::JoinSet;
 
-use super::state;
 use crate::containers::{self, AgentRun};
 use crate::civilization::Civilization;
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::store::{self, agents};
 
 /// Answer the connect, serve its channels until the client
 /// disconnects, its connection ends or the agent's run ends, then
 /// finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Arc<Civilization>) {
     let scope = Arc::new(scope);
-    if let Err(error) = serve(&scope, frame, who, civilization).await {
+    if let Err(error) = serve(&scope, frame, civilization).await {
         reply::reply(&scope, &Frame::Error(reply::failure(&error))).await;
     }
     scope.send_response_finish().await;
@@ -37,9 +34,7 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 
 /// The rules:
 ///
-/// 1. **Judged first.** `Forbidden` with no `connect` grant at all;
-///    `NotFound` for no such agent; `Forbidden` for an agent the
-///    grants do not reach. No account is asked for: what is stamped
+/// 1. **Found first.** `NotFound` for no such agent. No account is asked for: what is stamped
 ///    on every exchange is the agent, not the client.
 /// 2. **Deployed, and held.** The agent's run, started if it is not
 ///    up — the ordinary start, which deploys every tool it is served,
@@ -57,27 +52,14 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 ///    its container gone — ends the scope, and every exchange still in
 ///    flight with it. A run that ended is not started again under the
 ///    scope.
-async fn serve(scope: &Arc<ScopeHandle>, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) -> Result<(), store::Error> {
+async fn serve(scope: &Arc<ScopeHandle>, frame: request::Frame, civilization: &Arc<Civilization>) -> Result<(), store::Error> {
     let mut conn = civilization.store.acquire().await?;
     // Rule 1.
-    let Some(standing) = Standing::of(&mut conn, who).await? else {
-        reply::reply(scope, &Frame::Forbidden).await;
-        return Ok(());
-    };
-    if !judge::agents::holds(&standing, Over::Connect) {
-        reply::reply(scope, &Frame::Forbidden).await;
-        return Ok(());
-    }
     let Some(agent) = agents::by_reference(&mut conn, &frame.agent, false).await? else {
         reply::reply(scope, &Frame::NotFound).await;
         return Ok(());
     };
     drop(conn);
-    if !judge::agents::over(&standing, Over::Connect, &agent, state(civilization, agent.id).await) {
-        reply::reply(scope, &Frame::Forbidden).await;
-        return Ok(());
-    }
-    scope.allowed().await;
     // Rule 2.
     let run = match containers::agent(civilization, &agent, Cause::Connect).await {
         Ok(run) => run,

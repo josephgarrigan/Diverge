@@ -6,7 +6,7 @@
 // in `client_request.ts` is the only place they meet.
 
 import type { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../wire/decode.js";
 import { json, tagged } from "../../../wire/encode.js";
 
 /** The tag, then `value` as JSON, written as `schema` states it (`wire.encode.json`): the Rust's member order, whatever the caller's. */
@@ -24,7 +24,7 @@ export function decode<S extends z.ZodType>(tag: number, schema: S, bytes: Uint8
   if (found !== tag) {
     throw new DecodeError("unexpected_tag", found);
   }
-  const parsed = schema.safeParse(jsonOf(rest));
+  const parsed = schema.safeParse(valueOf(rest));
   if (!parsed.success) {
     throw new DecodeError("body", undefined, parsed.error);
   }

@@ -3,7 +3,7 @@
 use bytes::Bytes;
 use rmcp::model::{ErrorData, ServerNotification};
 
-use super::Answered;
+use super::{Answered, Refused};
 use crate::wire::decode::Decode as _;
 use crate::shared::mcp;
 
@@ -13,14 +13,16 @@ use crate::shared::mcp;
 pub struct McpNotifications;
 
 impl Answered for McpNotifications {
-    type Item = ServerNotification;
+    type Item = Option<ServerNotification>;
     type Error = mcp::FrameError;
     type Refusal = ErrorData;
 
-    fn decode(payload: Bytes) -> Result<Result<ServerNotification, ErrorData>, mcp::FrameError> {
+    fn decode(payload: Bytes) -> Result<Result<Option<ServerNotification>, Refused<ErrorData>>, mcp::FrameError> {
         Ok(match mcp::notifications::response::Frame::decode(&payload)? {
-            mcp::notifications::response::Frame::Notification(notification) => Ok(notification),
-            mcp::notifications::response::Frame::Error(error) => Err(error),
+            mcp::notifications::response::Frame::Notification(notification) => Ok(Some(notification)),
+            mcp::notifications::response::Frame::Error(error) => Err(Refused::With(error)),
+            // One not sent, and the stream goes on.
+            mcp::notifications::response::Frame::TooLarge => Ok(None),
         })
     }
 }

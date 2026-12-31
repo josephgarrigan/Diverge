@@ -6,8 +6,8 @@
 // reached through download, upload, transfer and a filetree watch. `rename`
 // changes one's name; `attach` gives one a tool, which its record lists
 // from then on, and `detach` takes tools off. The MCP servers an
-// agent calls are `tools`: those its program declares at its
-// registration, and those its record lists.
+// agent calls are `tools`: those its template lists, and those
+// attached to it.
 
 export * as create from "./create/index.js";
 export * as get from "./get/index.js";

@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { Notification } from "./notification.js";
-import { DecodeError, jsonOf, splitTag } from "../../../../wire/decode.js";
+import { DecodeError, over, splitTag, valueOf } from "../../../../wire/decode.js";
 import { json, tagged } from "../../../../wire/encode.js";
 import { ErrorData } from "../../error_data.js";
 
@@ -15,7 +15,7 @@ import { ErrorData } from "../../error_data.js";
  * `notification`, `1` for `error` — and the rest is that variant's
  * JSON.
  */
-export type Frame = { readonly notification: z.infer<typeof Notification> } | { readonly error: ErrorData };
+export type Frame = { readonly notification: z.infer<typeof Notification> } | { readonly error: ErrorData } | "too_large";
 // Annotated rather than inferred: MCP's result types name a `JSONValue`
 // the package does not export, which a declaration could not refer to.
 export const Frame: z.ZodType<Frame> = z.union([
@@ -23,16 +23,27 @@ export const Frame: z.ZodType<Frame> = z.union([
   z.strictObject({ notification: Notification }),
   /** The server's error, whole. Tag `1`. */
   z.strictObject({ error: ErrorData }),
+  /**
+   * One notification, over `MAX_VALUE_SIZE` and not sent. The stream
+   * goes on. Tag `2`.
+   *
+   * One sent over the limit all the same is read as this.
+   */
+  z.literal("too_large"),
 ]);
 
 const NOTIFICATION = 0;
 const ERROR = 1;
+const TOO_LARGE = 2;
 
 /**
  * A frame's payload: the tag byte, then the variant's own JSON — what
  * a side answering the ask writes.
  */
 export function encode(frame: Frame): Uint8Array {
+  if (frame === "too_large") {
+    return tagged(TOO_LARGE);
+  }
   return "notification" in frame ? tagged(NOTIFICATION, json(Notification, frame.notification)) : tagged(ERROR, json(ErrorData, frame.error));
 }
 
@@ -43,11 +54,16 @@ export function encode(frame: Frame): Uint8Array {
  */
 export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
+  if (over(rest)) {
+    return "too_large";
+  }
   switch (tag) {
     case NOTIFICATION:
-      return { notification: Notification.parse(jsonOf(rest)) };
+      return { notification: Notification.parse(valueOf(rest)) };
     case ERROR:
-      return { error: ErrorData.parse(jsonOf(rest)) };
+      return { error: ErrorData.parse(valueOf(rest)) };
+    case TOO_LARGE:
+      return "too_large";
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

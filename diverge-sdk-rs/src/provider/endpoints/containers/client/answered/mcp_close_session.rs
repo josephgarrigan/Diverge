@@ -3,7 +3,7 @@
 use bytes::Bytes;
 use rmcp::model::ErrorData;
 
-use super::Answered;
+use super::{Answered, Refused};
 use crate::wire::decode::Decode as _;
 use crate::shared::mcp;
 
@@ -16,10 +16,11 @@ impl Answered for McpCloseSession {
     type Error = mcp::FrameError;
     type Refusal = ErrorData;
 
-    fn decode(payload: Bytes) -> Result<Result<(), ErrorData>, mcp::FrameError> {
+    fn decode(payload: Bytes) -> Result<Result<(), Refused<ErrorData>>, mcp::FrameError> {
         Ok(match mcp::close_session::response::Frame::decode(&payload)? {
             mcp::close_session::response::Frame::Closed => Ok(()),
-            mcp::close_session::response::Frame::Error(error) => Err(error),
+            mcp::close_session::response::Frame::Error(error) => Err(Refused::With(error)),
+            mcp::close_session::response::Frame::TooLarge => Err(Refused::TooLarge),
         })
     }
 }

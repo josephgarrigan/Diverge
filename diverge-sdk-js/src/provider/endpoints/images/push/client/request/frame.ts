@@ -1,7 +1,7 @@
 // What a client's request frame carries for an image push.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../wire/encode.js";
 import { Image } from "../../../../../../shared/containers/request/image.js";
 import { some } from "../../../../../../shared/platform.js";
@@ -50,5 +50,5 @@ export function decode(bytes: Uint8Array): Frame {
   if (tag !== TAG) {
     throw new DecodeError("unexpected_tag", tag);
   }
-  return Frame.parse(jsonOf(rest));
+  return Frame.parse(valueOf(rest));
 }

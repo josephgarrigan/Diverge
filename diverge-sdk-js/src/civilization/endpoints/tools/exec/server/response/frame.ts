@@ -8,11 +8,11 @@ import { base64 } from "../../../../../../shared/containers/exec/response/base64
 /**
  * An exec's answer, as JSON writes it: one read of stdout or stderr,
  * its bytes in standard base64; how the command ended; or nothing is
- * the one named, forbidden, or a failure. What the stream yields is
+ * the one named, unauthorized, or a failure. What the stream yields is
  * the `Item`, the same frame with the bytes. A stream: any number of
  * `stdout` and `stderr` in the order the reads completed, then exactly
  * one `exited` or `signaled`, then the finish; or exactly one
- * `not_found`, `forbidden` or `error`, then the finish.
+ * `not_found`, `unauthorized` or `error`, then the finish.
  */
 export const Frame = z.union([
   /** One read of the command's stdout. Tag `0`. */
@@ -25,8 +25,12 @@ export const Frame = z.union([
   z.strictObject({ signaled: z.number().int() }),
   /** Nothing is the one named. Tag `4`. */
   z.literal("not_found"),
-  /** The account holds no `exec` grant reaching it. Tag `5`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `5`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `7`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `8`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** The command never ran, or the civilization failed. Tag `6`. */
   z.strictObject({ error: Error }),
 ]);
@@ -39,7 +43,9 @@ export type Item =
   | { readonly exited: number }
   | { readonly signaled: number }
   | "not_found"
-  | "forbidden"
+  | "unauthorized"
+  | { readonly unauthorized_with_error: Error }
+  | { readonly unauthorized_with_message: string }
   | { readonly error: Error };
 
 const STDOUT = 0;
@@ -47,7 +53,9 @@ const STDERR = 1;
 const EXITED = 2;
 const SIGNALED = 3;
 const NOT_FOUND = 4;
-const FORBIDDEN = 5;
+const UNAUTHORIZED = 5;
+const UNAUTHORIZED_WITH_ERROR = 7;
+const UNAUTHORIZED_WITH_MESSAGE = 8;
 const ERROR = 6;
 
 /**
@@ -69,8 +77,12 @@ export function decode(bytes: Uint8Array): Item {
       return { signaled: z.number().int().parse(jsonOf(rest)) };
     case NOT_FOUND:
       return "not_found";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:

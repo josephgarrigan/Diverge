@@ -4,17 +4,15 @@ use std::sync::Arc;
 
 use diverge_sdk::civilization::endpoints::providers::tag::client::request;
 use diverge_sdk::civilization::endpoints::providers::tag::server::response::Frame;
-use diverge_sdk::civilization::grant::Tagging;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
 use crate::civilization::{Civilization, Kind};
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::store;
 
 /// Answer the request and finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) {
-    let answer = match serve(frame, who, civilization).await {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Arc<Civilization>) {
+    let answer = match serve(frame, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
     };
@@ -22,24 +20,13 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
     scope.send_response_finish().await;
 }
 
-/// `Forbidden` with no `tag` grant at all; `NotFound`; `Forbidden`
-/// for a record the grants do not reach, or a tag the grant does not
-/// cover; else the tags
-/// on the record, the book read again, and the lists told.
-async fn serve(frame: request::Frame, who: Who, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
+/// `NotFound`; else the tags on the record, the book read again, and the
+/// lists told.
+async fn serve(frame: request::Frame, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
     let mut tx = civilization.store.begin().await?;
-    let Some(standing) = Standing::of(&mut tx, who).await? else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::providers::holds_tagging(&standing, Tagging::Tag) {
-        return Ok(Frame::Forbidden);
-    }
     let Some(record) = store::providers::by_identity(&mut tx, &frame.identity, true).await? else {
         return Ok(Frame::NotFound);
     };
-    if !judge::providers::tagging(&standing, Tagging::Tag, &record, &frame.tags) {
-        return Ok(Frame::Forbidden);
-    }
     store::providers::set_tags(&mut tx, &record.identity, &store::tags::with(&record.tags, &frame.tags)).await?;
     tx.commit().await?;
     civilization.providers.reload(&civilization.store).await?;

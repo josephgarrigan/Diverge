@@ -16,6 +16,14 @@ use crate::wire::encode::{Encode, Writer};
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    /// Served by another civilization: see [`Relay`]. Absent, served here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<Relay>,
     /// The image: see [`Image`]. The digest is the image; the
     /// references are where a provider may fetch it from.
     pub image: Image,
@@ -32,9 +40,6 @@ pub struct Frame {
     /// was itself told to ignore, and its own. Absent, none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ignore: Vec<Identity>,
-    /// Served by another civilization: see [`Relay`]. Absent, served here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<Relay>,
 }
 
 /// The platforms wanted, where the member is present: one or more,

@@ -16,7 +16,7 @@
 // 4. An id that names no open terminal is answered with an error.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../wire/decode.js";
+import { content, DecodeError, splitTag, valueOf } from "../../../wire/decode.js";
 import { json, tagged } from "../../../wire/encode.js";
 import { Error } from "../../error.js";
 
@@ -82,7 +82,7 @@ export function decodeStdin(bytes: Uint8Array): Stdin {
   if (bytes.length < 4) {
     throw new Short();
   }
-  return { id: read32(bytes), bytes: bytes.subarray(4) };
+  return { id: read32(bytes), bytes: content(bytes.subarray(4)) };
 }
 
 /** Tag for `opened`. */
@@ -125,7 +125,7 @@ export function decodeOpened(bytes: Uint8Array): Opened {
       }
       return { opened: read32(rest) };
     case ERROR:
-      return { error: Error.parse(jsonOf(rest)) };
+      return { error: Error.parse(valueOf(rest)) };
     default:
       throw new AnswerError("unexpected_tag", tag);
   }
@@ -143,7 +143,7 @@ export function decodeAnswer(bytes: Uint8Array): Answer {
     case DONE:
       return "done";
     case ERROR:
-      return { error: Error.parse(jsonOf(rest)) };
+      return { error: Error.parse(valueOf(rest)) };
     default:
       throw new AnswerError("unexpected_tag", tag);
   }

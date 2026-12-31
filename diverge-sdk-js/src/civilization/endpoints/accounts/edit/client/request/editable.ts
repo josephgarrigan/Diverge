@@ -1,6 +1,7 @@
 // The document an account's patch is applied to.
 
 import { z } from "zod";
+import { Authorizer } from "../../../../../authorizer/authorizer.js";
 
 /**
  * The members of an account an edit may change, as one JSON
@@ -13,7 +14,7 @@ import { z } from "zod";
 export const Editable = z.strictObject({
   /** What the account is for, in words. `null`, none. */
   description: z.string().nullable(),
-  /** The roles it holds, by name, each one the civilization has and the caller holds the `grant` grant over. Empty, the account may do nothing. */
-  roles: z.array(z.string()),
+  /** What authorizes every request the account puts to the civilization: see `authorizer`. Required: a patch replaces it, and cannot take it away. */
+  authorizer: Authorizer,
 });
 export type Editable = z.infer<typeof Editable>;

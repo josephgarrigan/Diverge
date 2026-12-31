@@ -73,6 +73,43 @@ pub struct Attempt(u64);
 struct Attempts {
     next: u64,
     pins: HashMap<u64, HashSet<String>>,
+    /// What each was given room for, by digest, and its size: counted
+    /// as held until the Store has the blob, or the attempt leaves.
+    awaited: HashMap<u64, HashMap<String, u64>>,
+}
+
+impl Attempts {
+    /// The bytes room was given for and that are not yet among
+    /// `files`: each blob once, however many attempts await it.
+    fn outstanding(&self, files: &[(String, PathBuf, u64)]) -> u64 {
+        let held: HashSet<&str> = files.iter().map(|(digest, _, _)| digest.as_str()).collect();
+        let awaited: HashMap<&str, u64> =
+            self.awaited.values().flatten().filter(|(digest, _)| !held.contains(digest.as_str())).map(|(digest, size)| (digest.as_str(), *size)).collect();
+        awaited.values().sum()
+    }
+}
+
+/// A copy being written in `tmp/`: removed when this is dropped, unless
+/// it was put in place, so one whose writing was let go midway leaves
+/// nothing. The removal runs on a task of its own, since a drop cannot
+/// wait on the filesystem.
+struct Writing {
+    path: PathBuf,
+    placed: bool,
+}
+
+impl Drop for Writing {
+    fn drop(&mut self) {
+        if self.placed {
+            return;
+        }
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let path = std::mem::take(&mut self.path);
+            runtime.spawn(async move {
+                let _ = fs::remove_file(&path).await;
+            });
+        }
+    }
 }
 
 /// The Store: the images callers own on this provider, kept as one
@@ -119,7 +156,10 @@ struct Attempts {
 ///
 /// Global, every blob counted once. [`make_room`](Store::make_room)
 /// trims cache records, oldest first, until the room asked for is
-/// there; an ownership record is never trimmed.
+/// there; an ownership record is never trimmed. The room an attempt is
+/// given is its own until it leaves: what it awaits is counted with
+/// what is held, so attempts beside each other never have the same
+/// room twice.
 #[derive(Debug)]
 pub struct Store {
     /// The directory, `<path>`, on this host.
@@ -205,7 +245,9 @@ impl Store {
     /// brought in is kept only where a record reaches it, from the
     /// next prune on.
     pub async fn leave(&self, attempt: Attempt) {
-        self.attempts.lock().await.pins.remove(&attempt.0);
+        let mut attempts = self.attempts.lock().await;
+        attempts.pins.remove(&attempt.0);
+        attempts.awaited.remove(&attempt.0);
     }
 
     // --- blobs ----------------------------------------------------------
@@ -272,11 +314,15 @@ impl Store {
     {
         self.pin(attempt, digest).await;
         fs::create_dir_all(self.tmp_dir()).await?;
-        let tmp = self.tmp_dir().join(uuid::Uuid::new_v4().to_string());
-        let outcome = self.write_into(&tmp, digest, pieces).await;
+        let mut copy = Writing {
+            path: self.tmp_dir().join(uuid::Uuid::new_v4().to_string()),
+            placed: false,
+        };
+        let outcome = self.write_into(&copy.path, digest, pieces).await;
         if !matches!(outcome, Ok(Some(_))) {
-            let _ = fs::remove_file(&tmp).await;
+            let _ = fs::remove_file(&copy.path).await;
         }
+        copy.placed = true;
         outcome
     }
 
@@ -474,18 +520,47 @@ impl Store {
             kept.extend(self.reach_of(&root, held.as_deref()).await);
         }
         let held: u64 = files.iter().filter(|(digest, _, _)| kept.contains(digest)).map(|(_, _, size)| size).sum();
-        Ok(self.capacity.saturating_sub(held))
+        let outstanding = self.attempts.lock().await.outstanding(&files);
+        Ok(self.capacity.saturating_sub(held).saturating_sub(outstanding))
     }
 
-    /// Room for `needed` more bytes made, if it can be: while every
-    /// blob together and `needed` pass the capacity, the oldest cache
-    /// record is removed and the Store pruned. `false` is no cache
-    /// record left and still no room; nothing owned is ever trimmed.
-    pub async fn make_room(&self, needed: u64) -> Result<bool, Error> {
+    /// Room made for the blobs of `wanted` the Store does not hold, if
+    /// it can be, and given to the attempt until it leaves: while every
+    /// blob together, what other attempts were given room for and have
+    /// not brought in yet, and these pass the capacity, the oldest
+    /// cache record is removed and the Store pruned. `false` is no
+    /// cache record left and still no room, and nothing given; nothing
+    /// owned is ever trimmed.
+    pub async fn make_room(&self, attempt: Attempt, wanted: &HashMap<String, u64>) -> Result<bool, Error> {
+        self.fit(Some((attempt, wanted))).await
+    }
+
+    /// Cache records removed, oldest first, while the Store is over its
+    /// capacity.
+    pub async fn trim(&self) -> Result<bool, Error> {
+        self.fit(None).await
+    }
+
+    /// [`make_room`](Self::make_room), or [`trim`](Self::trim) for
+    /// nobody. The records' lock is held for the whole of it, so what
+    /// one is given the next has counted.
+    async fn fit(&self, wanted: Option<(Attempt, &HashMap<String, u64>)>) -> Result<bool, Error> {
         let _records = self.records.lock().await;
         loop {
-            if self.used().await?.saturating_add(needed) <= self.capacity {
-                return Ok(true);
+            let files = self.blob_files().await?;
+            {
+                let mut attempts = self.attempts.lock().await;
+                // Counted as given, so a blob two attempts want is one.
+                if let Some((attempt, wanted)) = wanted {
+                    attempts.awaited.insert(attempt.0, wanted.clone());
+                }
+                let used: u64 = files.iter().map(|(_, _, size)| size).sum();
+                if used.saturating_add(attempts.outstanding(&files)) <= self.capacity {
+                    return Ok(true);
+                }
+                if let Some((attempt, _)) = wanted {
+                    attempts.awaited.remove(&attempt.0);
+                }
             }
             let Some(oldest) = self.oldest_cached().await? else {
                 return Ok(false);

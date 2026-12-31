@@ -70,7 +70,7 @@ impl<'a> Decode<'a> for Frame<'a> {
         Ok(Frame {
             media_type: std::str::from_utf8(media_type)
                 .map_err(|_| FrameError::MediaTypeUtf8)?,
-            body,
+            body: crate::wire::decode::value(body).map_err(FrameError::TooLarge)?,
         })
     }
 }

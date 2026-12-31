@@ -6,21 +6,27 @@ import { Error } from "../../../../../../shared/error.js";
 import { Mode } from "../../../../../../civilization/endpoints/postgres/mode.js";
 
 /**
- * A get's answer: the mode, forbidden, or a failure. There is always
+ * A get's answer: the mode, unauthorized, or a failure. There is always
  * a mode: the civilization serves exactly one database.
  */
 export const Frame = z.union([
   /** Which database the civilization serves: local, or remote with the URL, its password taken out. Tag `0`. */
   z.strictObject({ mode: Mode }),
-  /** The account the request is served for holds no grant allowing it; nothing changed. Tag `1`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `1`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `3`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `4`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure. See `shared.error.Error` for why it says so little. Tag `2`. */
   z.strictObject({ error: Error }),
 ]);
 export type Frame = z.infer<typeof Frame>;
 
 const MODE = 0;
-const FORBIDDEN = 1;
+const UNAUTHORIZED = 1;
+const UNAUTHORIZED_WITH_ERROR = 3;
+const UNAUTHORIZED_WITH_MESSAGE = 4;
 const ERROR = 2;
 
 /**
@@ -34,8 +40,12 @@ export function decode(bytes: Uint8Array): Frame {
   switch (tag) {
     case MODE:
       return { mode: Mode.parse(jsonOf(rest)) };
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:

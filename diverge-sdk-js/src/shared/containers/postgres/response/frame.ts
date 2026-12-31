@@ -1,5 +1,7 @@
 // One piece of a connection's traffic.
 
+import { content } from "../../../../wire/decode.js";
+
 /**
  * pgwire, as one side wrote it, on its way to the other: one type for
  * both halves of a connection, the channel a frame arrives on saying
@@ -18,5 +20,5 @@ export function encode(frame: Frame): Uint8Array {
 
 /** The bytes, kept: decoding pgwire would mean parsing it. */
 export function decode(bytes: Uint8Array): Frame {
-  return bytes;
+  return content(bytes);
 }

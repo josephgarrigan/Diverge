@@ -8,6 +8,7 @@ envelopes in a type of its own (`filetree`, `read`, `write_path`, `transfer`,
 readings beside that family's `execute`."""
 
 from .answered import *  # noqa: F403
+from .authorizer import *  # noqa: F403
 from .civilization import *  # noqa: F403
 from .enqueue import *  # noqa: F403
 from .info import *  # noqa: F403

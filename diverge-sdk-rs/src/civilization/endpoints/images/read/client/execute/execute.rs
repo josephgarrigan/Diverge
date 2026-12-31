@@ -19,9 +19,9 @@ use crate::wire::frame;
 /// and every later held and the settled read by its
 /// [`more`](ExecuteHandle::more);
 /// [`NotFound`](response::Frame::NotFound),
-/// [`Forbidden`](response::Frame::Forbidden) and
+/// [`Unauthorized`](response::Frame::Unauthorized) and
 /// [`Error`](response::Frame::Error) are [`ExecuteError::NotFound`],
-/// [`ExecuteError::Forbidden`] and [`ExecuteError::Civilization`], the scope
+/// [`ExecuteError::Unauthorized`] and [`ExecuteError::Civilization`], the scope
 /// finishing behind them with no ask answered. A finish before any
 /// answer is [`ExecuteError::Unanswered`].
 ///
@@ -46,7 +46,9 @@ pub async fn execute(handle: &Handle, request: &request::Frame) -> Result<Execut
         // not found.
         response::Frame::Settled => Err(ExecuteError::Unanswered),
         response::Frame::NotFound => Err(ExecuteError::NotFound),
-        response::Frame::Forbidden => Err(ExecuteError::Forbidden),
+        response::Frame::Unauthorized => Err(ExecuteError::Unauthorized),
+        response::Frame::UnauthorizedWithError(error) => Err(ExecuteError::UnauthorizedWithError(error)),
+        response::Frame::UnauthorizedWithMessage(message) => Err(ExecuteError::UnauthorizedWithMessage(message)),
         response::Frame::Error(error) => Err(ExecuteError::Civilization(error)),
     }
 }

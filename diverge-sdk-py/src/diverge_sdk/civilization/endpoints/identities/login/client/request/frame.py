@@ -13,9 +13,15 @@ __all__ = ["Frame", "TAG", "encode", "decode"]
 
 
 class Frame(Model):
-    """Ask the civilization to sign an identity in, kept in its database,
-    by the device authorization grant."""
+    """Ask the civilization to sign an identity in, kept in its database, by the
+    device authorization grant."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     issuer: str
     """The issuer, exactly as its discovery document names it."""
     subject: str
@@ -29,8 +35,6 @@ class Frame(Model):
     resource: str | None = Field(default=None, exclude_if=is_none)
     """What the access token is for, RFC 8707's `resource`. Absent, the
     issuer's own choice."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 128

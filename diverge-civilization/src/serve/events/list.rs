@@ -5,30 +5,28 @@ use std::collections::HashSet;
 use diverge_sdk::civilization::endpoints::events::Event;
 use diverge_sdk::civilization::endpoints::events::list::client::request::{self, Filter};
 use diverge_sdk::civilization::endpoints::events::list::server::response::Frame;
-use diverge_sdk::civilization::grant::events::Action;
 use diverge_sdk::shared::listing::Change;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use tokio::sync::broadcast;
 
 use crate::civilization::{Civilization, Kind};
-use crate::judge::{self, Standing, Who, filter};
+use crate::judge::filter;
 use crate::serve::stream;
 use crate::serve::{files, reply};
 use crate::store::{self, events};
 
 /// Send the list and its changes, then finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Civilization) {
-    if let Err(error) = serve(&scope, frame, who, civilization).await {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Civilization) {
+    if let Err(error) = serve(&scope, frame, civilization).await {
         reply::reply(&scope, &Frame::Error(reply::failure(&error))).await;
     }
     scope.send_response_finish().await;
 }
 
-/// One `Forbidden` with no `list` grant; else every event the
-/// request's filter lets through, the latest `count` of them by id —
-/// every one when `count` is absent, none when it is `0` — in id
-/// order, one `Added` each, then the word that the list is whole; and
-/// from then on, with no cap, every event the filter lets through
+/// Every event the request's filter lets through, the latest `count` of
+/// them by id — every one when `count` is absent, none when it is `0` —
+/// in id order, one `Added` each, then the word that the list is whole;
+/// and from then on, with no cap, every event the filter lets through
 /// that is added, whose count is raised, or that was sent and is gone
 /// with an end of it, until the client cancels.
 ///
@@ -59,19 +57,7 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 ///    and forgotten as sent.
 /// 5. An edge gone, never sent: nothing, since the client never saw
 ///    it.
-async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, civilization: &Civilization) -> Result<(), store::Error> {
-    let standing = {
-        let mut conn = civilization.store.acquire().await?;
-        Standing::of(&mut conn, who).await?
-    };
-    let Some(standing) = standing else {
-        reply::reply(scope, &Frame::Forbidden).await;
-        return Ok(());
-    };
-    if !judge::events::holds(&standing, Action::List) {
-        reply::reply(scope, &Frame::Forbidden).await;
-        return Ok(());
-    }
+async fn serve(scope: &ScopeHandle, frame: request::Frame, civilization: &Civilization) -> Result<(), store::Error> {
     let mut words = civilization.live.changes();
     let mut known = read(civilization, &frame.filter).await?;
     let window = frame

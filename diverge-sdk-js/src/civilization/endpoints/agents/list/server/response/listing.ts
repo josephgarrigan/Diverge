@@ -1,4 +1,4 @@
-// One tool an agent's record lists.
+// One tool attached to an agent.
 
 import { z } from "zod";
 

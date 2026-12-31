@@ -1,7 +1,7 @@
 // What a server's response frame carries for a generation request.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../wire/encode.js";
 import { Generation } from "../../generation.js";
 
@@ -50,7 +50,7 @@ export function decode(bytes: Uint8Array): Frame {
     case CURRENT:
       return "current";
     case STALE:
-      return { stale: Stale.parse(jsonOf(rest)) };
+      return { stale: Stale.parse(valueOf(rest)) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

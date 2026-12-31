@@ -24,10 +24,8 @@ import type * as server from "../../shared/containers/civilization/server/frame.
  * side is read by anything between: the program mints the scopes and
  * the channels, as a client of the civilization does.
  *
- * The permissions are the container's: nothing here carries a
- * credential, and the session is served under the permissions the
- * container's program declared at its registration, which the caller
- * holds from the run's `Registrar` ask. Two connections of one
+ * Nothing here carries a credential: each request the program puts is
+ * put to its template's authorizer. Two connections of one
  * container are two sessions.
  */
 export interface Civilization {

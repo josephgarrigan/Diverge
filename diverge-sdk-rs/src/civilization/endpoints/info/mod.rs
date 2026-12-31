@@ -10,11 +10,12 @@
 //!    its manifest when it was built. The civilization, the provider and this
 //!    SDK are versioned together, so it is also the revision of the
 //!    protocol the civilization speaks.
-//! 2. Served here, it needs no grant and reads nothing: every connection
-//!    the civilization admitted is answered [`Info`](server::response::Frame::Info).
+//! 2. Served here, it reads nothing: it is answered
+//!    [`Info`](server::response::Frame::Info) once the caller's
+//!    authorizer has authorized it.
 //! 3. With `relay`, the civilization serves it on another civilization as every
 //!    relayed request is served; a relay the account may not use is
-//!    [`Forbidden`](server::response::Frame::Forbidden), and one that
+//!    [`Unauthorized`](server::response::Frame::Unauthorized), and one that
 //!    fails is [`Error`](server::response::Frame::Error).
 //!
 //! Split by who SENDS, as everywhere else. A client asks — so the

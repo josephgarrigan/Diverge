@@ -26,10 +26,7 @@
 //!    from another source at its next run, or fails there.
 //! 6. **A failure** is a provider that is not connected now, or an
 //!    exchange that broke.
-//! 7. **Judged by provider.** The caller holds `delete` over images,
-//!    reaching the provider named, by its identity or its tags: see
-//!    [`grant::images`](crate::civilization::grant::images).
-//! 8. **The list follows.** An [`images::list`](super::list) kept open
+//! 7. **The list follows.** An [`images::list`](super::list) kept open
 //!    shows the image gone, or holding fewer platforms, once the
 //!    provider has said so.
 //!

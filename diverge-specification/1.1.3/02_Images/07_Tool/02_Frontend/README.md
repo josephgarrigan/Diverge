@@ -91,7 +91,7 @@ program listens on.
 - **`public`.** A request that arrived at a public URL at which the
   tool is exposed. The object has exactly one member besides `kind`:
   `scope`, a string, made for that one request. Nothing else is
-  known of such a caller. No permission was judged for it: what a
+  known of such a caller. No authorizer was asked about it: what a
   `public` caller may do is decided by the program.
 - **ASCII.** Every character of the value that is not ASCII is
   written as an escape of the form `\uXXXX`, so that the value is a

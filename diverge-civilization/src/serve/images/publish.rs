@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use diverge_sdk::civilization::endpoints::images::publish::client::request;
 use diverge_sdk::civilization::endpoints::images::publish::server::response::{Frame, Merged, Published, Uploaded};
-use diverge_sdk::civilization::grant::images::Action;
 use diverge_sdk::provider::endpoints::images::list::server::response::Image as Listed;
 use diverge_sdk::provider::endpoints::images::publish::client::execute as publish;
 use diverge_sdk::provider::endpoints::images::publish::client::request::{Credential, Frame as Publish};
@@ -19,15 +18,14 @@ use tokio::sync::mpsc;
 use super::bring::{self, Failure, Step};
 use super::join::{self, Stopped, Taken};
 use crate::civilization::Civilization;
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::store;
 use crate::images;
 
 /// Answer the publish — what happened as it happened, then how it
 /// ended — and finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) {
-    let answer = match serve(&scope, frame, who, civilization).await {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Arc<Civilization>) {
+    let answer = match serve(&scope, frame, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
     };
@@ -38,50 +36,37 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 /// The answer that ends the publish, everything that happened before
 /// it sent on the scope as it happened. The rules:
 ///
-/// 1. `Forbidden` with no `publish` grant over images at all.
-/// 2. **Who may do it**, by [`candidates`]: the provider named, or the
-///    answer saying why not; with none named, every provider the
-///    grant reaches that can, or `NoProvider`.
-/// 3. **The platforms of each part**, by [`taken`], every part at
+/// 1. **Who may do it**, by [`candidates`]: the provider named, or the
+///    answer saying why not; with none named, every provider
+///    that can, or `NoProvider`.
+/// 2. **The platforms of each part**, by [`taken`], every part at
 ///    once: those it names, or every platform its manifest names.
 ///    `Unavailable` for a digest whose manifest no source supplies.
-/// 4. `PlatformRepeated` for a platform two parts take.
-/// 5. **The provider**, by [`most`]: of the candidates, the one whose
+/// 3. `PlatformRepeated` for a platform two parts take.
+/// 4. **The provider**, by [`most`]: of the candidates, the one whose
 ///    Store of the civilization's holds the most of the platforms taken
 ///    now. `Error` where it is no longer connected.
-/// 6. **Brought in**, every part at once: the platforms of a part the
+/// 5. **Brought in**, every part at once: the platforms of a part the
 ///    Store does not hold there are brought in as
 ///    [`bring::bring`] brings them; a part the Store holds whole is
 ///    not asked about. The first failure to end ends the publish, once
 ///    every part has ended.
-/// 7. **Merged**, where there is more than one part or the one part
+/// 6. **Merged**, where there is more than one part or the one part
 ///    is not whole: the provider's merge, told as `Merged`. One whole
 ///    part is published by its own digest, and nothing is merged.
-/// 8. **Published**: the provider's publish, each blob the registry
+/// 7. **Published**: the provider's publish, each blob the registry
 ///    takes told as `Uploaded`, and its end the answer.
-/// 9. **Made, or there already.** The image published is made by the
+/// 8. **Made, or there already.** The image published is made by the
 ///    request where it was merged by it, and, where nothing was
 ///    merged, where the civilization owned no image of the digest there
 ///    when the provider was picked.
-async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
-    let standing = {
-        let mut conn = civilization.store.acquire().await?;
-        Standing::of(&mut conn, who).await?
-    };
+async fn serve(scope: &ScopeHandle, frame: request::Frame, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
     // Rule 1.
-    let Some(standing) = standing else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::images::holds(&standing, Action::Publish) {
-        return Ok(Frame::Forbidden);
-    }
-    // Rule 2.
-    let able = match candidates(civilization, &standing, frame.provider.as_ref(), &frame.reference.registry).await {
+    let able = match candidates(civilization, frame.provider.as_ref(), &frame.reference.registry).await {
         Ok(able) => able,
         Err(answer) => return Ok(answer),
     };
-    scope.allowed().await;
-    // Rule 3. What every connected provider's Store holds for the
+    // Rule 2. What every connected provider's Store holds for the
     // civilization, read once: what a manifest names where a Store has the
     // digest, and what each candidate holds already.
     let held = join::stores(civilization).await;
@@ -90,17 +75,17 @@ async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, civilizatio
     let Some(parts) = resolved.into_iter().collect::<Option<Vec<Taken>>>() else {
         return Ok(Frame::Unavailable);
     };
-    // Rule 4.
+    // Rule 3.
     if join::repeated(&parts) {
         return Ok(Frame::PlatformRepeated);
     }
-    // Rule 5.
+    // Rule 4.
     let provider = most(&able, &held, &parts);
     let handle = match images::handle(civilization, &provider).await {
         Ok(handle) => handle,
         Err(fail) => return Ok(Frame::Error(fail.error())),
     };
-    // Rules 6, 7 and 9, by `join::join`.
+    // Rules 5, 6 and 8, by `join::join`.
     let (steps, said) = mpsc::unbounded_channel();
     // The client's cancel, or its connection gone, is the word: see
     // [`bring::Stop`].
@@ -126,7 +111,7 @@ async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, civilizatio
         reply::reply(scope, &Frame::Merged(merged)).await;
     }
     let (digest, created) = (joined.digest, joined.created);
-    // Rule 8.
+    // Rule 7.
     let ask = Publish {
         digest: digest.clone(),
         reference: frame.reference.clone(),
@@ -175,26 +160,21 @@ async fn fit(civilization: &Civilization, identity: &Identity, registry: &str) -
     Fit::Able
 }
 
-/// Rule 2 of [`serve`]: the providers a publish to `registry` may be
+/// Rule 1 of [`serve`]: the providers a publish to `registry` may be
 /// done on, in the civilization's record's order, or the answer that ends
 /// the publish. The rules:
 ///
 /// 1. **Named.** `NotFound` for a provider the civilization keeps no record
-///    of; `Forbidden` for one no `publish` grant reaches, by its
-///    identity or its tags; `Error` for one not connected now;
+///    of; `Error` for one not connected now;
 ///    `Unsupported` for one with no Store; `RegistryUnlisted` for one
 ///    that does not use the registry. Else that provider alone.
-/// 2. **Not named.** Every provider on record that a `publish` grant
-///    reaches and that [`fit`]s. With none, `NoProvider`.
-async fn candidates(civilization: &Civilization, standing: &Standing, named: Option<&Identity>, registry: &str) -> Result<Vec<Identity>, Frame> {
+/// 2. **Not named.** Every provider on record that [`fit`]s. With none, `NoProvider`.
+async fn candidates(civilization: &Civilization, named: Option<&Identity>, registry: &str) -> Result<Vec<Identity>, Frame> {
     let records = civilization.providers.all();
     // Rule 1.
     if let Some(identity) = named {
-        let Some(record) = records.iter().find(|record| &record.identity == identity) else {
+        if !records.iter().any(|record| &record.identity == identity) {
             return Err(Frame::NotFound);
-        };
-        if !judge::images::over(standing, Action::Publish, record) {
-            return Err(Frame::Forbidden);
         }
         return match fit(civilization, identity, registry).await {
             Fit::Able => Ok(vec![identity.clone()]),
@@ -205,7 +185,7 @@ async fn candidates(civilization: &Civilization, standing: &Standing, named: Opt
     }
     // Rule 2.
     let mut able = Vec::new();
-    for record in records.iter().filter(|record| judge::images::over(standing, Action::Publish, record)) {
+    for record in records.iter() {
         if matches!(fit(civilization, &record.identity, registry).await, Fit::Able) {
             able.push(record.identity.clone());
         }
@@ -216,7 +196,7 @@ async fn candidates(civilization: &Civilization, standing: &Standing, named: Opt
     Ok(able)
 }
 
-/// Rule 5 of [`serve`]: of `able`, which is never empty, the provider
+/// Rule 4 of [`serve`]: of `able`, which is never empty, the provider
 /// whose Store holds the most of the platforms `parts` take, the
 /// first of `able` where several hold as many: the one the least has
 /// to be brought onto.
@@ -243,7 +223,7 @@ fn most(able: &[Identity], held: &[(Identity, Vec<Listed>)], parts: &[Taken]) ->
     best.0.clone()
 }
 
-/// Rule 8 of [`serve`]: the provider's publish, to its end. Each blob
+/// Rule 7 of [`serve`]: the provider's publish, to its end. Each blob
 /// the registry takes is sent as `Uploaded` as it comes; the digest
 /// the registry holds the image by is the end, or the answer that
 /// ends the publish: the provider's refusals of the same name, its
@@ -276,7 +256,7 @@ async fn sent(scope: &ScopeHandle, handle: &Handle, ask: &Publish) -> Result<Str
             Ok(_) => {}
             Err(publish::ExecuteStreamError::RegistryUnlisted) => return Err(Frame::RegistryUnlisted),
             Err(publish::ExecuteStreamError::Malformed) => return Err(Frame::Malformed),
-            Err(publish::ExecuteStreamError::Unauthorized) => return Err(Frame::Unauthorized),
+            Err(publish::ExecuteStreamError::Unauthorized) => return Err(Frame::RegistryUnauthorized),
             Err(publish::ExecuteStreamError::Denied) => return Err(Frame::Denied),
             Err(publish::ExecuteStreamError::Unsupported) => return Err(Frame::Unsupported),
             Err(publish::ExecuteStreamError::Refused(error)) => return Err(Frame::Error(error)),

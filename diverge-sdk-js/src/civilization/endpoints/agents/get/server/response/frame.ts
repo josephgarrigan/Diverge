@@ -7,15 +7,19 @@ import { Agent } from "../../../../../../civilization/endpoints/agents/list/serv
 
 /**
  * A get's answer: the agent as a list would report it, no agent is
- * the one named, forbidden, or a failure.
+ * the one named, unauthorized, or a failure.
  */
 export const Frame = z.union([
   /** The agent, as the list reports it. Tag `0`. */
   z.strictObject({ found: Agent }),
   /** No agent is the one named. Tag `1`. */
   z.literal("not_found"),
-  /** The account the request is served for holds no grant allowing it; nothing changed. Tag `2`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `2`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `4`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `5`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure. See `shared.error.Error` for why it says so little. Tag `3`. */
   z.strictObject({ error: Error }),
 ]);
@@ -23,7 +27,9 @@ export type Frame = z.infer<typeof Frame>;
 
 const FOUND = 0;
 const NOT_FOUND = 1;
-const FORBIDDEN = 2;
+const UNAUTHORIZED = 2;
+const UNAUTHORIZED_WITH_ERROR = 4;
+const UNAUTHORIZED_WITH_MESSAGE = 5;
 const ERROR = 3;
 
 /**
@@ -39,8 +45,12 @@ export function decode(bytes: Uint8Array): Frame {
       return { found: Agent.parse(jsonOf(rest)) };
     case NOT_FOUND:
       return "not_found";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:

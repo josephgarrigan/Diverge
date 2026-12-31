@@ -19,7 +19,7 @@ from typing import Literal
 from diverge_sdk._model import Strict
 from diverge_sdk.shared.containers.terminal.open import Open
 from diverge_sdk.wire import cancel
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, content, parse, split_tag
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = ["Frame", "Stdin", "Resize", "CLOSE", "STDIN", "RESIZE", "CANCELS", "encode", "decode"]
@@ -67,7 +67,7 @@ def decode(data: bytes) -> Frame:
     if tag == CLOSE:
         return "close"
     if tag == STDIN:
-        return Stdin(stdin=rest)
+        return Stdin(stdin=content(rest))
     if tag == RESIZE:
         return Resize(resize=parse(Open, rest))
     raise DecodeError("unexpected_tag", tag)

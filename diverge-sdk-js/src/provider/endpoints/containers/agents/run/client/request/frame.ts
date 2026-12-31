@@ -1,7 +1,7 @@
 // What a client's request frame carries for an agent container run.
 
 import type { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../wire/encode.js";
 import { Container } from "../../../../../../../shared/containers/request/container.js";
 
@@ -31,5 +31,5 @@ export function decode(bytes: Uint8Array): Frame {
   if (tag !== TAG) {
     throw new DecodeError("unexpected_tag", tag);
   }
-  return Frame.parse(jsonOf(rest));
+  return Frame.parse(valueOf(rest));
 }

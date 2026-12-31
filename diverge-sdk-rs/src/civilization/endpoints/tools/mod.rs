@@ -14,30 +14,37 @@
 //! [`reference::Tool`](crate::civilization::reference::Tool), are all it is
 //! named by.
 //!
-//! No request makes a tool, changes one or deletes one. The rules:
+//! No request of this family makes a tool or changes one, and one,
+//! [`delete`], deletes one. The rules:
 //!
-//! 1. **An agent has a tool two ways.** Its program DECLARES the
-//!    tool's template at its registration, a dependency; or its record
-//!    LISTS the template, given it by an
-//!    [`agents::attach`](super::agents::attach) and taken by an
-//!    [`agents::detach`](super::agents::detach). An agent that has a
-//!    tool both ways has it once.
-//! 2. **Having it makes it.** The first declaration or listing of a
-//!    template under an owner makes the tool, and makes the template
-//!    where the civilization has none: a declared template needs no
-//!    [`templates::create`] before it.
-//! 3. **A registration resets what an agent declares**: exactly the
-//!    tools of the templates it declared then. What an agent lists is
-//!    left as it is by a registration, and what it declares by an attach or a detach.
-//! 4. **A tool exists while anything has it**: an agent that declares
-//!    it or an agent that lists it. When
-//!    none does it is deleted at once, an `instance` tool with its
-//!    `instance` compartment of the database. A template is never
-//!    deleted this way: see [`templates::delete`].
+//! 1. **An agent has a tool one of two ways.** Its TEMPLATE lists the
+//!    tool's template, and the agent has the tool from its create until
+//!    its delete; or the tool is ATTACHED to it, by an
+//!    [`agents::attach`](super::agents::attach), until an
+//!    [`agents::detach`](super::agents::detach) takes it. No tool is had
+//!    both ways: one the agent's template lists is neither attached nor
+//!    detached.
+//! 2. **Having it makes it, once.** The first agent to have a tool of a
+//!    template under an owner makes the tool, and so does the first
+//!    naming of it as an [authorizer](crate::civilization::authorizer).
+//!    Every later one finds that same tool, however long nothing had it:
+//!    its log, its tags and its `instance` compartment of the database as
+//!    they were left.
+//! 3. **In order.** An agent is served the tools of its template first,
+//!    in the order the template lists them, and those attached to it
+//!    after, in the order they were.
+//! 4. **A tool is kept until it is deleted**, whether anything has it
+//!    or not. One nothing has is listed as any is, is not kept running,
+//!    whatever its image's `mode`, and exposes nothing; a request into
+//!    its container deploys it as it does any that is down. A
+//!    [`delete`] is refused while an agent has it. A template is not
+//!    deleted while a tool is made from it or an agent template lists
+//!    it: see [`templates::delete`].
 //! 5. **An agent's delete takes its tools.** A tool the agent owns goes
-//!    with it; a tool it shared is left to
-//!    whatever else has it. The delete is refused while a call or a
-//!    read such a tool was asked is unanswered.
+//!    with it; a tool it shared is left. The delete is refused while a
+//!    call or a read a tool it owns was asked is unanswered.
+//! 6. **An attach, or an agent's create, that fails leaves nothing.** A tool it itself
+//!    made is made no more; one that was there before is left.
 //!
 //! # The run
 //!
@@ -61,7 +68,7 @@
 //! would report it; [`list`] lists them, narrowed, each with the agents
 //! that have it and the one run from it, if its container is up;
 //! [`tag`] and [`untag`] change one tool's tags, which are the tool's
-//! and not in the template's hash.
+//! and not in the template's hash; [`delete`] deletes one no agent has.
 //!
 //! Six reach a running tool's container: [`filetree`] watches it
 //! whole; [`download`] sends the client a file or a directory out of
@@ -79,6 +86,7 @@
 //! [`usage`](crate::civilization::usage).
 
 pub mod api;
+pub mod delete;
 pub mod disk_usage;
 pub mod download;
 pub mod exec;

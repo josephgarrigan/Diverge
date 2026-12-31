@@ -9,7 +9,7 @@ from pydantic import TypeAdapter
 from diverge_sdk._model import Strict
 from diverge_sdk.shared.base64 import Base64
 from diverge_sdk.wire.cancel import Cancels, scope
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, content, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 from .open import Open
@@ -65,9 +65,9 @@ def decode(data: bytes) -> Stdin | Resize | Literal["cancel"]:
     """The input out of its payload."""
     tag, rest = split_tag(data)
     if tag == STDIN:
-        return Stdin(stdin=rest)
+        return Stdin(stdin=content(rest))
     if tag == RESIZE:
-        return Resize(resize=parse(Open, rest))
+        return Resize(resize=value_of(Open, rest))
     if tag == CANCEL:
         return "cancel"
     raise DecodeError("unexpected_tag", tag)

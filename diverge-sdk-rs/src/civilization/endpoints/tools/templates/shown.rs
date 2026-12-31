@@ -4,8 +4,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::civilization::authorizer::Authorizer;
+use super::Template;
 use crate::civilization::expose::Expose;
-use crate::shared::containers::dependencies::Template;
 use crate::shared::containers::request::Image;
 
 /// A tool [`Template`] as an answer carries it: every member of
@@ -14,15 +15,14 @@ use crate::shared::containers::request::Image;
 /// A template's arguments are what its image is told, and an image
 /// may be told a credential: so whether an answer carries them is
 /// the request's to say — its `arguments` member, `true` or `false`,
-/// required — and the caller's to be allowed, by the `arguments`
-/// action over the tool or the template the answer is of. Asked for
-/// and allowed, `arguments` is the
-/// template's own, verbatim; not asked for, the member is absent, and
-/// what is left is not the bytes the id is the hash of. Every other
-/// member is the template's, as it was made.
+/// required. Asked for, `arguments` is the template's own, verbatim;
+/// not asked for, the member is absent, and what is left is not the
+/// bytes the id is the hash of. Whoever may see the tool or the
+/// template the answer is of may see them. Every other member is the
+/// template's, as it was made.
 ///
-/// This is an answer's shape alone. What a create is given and a
-/// program declares is a [`Template`], whose arguments are required.
+/// This is an answer's shape alone. What a create is given is a
+/// [`Template`], whose arguments are required.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[schemars(rename = "ToolsTemplatesShown")]
@@ -40,6 +40,8 @@ pub struct Shown {
     /// arguments, which has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arguments: Option<Value>,
+    /// The template's [`authorizer`](Template::authorizer).
+    pub authorizer: Authorizer,
     /// The template's [`expose`](Template::expose). Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub expose: Vec<Expose>,
@@ -54,6 +56,7 @@ impl Shown {
             extra_memory: template.extra_memory,
             extra_disk: template.extra_disk,
             arguments: arguments.then(|| template.arguments.clone()),
+            authorizer: template.authorizer.clone(),
             expose: template.expose.clone(),
         }
     }

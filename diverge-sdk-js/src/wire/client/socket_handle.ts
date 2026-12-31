@@ -144,6 +144,7 @@ export class SocketHandle implements Handle {
   }
 
   async sendRequest(payload: Uint8Array): Promise<Scope> {
+    SendError.sendable(payload);
     const scope = this.#mintScope();
     const entry = this.#registry.open(scope, this.#protocol(payload));
     this.#registry.meter.opened();
@@ -163,6 +164,7 @@ export class SocketHandle implements Handle {
   }
 
   async sendChannelRequest(scope: number, payload: Uint8Array): Promise<Channel> {
+    SendError.sendable(payload);
     const opened = this.#registry.get(scope);
     if (opened === undefined || opened.cancelled) {
       throw new SendError("scope");

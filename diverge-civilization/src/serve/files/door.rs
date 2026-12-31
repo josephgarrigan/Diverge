@@ -1,7 +1,6 @@
 //! A request through one of a tool program's two doors — its frontend
 //! or its API — served for as long as the scope is open. The two are
-//! one exchange beneath two prefixes, each under a grant action of its
-//! own and each declared by its own member of the image's document, so
+//! one exchange beneath two prefixes, each declared by its own member of the image's document, so
 //! everything here is told which [`Door`] it is.
 
 use std::convert::Infallible;
@@ -11,6 +10,7 @@ use bytes::Bytes;
 use diverge_sdk::civilization::endpoints::tools::frontend::client::channel_request;
 use diverge_sdk::shared::containers::frontend;
 use diverge_sdk::shared::containers::request::Image;
+use diverge_sdk::shared::Identity;
 use diverge_sdk::shared::error::Error;
 use diverge_sdk::shared::mcp::attestation::Caller;
 use diverge_sdk::shared::mcp;
@@ -24,19 +24,17 @@ use tokio::sync::mpsc;
 
 use crate::containers::{Door, Opened, images};
 use crate::civilization::Civilization;
-use crate::judge::{Container, Standing, Who};
+use crate::judge::{Container, Who};
 use crate::serve::reply;
 use crate::store;
 
 /// What a request through a door is answered with, whichever family's
-/// and whichever door's: the four frames every one of them has beside
+/// and whichever door's: the three frames every one of them has beside
 /// the program's own answer, so that one handler serves a family's
 /// frontend and its API alike.
 pub trait Answer: From<frontend::output::Owned> + Encode {
     /// Nothing is the tool named.
     fn not_found() -> Self;
-    /// No grant of the door's action reaches it.
-    fn forbidden() -> Self;
     /// The tool's image declares no such door: `NoFrontend`, or
     /// `NoApi`.
     fn undeclared() -> Self;
@@ -50,10 +48,6 @@ macro_rules! answer {
         impl Answer for $frame {
             fn not_found() -> Self {
                 Self::NotFound
-            }
-
-            fn forbidden() -> Self {
-                Self::Forbidden
             }
 
             fn undeclared() -> Self {
@@ -74,8 +68,7 @@ answer!(diverge_sdk::civilization::endpoints::tools::api::server::response::Fram
 /// the civilization's own word for whoever put the request. A connect
 /// stamps its own, a client's alone. The rules:
 ///
-/// 1. **An account.** A `client`: the identity
-///    its handshake established, and a scope id minted here, for this
+/// 1. **An account.** A `client`: `identity`, the account's, and a scope id minted here, for this
 ///    one scope.
 /// 2. **An agent's container.** The `agent` its own MCP calls are
 ///    stamped with, taken from its run: the same caller, with no
@@ -85,11 +78,11 @@ answer!(diverge_sdk::civilization::endpoints::tools::api::server::response::Fram
 /// 4. **A container that has no run** — its request outlived its
 ///    container, or came before its start was over — is no caller:
 ///    the reason, which the handler answers as its `Error`.
-pub async fn caller(civilization: &Civilization, who: &Who, standing: &Standing) -> Result<Caller, String> {
+pub async fn caller(civilization: &Civilization, who: &Who, identity: Option<Identity>) -> Result<Caller, String> {
     match who {
         // Rule 1.
-        Who::Account(..) => match &standing.identity {
-            Some(identity) => Ok(Caller::Client { identity: identity.clone(), scope: uuid::Uuid::new_v4().to_string() }),
+        Who::Account(..) => match identity {
+            Some(identity) => Ok(Caller::Client { identity, scope: uuid::Uuid::new_v4().to_string() }),
             None => Err("the requester has no identity".to_string()),
         },
         Who::Container(declared) => match declared.container {
@@ -134,7 +127,8 @@ pub async fn declares(civilization: &Arc<Civilization>, image: &Image, door: Doo
 /// 2. `Body` and `End` are served as they arrive, beside the answer:
 ///    each piece is handed to the request's body, one ahead, and its
 ///    channel finished once taken; `End` ends the body. A channel that
-///    does not decode is finished and does nothing.
+///    does not decode is finished and does nothing, but for a piece over
+///    [`CHUNK_SIZE`](diverge_sdk::CHUNK_SIZE), which is the error.
 /// 3. The scope ends at the answer's end, at the client's `Cancel`, or
 ///    at the client gone; a stream that breaks is the error, after what
 ///    was sent. Its end drops the request.
@@ -228,6 +222,8 @@ where
                             pieces = None;
                             scope.send_channel_response_finish(channel).await;
                         }
+                        // Rule 2: a piece missing is no body.
+                        Err(error @ channel_request::FrameError::TooLarge(_)) => return Err(error.to_string()),
                         Err(_) => scope.send_channel_response_finish(channel).await,
                     }
                 }

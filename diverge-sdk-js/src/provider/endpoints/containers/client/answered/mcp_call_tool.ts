@@ -9,5 +9,8 @@ import * as frame from "../../../../../shared/mcp/call_tool/response/frame.js";
 /** The tool's result, once; or the server's MCP error. */
 export const McpCallTool: Answered<z.infer<typeof CallToolResultSchema>, ErrorData> = (payload) => {
   const answer = frame.decode(payload);
+  if (answer === "too_large") {
+    return "too_large";
+  }
   return "result" in answer ? { item: answer.result } : { refusal: answer.error };
 };

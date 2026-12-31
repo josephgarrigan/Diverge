@@ -71,7 +71,7 @@ pub(super) async fn hold(civilization: Arc<Civilization>, id: u64, tool: ToolKey
 ///    door's prefix, `/frontend` or `/api`. A path the door may not
 ///    reach, as [`beneath`](frontend::request::Head::beneath) states,
 ///    is answered `404`, this civilization's own response.
-/// 2. **The door is declared, and the tool is up.** The image's
+/// 2. **The door is there, and the tool is up.** The image's
 ///    document must state the door, and the tool is started if it is
 ///    down, as [`open`] states. Where either fails the request is
 ///    declined, which the provider answers `502`.

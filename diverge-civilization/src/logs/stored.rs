@@ -8,7 +8,7 @@ use serde_json::Value;
 /// those of the table — see `diverge.logs` in the store's schema:
 ///
 /// 1. **Without its `type`**, which is a column of its own.
-/// 2. **Without U+0000**, which the database refuses in JSON: each one,
+/// 2. **Without U+0000**, which the database reads in no JSON: each one,
 ///    in any string and in any member's name, is U+FFFD instead.
 pub fn stored<I: Serialize>(item: &I) -> Result<Value, serde_json::Error> {
     let mut value = serde_json::to_value(item)?;

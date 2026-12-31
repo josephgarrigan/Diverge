@@ -101,10 +101,10 @@ impl<'a> Decode<'a> for Frame<'a> {
     fn decode(bytes: &'a [u8]) -> Result<Self, FrameError> {
         let (&tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         Ok(match tag {
-            STDOUT => Frame::Stdout(rest),
-            EXITED => Frame::Exited(serde_json::from_slice(rest).map_err(FrameError::Body)?),
-            SIGNALED => Frame::Signaled(serde_json::from_slice(rest).map_err(FrameError::Body)?),
-            ERROR => Frame::Error(serde_json::from_slice(rest).map_err(FrameError::Body)?),
+            STDOUT => Frame::Stdout(crate::wire::decode::content(rest).map_err(FrameError::TooLarge)?),
+            EXITED => Frame::Exited(crate::wire::decode::json(rest).map_err(FrameError::Body)?),
+            SIGNALED => Frame::Signaled(crate::wire::decode::json(rest).map_err(FrameError::Body)?),
+            ERROR => Frame::Error(crate::wire::decode::json(rest).map_err(FrameError::Body)?),
             other => return Err(FrameError::UnknownTag(other)),
         })
     }
@@ -119,6 +119,8 @@ pub enum FrameError {
     UnknownTag(u8),
     /// An exit, a signal or an error whose JSON did not parse.
     Body(serde_json::Error),
+    /// The content is over [`CHUNK_SIZE`](crate::CHUNK_SIZE).
+    TooLarge(crate::wire::decode::TooLarge),
 }
 
 impl fmt::Display for FrameError {
@@ -127,6 +129,7 @@ impl fmt::Display for FrameError {
             FrameError::Empty => f.write_str("terminal output frame is empty"),
             FrameError::UnknownTag(tag) => write!(f, "unknown terminal output frame tag {tag}"),
             FrameError::Body(error) => write!(f, "terminal output frame did not parse: {error}"),
+            FrameError::TooLarge(error) => write!(f, "content is not read: {error}"),
         }
     }
 }
@@ -134,6 +137,7 @@ impl fmt::Display for FrameError {
 impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            FrameError::TooLarge(error) => Some(error),
             FrameError::Body(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }

@@ -8,7 +8,8 @@ opens.
 
 `execute` performs the exchange rather than describing it: hand it the
 `Handle` to the proxy and the tool, and get back the scope's handle, the
-asks the proxy opens and the container's activity."""
+asks the proxy opens, the container's activity and the name its MCP
+server gives itself."""
 
 from typing import TYPE_CHECKING
 

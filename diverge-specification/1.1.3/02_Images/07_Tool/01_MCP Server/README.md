@@ -197,6 +197,10 @@ session of the caller that asked.
   protocol are each relayed to the caller as the server gave them.
   The server answers a tool that failed as the protocol provides,
   with a result whose `isError` is `true`.
+- **An answer that is too large.** A result, or an error, of more than
+  67108864 bytes as JSON is not relayed. The caller is told that the
+  answer was too large. The same holds of one notification, and the
+  notifications after it are relayed.
 - **Nothing else reaches the server.** The proxy sends the server no
   prompt request, no completion request and no subscription to a
   resource.

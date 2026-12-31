@@ -71,7 +71,7 @@ export class UploadError extends Error {
  * it; the civilization gives up that file and answers the scope with its error.
  * The first frame on the scope's response receiver is the answer, whichever the
  * civilization chose, and this returns it; a civilization that answers before
- * asking for anything — an agent it cannot find, forbidden — is read the same
+ * asking for anything — an agent it cannot find, unauthorized — is read the same
  * way, and no content is sent.
  *
  * Content channels are answered on their own, so files stream at

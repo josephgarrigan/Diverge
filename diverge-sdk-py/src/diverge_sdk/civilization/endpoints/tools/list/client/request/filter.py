@@ -10,30 +10,30 @@ from diverge_sdk.civilization.creator import Creator
 from diverge_sdk.civilization.reference.owner import Owner
 from diverge_sdk.shared.containers.info.mode import Mode
 from diverge_sdk.shared.containers.info.scope import Scope
-from diverge_sdk.shared.permission.tools.key import Key
-from diverge_sdk.shared.permission.within import mixed
+from diverge_sdk.civilization.key.exact.tool import Tool
 
 __all__ = ["Filter"]
 
 
 class Filter(Model):
     """The filter over tools: every member optional, and every
-    one given a condition a tool passes or does not. In a list request it
-    is flattened into the request and narrows what the civilization sends; in a
-    grant's `within` it is read as a test (`tools` names records,
-    `all_tags` and `any_tags` are the tags, every other member narrows).
-    A filter with no member given passes every tool.
+    one given a condition a tool passes or does not. In a list
+    request it is flattened into the request and narrows
+    what the civilization sends. A filter with no member given passes every
+    tool.
 
-    A member that lists candidates matches a tool that is of any one of
-    them, owned by any one of them, was made by any one of them, or is of
-    any one of their modes or scopes; `agents` a tool every one of them
-    has; `all_tags` a tool that carries every one of them,
-    `any_tags` one that carries any one of them. An empty list is absent,
-    and matches every tool."""
+    # Any one of, every one of
 
-    tools: list[Key] = Field(default_factory=list[Key], exclude_if=is_empty)
+    A member that lists candidates matches a tool that is of any one
+    of them, owned by any one of them, was made by any one of them, or
+    is of any one of their modes or scopes; `agents` a tool every one
+    of them has; `all_tags` a tool that carries every one of
+    them, `any_tags` one that carries any one of them. An empty list is
+    absent, and matches every tool."""
+
+    tools: list[Tool] = Field(default_factory=list[Tool], exclude_if=is_empty)
     """Exactly these tools, each by what names it once and for all: its
-    template and whose it is. See `shared.permission.tools.Key`.
+    template and whose it is. See `key.exact.Tool`.
     Absent when empty, and then any tool."""
     ids: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Of any one of these templates, by id."""
@@ -50,14 +50,11 @@ class Filter(Model):
     scopes: list[Scope] = Field(default_factory=list[Scope], exclude_if=is_empty)
     """Of an image whose `scope` is any one of these: see `Scope`. Absent
     when empty, and then any scope."""
-    declared: bool | None = Field(default=None, exclude_if=is_none)
-    """Whether some agent's last registration declared it, `True`, or
-    none did, `False`; absent, either."""
-    listed: bool | None = Field(default=None, exclude_if=is_none)
-    """Whether some agent's record lists it, `True`, or none does,
-    `False`; absent, either."""
+    attached: bool | None = Field(default=None, exclude_if=is_none)
+    """Whether some agent has it, by its template or attached, `True`, or
+    none does, `False`; absent, either."""
     agents: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
-    """Had by every one of these agents, by name, either way. Absent when
+    """Had by every one of these agents, by name. Absent when
     empty, and then by any agents, or none."""
     in_use: bool | None = Field(default=None, exclude_if=is_none)
     """Whether its container runs now (the tool has a `run` on its list
@@ -72,9 +69,3 @@ class Filter(Model):
     """The earliest `created` to list, inclusive; absent, no earliest."""
     created_to: UtcDateTime | None = Field(default=None, exclude_if=is_none)
     """The latest `created` to list, inclusive; absent, no latest."""
-
-    def mixed(self) -> str | None:
-        """As a grant's `within`: `tools` names records, and
-        `all_tags` and `any_tags` are the tags. Every other member
-        narrows. See `shared.permission.Only`."""
-        return mixed([bool(self.tools)], bool(self.all_tags) or bool(self.any_tags))

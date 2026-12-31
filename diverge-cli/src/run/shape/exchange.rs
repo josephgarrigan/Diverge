@@ -25,7 +25,17 @@ pub fn open<Q: Display>(error: OpenError<Q>) -> Error {
     }
 }
 
-/// Likewise, for a stream that failed.
+/// Likewise, for a stream that failed after it had `answered`: an
+/// identity that was answered is one the civilization admits, so the
+/// connection ending then is the exchange cut short and no refusal.
+pub fn broken<E: Display>(error: StreamError<E>, answered: bool) -> Error {
+    match error {
+        StreamError::Closed if answered => Error::Exchange(error.to_string()),
+        other => stream(other),
+    }
+}
+
+/// Likewise, for a stream that failed before any answer.
 pub fn stream<E: Display>(error: StreamError<E>) -> Error {
     match error {
         StreamError::Closed => Error::Rejected,

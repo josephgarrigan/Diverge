@@ -1,7 +1,7 @@
 // One file to write.
 
 import { z } from "zod";
-import { jsonOf } from "../../../../wire/decode.js";
+import { valueOf } from "../../../../wire/decode.js";
 import { json } from "../../../../wire/encode.js";
 
 /**
@@ -29,5 +29,5 @@ export function encode(request: Request): Uint8Array {
 
 /** The request out of its JSON. */
 export function decode(bytes: Uint8Array): Request {
-  return Request.parse(jsonOf(bytes));
+  return Request.parse(valueOf(bytes));
 }

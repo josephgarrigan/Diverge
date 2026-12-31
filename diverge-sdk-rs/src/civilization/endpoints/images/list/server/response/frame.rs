@@ -11,25 +11,26 @@ use crate::shared::listing::Change;
 use super::Image;
 
 /// A list's answer: an image added, changed or removed, the word that
-/// the list is whole, forbidden, or a failure.
+/// the list is whole, unauthorized, or a failure.
 ///
-/// A list is a stream kept open. First every image that matches as
-/// the civilization holds it, provider by provider and by digest, the first
+/// A list is a stream kept open. First every image that matches as the
+/// civilization holds it, provider by provider and by digest, the first
 /// `count` of them, each as [`Added`](Self::Added); then exactly one
-/// [`Listed`](Self::Listed); then, for the scope's life, an image come
-/// to match as `Added`, one that matches still and differs from what
-/// was last sent as [`Changed`](Self::Changed) — the platforms held
-/// of it, or its references — one that matches no
-/// more as [`Removed`](Self::Removed) — the listing kept as the first
-/// `count` that match, so one leaving that window is removed and one
-/// entering it added. The finish follows the client's cancel, the
-/// client's connection ending, or exactly one [`Error`](Self::Error);
-/// or the scope is exactly one [`Forbidden`](Self::Forbidden), then
-/// the finish. A payload leads with one byte saying which — `0` for
-/// `Added`, `1` for `Changed`, `2` for `Removed`, `3` for `Listed`,
-/// `4` for `Forbidden`, `5` for `Error` — and the rest is that
-/// variant's own JSON: one [`Image`](super::Image) for the first three,
-/// the error for the last, nothing for the others.
+/// [`Listed`](Self::Listed); then, for the scope's life, an image come to
+/// match as `Added`, one that matches still and differs from what was last
+/// sent as [`Changed`](Self::Changed) — the platforms held of it, or its
+/// references — one that matches no more as [`Removed`](Self::Removed) —
+/// the listing kept as the first `count` that match, so one leaving that
+/// window is removed and one entering it added. The finish follows the
+/// client's cancel, the client's connection ending, or exactly one
+/// [`Error`](Self::Error); or the scope is exactly one
+/// [`Unauthorized`](Self::Unauthorized), then the finish. A payload leads
+/// with one byte saying which — `0` for `Added`, `1` for `Changed`, `2` for
+/// `Removed`, `3` for `Listed`, `4` for `Unauthorized`, `6` for
+/// `UnauthorizedWithError`, `7` for
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), `5` for `Error` — and the rest is that
+/// variant's own JSON: one [`Image`](super::Image) for the first three, the
+/// error for the last, nothing for the others.
 ///
 /// # A finish with nothing is an answer
 ///
@@ -41,15 +42,16 @@ use super::Image;
 /// What was sent before the failure precedes the error; nothing
 /// follows it.
 ///
-/// # Forbidden
+/// # Unauthorized
 ///
-/// [`Forbidden`](Self::Forbidden) is an answer every endpoint has: the
-/// account the request is served for — the connection's — or the tool
-/// the request came from holds no grant allowing
-/// what the request asks over what it names, and nothing changed. Where
-/// the answer is a stream it comes as an error does: exactly one, with
-/// nothing before it, then the finish. Nothing is retried. See
-/// [`grant`](crate::civilization::grant).
+/// [`Unauthorized`](Self::Unauthorized),
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage) and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError) are answers
+/// every endpoint has: the authorizer of whoever the request is served
+/// for refused it, saying more or not,
+/// or gave no answer, and nothing was done. Each
+/// comes alone, with nothing before it, then the finish. Nothing is
+/// retried. See [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
@@ -76,9 +78,14 @@ pub enum Frame {
     /// Carries nothing — the variant is bare. A client that wants the
     /// list once cancels here; one that watches reads on.
     Listed,
-    /// The account the request is served for holds no grant allowing
-    /// it; nothing was sent. Tag `4`.
-    Forbidden,
+    /// The authorizer refused the request; nothing was sent. Tag `4`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `6`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `7`.
+    UnauthorizedWithMessage(String),
     /// A failure. Tag `5`.
     ///
     /// See [`shared::error::Error`](crate::shared::error::Error) for
@@ -98,8 +105,14 @@ const REMOVED: u8 = 2;
 /// Tag for [`Frame::Listed`].
 const LISTED: u8 = 3;
 
-/// Tag for [`Frame::Forbidden`].
-const FORBIDDEN: u8 = 4;
+/// Tag for [`Frame::Unauthorized`].
+const UNAUTHORIZED: u8 = 4;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 6;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 7;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 5;
@@ -129,9 +142,17 @@ impl Encode for Frame {
                 out.extend_from_slice(&[LISTED]);
                 Ok(())
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -153,7 +174,9 @@ impl Decode<'_> for Frame {
             CHANGED => serde_json::from_slice(rest).map(Frame::Changed).map_err(FrameError::Image),
             REMOVED => serde_json::from_slice(rest).map(Frame::Removed).map_err(FrameError::Image),
             LISTED => Ok(Frame::Listed),
-            FORBIDDEN => Ok(Frame::Forbidden),
+            UNAUTHORIZED => Ok(Frame::Unauthorized),
+            UNAUTHORIZED_WITH_ERROR => Error::decode(rest).map(Frame::UnauthorizedWithError).map_err(FrameError::Error),
+            UNAUTHORIZED_WITH_MESSAGE => serde_json::from_slice(rest).map(Frame::UnauthorizedWithMessage).map_err(FrameError::Error),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -163,7 +186,7 @@ impl Decode<'_> for Frame {
 impl Frame {
     /// What this frame tells a listing — a [`Change`], for
     /// [`Listing::push`](crate::shared::listing::Listing::push) — or
-    /// the frame itself where it tells a listing nothing: forbidden, or a failure,
+    /// the frame itself where it tells a listing nothing: unauthorized, or a failure,
     /// the answers that end the scope.
     pub fn change(self) -> Result<Change<Image>, Frame> {
         match self {
@@ -194,11 +217,11 @@ impl From<Change<Image>> for Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's six.
+    /// A tag that is none of this frame's eight.
     UnknownTag(u8),
     /// The image, added, changed or removed, did not parse.
     Image(serde_json::Error),
-    /// The error did not parse.
+    /// The error or the message did not parse.
     Error(serde_json::Error),
 }
 

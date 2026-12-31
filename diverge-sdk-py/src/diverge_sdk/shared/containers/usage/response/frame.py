@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 from .usage import Usage
@@ -64,7 +64,7 @@ def decode(data: bytes) -> UsageVariant | Literal["unsupported"] | ErrorVariant:
     """A frame out of its payload."""
     tag, rest = split_tag(data)
     if tag == USAGE:
-        return UsageVariant(usage=parse(Usage, rest))
+        return UsageVariant(usage=value_of(Usage, rest))
     if tag == UNSUPPORTED:
         return "unsupported"
     if tag == ERROR:

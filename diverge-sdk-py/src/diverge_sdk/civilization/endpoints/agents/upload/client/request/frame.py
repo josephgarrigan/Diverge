@@ -20,6 +20,13 @@ class File(Model):
 
     kind: Literal["file"] = "file"
     """The tag: `"file"`."""
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization, as one of the accounts this civilization holds
+    on it: see `Relay`. Absent, served here."""
     agent: reference.Agent
     """The agent: by its name, or by its template and its index. See
     `reference.Agent`."""
@@ -27,9 +34,6 @@ class File(Model):
     """The file's destination, as components from the container's root;
     at least one, each a name: not empty, not `.` or `..`, holding no
     `/` and no NUL. Replaced whole, every parent made."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization, as one of the accounts this civilization holds
-    on it: see `Relay`. Absent, served here."""
 
 
 class Directory(Model):
@@ -39,6 +43,13 @@ class Directory(Model):
 
     kind: Literal["directory"] = "directory"
     """The tag: `"directory"`."""
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization, as one of the accounts this civilization holds
+    on it: see `Relay`. Absent, served here."""
     agent: reference.Agent
     """The agent: by its name, or by its template and its index. See
     `reference.Agent`."""
@@ -48,9 +59,6 @@ class Directory(Model):
     files: list[str]
     """The paths of its files, from the directory's root, `/`-separated,
     no component empty, `.` or `..`, no path twice, and at least one."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization, as one of the accounts this civilization holds
-    on it: see `Relay`. Absent, served here."""
 
 
 Frame = Annotated[File | Directory, Field(discriminator="kind")]

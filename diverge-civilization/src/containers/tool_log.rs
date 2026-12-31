@@ -5,8 +5,8 @@
 //!
 //! 1. An ask is kept by [`begin`] before the tool is asked, and only on
 //!    a deployed run's log — [`lifecycle::begin`] — and its answer by
-//!    [`end`] once the tool answers or fails to, naming the ask by the
-//!    index `begin` handed back. An answer that is the run going down
+//!    [`end`] once the tool answers or fails to, naming the ask by its
+//!    index. An answer that is the run going down
 //!    keeps nothing: the run's `undeployed` answers the ask as
 //!    interrupted.
 //! 2. `begin` keeps `active` first when no ask is open, and `end` keeps
@@ -14,9 +14,9 @@
 //!    working, its `last_active` kept and its list told, on exactly
 //!    those two, and on an `undeployed` that closed it working.
 //! 3. [`note`] keeps a notification or an error, and moves nothing.
-//! 4. A log that cannot be written fails nothing it records: `begin`
-//!    hands back `None`, the ask goes on unlogged, and its answer is
-//!    not kept; an answer or a note that cannot be written is let go.
+//! 4. A log that cannot be written now fails nothing it records: the
+//!    ask, its answer or the note waits in the log's queue, and is
+//!    written when it can be — see [`Live`](crate::logs::Live).
 //!
 //! [`session()`] is rule 3's notifications: one reader of what the tool
 //! sends on each caller's MCP session, started at that session's first
@@ -28,6 +28,7 @@
 use std::sync::Arc;
 
 use diverge_sdk::civilization::tool_log;
+use diverge_sdk::wire::encode::json_fits;
 use futures_util::StreamExt as _;
 use diverge_sdk::civilization::key;
 use diverge_sdk::shared::containers::request::Image;
@@ -40,23 +41,24 @@ use crate::civilization::Civilization;
 use crate::logs;
 
 /// Rules 1, 2 and 4: keep `ask` on `run`'s log, after `active` if
-/// nothing was open; its index, or `None` when it was not kept.
+/// nothing was open; what it is known by, or `None` when it was not
+/// kept: the run has ended.
 pub async fn begin(civilization: &Civilization, run: &ToolRun, ask: tool_log::Item, kind: Ask) -> Option<u64> {
-    let (index, began) = lifecycle::begin(civilization.store.clone(), run.id, Arc::clone(&run.log), run.epoch, ask, kind).await?;
+    let (known, began) = lifecycle::begin(&civilization.logs, &run.log, run.epoch, ask, kind).await?;
     if began {
         working(civilization, run.id, true).await;
     }
-    Some(index)
+    Some(known)
 }
 
 /// Rules 1, 2 and 4: keep the answer to the ask at `ask`, and
 /// `inactive` when none is left open. An ask `begin` did not keep has
 /// no answer kept.
-pub async fn end(civilization: &Civilization, run: &ToolRun, ask: Option<u64>, answer: impl FnOnce(u64) -> Answer<tool_log::Item>) {
+pub async fn end(civilization: &Civilization, run: &ToolRun, ask: Option<u64>, answer: Answer<tool_log::Item>) {
     let Some(ask) = ask else {
         return;
     };
-    if lifecycle::end(civilization.store.clone(), run.id, Arc::clone(&run.log), run.epoch, ask, answer(ask)).await {
+    if lifecycle::end(&civilization.logs, &run.log, run.epoch, ask, answer).await {
         working(civilization, run.id, false).await;
     }
 }
@@ -75,15 +77,15 @@ pub async fn working(civilization: &Civilization, key: ToolKey, busy: bool) {
 
 /// Rules 3 and 4: keep `item` — a notification, an error, a command.
 pub async fn note(civilization: &Civilization, key: ToolKey, item: tool_log::Item) {
-    let log = civilization.live.tool_log(&civilization.store, key).await;
-    let _ = lifecycle::note(civilization.store.clone(), key, log, item).await;
+    let log = civilization.live.tool_log(&civilization.logs, &civilization.store, key).await;
+    lifecycle::note(&civilization.logs, &log, item, None).await;
 }
 
-/// The tool is deleted: its live log forgotten, which ends every
-/// watch on it, and its log removed. A log that cannot be removed is
+/// The tool is deleted: its live log forgotten, which drops what waits
+/// in it and ends every watch on it, and then its log removed. A log that cannot be removed is
 /// left where it lies; the tool is gone either way.
 pub async fn forget(civilization: &Civilization, key: ToolKey) {
-    civilization.live.end_tool_log(key).await;
+    civilization.live.end_tool_log(&civilization.logs, key).await;
     let _ = logs::remove(&civilization.store, key).await;
 }
 
@@ -112,6 +114,10 @@ pub async fn session(civilization: &Arc<Civilization>, run: &Arc<ToolRun>, calle
             return;
         };
         while let Some(Ok(notification)) = stream.next().await {
+            // One over the limit, which was not sent, or is not kept.
+            let Some(notification) = notification.filter(json_fits) else {
+                continue;
+            };
             let notification = serde_json::to_value(&notification).unwrap_or(serde_json::Value::Null);
             let item = tool_log::Item::Notification(tool_log::Notification { to: to.attestation(), notification });
             note(&civilization, tapped.id, item).await;

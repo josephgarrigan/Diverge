@@ -8,7 +8,7 @@ from diverge_sdk.shared import error as shared_error
 
 __all__ = ["ExecuteError", "ExecuteErrorKind"]
 
-ExecuteErrorKind = Literal["send", "request", "closed", "frame", "unanswered", "misrouted", "response", "refused"]
+ExecuteErrorKind = Literal["send", "request", "closed", "frame", "unanswered", "misrouted", "response", "refused", "too_large"]
 """Why a begin did not happen, or was not answered."""
 
 _MESSAGES: dict[ExecuteErrorKind, str] = {
@@ -20,6 +20,7 @@ _MESSAGES: dict[ExecuteErrorKind, str] = {
     "misrouted": "a frame that cannot open a begin answered it",
     "response": "the begin's answer did not decode",
     "refused": "the proxy refused the begin",
+    "too_large": "what there was to send is over the limit",
 }
 
 
@@ -32,7 +33,9 @@ class ExecuteError(Exception):
     encode (`request`) or send (`send`), the connection gone (`closed`), a
     frame that would not decode (`frame`), a finish with nothing before
     it (`unanswered`), a frame that cannot be the first on a main stream
-    (`misrouted`), an answer it cannot read (`response`)."""
+    (`misrouted`), an answer it cannot read (`response`). `too_large` is the
+    proxy's word that what the program registered with, or refused with, is
+    over `MAX_VALUE_SIZE`."""
 
     kind: ExecuteErrorKind
     """Which."""

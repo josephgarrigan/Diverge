@@ -110,7 +110,7 @@ export class World extends Phaser.Scene {
     for (const p of map.pairs) {
       counts.call += (p.ab ? 1 : 0) + (p.ba ? 1 : 0);
     }
-    this.registry.set(STATUS, { kind: "drawn", counts, forbidden: read.forbidden } satisfies Status);
+    this.registry.set(STATUS, { kind: "drawn", counts, unauthorized: read.unauthorized } satisfies Status);
   }
 
   /** Rule 4. */

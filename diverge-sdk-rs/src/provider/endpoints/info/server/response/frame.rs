@@ -14,7 +14,7 @@ use crate::wire::encode::{Encode, Writer};
 /// discriminate; it runs to the end, so it needs no length either.
 ///
 /// ```json
-/// {"version":"1.1.2","capabilities":{"containers":{"platforms":["linux/amd64"],"memory_usage":true,"disk_usage":true},
+/// {"version":"1.1.3","capabilities":{"containers":{"platforms":["linux/amd64"],"memory_usage":true,"disk_usage":true},
 /// "images":{"store":true,"registries":["docker.io"]},"expose":true}}
 /// ```
 ///
@@ -86,6 +86,6 @@ impl Decode<'_> for Frame {
     type Error = serde_json::Error;
 
     fn decode(bytes: &[u8]) -> Result<Self, Self::Error> {
-        serde_json::from_slice(bytes)
+        crate::wire::decode::json(bytes)
     }
 }

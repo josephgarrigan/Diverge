@@ -5,7 +5,7 @@ use diverge_sdk::civilization::endpoints::agents::message::server::response::Fra
 use diverge_sdk::wire::decode::Decode as _;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
-use crate::serve::logs::cancel;
+use crate::serve::logs::list::cancel;
 use crate::serve::reply;
 
 /// Where the answers to one message go, and how the asker says it

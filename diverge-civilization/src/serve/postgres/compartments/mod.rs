@@ -7,17 +7,12 @@
 //! by its template and index first, and [`deletable`] whether a delete
 //! of it would be allowed now. [`admit`] is what the two requests that
 //! reach a compartment from outside its container share: whether the
-//! one named is on record, or could be made, and whether the grants
-//! reach it either way.
+//! one named is on record, or could be made.
 
-use chrono::Utc;
 use diverge_sdk::civilization::endpoints::postgres::compartments::{Compartment, Kind};
-use diverge_sdk::civilization::grant::postgres_compartments::Over;
 use sqlx::PgConnection;
 
 use crate::database;
-use crate::judge::filter::postgres_compartments::Facts;
-use crate::judge::{self, Standing};
 use crate::store::postgres_compartments::{self, Entry, Holds};
 use crate::store;
 
@@ -54,66 +49,26 @@ pub enum Admitted {
     Unmade(Compartment, Kind),
 }
 
-/// Why a request from outside its container may not act on the
-/// compartment it names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refused {
-    /// It is on no record, and what it would be of is not there.
-    NotFound,
-    /// The grants do not reach it.
-    Forbidden,
-}
-
-/// Whether `action` may be done over the compartment a request names,
-/// which may not be made yet: what a create and a connect ask alike.
-/// The rules, in order:
+/// The compartment a request names, which may not be made yet: what a
+/// create and a connect ask alike; `None` where there is none and none
+/// can be made. The rules, in order:
 ///
-/// 1. **A compartment on record is judged as it is**, whatever it was
-///    of, that being gone or not: [`Admitted::Recorded`], or
-///    [`Refused::Forbidden`] where the grants do not reach it.
-/// 2. **One on no record is `NotFound` where what it would be of is
-///    not there**: an agent or a tool the request names that is none,
-///    and whatever [`kind_of`](database::kind_of) finds nothing for.
-/// 3. **Else it is judged as the compartment it would be**: of that
-///    kind, made now, carrying no tag — so a grant that reaches by tag
-///    alone reaches no compartment unmade. [`Admitted::Unmade`], or
-///    [`Refused::Forbidden`].
-///
-/// That a grant holds the action at all is the caller's to have seen.
-pub async fn admit(
-    conn: &mut PgConnection,
-    standing: &Standing,
-    action: Over,
-    named: &Compartment,
-) -> Result<Result<Admitted, Refused>, store::Error> {
+/// 1. **A compartment on record is taken as it is**, whatever it was of,
+///    that being gone or not: [`Admitted::Recorded`].
+/// 2. **One on no record is none where what it would be of is not
+///    there**: an agent or a tool the request names that is none, and
+///    whatever [`kind_of`](database::kind_of) finds nothing for.
+/// 3. **Else it is the compartment it would be**:
+///    [`Admitted::Unmade`].
+pub async fn admit(conn: &mut PgConnection, named: &Compartment) -> Result<Option<Admitted>, store::Error> {
     // Rule 2: a name that names nothing.
     let Some(compartment) = database::canonical_of(conn, named).await? else {
-        return Ok(Err(Refused::NotFound));
+        return Ok(None);
     };
-    let role = database::role_of(&compartment);
     // Rule 1.
-    if let Some(entry) = postgres_compartments::by_role(conn, &role, false).await? {
-        let deletable = deletable(conn, &entry).await?;
-        return Ok(match judge::postgres_compartments::over(standing, action, &Facts { entry: &entry, deletable }) {
-            true => Ok(Admitted::Recorded(entry)),
-            false => Err(Refused::Forbidden),
-        });
+    if let Some(entry) = postgres_compartments::by_role(conn, &database::role_of(&compartment), false).await? {
+        return Ok(Some(Admitted::Recorded(entry)));
     }
-    // Rule 2.
-    let Some(kind) = database::kind_of(conn, &compartment).await? else {
-        return Ok(Err(Refused::NotFound));
-    };
-    // Rule 3.
-    let entry = Entry {
-        role,
-        compartment,
-        kind,
-        tags: Vec::new(),
-        created: Utc::now(),
-    };
-    let deletable = deletable(conn, &entry).await?;
-    Ok(match judge::postgres_compartments::over(standing, action, &Facts { entry: &entry, deletable }) {
-        true => Ok(Admitted::Unmade(entry.compartment, kind)),
-        false => Err(Refused::Forbidden),
-    })
+    // Rules 2 and 3.
+    Ok(database::kind_of(conn, &compartment).await?.map(|kind| Admitted::Unmade(compartment, kind)))
 }

@@ -66,7 +66,7 @@ impl fmt::Display for ExecuteError {
             ExecuteError::Response(error) => write!(f, "image read answer did not parse: {error}"),
             ExecuteError::NotFound => f.write_str("the provider cannot supply the image"),
             ExecuteError::Unsupported => f.write_str("the provider has neither a Store nor any registry"),
-            ExecuteError::Provider(_) => f.write_str("the provider could not answer the image read scope"),
+            ExecuteError::Provider(error) => write!(f, "the provider could not answer the image read scope: {error}"),
         }
     }
 }

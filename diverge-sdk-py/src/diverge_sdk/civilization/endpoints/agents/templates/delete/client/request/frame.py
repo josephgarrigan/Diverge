@@ -21,10 +21,14 @@ class Frame(Model):
     variant of its own, because a caller acts on it differently from a
     failure: delete the agents, and ask again."""
 
-    id: str
-    """The template's id, as its create answered it."""
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
     relay: Relay | None = Field(default=None, exclude_if=is_none)
     """Served by another civilization: see `Relay`. Absent, served here."""
+    id: str
+    """The template's id, as its create answered it."""
 
 
 TAG = 12

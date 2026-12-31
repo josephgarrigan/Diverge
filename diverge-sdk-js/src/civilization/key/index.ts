@@ -13,3 +13,4 @@
 export * from "./agent.js";
 export * from "./owner.js";
 export * from "./tool.js";
+export * as exact from "./exact/index.js";

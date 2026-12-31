@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import Field
 
 from diverge_sdk._model import Model
-from diverge_sdk.wire.decode import parse
+from diverge_sdk.wire.decode import value_of
 from diverge_sdk.wire.encode import json
 
 from .capabilities import Capabilities
@@ -42,4 +42,4 @@ def encode(frame: Frame) -> bytes:
 def decode(data: bytes) -> Frame:
     """The frame out of its payload: the JSON. What the version says is
     the caller's to judge against the revision it expects."""
-    return parse(Frame, data)
+    return value_of(Frame, data)

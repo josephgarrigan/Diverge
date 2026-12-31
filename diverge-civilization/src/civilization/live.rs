@@ -16,10 +16,10 @@ use chrono::{DateTime, Utc};
 
 use super::{Capacity, Changes, Kind};
 use crate::containers::eager::State;
-use crate::commands::Commander;
-use crate::containers::lifecycle::RunLog;
+use crate::containers::lifecycle::{RunBook, RunLog};
+use crate::logs::Logs;
 use crate::containers::message::Waiting;
-use crate::containers::{AgentRun, Called, Guard, Holds, Key, ToolKey, ToolRun};
+use crate::containers::{AgentRun, Called, Guard, Holds, Key, Start, ToolKey, ToolRun};
 use crate::judge::AgentState;
 use crate::pool::{Down, Picked};
 use crate::database::{Holder, Scope};
@@ -59,10 +59,10 @@ pub struct Live {
     providers: Mutex<HashMap<Identity, Arc<Provider>>>,
     /// Every agent's log that has been appended to or watched since
     /// the start, by agent, while the agent is on record: see [`kept`].
-    logs: Mutex<HashMap<AgentId, Arc<RunLog>>>,
+    logs: Mutex<HashMap<AgentId, Arc<RunLog<AgentId>>>>,
     /// Every tool's log that has been appended to or watched since the
     /// start, by tool, while the tool is on record.
-    tool_logs: Mutex<HashMap<ToolKey, Arc<RunLog>>>,
+    tool_logs: Mutex<HashMap<ToolKey, Arc<RunLog<ToolKey>>>>,
     /// The number the next run is given: what its log's lifecycle is
     /// kept under.
     next_epoch: Mutex<u64>,
@@ -70,7 +70,7 @@ pub struct Live {
     /// now, taken for the length of a start: two starts of one are
     /// served one after the other, so a run is deployed once. An entry
     /// leaves once nobody holds its lock: see [`started`](Self::started).
-    starting: Mutex<HashMap<Key, Arc<Mutex<()>>>>,
+    starting: Mutex<HashMap<Key, Arc<Start>>>,
     /// The name of every agent a run says now, its own or a tool's it
     /// owns, by agent: see [`Called`].
     called: Mutex<HashMap<AgentId, Weak<Called>>>,
@@ -82,15 +82,14 @@ pub struct Live {
     /// Every account's command log being
     /// appended to or watched now; a tool's commands are in its tool
     /// log. See [`command_log`](Self::command_log).
-    command_logs: Mutex<HashMap<Commander, Arc<Log>>>,
+    command_logs: Mutex<HashMap<AccountId, Arc<Log>>>,
     /// The agents running now.
     agents: Mutex<HashMap<AgentId, Arc<AgentRun>>>,
     /// The tools running now, or joined: records and tools.
     tools: Mutex<HashMap<ToolKey, Arc<ToolRun>>>,
-    /// Every eager tool kept now, run or no run, by its tool — a
-    /// record whose image's mode is an eager tool, or a dependency
-    /// tool's row whose template is one — while any agent is attached
-    /// to it: its supervisor, and what its last start came to.
+    /// Every eager tool kept now, run or no run, by its tool —
+    /// one whose image's mode is eager — while any agent has it or
+    /// anything names it its authorizer: its supervisor, and what its last start came to.
     eager: Mutex<HashMap<ToolKey, Arc<State>>>,
     /// Every eager agent kept now, run or no run, by its id — an agent
     /// whose template's image's mode is eager — for as long as it is on
@@ -127,11 +126,19 @@ pub struct Live {
     /// admitted, and the order they are admitted in: see
     /// [`Arrivals`](crate::containers::Arrivals).
     pub arrivals: Arc<crate::containers::Arrivals>,
+    /// Every message to be relayed that has been read and is not yet
+    /// answered, and the order each sender's are handed on in: see
+    /// [`Relays`](crate::serve::relay::Relays).
+    pub relays: Arc<crate::serve::relay::Relays>,
     /// Held by whoever applies a change of a provider's or a remote
     /// civilization's record to what is live, from its reading the record to
     /// its having applied it: one at a time, so the last to apply
     /// applied the records as they are.
     pub reconciling: Mutex<()>,
+    /// Held by whoever reads what holds an eager tool, from its reading
+    /// the records to the tool being kept or kept no more by them: one at
+    /// a time, so the last to act acted on the records as they are.
+    pub keeping: Mutex<()>,
     /// Every remote civilization the civilization keeps connections to, by its
     /// record's ID: one for every record with an address. See
     /// [`Remote`].
@@ -149,31 +156,9 @@ impl std::fmt::Debug for Live {
     }
 }
 
-/// One command log as it is live — an account's:
-/// the lock an append is made under, so two land one after the other
-/// and are numbered so; and the latest index as a watch, so a reader waiting on more learns of every
-/// append. The sender gone — the account deleted — ends every watch.
-#[derive(Debug)]
-pub struct Log {
-    /// Taken for the length of one append.
-    pub lock: Mutex<()>,
-    /// The `logs_index` of the latest item appended since the start;
-    /// `0` before any. What a reader waits on.
-    pub latest: watch::Sender<u64>,
-}
-
-impl Log {
-    /// A log with nothing appended since the start.
-    pub fn new() -> Self {
-        Log { lock: Mutex::new(()), latest: watch::channel(0).0 }
-    }
-}
-
-impl Default for Log {
-    fn default() -> Self {
-        Log::new()
-    }
-}
+/// One command log as it is live — an account's: it stands nowhere, and
+/// its lock holds what the database has not taken yet alone.
+pub type Log = crate::logs::Live<AccountId, ()>;
 
 impl Live {
     /// Nothing live.
@@ -208,19 +193,18 @@ impl Live {
         }
     }
 
-    /// Tell every client connection as the account to close: how many
-    /// there were. It does not wait for them to end — each ends its own
+    /// How many client connections are open as the account.
+    pub async fn clients(&self, account: AccountId) -> usize {
+        self.closers.lock().await.get(&account).map_or(0, HashMap::len)
+    }
+
+    /// Tell every client connection as the account to close. It does not wait for them to end — each ends its own
     /// session, its scopes and its count — so a connection may close
-    /// itself.
-    pub async fn disconnect(&self, account: AccountId) -> usize {
-        let closers = self.closers.lock().await;
-        let Some(keyed) = closers.get(&account) else {
-            return 0;
-        };
-        for closer in keyed.values() {
+    /// itself; one told sends nothing more.
+    pub async fn disconnect(&self, account: AccountId) {
+        for closer in self.closers.lock().await.get(&account).into_iter().flat_map(HashMap::values) {
             closer.send_replace(true);
         }
-        keyed.len()
     }
 
     /// Count a connection as the account in. The connection counts
@@ -436,18 +420,19 @@ impl Live {
     /// The agent's log, live: the one every append and every watch of
     /// that log goes through, kept as [`kept`] states. A deleted
     /// agent's is a log that keeps nothing, made fresh and never kept.
-    pub async fn log(&self, store: &Store, id: AgentId) -> Arc<RunLog> {
-        kept(&self.logs, store, id, Key::Agent(id)).await
+    pub async fn log(&self, logs: &Logs, store: &Store, id: AgentId) -> Arc<RunLog<AgentId>> {
+        kept(&self.logs, logs, store, id, Key::Agent(id)).await
     }
 
-    /// The agent is deleted: its log forgotten — nothing kept on it
-    /// again, by any writer that still holds it — and let go, which
+    /// The agent is deleted: its log forgotten — what waits in it
+    /// dropped, and nothing kept on it again, by any writer that still
+    /// holds it — and let go, which
     /// ends every watch on it once the last append has let go; its
     /// start lock let go once nobody holds it.
-    pub async fn end_log(&self, id: AgentId) {
+    pub async fn end_log(&self, logs: &Logs, id: AgentId) {
         let log = self.logs.lock().await.remove(&id);
         if let Some(log) = log {
-            crate::containers::lifecycle::forget(log).await;
+            log.forget(logs).await;
         }
         self.started(Key::Agent(id)).await;
     }
@@ -455,17 +440,17 @@ impl Live {
     /// The tool's log, live: the one every append and every watch of
     /// that log goes through, kept as [`kept`] states. A deleted tool's
     /// is a log that keeps nothing, made fresh and never kept.
-    pub async fn tool_log(&self, store: &Store, key: ToolKey) -> Arc<RunLog> {
-        kept(&self.tool_logs, store, key, Key::Tool(key)).await
+    pub async fn tool_log(&self, logs: &Logs, store: &Store, key: ToolKey) -> Arc<RunLog<ToolKey>> {
+        kept(&self.tool_logs, logs, store, key, Key::Tool(key)).await
     }
 
     /// The tool is deleted: its log forgotten and let go, as
     /// [`end_log`](Self::end_log) does an agent's, and the tool marked
     /// working no more.
-    pub async fn end_tool_log(&self, key: ToolKey) {
+    pub async fn end_tool_log(&self, logs: &Logs, key: ToolKey) {
         let log = self.tool_logs.lock().await.remove(&key);
         if let Some(log) = log {
-            crate::containers::lifecycle::forget(log).await;
+            log.forget(logs).await;
         }
         self.busy_tools.lock().await.remove(&key);
         self.started(Key::Tool(key)).await;
@@ -480,8 +465,17 @@ impl Live {
 
     /// The lock a start of `key` is made under: see `starting`. The
     /// caller lets it go, then calls [`started`](Self::started).
-    pub async fn starting(&self, key: Key) -> Arc<Mutex<()>> {
+    pub async fn starting(&self, key: Key) -> Arc<Start> {
         Arc::clone(self.starting.lock().await.entry(key).or_default())
+    }
+
+    /// `key`'s row is gone, its delete committed: a start of it made
+    /// now is given up, however long its container would take to come
+    /// up. See [`Starting::unless_deleted`](crate::containers::Starting::unless_deleted).
+    pub async fn deleted(&self, key: Key) {
+        if let Some(start) = self.starting.lock().await.get(&key) {
+            start.deleted.send_replace(true);
+        }
     }
 
     /// A start of `key` let its lock go: the entry forgotten when nobody
@@ -593,29 +587,34 @@ impl Live {
     /// 2. **Gone with its last.** Every user calls
     ///    [`release_command_log`](Self::release_command_log) once it
     ///    has let go of the log and of its watch, and the entry leaves
-    ///    when nothing holds or watches it. Its latest index is then
+    ///    when nothing holds or watches it. A log with an entry waiting
+    ///    is held, by [`Logs`], and stays. Its latest index is then
     ///    the latest since the entry was made, which is all a watch
     ///    reads: what is appended after it subscribed.
     /// 3. **Gone with its account,** at once: the sender's end ends
-    ///    every watch on it once the last append has let go.
-    pub async fn command_log(&self, commander: Commander) -> Arc<Log> {
+    ///    every watch on it once the last append has let go, and what
+    ///    waits in it is dropped.
+    pub async fn command_log(&self, account: AccountId) -> Arc<Log> {
         let mut logs = self.command_logs.lock().await;
-        Arc::clone(logs.entry(commander).or_insert_with(|| Arc::new(Log::new())))
+        Arc::clone(logs.entry(account).or_insert_with(|| Arc::new(Log::new(account))))
     }
 
     /// Rule 2 of [`command_log`](Self::command_log): the requester's
     /// command log forgotten when nothing holds or watches it now.
-    pub async fn release_command_log(&self, commander: Commander) {
+    pub async fn release_command_log(&self, account: AccountId) {
         let mut logs = self.command_logs.lock().await;
-        if logs.get(&commander).is_some_and(|log| Arc::strong_count(log) == 1 && log.latest.receiver_count() == 0) {
-            logs.remove(&commander);
+        if logs.get(&account).is_some_and(|log| Arc::strong_count(log) == 1 && log.latest.receiver_count() == 0) {
+            logs.remove(&account);
         }
     }
 
     /// Rule 3 of [`command_log`](Self::command_log): the account is
-    /// deleted, and its command log forgotten.
-    pub async fn end_command_log(&self, commander: Commander) {
-        self.command_logs.lock().await.remove(&commander);
+    /// deleted, and its command log forgotten, with what waits in it.
+    pub async fn end_command_log(&self, logs: &Logs, account: AccountId) {
+        let log = self.command_logs.lock().await.remove(&account);
+        if let Some(log) = log {
+            log.forget(logs).await;
+        }
     }
 
     /// The agent's run, if it is up.
@@ -761,8 +760,8 @@ impl Live {
         Arc::clone(self.holds.lock().await.entry(key).or_default())
     }
 
-    /// One agent the tool is served to — in setup past its
-    /// registration, with a message on its way, or active — holds it
+    /// One agent the tool is served to — in setup, with a
+    /// message on its way, or active — holds it
     /// from now on, until the guard is dropped: counted in under the lock the entry
     /// is forgotten under, so the count is never an entry's that has
     /// left.
@@ -932,7 +931,7 @@ impl Live {
     }
 }
 
-/// A run's log out of `logs`, by `key` — `record` naming it as a
+/// A run's log out of `kept`, by `key` — `record` naming it as a
 /// record. The rules, so a log is kept only while its record is:
 ///
 /// 1. **A kept log is the one.** One in the map is handed back as it is.
@@ -947,15 +946,15 @@ impl Live {
 ///    never kept. A deletion commits before its `end_log`, so either
 ///    that `end_log` finds the log rule 2 kept, or the store asked
 ///    after it is kept finds no record: none outlives its record.
-async fn kept<K: std::hash::Hash + Eq + Copy>(logs: &Mutex<HashMap<K, Arc<RunLog>>>, store: &Store, key: K, record: Key) -> Arc<RunLog> {
+async fn kept<B: RunBook + std::hash::Hash + Eq>(kept: &Mutex<HashMap<B, Arc<RunLog<B>>>>, logs: &Logs, store: &Store, key: B, record: Key) -> Arc<RunLog<B>> {
     // Rules 1 and 2.
     let log = {
-        let mut logs = logs.lock().await;
-        if let Some(log) = logs.get(&key) {
+        let mut kept = kept.lock().await;
+        if let Some(log) = kept.get(&key) {
             return Arc::clone(log);
         }
-        let log = Arc::new(RunLog::new());
-        logs.insert(key, Arc::clone(&log));
+        let log = Arc::new(RunLog::new(key));
+        kept.insert(key, Arc::clone(&log));
         log
     };
     if on_record(store, record).await {
@@ -963,13 +962,13 @@ async fn kept<K: std::hash::Hash + Eq + Copy>(logs: &Mutex<HashMap<K, Arc<RunLog
     }
     // Rule 3.
     {
-        let mut logs = logs.lock().await;
-        if logs.get(&key).is_some_and(|kept| Arc::ptr_eq(kept, &log)) {
-            logs.remove(&key);
+        let mut kept = kept.lock().await;
+        if kept.get(&key).is_some_and(|found| Arc::ptr_eq(found, &log)) {
+            kept.remove(&key);
         }
     }
-    crate::containers::lifecycle::forget(log).await;
-    Arc::new(RunLog::forgotten())
+    log.forget(logs).await;
+    Arc::new(RunLog::gone(key))
 }
 
 /// Whether the record `key` names is on record; `true` when the store

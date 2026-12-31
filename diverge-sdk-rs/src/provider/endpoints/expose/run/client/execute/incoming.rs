@@ -110,7 +110,10 @@ impl Body {
                 Ok(Input::End) => return Some(Piece::End),
                 // A provider sends no cancel, and a frame that is none
                 // of the three is not read as one of them.
-                Ok(Input::Cancel) | Err(_) => {}
+                Ok(Input::Cancel) => {}
+                // A piece over the size of one, or none this knows: the
+                // body ends there, without its end.
+                Err(_) => break,
             }
         }
         self.over = true;

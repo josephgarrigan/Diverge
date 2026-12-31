@@ -38,7 +38,7 @@ pub enum Images {
     /// registry that provider uses.
     Push(push::Arguments),
     /// Whether the civilization can supply an image, through a provider or a
-    /// remote civilization its grants reach, and, where it can, one ask of
+    /// remote civilization, and, where it can, one ask of
     /// it: its DIVERGE.md, one of its icons, a manifest, a blob, or the
     /// proof.
     Read(read::Arguments),

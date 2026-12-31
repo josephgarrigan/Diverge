@@ -22,13 +22,17 @@ class Frame(Model):
     civilization sends each, oldest first, as a `Request`, and keeps sending as
     the requests change."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     count: Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)] | None = Field(default=None, exclude_if=is_none)
     """How many requests the list is kept to: the first that many are the
     list, and one leaving that window is removed as one entering it is
     added. `0` is a list of nothing, told whole at once. Absent, no
     cap."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 4

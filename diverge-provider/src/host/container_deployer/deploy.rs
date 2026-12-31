@@ -14,6 +14,7 @@ use tokio::sync::{Mutex, OnceCell};
 use tokio::time::{Duration, sleep};
 
 use super::source::{from_client, from_registry, from_store};
+use super::abandoned::Waited;
 use super::{Container, ContainerDeployer, Error};
 use crate::host::Held;
 use crate::host::image_registry::Digest;
@@ -24,18 +25,27 @@ use diverge_sdk::shared::containers::response::Source;
 /// Where the proxy is bound inside every container.
 const PROXY_INSIDE: &str = "/.diverge/diverge-container-proxy";
 
+/// The least storage a container is given, in bytes, whatever it asks
+/// for. Podman cannot lay a container out in much less: the filesystem
+/// wants room at hand for every directory it makes. A layer it fails
+/// to make is worse than a container that does not start, since the
+/// quota set for it stays and is the next container's that states none.
+pub(super) const LEAST: u64 = 1024 * 1024;
+
 /// The whole of a deploy: the caps taken; then
 /// the image found, pulled and counted; then
 /// the container run, the proxy started and answering. The caps come
 /// first because they are one atomic each and a refusal there costs
 /// no network. What each step made is undone by the failure of
-/// any step after it.
+/// any step after it, and by nobody waiting for the container any more,
+/// as `waited` says, before its run or after it.
 pub(super) async fn deploy(
     deployer: &ContainerDeployer,
     client_identity: &Identity,
     deployment: &Deployment,
     image: &Image,
     caller: &Caller,
+    waited: &Waited,
 ) -> Result<(Container, Source), Error> {
     let Some(disk) = deployer.shared.disk.take(deployment.disk) else {
         return Err(Error::Disk);
@@ -44,7 +54,7 @@ pub(super) async fn deploy(
         return Err(Error::Memory);
     };
     // A failure past here drops both, which gives both back.
-    after_limits(deployer, client_identity, deployment, image, caller, (disk, memory)).await
+    after_limits(deployer, client_identity, deployment, image, caller, waited, (disk, memory)).await
 }
 
 /// The steps once the caps are taken: the image, and then the run,
@@ -55,10 +65,11 @@ async fn after_limits(
     deployment: &Deployment,
     image: &Image,
     caller: &Caller,
+    waited: &Waited,
     caps: (Held, Held),
 ) -> Result<(Container, Source), Error> {
     let (source, image) = obtain(deployer, client_identity, image, Some(caller)).await?;
-    match after_image(deployer, deployment, &image).await {
+    match after_image(deployer, deployment, &image, waited).await {
         Ok((name, address, proxy)) => Ok((
             Container {
                 name,
@@ -119,17 +130,28 @@ pub(super) async fn obtain(deployer: &ContainerDeployer, client_identity: &Ident
 }
 
 /// The steps once the image is in the store and counted: the
-/// container run, its port read, the proxy started and awaited.
+/// container run, its port read, the proxy started and awaited — while
+/// the provider is [open](super::Shared::open), and it stays so for
+/// the length of it.
 async fn after_image(
     deployer: &ContainerDeployer,
     deployment: &Deployment,
     image: &str,
+    waited: &Waited,
 ) -> Result<(String, String, Child), Error> {
+    let open = deployer.shared.open.read().await;
+    if !*open {
+        return Err(Error::Stopping);
+    }
+    waited.still()?;
     let name = format!("diverge-{}", uuid::Uuid::new_v4());
     run(deployer, deployment, image, &name).await?;
-    match after_run(&name).await {
+    match after_run(&name, waited).await {
         Ok((address, proxy)) => Ok((name, address, proxy)),
         Err(error) => {
+            // Its program ending is what fails either step, where it
+            // ended: said as that, before the container is removed.
+            let error = podman::exited(&name).await.map_or(error, Error::Exited);
             podman::lift_caps(&[&name]).await;
             let _ = podman::podman(["rm", "--force", "--time", "0", &name]).await;
             Err(error)
@@ -138,7 +160,8 @@ async fn after_image(
 }
 
 /// The steps once the container runs.
-async fn after_run(name: &str) -> Result<(String, Child), Error> {
+async fn after_run(name: &str, waited: &Waited) -> Result<(String, Child), Error> {
+    waited.still()?;
     let port = podman::port(name, OUTSIDE_PORT).await.map_err(Error::Podman)?;
     let mut proxy = start("podman", podman::command(["exec", name, PROXY_INSIDE])).map_err(Error::Run)?;
     listening(&mut proxy, port).await?;
@@ -173,17 +196,21 @@ pub(super) async fn pull(deployer: &ContainerDeployer, reference: &str, own: boo
 
 /// `podman run`, detached, named, labelled as this provider's, from
 /// the store alone; the request's memory as the ceiling with no swap
-/// past it, its disk as the storage size; port `14979` published to a
+/// past it, its disk as the storage size, [`LEAST`] where it is less; port `14979` published to a
 /// loopback port podman picks; the proxy bound read-only; the
 /// request's environment, entry by entry, and nothing else; the image, by its id.
+///
+/// Neither limit is ever given as `0`, which podman takes for none at
+/// all: a container of no memory is given one byte, which nothing starts
+/// in, and one of no disk [`LEAST`].
 async fn run(
     deployer: &ContainerDeployer,
     deployment: &Deployment,
     image: &str,
     name: &str,
 ) -> Result<(), Error> {
-    let memory = deployment.memory.to_string();
-    let disk = format!("size={}", deployment.disk);
+    let memory = deployment.memory.max(1).to_string();
+    let disk = format!("size={}", deployment.disk.max(LEAST));
     let publish = format!("127.0.0.1::{OUTSIDE_PORT}");
     let proxy = format!("{}:{PROXY_INSIDE}:ro", deployer.proxy_path.as_deref().ok_or(Error::NoPodman)?);
     let mut args: Vec<String> = [

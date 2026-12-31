@@ -8,16 +8,15 @@ use crate::shared::description::Description;
 
 /// The document of an image whose program is a tool: its `type` is
 /// `tool`. A tool is made from the image by a tool template of it —
-/// see [`dependencies`](crate::shared::containers::dependencies) — and
-/// an agent comes to have one two ways, which the image does not
-/// choose between:
+/// see [`tools`](crate::civilization::endpoints::tools) — and
+/// an agent comes to have one in one of two ways, which the image does
+/// not choose between:
 ///
-/// 1. **Declared**: the agent's program names the template at its
-///    registration, a dependency.
-/// 2. **Listed**: the caller names the template on the agent's record.
+/// 1. **By its template**, which lists the tool template: for as long as
+///    the agent is.
+/// 2. **Attached**: a caller attaches it to the agent, and may detach it.
 ///
-/// One template may be had both ways at once, and is one tool. The
-/// image's [`Mode`] and its [`Scope`] are read either way: how the
+/// The image's [`Mode`] and its [`Scope`] are read either way: how the
 /// tool is kept running, and how far it is shared. It has no `chat`
 /// and no `structured_decisions`, which are an
 /// agent's: a frontmatter that states either, whatever its value, is
@@ -73,6 +72,13 @@ pub struct Tool {
     /// frontmatter says so. Absent, `false`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub api: bool,
+    /// Whether the program answers, on `POST /authorizer`, whether a
+    /// request may be served (see
+    /// [`authorizer`](crate::shared::containers::authorizer)): `true` only
+    /// where the frontmatter says so. Absent, `false`, and no account and
+    /// no template can name a tool of the image its authorizer.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub authorizer: bool,
     /// Everything after the closing `---` line, verbatim: leading
     /// blank lines, trailing newline and all.
     pub body: String,

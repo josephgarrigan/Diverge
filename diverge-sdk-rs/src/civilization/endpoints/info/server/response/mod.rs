@@ -1,4 +1,4 @@
-//! The info response: the civilization's version, forbidden, or a failure.
+//! The info response: the civilization's version, unauthorized, or a failure.
 
 mod frame;
 mod info;

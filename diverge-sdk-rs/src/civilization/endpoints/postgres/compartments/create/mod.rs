@@ -1,25 +1,23 @@
 //! Making a compartment before any connection has. One request, one
 //! answer. A client names a compartment; the civilization answers that it is
 //! made, that it was there already, that what it would be of is not
-//! there, forbidden, or that it failed, and the scope finishes.
+//! there, unauthorized, or that it failed, and the scope finishes.
 //!
 //! A compartment is otherwise made by the first connection that names
 //! it — see [`compartments`](super). This makes one early, exactly as
 //! that connection would: its record, its role and its database. The
 //! rules, in order:
 //!
-//! 1. `Forbidden` with no `create` grant at all.
-//! 2. A compartment on record already is `Exists`, or `Forbidden`
-//!    where the grants do not reach it; nothing changes.
+//! 1. `Unauthorized`, `UnauthorizedWithMessage` or
+//!    `UnauthorizedWithError`, where the caller's
+//!    authorizer did not authorize it.
+//! 2. A compartment on record already is `Exists`; nothing changes.
 //! 3. `NotFound` where what the compartment would be of is not there:
 //!    an `instance`'s agent or tool; a `template`'s
 //!    template — an agent's or a tool's that is not deleted; an
 //!    `image` no template there is
 //!    contains. What it is of is also what states its kind.
-//! 4. `Forbidden` where the grants do not reach it, judged as the
-//!    compartment it would be: with no tag, since it has none yet. A
-//!    grant that reaches by tag alone reaches no compartment unmade.
-//! 5. Else `Created`.
+//! 4. Else `Created`.
 //!
 //! Split by who SENDS, as everywhere else. A client asks — so the
 //! question is in [`client`] — and the civilization answers, so the answer is

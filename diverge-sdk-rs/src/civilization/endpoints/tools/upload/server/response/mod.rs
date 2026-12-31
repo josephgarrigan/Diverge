@@ -1,5 +1,5 @@
 //! The upload response: the files in place, no such tool,
-//! forbidden, or a failure.
+//! unauthorized, or a failure.
 
 mod frame;
 

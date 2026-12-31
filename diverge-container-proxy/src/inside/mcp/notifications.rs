@@ -40,6 +40,8 @@ pub async fn notifications(proxy: Arc<Proxy>) {
             Ok(mcp::notifications::response::Frame::Notification(notification)) => {
                 proxy.peers.broadcast(notification).await;
             }
+            // One that was not sent; the rest go on.
+            Ok(mcp::notifications::response::Frame::TooLarge) => {}
             Ok(mcp::notifications::response::Frame::Error(_)) | Err(_) => return,
         }
     }

@@ -1,9 +1,10 @@
 // What a client's channel request frame carries for a tool container
 // run.
 
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../wire/encode.js";
 import { channelCancel, channelOf, scope, withChannels, type Cancels } from "../../../../../../../wire/cancel.js";
+import * as authorizer from "../../../../../../../shared/containers/authorizer/request/request.js";
 import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
 import * as exec from "../../../../../../../shared/containers/exec/request/request.js";
 import { Request as FrontendRequest } from "../../../../../../../shared/containers/frontend/request/request.js";
@@ -47,6 +48,7 @@ import type * as read_resource from "../../../../../../../shared/mcp/read_resour
  * | `24`–`32` | the channel cancels: `filetree_cancel`, `read_cancel`, `exec_cancel`, `terminal_detach`, `frontend_cancel`, `api_cancel`, `mcp_notifications_cancel`, `write_cancel`, `transfer_cancel` — each the tag and the number of the channel it stops, a `u32` big-endian; it needs no room, is acted on where it arrives, and is answered with a bare finish |
  * | `33` | `memory_usage`: how much memory the container is using; one `usage` answer |
  * | `34` | `disk_usage`: how much of its own disk the container is using; one `usage` answer |
+ * | `35` | `authorizer`: whether the program authorizes a request put to the civilization; one answer (see `shared.containers.authorizer`) |
  *
  * The first seven tags are the same in every container scope. All of
  * them but the first reach INTO the container, which is the thing a
@@ -84,6 +86,7 @@ export type Frame =
   | { readonly mcp_notifications_cancel: number }
   | { readonly write_cancel: number }
   | { readonly transfer_cancel: number }
+  | { readonly authorizer: authorizer.Request }
   | "memory_usage"
   | "disk_usage";
 
@@ -119,6 +122,7 @@ const WRITE_CANCEL = 31;
 const TRANSFER_CANCEL = 32;
 const MEMORY_USAGE = 33;
 const DISK_USAGE = 34;
+const AUTHORIZER = 35;
 
 /**
  * What the request says of cancels (see `wire/cancel.ts`): `cancel`
@@ -171,6 +175,7 @@ export function encode(frame: Frame): Uint8Array {
   if ("frontend" in frame) return tagged(FRONTEND, json(FrontendRequest, frame.frontend));
   if ("mcp_close_session" in frame) return tagged(MCP_CLOSE_SESSION, sessioned.encode(frame.mcp_close_session, sessioned.closeSession));
   if ("api" in frame) return tagged(API, json(FrontendRequest, frame.api));
+  if ("authorizer" in frame) return tagged(AUTHORIZER, authorizer.encode(frame.authorizer));
   if ("filetree_cancel" in frame) return channelCancel(FILETREE_CANCEL, frame.filetree_cancel);
   if ("read_cancel" in frame) return channelCancel(READ_CANCEL, frame.read_cancel);
   if ("exec_cancel" in frame) return channelCancel(EXEC_CANCEL, frame.exec_cancel);
@@ -233,19 +238,19 @@ export function decode(bytes: Uint8Array): Frame {
     case TERMINAL_OPEN:
       return { terminal_open: body(() => open.decode(rest)) };
     case TERMINAL_ATTACH:
-      return { terminal_attach: body(() => session.Id.parse(jsonOf(rest))) };
+      return { terminal_attach: body(() => session.Id.parse(valueOf(rest))) };
     case TERMINAL_STDIN:
       return { terminal_stdin: body(() => session.decodeStdin(rest)) };
     case TERMINAL_RESIZE:
-      return { terminal_resize: body(() => session.Resize.parse(jsonOf(rest))) };
+      return { terminal_resize: body(() => session.Resize.parse(valueOf(rest))) };
     case TERMINAL_CLOSE:
-      return { terminal_close: body(() => session.Id.parse(jsonOf(rest))) };
+      return { terminal_close: body(() => session.Id.parse(valueOf(rest))) };
     case FRONTEND:
-      return { frontend: body(() => FrontendRequest.parse(jsonOf(rest))) };
+      return { frontend: body(() => FrontendRequest.parse(valueOf(rest))) };
     case MCP_CLOSE_SESSION:
       return { mcp_close_session: body(() => sessioned.decode(rest, sessioned.closeSession)) };
     case API:
-      return { api: body(() => FrontendRequest.parse(jsonOf(rest))) };
+      return { api: body(() => FrontendRequest.parse(valueOf(rest))) };
     case FILETREE_CANCEL:
       return { filetree_cancel: cancelled(bytes) };
     case READ_CANCEL:
@@ -268,6 +273,8 @@ export function decode(bytes: Uint8Array): Frame {
       return "memory_usage";
     case DISK_USAGE:
       return "disk_usage";
+    case AUTHORIZER:
+      return { authorizer: body(() => authorizer.decode(rest)) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

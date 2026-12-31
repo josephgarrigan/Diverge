@@ -24,6 +24,10 @@ over the WebSocket Protocol, as specified by
   frames. This protocol assigns no meaning to WebSocket text frames,
   and no meaning to WebSocket control frames beyond that given by
   RFC 6455.
+- **The size of a message.** A party accepts every WebSocket message
+  of at most 167772160 bytes. A party that receives a longer message
+  may end the connection. A frame that keeps the limits
+  [Frames](../03_Frames/) states is within that size.
 - **The container proxy.** The connection of the
   [Container Proxy](../07_Container%20Proxy/) is carried over the WebSocket Protocol
   under the same requirements: version 13, the opening handshake as

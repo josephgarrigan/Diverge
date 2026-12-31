@@ -1,5 +1,5 @@
 ---
-summary: 'The server sends the id, with the name the container’s MCP server gives itself, the refusal to run containers, the failed nonce check, or an error, as the first response; after the id it sends active whenever an exchange is in flight where none was and inactive whenever the last in flight is answered, and nothing else until the finish; the finish carries no error.'
+summary: 'The server sends the id, with the name the container’s MCP server gives itself, the refusal to run containers, the failed nonce check, an error, or that the name or the error is too large, as the first response; after the id it sends active whenever an exchange is in flight where none was and inactive whenever the last in flight is answered, and nothing else until the finish; the finish carries no error.'
 files:
   frame: diverge-sdk-rs/src/provider/endpoints/containers/tools/run/server/response/frame.rs
   id: diverge-sdk-rs/src/provider/endpoints/containers/tools/run/server/response/id.rs
@@ -21,23 +21,23 @@ the scope follows the finish.
 [8]                                     inactive: the last exchange in flight was answered
 [9]                                     unsupported: once, when the server runs no containers
 [10]                                    proof failed: once, when the nonce check failed
+[11]                                    too large: the name or the error is not sent
 ```
 
-- **The sequence.** Before the id, the server sends no response.
-  The first response is the id, `Unsupported`, `ProofFailed`, or an
-  error. `Unsupported`, `ProofFailed` and an error before the id are
-  each followed by the response finish, and the container is not running and will not
-  be. After the id, the server sends zero or more periods of
-  activity, and no other response until the finish. A
-  period of activity is exactly one response whose payload is the
-  byte `7` and nothing else, followed by exactly one response whose
-  payload is the byte `8` and nothing else. The finish carries no error: a run
-  that ended after its id ended by the client's cancel, by the
-  container's own end, or by the client's
+- **The sequence.** Before the id, the server sends no response. The
+  first response is the id, `Unsupported`, `ProofFailed`, an error, or
+  `TooLarge`. `Unsupported`, `ProofFailed`, an error and `TooLarge`
+  before the id are each followed by the response finish, and the
+  container is not running and will not be. After the id, the server
+  sends zero or more periods of activity, and no other response until
+  the finish. A period of activity is exactly one response whose
+  payload is the byte `7` and nothing else, followed by exactly one
+  response whose payload is the byte `8` and nothing else. The finish
+  carries no error: a run that ended after its id ended by the
+  client's cancel, by the container's own end, or by the client's
   connection ending. A response finish that no response precedes
-  states that the request was not served, as
-  [Endpoints](../../) provides, or that the run ended before the
-  server had an id to send.
+  states that the request was not served, as [Endpoints](../../)
+  provides, or that the run ended before the server had an id to send.
 - **The id.** A payload whose first byte is `0` carries the id after
   that byte as JSON, an object of exactly three members: `id`, a
   string; `source`, the source from which the server obtained the
@@ -81,6 +81,12 @@ the scope follows the finish.
   [images.list response](../../15_images.list/02_Response/) page.
   The server sends it only before the id, and this revision
   prescribes nothing about its content.
+- **Too large.** A payload that is the byte `11` and nothing else
+  states that the name the container's MCP server gives itself, or the
+  error with which the container did not begin, is more than 67108864
+  bytes, and no part of it is sent. The server sends it as the first
+  and only response, where the proxy sent its own. The response finish
+  follows it, and the container is not running.
 - **Active and inactive.** A payload that is the byte `7` and
   nothing else states that an MCP exchange is in flight where none
   was: one of the four exchanges the client opens into the
@@ -100,11 +106,11 @@ the scope follows the finish.
   The server sends no byte `7` before the id, none while a period of
   activity is open, and no byte `8` while none is.
 - **Malformed.** A payload with no byte, a payload whose first byte
-  is none of `0` and `6` to `10`, a payload whose bytes after `0` do
+  is none of `0` and `6` to `11`, a payload whose bytes after `0` do
   not parse as the id, and a payload whose bytes after `6` are not
   one JSON value are malformed. A payload whose first byte is `7` is
   read by that byte alone; bytes after it are not read. A payload
-  whose first byte is `8`, `9` or `10` is read the same way.
+  whose first byte is `8`, `9`, `10` or `11` is read the same way.
 
 The response is defined by `diverge-sdk-rs/src/provider/endpoints/containers/tools/run/server/response/frame.rs`:
 

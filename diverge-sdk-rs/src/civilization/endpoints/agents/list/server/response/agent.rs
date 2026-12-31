@@ -9,7 +9,6 @@ use crate::shared::listing::Keyed;
 use crate::civilization::creator::Creator;
 use super::Listing;
 use crate::civilization::agent_log::Provider;
-use crate::shared::permission::Grant;
 
 /// One agent of the caller's: what the civilization knows of it without
 /// reading its log.
@@ -65,37 +64,21 @@ pub struct Agent {
     /// agent never deployed. See [`Provider`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<Provider>,
-    /// The `logs_index` of its latest log item: how long its log is,
-    /// and where a read that wants only what comes next starts.
-    /// `0` for an empty log.
+    /// The `logs_index` of its latest log item, deleted since or not:
+    /// a read that wants only what comes next starts one past it.
+    /// `0` for an agent whose log never held one.
     pub logs_index: u64,
-    /// The tools its record lists, each keyed by the id of its tool
+    /// The tools attached to it, each keyed by the id of its tool
     /// template, its value `{}`: what an
     /// [`attach`](crate::civilization::endpoints::agents::attach) gave it
     /// and no [`detach`](crate::civilization::endpoints::agents::detach)
-    /// took. See [`Listing`]. Absent when empty. The
-    /// [`tools`](crate::civilization::endpoints::tools) list reports the same
-    /// from the other side.
+    /// took. See [`Listing`]. The tools of its template are not here:
+    /// that [lists](crate::civilization::template::Template::tools) them.
+    /// Absent when empty. The
+    /// [`tools`](crate::civilization::endpoints::tools) list reports every
+    /// tool the agent has, either way, from the other side.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tools: BTreeMap<String, Listing>,
-    /// The tool templates its LAST registration declared, by
-    /// id, in the order it first declared them, each once: the tools
-    /// it has as dependencies now, as
-    /// [`tools`](crate::civilization::endpoints::tools)
-    /// lists them from the other side. A registration
-    /// replaces them whole. A template here may be among `tools` as
-    /// well: the agent has that tool once. Absent when empty — an
-    /// agent that never
-    /// registered, or declared nothing.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dependencies: Vec<String>,
-    /// What its container declared it may ask of the civilization, at its
-    /// registration when it last started: see [`Grant`]. Declared anew
-    /// at every start, so it changes as the image does. Absent when
-    /// empty — an agent whose container declared none, or has never
-    /// started.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub permissions: Vec<Grant>,
     /// Its tags, sorted bytewise: what
     /// [`tag`](crate::civilization::endpoints::agents::tag) put on it and
     /// [`untag`](crate::civilization::endpoints::agents::untag) has not taken

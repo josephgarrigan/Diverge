@@ -11,7 +11,7 @@ The server opens each of these channels on the scope, as [Channels](../../../03_
 | `0` | [oci-manifest](01_OCI%20manifest/) |
 | `1` | [oci-blob](02_OCI%20blob/) |
 | `2` | [oci-has](03_OCI%20has/) |
-| `3` | [registration](04_Registration/) |
+| `3` | unused |
 | `4` | [write-bytes](05_Write%20bytes/) |
 | `5` | [postgres](06_Postgres/) |
 | `6` | [mcp-list-tools](07_MCP%20list%20tools/) |

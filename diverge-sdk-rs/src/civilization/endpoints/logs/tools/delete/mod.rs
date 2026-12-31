@@ -1,0 +1,13 @@
+//! Deleting tools' logs, from the oldest entry on. One request, one
+//! answer. A client names tools, and perhaps how far; the civilization
+//! answers how many entries went, and how many stayed, that some of the
+//! tools are none, unauthorized, or that it failed, and the scope
+//! finishes. The tools stay, and so does every number their logs have
+//! given: the next entry of each is numbered past them all.
+//!
+//! Split by who SENDS, as everywhere else. A client asks — so the
+//! question is in [`client`] — and the civilization answers, so the answer is
+//! in [`server`]. Neither side holds both halves of the exchange.
+
+pub mod client;
+pub mod server;

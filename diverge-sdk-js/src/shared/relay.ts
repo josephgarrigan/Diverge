@@ -10,9 +10,8 @@ import { CivilizationId } from "../civilization/endpoints/civilizations/id.js";
  * see `civilizations`. Every request carries this as an optional member,
  * `relay`, an array of IDs; absent or empty, the request is served by
  * the civilization it was sent to. A civilization that reads a request with `relay`
- * takes the first ID off, judges that the caller
- * may relay to that record — the civilizations grant's `relay` reaching it, and
- * nothing else — and puts the request on a connection to the remote, one
+ * takes the first ID off, has the caller's authorizer authorize the whole
+ * of the request, `relay` included, and puts the request on a connection to the remote, one
  * of those it keeps to the record, as the account the record names, with
  * the rest as its `relay`, nothing of the client it read the request from
  * going with it, carrying every frame both ways until the remote
@@ -24,8 +23,8 @@ import { CivilizationId } from "../civilization/endpoints/civilizations/id.js";
  * ID, and the request, as that account's. An ID is the hash of what its
  * record reaches and as whom, so no civilization along the route can re-point
  * a hop: it holds the record the ID names, or none, and refuses. A relay
- * the civilization will not make is answered as the request's own `forbidden`
- * or `error`.
+ * the civilization will not make is answered as the request's own `unauthorized`,
+ * `unauthorized_with_message`, `unauthorized_with_error` or `error`.
  */
 export const Relay = z.array(CivilizationId);
 export type Relay = z.infer<typeof Relay>;

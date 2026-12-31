@@ -5,7 +5,7 @@ from __future__ import annotations
 from diverge_sdk._model import Model
 from diverge_sdk.shared.containers.request.image import Image
 from diverge_sdk.shared.platform import Some
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = ["Frame", "TAG", "encode", "decode"]
@@ -50,4 +50,4 @@ def decode(data: bytes) -> Frame:
     tag, rest = split_tag(data)
     if tag != TAG:
         raise DecodeError("unexpected_tag", tag)
-    return parse(Frame, rest)
+    return value_of(Frame, rest)

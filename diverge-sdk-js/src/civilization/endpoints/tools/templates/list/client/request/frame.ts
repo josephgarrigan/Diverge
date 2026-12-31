@@ -8,18 +8,20 @@ import { Filter } from "./filter.js";
 /**
  * Ask the civilization for the tool templates, narrowed. Everything but `arguments` is optional, and a
  * request with nothing else — `{"arguments":false}` on the wire — is
- * every one the caller's grants reach, each template without its
+ * every one there is, each template without its
  * arguments. The members but `arguments` and `count` are the filter,
  * flattened in.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   ...Filter.shape,
-  /** Whether the list carries each template's arguments. Required, `true` or `false`, and never supposed, so `{}` is no request. `true`, every template the list sends has its `arguments`, and the caller's `arguments` grants reach every one the list shows: where they do not reach one of them the list is answered `forbidden`, and nothing is sent. `false`, no template the list sends has them, and nothing beyond the `list` is asked. */
+  /** Whether the list carries each template's arguments. Required, `true` or `false`, and never supposed, so `{}` is no request. `true`, every template the list sends has its `arguments`; `false`, none has. Either is judged by the `list` alone. */
   arguments: z.boolean(),
   /** How many the list is kept to: the first that many that match. `0` is a list of nothing. Absent, no cap. */
   count: z.number().int().nonnegative().optional(),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

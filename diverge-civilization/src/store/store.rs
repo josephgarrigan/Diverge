@@ -97,6 +97,14 @@ impl Store {
         Ok(self.pool.begin().await?)
     }
 
+    /// Closes both pools, from this call on: what asks them for a
+    /// connection is refused at once, where it would wait for a database
+    /// that is no more. Nothing waits for the connections in use.
+    pub fn close(&self) {
+        drop(self.pool.close());
+        drop(self.logs.close());
+    }
+
     /// One connection, for a read that needs no transaction.
     pub async fn acquire(&self) -> Result<PoolConnection<Postgres>, Error> {
         Ok(self.pool.acquire().await?)

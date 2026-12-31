@@ -15,7 +15,8 @@ export type ExecuteStreamErrorKind = StreamFailure;
  * not decode (`frame`); a frame that cannot be on a main stream
  * (`misrouted`); a response that is not this scope's (`response`); or
  * the tree could not be watched, or is no longer (`refused`), in the
- * proxy's own words.
+ * proxy's own words; or the tree, or one change to it, is over
+ * `MAX_VALUE_SIZE` (`too_large`).
  */
 export class ExecuteStreamError extends globalThis.Error {
   /** Which. */
@@ -44,6 +45,9 @@ export class ExecuteStream extends MainStream<filetree.Frame, Refusal, ExecuteSt
       receiver,
       (payload) => {
         const frame = response.decode(payload);
+        if (frame === "too_large") {
+          return "too_large";
+        }
         return "filetree" in frame ? { item: frame.filetree } : { refusal: frame.error };
       },
       (kind, cause, refusal) => new ExecuteStreamError(kind, cause, refusal),

@@ -1,6 +1,6 @@
 [package]
 name = "diverge-container-proxy"
-version = "1.1.2"
+version = "1.1.3"
 edition = "2024"
 authors = ["Objective Artificial Intelligence, Inc."]
 description = "The proxy inside a Diverge container — one WebSocket to the provider's server, every scope of the container proxy protocol answered, the program's own surfaces on the loopback"
@@ -44,8 +44,6 @@ serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
 # to the loopback. No TLS — it is the loopback. `json` reads a fate or
 # an outcome; `stream` reads the loop's events as they land.
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream"] }
-# The loop's events, parsed out of that stream.
-eventsource-stream = "0.2.3"
 # The runtime under the listeners, built in main rather than
 # attributed onto it. `macros` for the one `select!` the agent's
 # driver turns on; `io-util` reads and writes the driver's socket;

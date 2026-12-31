@@ -44,6 +44,6 @@ impl Decode<'_> for Request {
     type Error = Error;
 
     fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        serde_json::from_slice(bytes).map(Request)
+        crate::wire::decode::json(bytes).map(Request)
     }
 }

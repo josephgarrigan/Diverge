@@ -1,19 +1,17 @@
 //! The loop, run: `POST /run`, its chunks relayed, and the proxy's
 //! word before that a loop began.
 
-use std::pin::pin;
 use std::sync::Arc;
 
 use diverge_sdk::container_proxy::inside::agent::run::request::Request;
-use diverge_sdk::container_proxy::outside::endpoints::agents::begin::server::response::{ACTIVE, CHUNK};
+use diverge_sdk::container_proxy::outside::endpoints::agents::begin::server::response::{ACTIVE, CHUNK, TOO_LARGE};
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::shared::error::Error;
-use eventsource_stream::Eventsource as _;
-use futures_util::StreamExt as _;
 use reqwest::header::CONTENT_TYPE;
 use tokio::sync::oneshot;
 
-use crate::program::{refused, status_error};
+use super::{Event, Events};
+use crate::program::{Failed, refused, status_error};
 use crate::proxy::Proxy;
 
 /// Start one run on `request` — chat messages, one structured
@@ -22,16 +20,16 @@ use crate::proxy::Proxy;
 /// non-`2xx` in the agent's server's own words, or a server that
 /// could not be reached. The driver reads it when it arrives and
 /// never waits on it.
-pub fn start(proxy: Arc<Proxy>, request: Request) -> oneshot::Receiver<Result<reqwest::Response, Error>> {
+pub fn start(proxy: Arc<Proxy>, request: Request) -> oneshot::Receiver<Result<reqwest::Response, Failed>> {
     let (sender, receiver) = oneshot::channel();
     tokio::spawn(async move {
         let body = match serde_json::to_vec(&request) {
             Ok(body) => body,
             Err(error) => {
-                let _ = sender.send(Err(Error(serde_json::json!({
+                let _ = sender.send(Err(Failed::Error(Error(serde_json::json!({
                     "kind": "agent",
                     "error": format!("the messages did not serialize: {error}"),
-                }))));
+                })))));
                 return;
             }
         };
@@ -44,7 +42,7 @@ pub fn start(proxy: Arc<Proxy>, request: Request) -> oneshot::Receiver<Result<re
             .send()
             .await;
         let started = match response {
-            Err(error) => Err(refused(&error)),
+            Err(error) => Err(Failed::Error(refused(&error))),
             Ok(response) if !response.status().is_success() => Err(status_error(response).await),
             Ok(response) => Ok(response),
         };
@@ -65,22 +63,30 @@ pub fn start(proxy: Arc<Proxy>, request: Request) -> oneshot::Receiver<Result<re
 /// read as it. Nothing is said about HOW the loop ended: a loop that
 /// failed already said so in a fatal notification chunk. `after` is
 /// the last loop's word still on its way, which goes first.
-pub fn relay(response: reqwest::Response, scope: Arc<ScopeHandle>, after: Option<tokio::task::JoinHandle<()>>) -> oneshot::Receiver<()> {
+pub fn relay(mut response: reqwest::Response, scope: Arc<ScopeHandle>, after: Option<tokio::task::JoinHandle<()>>) -> oneshot::Receiver<()> {
     let (sender, receiver) = oneshot::channel();
     tokio::spawn(async move {
         if let Some(after) = after {
             let _ = after.await;
         }
         scope.send_response(&[ACTIVE]).await;
-        let mut events = pin!(response.bytes_stream().eventsource());
-        while let Some(Ok(event)) = events.next().await {
-            // The chunk's tag, then its JSON as the agent's server
-            // wrote it.
-            let chunk = event.data.as_bytes();
-            let mut bytes = Vec::with_capacity(1 + chunk.len());
-            bytes.push(CHUNK);
-            bytes.extend_from_slice(chunk);
-            scope.send_response(&bytes).await;
+        let mut events = Events::default();
+        while let Ok(Some(piece)) = response.chunk().await {
+            for event in events.read(&piece) {
+                match event {
+                    // The chunk's tag, then its JSON as the agent's
+                    // server wrote it.
+                    Event::Data(chunk) => {
+                        let mut bytes = Vec::with_capacity(1 + chunk.len());
+                        bytes.push(CHUNK);
+                        bytes.extend_from_slice(&chunk);
+                        scope.send_response(&bytes).await;
+                    }
+                    // One over the limit is not sent, and is said not
+                    // to be.
+                    Event::TooLarge => scope.send_response(&[TOO_LARGE]).await,
+                };
+            }
         }
         let _ = sender.send(());
     });

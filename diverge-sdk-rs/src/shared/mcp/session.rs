@@ -155,7 +155,7 @@ impl<R: Carried> Decode<'_> for Sessioned<R> {
             #[serde(default)]
             params: serde_json::Value,
         }
-        let envelope: Envelope = serde_json::from_slice(bytes)?;
+        let envelope: Envelope = crate::wire::decode::json(bytes)?;
         let request = R::from_params(&serde_json::to_vec(&envelope.params)?)?;
         Ok(Sessioned { session: envelope.session, request })
     }

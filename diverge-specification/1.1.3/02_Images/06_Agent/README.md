@@ -26,36 +26,37 @@ image, and the rules that hold across its requests.
 
 | The proxy sends | With | The program answers | Defined by |
 |-----------------|------|---------------------|------------|
-| `POST /register` | the registration | `2xx` with what it declares, or a refusal | [Registration](../04_Program/01_Registration/) |
+| `POST /register` | the registration | `2xx`, whose body no party reads, or a refusal | [Registration](../04_Program/01_Registration/) |
 | `POST /run` | chat messages, exactly one structured decision, or nothing, a run the program asked for itself | `2xx` as a stream of chunks, or a refusal | [Run](01_Run/) |
 | `POST /enqueue` | chat messages, while a loop that chat messages or the program started runs; or exactly one structured decision, while a loop that a structured decision started runs | `204`, `409`, or a refusal | [Enqueue](02_Enqueue/) |
 
 - **No MCP server, no frontend and no API.** The proxy sends an
   agent's program no request at `/mcp`, beneath `/frontend` or
-  beneath `/api`. An agent's document states neither `frontend` nor
-  `api`.
+  beneath `/api`, and no `POST /authorizer`. An agent's document
+  states no `frontend`, no `api` and no `authorizer`.
 - **What the program may dial.** The program may use everything
   [Proxy](../05_Proxy/) offers: the MCP server, the civilization, Postgres,
   and [`POST /autonomous`](06_Autonomous/), by which it asks for a run
   of its own.
-- **Dependencies.** The program may declare
-  [dependencies](../04_Program/02_Dependencies/). Only an agent's
-  program has them.
 - **How an agent comes to have a tool.** An agent has a tool in
-  exactly two ways: its program declares the tool's template as a
-  dependency, or the caller's record of the agent lists the tool's
-  template, as
-  [Dependencies](../04_Program/02_Dependencies/#what-a-registration-does)
-  states. The program is served the tools of both ways through the
+  exactly one of two ways: its template lists the tool's template, or
+  the tool is attached to the agent, as
+  [Tools](../04_Program/02_Tools/#how-an-agent-has-a-tool) states. Only
+  an agent has tools. The program is served the tools of both ways through the
   one [MCP server](../05_Proxy/01_MCP/) of the proxy, and nothing in
   that server's lists states by which way the agent has a tool.
-- **A tool may come and go while the program runs.** The record of
-  an agent may come to list a tool, and may list one no more, while
+- **A tool may come and go while the program runs.** A tool may
+  be attached to an agent, and an attached tool may be detached, while
   the agent's container runs and while a loop runs in it. The program
   is told by the notification that the list of tools changed, as
-  [MCP](../05_Proxy/01_MCP/#the-notifications) states. No tool is
-  attached to an agent template: an agent made from a template has,
-  when it is made, no tool that its record lists.
+  [MCP](../05_Proxy/01_MCP/#the-notifications) states. A tool
+  that the agent's template lists never goes.
+- **The program does not choose its tools.** An image whose program
+  uses particular tools states in its
+  [document](../02_Document/) which tool templates an agent template
+  of the image lists. No party compares the tools an agent has with
+  the tools its program uses. The program is served the tools the
+  agent has, and no others.
 
 ## The loop
 

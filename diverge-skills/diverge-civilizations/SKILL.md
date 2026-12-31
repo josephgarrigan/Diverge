@@ -12,7 +12,7 @@ civilization may serve any request **on** the remote (`relay`), and look for ima
 
 All commands are `diverge run <family> <request> '<JSON body>'`, one compact JSON line per answer. Run
 `<command> request-schema` / `response-schema` for exact shapes. An identity is always
-`{"issuer":"…","subject":"…"}`. Grants named below are explained in `diverge-access`.
+`{"issuer":"…","subject":"…"}`. Who may put any request here is decided by the requester's authorizer (`diverge-access`).
 
 **What has never been run live:** everything civilization-to-civilization. One civilization dialling another and `relay`
 are described from the source only. Provider records with an outgoing provider are live-proven. Expect to debug the two-civilization flow; see
@@ -35,13 +35,12 @@ diverge run providers add '{"identity":{"issuer":"https://identity.diverge.netwo
 # Incoming: the provider dials the civilization; admitted only from these source IPs (absent = any, [] = none).
 diverge run providers add '{"identity":{"issuer":"https://issuer.example","subject":"edge-provider"},
   "direction":"incoming","ips":[{"type":"cidr","cidr":"10.0.0.0/24"},{"type":"ip","ip":"203.0.113.7"}]}'
-# -> "added" | "exists" | "forbidden" | {"error":…}
+# -> "added" | "exists" | "unauthorized" | {"error":…}
 ```
 
 Members: `identity` (required), `direction` with its own members beside it (`address` for `outgoing`: a
 `host:port` dialled as `ws://host:port/`, or a full URL; `ips` for `incoming`), `enabled`
 (default `true`), `description` (your own note about the provider; the provider never sees it), `tags`.
-Grant: `{"providers":["add"]}`.
 
 Rules:
 
@@ -115,14 +114,14 @@ The civilization keeps redialling an enabled outgoing provider, so fix the cause
 diverge run providers edit '{"identity":{"issuer":"…","subject":"ronald.provider"},"description":"main provider"}'
 # An incoming provider's source IPs: a value replaces them, null admits any IP.
 diverge run providers edit '{"identity":{"issuer":"…","subject":"edge-provider"},"ips":[{"type":"cidr","cidr":"10.0.1.0/24"}]}'
-# -> "edited" | "not_found" | "forbidden" | {"error":…}
+# -> "edited" | "not_found" | "unauthorized" | {"error":…}
 
-diverge run providers disable '{"identity":{"issuer":"…","subject":"ronald.provider"}}'   # -> "done" | "not_found" | "forbidden"
+diverge run providers disable '{"identity":{"issuer":"…","subject":"ronald.provider"}}'   # -> "done" | "not_found" | "unauthorized"
 diverge run providers enable  '{"identity":{"issuer":"…","subject":"ronald.provider"}}'   # -> "done"
 diverge run providers tag     '{"identity":{"issuer":"…","subject":"ronald.provider"},"tags":["gpu"]}'   # -> "tagged"
 diverge run providers untag   '{"identity":{"issuer":"…","subject":"ronald.provider"},"tags":["gpu"]}'   # -> "untagged"
 diverge run providers delete  '{"identity":{"issuer":"…","subject":"ronald.provider"}}'
-# -> "deleted" | "not_found" | "enabled" | "in_use" | "forbidden" | {"error":…}
+# -> "deleted" | "not_found" | "enabled" | "in_use" | "unauthorized" | {"error":…}
 ```
 
 What `edit` takes: `identity` (names the record), `ips`, `description`. Nothing else: a body naming any
@@ -149,9 +148,6 @@ Pitfalls, all of which stop running work:
 - **`delete` stops nothing and so refuses to**: it answers `enabled` unless the record is disabled first,
   and `in_use` while a tool template's `expose` names the provider: delete the template first.
 - `enabled` is changed only by `enable` / `disable`, and tags only by `tag` / `untag`, never by `edit`.
-- Grants: `get`, `list`, `edit`, `enable`, `disable`, `delete` over providers, and the tagging shape; a
-  providers grant's `within` is `"any"`, the providers named by identity, or a tags test over the record's
-  tags.
 
 ## 2. Remote civilization records (`diverge run civilizations …`)
 
@@ -165,7 +161,7 @@ diverge run civilizations add '{"civilization":{"issuer":"https://identity.diver
   "identity":{"issuer":"https://identity.diverge.network","subject":"ronald.civilization-a"},
   "address":"10.0.0.5:14980",
   "description":"civilization B","tags":["peer"]}'
-# -> {"added":"3kTq9ZbW1xY"} | {"exists":"3kTq9ZbW1xY"} | "forbidden" | {"error":…}
+# -> {"added":"3kTq9ZbW1xY"} | {"exists":"3kTq9ZbW1xY"} | "unauthorized" | {"error":…}
 
 # Capture the ID either way:
 ID_B="$(diverge run civilizations add --jq '.added // .exists' '{…}' | tr -d '"')"
@@ -173,11 +169,11 @@ ID_B="$(diverge run civilizations add --jq '.added // .exists' '{…}' | tr -d '
 diverge run civilizations get    '{"id":"3kTq9ZbW1xY"}'      # {"found":{id, description, civilization, identity, address, tags, created, creator, connections}}
 diverge run civilizations list                                 # {"added":{…}} …, "listed"; --watch supported
 diverge run civilizations list '{"connected":true,"issuers":["https://identity.diverge.network"]}'
-diverge run civilizations edit   '{"id":"3kTq9ZbW1xY","description":"civilization B (staging)"}'   # "edited" | "not_found" | "forbidden"
+diverge run civilizations edit   '{"id":"3kTq9ZbW1xY","description":"civilization B (staging)"}'   # "edited" | "not_found" | "unauthorized"
 diverge run civilizations edit   '{"id":"3kTq9ZbW1xY","address":"wss://b.example.com/"}'     # where the next connection is dialled
 diverge run civilizations tag    '{"id":"3kTq9ZbW1xY","tags":["staging"]}'                    # "tagged"
 diverge run civilizations untag  '{"id":"3kTq9ZbW1xY","tags":["staging"]}'                    # "untagged"
-diverge run civilizations delete '{"id":"3kTq9ZbW1xY"}'       # "deleted" | "not_found" | "in_use" | "forbidden"
+diverge run civilizations delete '{"id":"3kTq9ZbW1xY"}'       # "deleted" | "not_found" | "in_use" | "unauthorized"
 ```
 
 `add` takes `civilization`, `identity` and `address` (all required), and `description` and `tags` (optional).
@@ -206,9 +202,8 @@ The record:
   whether or not anything uses them. It is `0` while the remote is not reached. It does not count uses:
   any number of them share one connection. The list filter's `connected` is `true` for a count above
   zero and `false` for zero, so it says that the remote is reached, not that anything is using it.
-- Grants: `{"civilizations":["add"]}`; `get`, `list`, `edit`, `delete`, `relay` over civilizations. `relay` is the one
-  grant to **use** a remote civilization: relaying a request, and asking it for images
-  (`within` filter members `ids`, `issuers`, `creators`, `connected`, tags, created range); tagging shape.
+- List filter members: `ids`, `issuers`, `creators`, `connected`, `all_tags`, `any_tags`, `created_from`,
+  `created_to`, plus `count`.
 
 ### How this civilization reaches the remote
 
@@ -256,8 +251,8 @@ The record:
    dialled; B needs no record of A and never dials A for A's uses.
 2. **The civilization that answers there is the record's `civilization`**: B's own identity (`diverge civilization identity
    get` on B's root), signed in on B's host.
-3. The identity A presents (the record's `identity`) is an **account on B**, with roles
-   for exactly what A should be able to do on B. One of B's administrators (B's `admins` setting) is
+3. The identity A presents (the record's `identity`) is an **account on B**, whose authorizer
+   allows exactly what A should be able to do on B. One of B's administrators (B's `admins` setting) is
    allowed everything on B.
 4. A's host holds the `identity` signed in. B keeps no list of trusted issuers: its account (item 3) is what
    admits that identity.
@@ -282,17 +277,16 @@ diverge run agents list  '{"relay":["3kTq9ZbW1xY","7Qm2"]}'                 # tw
 
 How it is served:
 
-1. The civilization that reads a request with `relay` does not serve it. It takes the **first ID** off, finds
-   *its own* record of that ID, and checks one thing: the caller holds `relay` over that record
-   (`{"civilizations":{"actions":["relay"],"within":"any"}}`).
+1. The civilization that reads a request with `relay` does not serve it. It asks the caller's authorizer about it,
+   whole and with its `relay`, as about any request. Allowed, it takes the **first ID** off and finds
+   *its own* record of that ID.
 2. It picks one of the connections it keeps to that remote, each made **as the account the record
    names**, and puts the request there with the first ID removed, beside whatever else that connection
    carries. Nothing of you goes with it.
-3. **In the order you sent them.** The requests it reads off your connection for one remote are put there
-   in the order it read them, so messages you send an agent through a relay reach it in the order you
-   sent them, however many civilizations are between.
-4. The remote judges what is left: the next ID, if any, as that account's `relay` over *its* record; and
-   finally the request itself, **by that account's roles on the remote**. The remote sees a request from
+3. **Your messages stay in order.** Messages you send to the same agent with the same `relay` are delivered in
+   order, as they are to an agent here.
+4. The remote asks **the authorizer of that account on the remote** about what is left, and serves it, or relays
+   it on by the next ID. The remote sees a request from
    that account, and nothing of whom it was relayed for.
 5. The relaying civilization is a pure conduit: every answer, channel and stream comes back unchanged, so
    streams, `--watch`, uploads, downloads, exec, terminals and MCP connects all work through a relay.
@@ -304,11 +298,11 @@ Consequences:
 
 - **Your identity on the remote is the record's `identity`, not you.** Things created through a relay have
   that account as their creator there. Being an administrator on A means nothing on B.
-- A refusal looks like the request's own answer: `"forbidden"` (no `relay` grant here, or the remote
-  account lacks the grant for the request) or `{"error":…}` (no record of that ID, the record has no address,
+- A refusal looks like the request's own answer: `"unauthorized"`, `{"unauthorized_with_message":…}` or
+  `{"unauthorized_with_error":…}` (an authorizer refused it, with a message or without, or gave no answer) or `{"error":…}` (no record of that ID, the record has no address,
   the remote could not be dialled there, the handshake did not complete, or the connection was lost
-  mid-request). The same `forbidden` can
-  come from either civilization; check the local `relay` grant first, then the remote account's roles.
+  mid-request). The same `unauthorized` can
+  come from either civilization: your own command log here says whether this one refused it (`diverge-logs`).
 - IDs are per civilization: the second ID of a two-hop relay is a record held by the *first* remote. List them
   with `diverge run civilizations list '{"relay":["<first id>"]}'`.
 - An ID finds nothing once its record is deleted. Adding a record for the same two identities again gives
@@ -324,15 +318,9 @@ administrator on both. B has an agent named `keeper`.
 ```bash
 ISS=https://identity.diverge.network
 
-# --- On B: a role and an account for the identity A will present (or name it in B's `admins` for full access).
-diverge run --civilization b roles create '{"name":"peer","description":"civilization A on this civilization","grants":[
-  {"agents":{"actions":["get","list","logs","message"],"within":"any"}},
-  {"agents_templates":{"actions":["get","list"],"within":"any"}},
-  {"tools":{"actions":["get","list","logs"],"within":"any"}},
-  {"tools_templates":{"actions":["get","list"],"within":"any"}},
-  {"events":["list"]},
-  {"providers":{"actions":["read"],"within":"any"}}]}'
-diverge run --civilization b accounts create '{"identity":{"issuer":"'$ISS'","subject":"ronald.civilization-a"},"roles":["peer"]}'
+# --- On B: an account for the identity A will present. "$AUTH" is a tool template on B whose image is an authorizer
+#     (`diverge-access`); "authorizer":"admin" instead lets A do everything on B.
+diverge run --civilization b accounts create '{"identity":{"issuer":"'$ISS'","subject":"ronald.civilization-a"},"description":"civilization A","authorizer":{"template":"'$AUTH'"}}'
 
 # --- On A: record B, reached as ronald.civilization-a, dialled at B's address.
 ID_B="$(diverge run civilizations add --jq '.added // .exists' \
@@ -340,17 +328,17 @@ ID_B="$(diverge run civilizations add --jq '.added // .exists' \
 
 # --- Relay: A forwards, B serves as ronald.civilization-a's account.
 diverge run info        '{"relay":["'$ID_B'"]}'       # {"info":{"version":"…"}}
-diverge run agents list '{"relay":["'$ID_B'"]}'       # B's agents (or just "listed"); not "forbidden"
+diverge run agents list '{"relay":["'$ID_B'"]}'       # B's agents (or just "listed"); not "unauthorized"
 diverge run civilizations get '{"id":"'$ID_B'"}' --jq '.found.connections'  # 1 or more: the connections A keeps open to B, used or not
 
 # --- Message B's agent "keeper" through the relay, and read its answer in B's log of it.
 diverge run agents message '{"agent":{"name":"keeper"},"type":"chat","content":[{"type":"text","text":"remember that the launch is on Friday"}],"relay":["'$ID_B'"]}'   # "delivered"
-diverge run logs '{"of":{"type":"agent","name":"keeper"},"last":20,"relay":["'$ID_B'"]}'
+diverge run logs list '{"of":{"type":"agent","name":"keeper"},"last":20,"relay":["'$ID_B'"]}'
 diverge run tools list '{"arguments":false,"relay":["'$ID_B'"]}'      # B's tools, as ronald.civilization-a's account sees them
 ```
 
-On B, the message's sender is ronald.civilization-a's account, and the role `peer` decides what that
-account may do there. Messages and log reads are covered in `diverge-agents` and `diverge-logs`.
+On B, the message's sender is ronald.civilization-a's account, and that account's authorizer decides what it
+may do there. Messages and log reads are covered in `diverge-agents` and `diverge-logs`.
 
 ## Troubleshooting
 
@@ -363,10 +351,11 @@ account may do there. Messages and log reads are covered in `diverge-agents` and
 | `civilizations add` answers a parse error | The body has no `address`, or lacks `civilization` or `identity`. All three are required. |
 | `civilizations edit` answers a parse error | The body names a member `edit` does not take. It takes only `id`, `description` and `address`. |
 | Relayed request answers `{"error":…}` | No record of that ID; the record's address is empty or wrong, or nothing answers there (B down, or not reachable from A's host); the civilization that answers there is not the record's `civilization`; B has no **account** for the identity presented and it is not one of B's administrators; the identity is not signed in on A's host. The error says which: no address, could not be dialled, or the handshake did not complete. |
-| Relayed request answers `"forbidden"` | Caller lacks `relay` over the record on A, or the account on B lacks the grant for the request itself. |
+| Relayed request answers `"unauthorized"` or `{"unauthorized_with_message":…}` | Your authorizer on A refused it, or the authorizer of the account on B did. |
+| Relayed request answers `{"unauthorized_with_error":…}` | One of those two authorizers gave no answer. The error says why. |
 | A relayed request does not answer | Nothing answers at the address and nothing refuses the connection (a firewall that drops it, for example). The civilization sets no deadline on a dial and waits until the network gives up: end the command, or run it with `--timeout`, and fix the address or the network. |
 | `civilizations get` shows `connections` at `0` | The remote is not reached: this civilization keeps connections open to it whenever it can. Nothing answers at the record's address, or the address is empty; the civilization that answers there is not the record's `civilization`; it has no account for the record's `identity`; or that identity is not signed in on this host. This civilization dials again five seconds after each attempt that fails. A relayed `info` answers `{"error":…}` with why. |
-| Relayed requests to a remote ended at once | They were on one connection, and it was lost: a lost connection ends everything that was on it. Or the record was deleted: a delete closes every connection open to the remote. Or the account was disconnected, edited or deleted on the remote, which closes them all. This civilization dials the remote again by itself, and the remote admits and judges each new use as the account then stands. |
+| Relayed requests to a remote ended at once | They were on one connection, and it was lost: a lost connection ends everything that was on it. Or the record was deleted: a delete closes every connection open to the remote. Or the account was disconnected, edited or deleted on the remote, which closes them all. This civilization dials the remote again by itself, and the remote admits and asks about each new use as the account then stands. |
 
 ## Not verified
 

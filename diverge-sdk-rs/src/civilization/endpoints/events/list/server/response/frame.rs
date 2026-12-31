@@ -11,25 +11,26 @@ use crate::shared::listing::Change;
 use crate::civilization::endpoints::events::Event;
 
 /// A list's answer: an event added, changed or removed, the word that
-/// the list is whole, forbidden, or a failure.
+/// the list is whole, unauthorized, or a failure.
 ///
 /// A list is a stream kept open. First the latest `count` events that
 /// match, by id, as the civilization holds them, in id order, each as
-/// [`Added`](Self::Added); then exactly one [`Listed`](Self::Listed);
-/// then, for the scope's life and with no cap, an event come to be —
-/// or one the window left out, now changed, which the client has not
-/// seen — as `Added`, one sent already whose count has been raised as
+/// [`Added`](Self::Added); then exactly one [`Listed`](Self::Listed); then,
+/// for the scope's life and with no cap, an event come to be — or one the
+/// window left out, now changed, which the client has not seen — as
+/// `Added`, one sent already whose count has been raised as
 /// [`Changed`](Self::Changed), and one sent already whose sender or
-/// receiver was deleted as [`Removed`](Self::Removed). An edge is
-/// removed with its parties and at no other time, as
+/// receiver was deleted as [`Removed`](Self::Removed). An edge is removed
+/// with its parties and at no other time, as
 /// [`events`](crate::civilization::endpoints::events) states; one never
-/// sent goes unsaid. The finish follows the client's cancel,
-/// the client's connection ending, or exactly one
-/// [`Error`](Self::Error); or the scope is exactly one
-/// [`Forbidden`](Self::Forbidden), then the finish. A payload leads
-/// with one byte saying which — `0` for `Added`, `1` for `Changed`,
-/// `2` for `Removed`, `3` for `Listed`, `4` for `Forbidden`, `5` for
-/// `Error` — and the rest is that variant's own JSON: one
+/// sent goes unsaid. The finish follows the client's cancel, the client's
+/// connection ending, or exactly one [`Error`](Self::Error); or the scope
+/// is exactly one [`Unauthorized`](Self::Unauthorized), then the finish. A
+/// payload leads with one byte saying which — `0` for `Added`, `1` for
+/// `Changed`, `2` for `Removed`, `3` for `Listed`, `4` for `Unauthorized`,
+/// `6` for `UnauthorizedWithError`, `7` for
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), `5` for `Error` — and the rest is that
+/// variant's own JSON: one
 /// [`Event`](crate::civilization::endpoints::events::Event) for the first
 /// three, the error for the last, nothing for the others.
 ///
@@ -43,15 +44,16 @@ use crate::civilization::endpoints::events::Event;
 /// What was sent before the failure precedes the error; nothing
 /// follows it.
 ///
-/// # Forbidden
+/// # Unauthorized
 ///
-/// [`Forbidden`](Self::Forbidden) is an answer every endpoint has: the
-/// account the request is served for — the connection's — or the tool
-/// the request came from holds no grant allowing
-/// what the request asks over what it names, and nothing changed. Where
-/// the answer is a stream it comes as an error does: exactly one, with
-/// nothing before it, then the finish. Nothing is retried. See
-/// [`grant`](crate::civilization::grant).
+/// [`Unauthorized`](Self::Unauthorized),
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage) and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError) are answers
+/// every endpoint has: the authorizer of whoever the request is served
+/// for refused it, saying more or not,
+/// or gave no answer, and nothing was done. Each
+/// comes alone, with nothing before it, then the finish. Nothing is
+/// retried. See [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
@@ -78,9 +80,14 @@ pub enum Frame {
     /// Carries nothing — the variant is bare. A client that wants the
     /// list once cancels here; one that watches reads on.
     Listed,
-    /// The account the request is served for holds no grant allowing
-    /// it; nothing was sent. Tag `4`.
-    Forbidden,
+    /// The authorizer refused the request; nothing was sent. Tag `4`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `6`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `7`.
+    UnauthorizedWithMessage(String),
     /// A failure. Tag `5`.
     ///
     /// See [`shared::error::Error`](crate::shared::error::Error) for
@@ -100,8 +107,14 @@ const REMOVED: u8 = 2;
 /// Tag for [`Frame::Listed`].
 const LISTED: u8 = 3;
 
-/// Tag for [`Frame::Forbidden`].
-const FORBIDDEN: u8 = 4;
+/// Tag for [`Frame::Unauthorized`].
+const UNAUTHORIZED: u8 = 4;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 6;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 7;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 5;
@@ -131,9 +144,17 @@ impl Encode for Frame {
                 out.extend_from_slice(&[LISTED]);
                 Ok(())
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -155,7 +176,9 @@ impl Decode<'_> for Frame {
             CHANGED => serde_json::from_slice(rest).map(Frame::Changed).map_err(FrameError::Event),
             REMOVED => serde_json::from_slice(rest).map(Frame::Removed).map_err(FrameError::Event),
             LISTED => Ok(Frame::Listed),
-            FORBIDDEN => Ok(Frame::Forbidden),
+            UNAUTHORIZED => Ok(Frame::Unauthorized),
+            UNAUTHORIZED_WITH_ERROR => Error::decode(rest).map(Frame::UnauthorizedWithError).map_err(FrameError::Error),
+            UNAUTHORIZED_WITH_MESSAGE => serde_json::from_slice(rest).map(Frame::UnauthorizedWithMessage).map_err(FrameError::Error),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -165,7 +188,7 @@ impl Decode<'_> for Frame {
 impl Frame {
     /// What this frame tells a listing — a [`Change`], for
     /// [`Listing::push`](crate::shared::listing::Listing::push) — or
-    /// the frame itself where it tells a listing nothing: forbidden,
+    /// the frame itself where it tells a listing nothing: unauthorized,
     /// or a failure, the answers that end the scope.
     pub fn change(self) -> Result<Change<Event>, Frame> {
         match self {
@@ -183,11 +206,11 @@ impl Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's six.
+    /// A tag that is none of this frame's eight.
     UnknownTag(u8),
     /// The event, added, changed or removed, did not parse.
     Event(serde_json::Error),
-    /// The error did not parse.
+    /// The error or the message did not parse.
     Error(serde_json::Error),
 }
 

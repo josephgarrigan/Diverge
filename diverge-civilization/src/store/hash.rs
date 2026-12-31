@@ -1,5 +1,5 @@
-//! The id that is a hash: a template's — the civilization's own, and a
-//! tool template an agent declared.
+//! The id that is a hash: a template's, an
+//! agent's or a tool's.
 
 use diverge_sdk::shared::canonical;
 use serde::Serialize;

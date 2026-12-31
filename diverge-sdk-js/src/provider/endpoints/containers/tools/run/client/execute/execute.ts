@@ -26,6 +26,7 @@ export type ExecuteErrorKind =
   | "response"
   | "unsupported"
   | "proof_failed"
+  | "too_large"
   | "provider";
 
 
@@ -96,8 +97,8 @@ async function cancel(handle: Handle, scope: number): Promise<void> {
  * keeps are made.
  *
  * The serving task starts before the first frame is read: the
- * provider asks before it answers — the image's manifest and blobs,
- * the container's registration, its permissions held, are all channels it
+ * provider asks before it answers — the image's manifest and blobs
+ * are channels it
  * opens on the scope before it sends the id.
  *
  * The id names the container to anything outside; the handle is the
@@ -122,8 +123,7 @@ export async function execute(handle: Handle, frame: request.Frame, answerers: A
   } catch (cause) {
     throw new ExecuteError("send", { cause });
   }
-  // Served from here on: the provider's asks precede its id, and the
-  // registration among them is answered by this end.
+  // Served from here on: the provider's asks precede its id.
   const writes = new Writes();
   void serve(scope.requestReceiver, handle, scope.scope, frame.image, writes, answerers, decodeAsk, ENCODERS);
   const bytes = await scope.responseReceiver.next();
@@ -156,6 +156,8 @@ export async function execute(handle: Handle, frame: request.Frame, answerers: A
       throw new ExecuteError("unsupported");
     case "proof_failed":
       throw new ExecuteError("proof_failed");
+    case "too_large":
+      throw new ExecuteError("too_large");
     // The proxy speaks only after the id; either word first is a
     // provider out of order, which is a frame this end cannot place.
     case "active":

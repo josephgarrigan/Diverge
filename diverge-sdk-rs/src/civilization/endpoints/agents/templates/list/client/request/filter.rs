@@ -33,6 +33,14 @@ pub struct Filter {
     /// answers `InUse` for — `true`, or none, `false`; absent, either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_use: Option<bool>,
+    /// Listing any one of these tool templates among its
+    /// [`tools`](crate::civilization::template::Template::tools), by id:
+    /// what a tool template's
+    /// [`delete`](crate::civilization::endpoints::tools::templates::delete)
+    /// answers `InUse` for. Absent when empty, and then whatever tools it
+    /// lists, or none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tool_templates: Vec<String>,
     /// Every one of these among the template's tags, as
     /// [`tag`](crate::civilization::endpoints::agents::templates::tag) put
     /// them. Absent when empty, and then any tags.
@@ -50,12 +58,4 @@ pub struct Filter {
     /// The latest `created` to list, inclusive; absent, no latest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_to: Option<DateTime<Utc>>,
-}
-
-/// As a grant's `within`: `ids` names records, and
-/// `all_tags` and `any_tags` are the tags. Every other member narrows.
-impl crate::shared::permission::Only for Filter {
-    fn mixed(&self) -> Option<&'static str> {
-        crate::shared::permission::mixed(&[!self.ids.is_empty()], !self.all_tags.is_empty() || !self.any_tags.is_empty())
-    }
 }

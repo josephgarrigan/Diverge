@@ -45,7 +45,8 @@ pub(crate) enum Door {
 /// 3. A scope the proxy would not open, or a stream that breaks, is one
 ///    `Error` in this end's words, the proxy stopped.
 /// 4. The proxy's connection ending is the container stopped: the
-///    finish alone.
+///    finish alone where nothing was answered, and one `Error` after a
+///    head, since a finish after one states the answer whole.
 /// 5. The caller's cancel of the channel, or its scope over, stops the
 ///    proxy's request.
 /// 6. A body the proxy's request did not take to its end — the answer
@@ -94,12 +95,16 @@ pub(crate) async fn door<F: Family>(run: Arc<Run>, channel: u32, request: Reques
                 // loop serving both stops for good once both are busy.
                 // Whether the proxy's request is to be stopped at its end.
                 let answering = async {
+                    let mut begun = false;
                     while let Some(item) = stream.next().await {
                         match item {
                             // Rule 1.
-                            Ok(frame) => run.respond(channel, encoded(&frame.as_frame())).await,
+                            Ok(frame) => {
+                                begun = true;
+                                run.respond(channel, encoded(&frame.as_frame())).await;
+                            }
                             // Rule 4.
-                            Err(frontend::client::execute::ExecuteStreamError::Closed) => return false,
+                            Err(frontend::client::execute::ExecuteStreamError::Closed) if !begun => return false,
                             // Rule 3.
                             Err(error) => {
                                 run.respond(channel, encoded(&Frame::Error(render::proxy(error)))).await;

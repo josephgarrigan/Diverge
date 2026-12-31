@@ -8,27 +8,28 @@ use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
 
 /// An agents connect's answer: connected, no agent is the one named,
-/// forbidden, or a failure.
+/// unauthorized, or a failure.
 ///
 /// A connect is a scope held open. Exactly one response leads it,
 /// [`Connected`](Self::Connected), and nothing follows it on the main
 /// stream for as long as the scope lives: the finish is the client's
-/// disconnect, the client's connection ending, or the agent's
-/// container ending. Or the scope is
-/// exactly one [`NotFound`](Self::NotFound),
-/// [`Forbidden`](Self::Forbidden) or [`Error`](Self::Error), then the
+/// disconnect, the client's connection ending, or the agent's container
+/// ending. Or the scope is exactly one [`NotFound`](Self::NotFound),
+/// [`Unauthorized`](Self::Unauthorized) or [`Error`](Self::Error), then the
 /// finish. A payload leads with one byte saying which — `0` for
-/// `Connected`, `1` for `NotFound`, `2` for `Forbidden`, `3` for
-/// `Error` — and the error carries JSON after it.
+/// `Connected`, `1` for `NotFound`, `2` for `Unauthorized`, `4` for
+/// `UnauthorizedWithError`, `5` for
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), `3` for `Error` — and the error carries JSON
+/// after it.
 ///
 /// # Connected is the agent up, and held
 ///
-/// `Connected` says that the agent is the one named, that the grants
-/// reach it, and that its container is up — started for the connect
-/// if it was down, with every tool the agent is served — and held up
-/// by the scope from here until the scope ends. A container that will
-/// not start is the [`Error`](Self::Error), in the place of
-/// `Connected`. The scope makes the agent neither active nor busy.
+/// `Connected` says that the agent is the one named, and that its
+/// container is up — started for the connect if it was down, with every
+/// tool the agent is served — and held up by the scope from here until
+/// the scope ends. A container that will not start is the
+/// [`Error`](Self::Error), in the place of `Connected`. The scope makes
+/// the agent neither active nor busy.
 ///
 /// # A finish with nothing is an answer
 ///
@@ -37,13 +38,16 @@ use crate::wire::encode::{Encode, Writer};
 /// ANSWER: the civilization looked, and no agent of the caller's is the one
 /// named, and nothing is retried.
 ///
-/// # Forbidden
+/// # Unauthorized
 ///
-/// [`Forbidden`](Self::Forbidden) is an answer every endpoint has: the
-/// account the request is served for — the connection's — or the tool
-/// the request came from holds no grant allowing
-/// what the request asks over what it names, and nothing changed. See
-/// [`grant`](crate::civilization::grant).
+/// [`Unauthorized`](Self::Unauthorized),
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage) and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError) are answers
+/// every endpoint has: the authorizer of whoever the request is served
+/// for refused it, saying more or not,
+/// or gave no answer, and nothing was done. Each
+/// comes alone, with nothing before it, then the finish. Nothing is
+/// retried. See [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
@@ -55,15 +59,21 @@ use crate::wire::encode::{Encode, Writer};
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Frame {
-    /// The agent is the one named, the grants reach it, and its
-    /// container is up and held by the scope: its channels answer. Tag `0`, once, first, and nothing after it.
+    /// The agent is the one named, and its container is up and held by the
+    /// scope: its channels answer. Tag `0`, once, first, and nothing after
+    /// it.
     Connected,
     /// No agent of the caller's is the one named; nothing changed. Tag
     /// `1`.
     NotFound,
-    /// The account the request is served for holds no grant allowing
-    /// it; nothing changed. Tag `2`.
-    Forbidden,
+    /// The authorizer refused the request; nothing changed. Tag `2`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `4`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `5`.
+    UnauthorizedWithMessage(String),
     /// A failure. Tag `3`.
     ///
     /// Nothing is connected. See
@@ -78,8 +88,14 @@ const CONNECTED: u8 = 0;
 /// Tag for [`Frame::NotFound`].
 const NOT_FOUND: u8 = 1;
 
-/// Tag for [`Frame::Forbidden`].
-const FORBIDDEN: u8 = 2;
+/// Tag for [`Frame::Unauthorized`].
+const UNAUTHORIZED: u8 = 2;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 4;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 5;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 3;
@@ -101,9 +117,17 @@ impl Encode for Frame {
                 out.extend_from_slice(&[NOT_FOUND]);
                 Ok(())
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -123,7 +147,9 @@ impl Decode<'_> for Frame {
         match *tag {
             CONNECTED => Ok(Frame::Connected),
             NOT_FOUND => Ok(Frame::NotFound),
-            FORBIDDEN => Ok(Frame::Forbidden),
+            UNAUTHORIZED => Ok(Frame::Unauthorized),
+            UNAUTHORIZED_WITH_ERROR => Error::decode(rest).map(Frame::UnauthorizedWithError).map_err(FrameError::Error),
+            UNAUTHORIZED_WITH_MESSAGE => serde_json::from_slice(rest).map(Frame::UnauthorizedWithMessage).map_err(FrameError::Error),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -135,9 +161,9 @@ impl Decode<'_> for Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's four.
+    /// A tag that is none of this frame's six.
     UnknownTag(u8),
-    /// The error did not parse.
+    /// The error or the message did not parse.
     Error(serde_json::Error),
 }
 

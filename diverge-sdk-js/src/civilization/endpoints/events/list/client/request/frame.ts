@@ -13,11 +13,13 @@ import { Filter } from "./filter.js";
  * follows the word that the list is whole has no cap.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   ...Filter.shape,
   /** How many events the initial listing is kept to: the latest that many by id. `0` is a listing of nothing. Absent, every event that matches. */
   count: z.number().int().nonnegative().optional(),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

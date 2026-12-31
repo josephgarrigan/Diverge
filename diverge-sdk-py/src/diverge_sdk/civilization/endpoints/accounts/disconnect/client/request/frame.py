@@ -17,10 +17,14 @@ class Frame(Model):
     """Ask the civilization to close every connection a client has as an
     account: see `Reference`."""
 
-    account: Reference
-    """The account: see `Reference`."""
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
     relay: Relay | None = Field(default=None, exclude_if=is_none)
     """Served by another civilization: see `Relay`. Absent, served here."""
+    account: Reference
+    """The account: see `Reference`."""
 
 
 TAG = 135

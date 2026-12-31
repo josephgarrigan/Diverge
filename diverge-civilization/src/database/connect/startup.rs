@@ -90,6 +90,10 @@ pub async fn read_startup(from: &mut Receiver<Bytes>, to: &Sender<Bytes>) -> Opt
             }
         }
         let bytes = from.recv().await?;
+        if oversized(&bytes) {
+            let _ = to.send(refused()).await;
+            return None;
+        }
         buffer.extend_from_slice(&bytes);
     }
 }
@@ -138,4 +142,17 @@ pub fn error_response(code: &str, message: &str) -> Bytes {
     message.extend_from_slice(&(u32::try_from(body.len() + 4).unwrap_or(u32::MAX)).to_be_bytes());
     message.extend_from_slice(&body);
     Bytes::from(message)
+}
+
+/// Whether a piece of what the asker writes is over the size of one,
+/// [`CHUNK_SIZE`](diverge_sdk::CHUNK_SIZE). It is not passed on, and the
+/// connection is over: [`refused`] is said, and the connection closed.
+pub fn oversized(piece: &[u8]) -> bool {
+    piece.len() > diverge_sdk::CHUNK_SIZE
+}
+
+/// What a connection is told whose piece is [`oversized`], SQLSTATE
+/// `08P01`, a protocol violation.
+pub fn refused() -> Bytes {
+    error_response("08P01", &format!("one frame of the connection held over {} bytes", diverge_sdk::CHUNK_SIZE))
 }

@@ -33,8 +33,7 @@ const ordered = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y
  *    sender.
  * 2. An attachment joins, once per pair and without a way:
  *    a. a tool and every agent that has it: every entry of its
- *       `agents`, whether the agent's registration declared the tool's
- *       template, its record lists it, or both — one line either way;
+ *       `agents`, by its template or attached — one line either way;
  *    b. a provider and what it runs: every agent `deployed` whose
  *       `provider` names it, and every tool whose run's provider names
  *       it — a run only while deployed. A provider's last deployment,
@@ -65,7 +64,7 @@ export function edges(snapshot: Snapshot, made: Model): Edge[] {
     if (p.ba) add(p.a, p.b, "call", p.b);
   }
   // Rule 2a.
-  for (const t of snapshot.tools) for (const x of t.agents ?? []) add(toolKey(t), agentAt(x.agent), "attachment");
+  for (const t of snapshot.tools) for (const x of t.agents ?? []) add(toolKey(t), agentAt(x), "attachment");
   // Rule 2b.
   for (const a of snapshot.agents) if (a.deployed && a.provider) add(providerAt(a.provider.identity), agentAt(a), "attachment");
   for (const t of snapshot.tools) if (t.run) add(providerAt(t.run.provider.identity), toolKey(t), "attachment");

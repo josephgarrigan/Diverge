@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from diverge_sdk.wire.decode import content
+
 __all__ = ["Frame", "encode", "decode"]
 
 Frame = bytes
@@ -18,4 +20,4 @@ def encode(frame: Frame) -> bytes:
 
 def decode(data: bytes) -> Frame:
     """The bytes, as they are: every payload is a piece."""
-    return bytes(data)
+    return content(bytes(data))

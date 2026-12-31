@@ -35,7 +35,9 @@ pub fn children(dir: &Path, ignore: &Ignore, dark: &[PathBuf]) -> Vec<Node> {
 ///
 /// `None` when there is nothing to describe: the path is gone or
 /// cannot be stat'ed, is excluded, is the root itself, or is a link
-/// whose target cannot be read — the SDK's rule that such a link is
+/// whose target cannot be read, or is neither a directory, a link nor
+/// a regular file: a named pipe, a socket or a device has no content to
+/// be read whole, and the tree has no node for one. For the link it is the SDK's rule that such a link is
 /// a failure rather than a link with no target, and here the failure
 /// is the node's absence. Links are never followed: a symlink is the
 /// link, and its metadata is the link's own.
@@ -64,13 +66,15 @@ pub fn node(path: &Path, ignore: &Ignore, dark: &[PathBuf]) -> Option<Node> {
             created_at,
             modified_at,
         }
-    } else {
+    } else if kind.is_file() {
         Node::File {
             name,
             size: Some(meta.len()),
             created_at,
             modified_at,
         }
+    } else {
+        return None;
     })
 }
 

@@ -9,7 +9,7 @@ use diverge_sdk::file_lock;
 use super::{Error, POLL, Program, beside, say};
 
 /// `program` started on `root`, detached, and the command ended once
-/// it holds the root's lock.
+/// it is up.
 ///
 /// - The root's lock is probed first — [`file_lock::try_exclusive`],
 ///   and the probe let go before anything is spawned — and a root
@@ -33,12 +33,13 @@ use super::{Error, POLL, Program, beside, say};
 ///   this one's, so that neither a closed terminal nor this process
 ///   ending takes it down.
 /// - Then, every 200 ms, two things are asked, in this order. Has the
-///   child exited? Then it died before it held the lock — a port
+///   child exited? Then it died before it was up — a port
 ///   taken, a document it refused, a root it could not use — and that
 ///   is [`Error::Died`], with the whole of the log. Else, does the
 ///   lock file name the child's process id, and is the lock held? The
-///   program writes its id only once it holds the lock, so the first
-///   is the program having started and the second that it still has;
+///   program writes its id only once nothing can refuse its start any
+///   more, its ports bound, so the first is the program being up and
+///   the second that it still is;
 ///   both true, the start is done and `started <word>, process <id>`
 ///   is printed. The programs announce nothing of their own, and a
 ///   pipe held open for one to write on would tie the detached child

@@ -21,13 +21,17 @@ use crate::civilization::{Civilization, Kind};
 ///    run is the one deployed, as
 ///    [`lifecycle::active`](super::lifecycle::active) gates it — now is
 ///    kept as its `last_active`, and every open list of agents is told.
+///    A loop's own turn is [`kept`] by the run's pump as it reads it,
+///    and is here already or is none: what the loop said is between its
+///    `active` and its `inactive`, however soon the next loop begins.
+///    An exchange's is kept here.
 /// 3. **Only turns.** A loop beginning while an exchange is in flight,
 ///    or an exchange beginning in a loop, is no turn, and nothing is
 ///    kept or told for it.
 /// 4. **A time that cannot be kept fails nothing.**
 /// 5. **Holding its tools is three things, and its own condition.**
-///    The agent holds every tool it is served while it is in setup
-///    past its registration, while a message is on its way into it,
+///    The agent holds every tool it is served while it is in setup,
+///    while a message is on its way into it,
 ///    or while it is active — rule 1 of
 ///    [`Holding`](super::Holding), which is rule 1 of
 ///    [`idle_tool`](super::idle_tool) — and lets them go when none of
@@ -37,8 +41,8 @@ use crate::civilization::{Civilization, Kind};
 ///    neither is a turn of rule 2. The run's end lets them go as
 ///    well, whoever ends it.
 /// 6. **The first look reconciles.** The setup's hold was taken
-///    before this began — at the registration, when the run was not
-///    made yet — so the first look takes or lets go by what is so
+///    before this began — as the container came up, when the run was
+///    not made yet — so the first look takes or lets go by what is so
 ///    then, whatever was done before it.
 ///
 /// The run starts inactive, and is spawned after its `deployed`; its
@@ -60,14 +64,13 @@ pub async fn activity(civilization: Arc<Civilization>, run: Arc<AgentRun>) {
         // Rule 5: read with the two above marked seen, so a change of
         // any of the four after this look wakes the next.
         let wanted = now || *setup.borrow_and_update() > 0 || *pending.borrow_and_update() > 0;
-        // Rule 5, before the turn is kept: an agent that turns active
-        // holds its tools by the time its log says so.
+        // Rule 5, before the turn is kept.
         if wanted && holding != Some(true) {
             hold_tools(&civilization, &run).await;
         }
         // Rule 2: told at every change — the gate keeps only what moves
         // the log.
-        lifecycle::active(civilization.store.clone(), run.id, Arc::clone(&run.log), run.epoch, now).await;
+        kept(&civilization, &run).await;
         // Rules 2 and 3.
         if now != was {
             was = now;
@@ -104,6 +107,13 @@ pub async fn activity(civilization: Arc<Civilization>, run: Arc<AgentRun>) {
             }
         }
     }
+}
+
+/// Rule 2 of [`activity`]: the log told whether the agent is active, as
+/// it is once the log is held.
+pub async fn kept(civilization: &Civilization, run: &Arc<AgentRun>) {
+    let working = Arc::clone(run);
+    lifecycle::active(&civilization.logs, &run.log, run.epoch, move || working.is_active()).await;
 }
 
 /// The agent holds its tools from now: one hold on every tool it is

@@ -1,7 +1,7 @@
 // What a prove ask names.
 
 import { z } from "zod";
-import { jsonOf } from "../../../../../wire/decode.js";
+import { valueOf } from "../../../../../wire/decode.js";
 import { json } from "../../../../../wire/encode.js";
 
 /**
@@ -28,5 +28,5 @@ export function encode(request: Request): Uint8Array {
 
 /** The ask out of its JSON, with nothing in front of it: what a side answering the ask reads. */
 export function decode(bytes: Uint8Array): Request {
-  return Request.parse(jsonOf(bytes));
+  return Request.parse(valueOf(bytes));
 }

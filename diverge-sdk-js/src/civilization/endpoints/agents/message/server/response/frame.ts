@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { DecodeError, jsonOf, splitTag } from "../../../../../../wire/decode.js";
-import { Entry } from "../../../../logs/server/response/entry.js";
+import { Entry } from "../../../../logs/entry.js";
 import { Lacking } from "../../../../../../shared/containers/info/structured_decisions.js";
 import { Error } from "../../../../../../shared/error.js";
 
@@ -31,6 +31,8 @@ import { Error } from "../../../../../../shared/error.js";
  *    where one comes, else the first `inactive`.
  * 4. Then the finish; a cancel, or the agent's deletion, finishes
  *    sooner.
+ *    An item deleted from the log before it was sent is not sent, and
+ *    where the first `inactive` is one, the finish comes without it.
  * 5. A request that reaches no echo has one answer, alone: any of
  *    the unwatched ones save `delivered`, or `dropped`.
  *
@@ -40,8 +42,12 @@ import { Error } from "../../../../../../shared/error.js";
 export const Frame = z.union([
   /** The agent's program has the request. Never sent to a request that watches. Tag `0`. */
   z.literal("delivered"),
-  /** The account the request is served for holds no grant allowing it; nothing changed. Tag `1`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `1`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `8`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `9`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure. Questions that are not valid are one, of kind `questions`, naming the question. Tag `2`. */
   z.strictObject({ error: Error }),
   /** The agent's image does not chat: its document states `chat` as `false`, or leaves it out. Tag `3`. */
@@ -69,7 +75,9 @@ export const Frame = z.union([
 export type Frame = z.infer<typeof Frame>;
 
 const DELIVERED = 0;
-const FORBIDDEN = 1;
+const UNAUTHORIZED = 1;
+const UNAUTHORIZED_WITH_ERROR = 8;
+const UNAUTHORIZED_WITH_MESSAGE = 9;
 const ERROR = 2;
 const NO_CHAT = 3;
 const UNSUPPORTED_MODALITIES = 4;
@@ -89,8 +97,12 @@ export function decode(bytes: Uint8Array): Frame {
   switch (tag) {
     case DELIVERED:
       return "delivered";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     case NO_CHAT:

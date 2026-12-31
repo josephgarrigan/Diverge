@@ -67,9 +67,9 @@ impl Stream for Events {
             Ok(response::Frame::Active) => Poll::Ready(Some(Ok(Event::Active))),
             Ok(response::Frame::Inactive) => Poll::Ready(Some(Ok(Event::Inactive))),
             Ok(response::Frame::Error(error)) => self.end(EventsError::Refused(error)),
-            // `Begun` comes once, and it came before this stream
+            // Each of the two comes once, and came before this stream
             // existed.
-            Ok(response::Frame::Begun(_)) => self.end(EventsError::Misrouted),
+            Ok(response::Frame::Begun(_) | response::Frame::TooLarge) => self.end(EventsError::Misrouted),
             Err(error) => self.end(EventsError::Response(error)),
         }
     }
@@ -97,7 +97,7 @@ impl fmt::Display for EventsError {
             EventsError::Frame(error) => write!(f, "frame did not decode: {error}"),
             EventsError::Misrouted => f.write_str("a frame that cannot follow begun arrived on the main stream"),
             EventsError::Response(error) => write!(f, "{error}"),
-            EventsError::Refused(_) => f.write_str("the proxy ended the begin scope with an error"),
+            EventsError::Refused(error) => write!(f, "the proxy ended the begin scope: {error}"),
         }
     }
 }

@@ -15,12 +15,13 @@
 //! # How each goes
 //!
 //! 1. **An agent's `instance`** goes with the agent's delete.
-//! 2. **A tool's `instance`** goes with the tool: when nothing has the
-//!    tool any more — no agent declares it or lists it and no connect
-//!    is open on it — or with the delete of the agent that owns it. A
-//!    tool that is nobody's in particular has none.
+//! 2. **A tool's `instance`** goes with the tool: with its
+//!    delete, or with the delete of the agent that owns it. A tool no
+//!    agent has keeps its own. A tool that is nobody's in particular
+//!    has none.
 //! 3. **A `template`** goes with its template's delete, an agent
-//!    template's or a tool template's, and by nothing else: a tool
+//!    template's or a tool template's, by its own request or, a tool
+//!    template's, with an agent, and by nothing else: a tool
 //!    template's stays as the tools made from the template come and
 //!    go.
 //! 4. **An `image`** goes by [`delete`] alone: an agent's image's
@@ -38,14 +39,12 @@
 //!
 //! # Reaching one from outside its container
 //!
-//! Two requests are for whoever works on the data itself — moving
-//! what an old compartment holds into a new one, say. [`create`] makes
-//! a compartment before any connection has, so that it can be tagged
-//! and filled first. [`connect`] is one Postgres connection into a
+//! Two requests are for whoever works on the data itself — moving what an
+//! old compartment holds into a new one, say. [`create`] makes a
+//! compartment before any connection has, so that it can be tagged and
+//! filled first. [`connect`] is one Postgres connection into a
 //! compartment, the one a container's driver is given, held by the
-//! caller: every statement the compartment's role may run. Each is an
-//! action of the compartments [grant](crate::civilization::grant) of its own
-//! name.
+//! caller: every statement the compartment's role may run.
 
 mod compartment;
 

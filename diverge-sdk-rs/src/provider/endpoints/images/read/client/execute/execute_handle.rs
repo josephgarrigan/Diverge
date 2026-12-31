@@ -106,7 +106,7 @@ impl ExecuteHandle {
                 Ok(frame::server::ServerFrame::ResponseFinish { .. }) => return More::End(End::Finished),
                 Ok(frame::server::ServerFrame::Response { payload, .. }) => match payload.split_first() {
                     Some((&HELD, rest)) => {
-                        if let Ok(platforms) = serde_json::from_slice(rest) {
+                        if let Ok(platforms) = crate::wire::decode::json(rest) {
                             return More::Held(platforms);
                         }
                     }

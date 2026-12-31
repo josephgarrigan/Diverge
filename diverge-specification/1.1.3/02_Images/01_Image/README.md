@@ -20,15 +20,15 @@ not the image's, and the life of one container of the image.
   [Agent](../06_Agent/) defines it.
 - **A tool image.** A container of a tool image runs a server of the
   [Model Context Protocol](https://modelcontextprotocol.io/specification/2025-11-25),
-  and, where the document declares them, a frontend and an API.
+  and, where the document declares them, a frontend, an API and an authorizer.
   [Tool](../07_Tool/) defines it.
 - **How a tool image is run is not the image's to state.** A caller
   runs a tool container for a tool that an agent has: because the
-  program of an agent container declared a tool template of the image
-  as a [dependency](../04_Program/02_Dependencies/), or because the
-  caller's record of an agent lists one. One tool image is run both
-  ways, and its container is registered in the same form either way.
-  No member of the document states which.
+  agent's template lists a tool template of the image, or because a tool
+  of the image is attached to the agent, as
+  [Tools](../04_Program/02_Tools/#how-an-agent-has-a-tool) states. One
+  tool image is run both ways, and its container is registered in the
+  same form either way. No member of the document states which.
 
 ## The directory `/.diverge`
 
@@ -92,12 +92,10 @@ hold it, does not start it and does not stop it.
 - **One registration.** A container is registered exactly once. A
   program that has answered a registration with a `2xx` refuses every
   later registration, as
-  [Registration](../04_Program/01_Registration/#the-status) states.
+  [Registration](../04_Program/01_Registration/#the-answer) states.
 - **Every start is a new container.** A container that has stopped
   is not registered again. A later run of the same record is another
-  container, which is registered anew: its program declares its
-  dependencies and its permissions again, and nothing the program of
-  the earlier container declared is carried over by the proxy.
+  container, which is registered anew.
 - **The container is stopped by the provider.** The provider stops
   the container. A program whose server has stopped listening is
   [a program that does not listen](../04_Program/#a-program-that-does-not-listen).

@@ -2,7 +2,8 @@
 //! under a local path.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::io;
+use std::path::{Component, Path, PathBuf};
 
 use bytes::Bytes;
 use diverge_sdk::civilization::client::stream::{ExecuteStream, OpenError};
@@ -64,7 +65,8 @@ pub enum Line<A> {
 /// The request put, every chunk appended to its file under `into` —
 /// `into` itself for the one file of a file download, `into/<path>`
 /// for each file of a directory's, every parent made, each file
-/// truncated at its first chunk — every other answer emitted as it
+/// truncated at its first chunk, and only the file being written held
+/// open, however many there are — every other answer emitted as it
 /// comes, and, once the stream has finished, one line per file
 /// written: its path and its size — each a [`Line`].
 pub async fn download<Q: Download>(
@@ -75,9 +77,13 @@ pub async fn download<Q: Download>(
 ) -> Result<(), Error> {
     let mut items = request.execute(handle).await.map_err(exchange::open)?;
     let mut written: Vec<(Vec<String>, u64)> = Vec::new();
-    let mut files: HashMap<Vec<String>, tokio::fs::File> = HashMap::new();
+    // Where each file is in `written`, and the one that is open.
+    let mut places: HashMap<Vec<String>, usize> = HashMap::new();
+    let mut open: Option<(usize, tokio::fs::File, PathBuf)> = None;
+    let mut answered = false;
     while let Some(item) = items.next().await {
-        let item = item.map_err(exchange::stream)?;
+        let item = item.map_err(|error| exchange::broken(error, answered))?;
+        answered = true;
         let (path, body) = match item.chunk() {
             Ok(chunk) => chunk,
             Err(answer) => {
@@ -85,42 +91,37 @@ pub async fn download<Q: Download>(
                 continue;
             }
         };
-        let file = match files.get_mut(&path) {
-            Some(file) => file,
-            None => {
-                let local = local(into, &path);
-                if let Some(parent) = local.parent() {
-                    tokio::fs::create_dir_all(parent)
-                        .await
-                        .map_err(|source| Error::Io {
-                            path: parent.to_path_buf(),
-                            source,
-                        })?;
+        let place = places.get(&path).copied();
+        if open.is_none() || open.as_ref().map(|(at, _, _)| *at) != place {
+            finish(open.take()).await?;
+            let local = local(into, &path)?;
+            let failed = |source| Error::Io { path: local.clone(), source };
+            let (at, file) = match place {
+                // Its chunks went on after another file's.
+                Some(at) => (at, tokio::fs::OpenOptions::new().append(true).open(&local).await.map_err(failed)?),
+                None => {
+                    if let Some(parent) = local.parent() {
+                        tokio::fs::create_dir_all(parent)
+                            .await
+                            .map_err(|source| Error::Io {
+                                path: parent.to_path_buf(),
+                                source,
+                            })?;
+                    }
+                    let file = tokio::fs::File::create(&local).await.map_err(failed)?;
+                    written.push((path.clone(), 0));
+                    places.insert(path, written.len() - 1);
+                    (written.len() - 1, file)
                 }
-                let file = tokio::fs::File::create(&local)
-                    .await
-                    .map_err(|source| Error::Io {
-                        path: local,
-                        source,
-                    })?;
-                written.push((path.clone(), 0));
-                files.entry(path.clone()).or_insert(file)
-            }
-        };
-        file.write_all(&body).await.map_err(|source| Error::Io {
-            path: local(into, &path),
-            source,
-        })?;
-        if let Some(entry) = written.iter_mut().find(|(written, _)| *written == path) {
-            entry.1 += body.len() as u64;
+            };
+            open = Some((at, file, local));
+        }
+        if let Some((at, file, local)) = &mut open {
+            file.write_all(&body).await.map_err(|source| Error::Io { path: local.clone(), source })?;
+            written[*at].1 += body.len() as u64;
         }
     }
-    for (path, file) in files {
-        file.sync_all().await.map_err(|source| Error::Io {
-            path: local(into, &path),
-            source,
-        })?;
-    }
+    finish(open.take()).await?;
     for (path, bytes) in written {
         emitter
             .emit(&Line::<<Q::Item as Downloaded>::Answer>::Written { path, bytes })
@@ -129,12 +130,33 @@ pub async fn download<Q: Download>(
     Ok(())
 }
 
-/// Where a chunk's file lands: `into` itself for the empty path,
-/// else `into` joined with every component.
-fn local(into: &Path, path: &[String]) -> PathBuf {
-    let mut local = into.to_path_buf();
-    for component in path {
-        local.push(component);
+/// The file written whole: the last write waited for, whose failure is
+/// told here or never, and the file closed.
+async fn finish(open: Option<(usize, tokio::fs::File, PathBuf)>) -> Result<(), Error> {
+    if let Some((_, mut file, path)) = open {
+        file.flush().await.map_err(|source| Error::Io { path, source })?;
     }
-    local
+    Ok(())
+}
+
+/// Where a chunk's file lands: `into` itself for the empty path,
+/// else [`beneath`] it.
+fn local(into: &Path, path: &[String]) -> Result<PathBuf, Error> {
+    beneath(into, path.iter().map(String::as_str)).map_err(|source| Error::Io { path: into.to_path_buf(), source })
+}
+
+/// `root` joined with every one of `components`, each of which the
+/// civilization named: a component that is not one plain name on this
+/// system — `..`, a root, a drive, one holding a separator — is refused
+/// and never obeyed, so nothing beyond `root` is read or written.
+pub(super) fn beneath<'a>(root: &Path, components: impl Iterator<Item = &'a str>) -> io::Result<PathBuf> {
+    let mut path = root.to_path_buf();
+    for component in components {
+        let mut parts = Path::new(component).components();
+        match (parts.next(), parts.next()) {
+            (Some(Component::Normal(name)), None) if name == component => path.push(name),
+            _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("{component:?} cannot be a file's name here"))),
+        }
+    }
+    Ok(path)
 }

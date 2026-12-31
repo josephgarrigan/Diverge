@@ -17,6 +17,10 @@ class Frame(Model):
     exactly one, so there is nothing to name: the request is `{}` on the
     wire, and the answer is the civilization's `Mode`."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
     relay: Relay | None = Field(default=None, exclude_if=is_none)
     """Served by another civilization: see `Relay`. Absent, served here."""
 

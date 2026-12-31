@@ -4,7 +4,7 @@
 //! | module | what it is |
 //! |--------|------------|
 //! | [`wire`] | one WebSocket, nine-byte frames, scopes and channels, the encode/decode contract, and the frame-level cores of both halves — what every protocol here is spoken over |
-//! | [`shared`] | the shapes more than one endpoint is made of: the one error, what a container asks and is answered, filetrees, MCP, the permissions that name nothing |
+//! | [`shared`] | the shapes more than one endpoint is made of: the one error, what a container asks and is answered, filetrees, MCP |
 //! | [`provider`] | the provider protocol: its thirty-two endpoints, the caller half, and the frames a provider answers with — the normative artifact of the specification; the provider half itself is the `diverge-provider` crate's |
 //! | [`civilization`] | the civilization protocol: its endpoints, over the same wire |
 //! | [`container_proxy`] | the proxy beside every container's program, from both sides: [`outside`](container_proxy::outside), the WebSocket a provider opens into it; [`inside`](container_proxy::inside), the loopback the program dials it on |
@@ -85,11 +85,27 @@ pub mod wire;
 
 /// The most bytes one frame of content carries, anywhere in this
 /// crate — a container file read out or written in, a transfer's
-/// chunk, a blob's piece. The SENDER's rule alone: content
-/// larger than this leaves as adjacent frames, and every receiver is
-/// chunk-naive — same content, next frame, append — and never
-/// measures. One number, at the root, so no two paths can disagree.
+/// chunk, a blob's piece, a database's bytes. Content larger than this
+/// leaves as adjacent frames, and a receiver appends each to the one
+/// before. A frame carrying more is not read by anyone: its content's
+/// `decode` refuses it, and the stream it is on fails. One number, at
+/// the root, so no two paths can disagree.
 pub const CHUNK_SIZE: usize = 64 * 1024;
+
+/// The most bytes one whole value takes, anywhere in this crate: every
+/// frame's body that is not content under [`CHUNK_SIZE`] — a JSON value,
+/// a postcard one, a manifest — as it is written, less the tags and the
+/// header before it. A value is never split, so one larger is not sent:
+/// where a program may produce one, the frame has a `TooLarge` to say so
+/// with. Nor is one read: see [`wire::decode::json`](crate::wire::decode::json).
+pub const MAX_VALUE_SIZE: usize = 64 * 1024 * 1024;
+
+/// The most bytes one WebSocket message takes, which every socket is
+/// opened with: see [`wire::connection::config`](crate::wire::connection::config).
+/// A backstop, above every frame there is — the largest is a log's
+/// entry that holds two values — since a message over it ends the whole
+/// connection.
+pub const MAX_MESSAGE_SIZE: usize = 160 * 1024 * 1024;
 
 /// How many frames a sender may have on one stream that its reader's
 /// consumer has not yet taken: the room every stream opens with — see

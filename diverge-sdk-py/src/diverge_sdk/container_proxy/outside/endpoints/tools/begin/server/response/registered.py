@@ -1,38 +1,30 @@
-"""What the container's program declared when it registered."""
+"""The name a tool container's MCP server gives itself."""
 
 from __future__ import annotations
 
-from pydantic import Field
-
-from diverge_sdk._model import Model, is_empty
-from diverge_sdk.shared.permission.grant import Grant
+from diverge_sdk._model import Model
 
 __all__ = ["Registered"]
 
 
 class Registered(Model):
-    """The program's answer to its registration, as `Begun` carries it:
-    the name its MCP server gives itself, and the permissions it holds
-    over the civilization, the container's for its life. A tool container
-    declares no dependencies: a list its program answers with is ignored
-    by the proxy, and none rides here. The provider carries them to the
-    caller in one `registration` ask when there is at least one, and
-    reads nothing of them.
+    """What `Begun` carries of the program: the name its MCP server gives
+    itself, the container's for its life.
 
     # The name
 
     The proxy asks the program's MCP server who it is once, when the
     registration is answered and before `Begun` is sent: one
-    `server/discover` on the protocol version `2026-07-28`, or else (the
-    server answers none, or its answer carries no name) one `initialize`
-    on `2025-11-25`, neither carrying a caller. The answer's
-    `serverInfo.name` is the `name`, and each session opened to ask is
-    closed. A program serves MCP by the time it answers its
-    registration. The rules:
+    `server/discover` on the protocol version `2026-07-28`, or else -
+    the server answers none, or its answer carries no name - one
+    `initialize` on `2025-11-25`, neither carrying a caller. The
+    answer's `serverInfo.name` is the `name`, and each
+    session opened to ask is closed. A program serves MCP by the time
+    it answers its registration. The rules:
 
     1. **The name is required.** An answer with no `serverInfo`, or a
        name with nothing left once it is folded as rule 2 folds it, is
-       the begin's `error`: the connection has not begun.
+       the begin's `Error`: the connection has not begun.
     2. **It is carried as the server said it.** The caller that merges
        the tool's list under it folds it: lowercase, every character
        outside `[a-z0-9]` made `-`, runs of `-` one, none leading or
@@ -44,6 +36,3 @@ class Registered(Model):
     """The name the program's MCP server gives itself: its
     `serverInfo.name`, as it answered the proxy's `server/discover` or,
     failing that, its `initialize`."""
-    permissions: list[Grant] = Field(default_factory=list[Grant], exclude_if=is_empty)
-    """What the program may ask of the civilization, as grants, in the order it
-    declared them: see `shared.permission.Grant`. Absent when empty."""

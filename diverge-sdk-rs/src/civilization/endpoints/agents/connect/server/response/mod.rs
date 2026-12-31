@@ -1,4 +1,4 @@
-//! The agents connect response: connected, no such agent, forbidden,
+//! The agents connect response: connected, no such agent, unauthorized,
 //! or a failure.
 
 mod frame;

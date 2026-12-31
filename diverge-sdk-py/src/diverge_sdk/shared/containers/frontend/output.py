@@ -9,7 +9,7 @@ from pydantic import Field, TypeAdapter
 from diverge_sdk._model import Model, Strict
 from diverge_sdk.shared import error as shared_error
 from diverge_sdk.shared.base64 import Base64
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, content, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = [
@@ -90,9 +90,9 @@ def decode(data: bytes) -> HeadVariant | Body | ErrorVariant:
     """A frame out of its payload."""
     tag, rest = split_tag(data)
     if tag == HEAD:
-        return HeadVariant(head=parse(Head, rest))
+        return HeadVariant(head=value_of(Head, rest))
     if tag == BODY:
-        return Body(body=rest)
+        return Body(body=content(rest))
     if tag == ERROR:
         return ErrorVariant(error=shared_error.decode(rest))
     raise DecodeError("unexpected_tag", tag)

@@ -14,8 +14,7 @@ use crate::containers::images;
 /// answered held for a platform the provider runs is the run's source,
 /// every other is cancelled, and its manifests, blobs and proof are
 /// taken through it — see [`images`](crate::containers::images), and
-/// [`images::held`]. A provider asking needs no grant, and is never
-/// asked itself, having looked already. Asked for
+/// [`images::held`]. A provider asking is never asked itself, having looked already. Asked for
 /// the proof of possession, the civilization relays it from the source, and
 /// hashes nothing itself.
 impl OciStore for Answerer {

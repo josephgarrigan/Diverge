@@ -39,7 +39,11 @@ impl Terminal {
     /// Write `bytes` to the shell's stdin; resolves once written. The
     /// next is sent once this resolves, which keeps them in order.
     pub async fn stdin(&self, bytes: &[u8]) -> Result<(), SendError> {
-        self.send(&channel_request::Frame::Stdin(bytes), true).await
+        // Pieces of the size of one, in order.
+        for piece in bytes.chunks(crate::CHUNK_SIZE) {
+            self.send(&channel_request::Frame::Stdin(piece), true).await?;
+        }
+        Ok(())
     }
 
     /// Set the terminal's size; resolves once set.

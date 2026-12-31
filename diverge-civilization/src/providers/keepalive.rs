@@ -18,6 +18,12 @@
 //! client that vanished — another civilization among them — is a
 //! connection that ends, and everything
 //! open on it with it. See [`keepalive`].
+//!
+//! Every such socket also sends what it is given at once
+//! (`TCP_NODELAY`): a frame held back until the peer has acknowledged
+//! the last one waits on the peer's own delay, some forty milliseconds
+//! at each hop, and an exchange of small frames is made of nothing
+//! else.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -37,11 +43,12 @@ pub const IDLE: Duration = Duration::from_secs(60);
 /// How long between one probe and the next, once probing.
 pub const INTERVAL: Duration = Duration::from_secs(15);
 
-/// Turn keepalive on for `stream`, at [`IDLE`] and [`INTERVAL`]. A
-/// socket that refuses the option is served without it: the option is
+/// Turn keepalive on for `stream`, at [`IDLE`] and [`INTERVAL`], and
+/// have it send at once. A socket that refuses the option is served without it: the option is
 /// what notices a vanished peer sooner, and its absence is no reason
 /// to refuse a connection.
 pub fn keepalive(stream: &TcpStream) {
+    let _ = stream.set_nodelay(true);
     let _ = SockRef::from(stream).set_tcp_keepalive(&TcpKeepalive::new().with_time(IDLE).with_interval(INTERVAL));
 }
 
@@ -78,7 +85,7 @@ pub async fn connect(url: &str) -> Result<WebSocketStream<MaybeTlsStream<TcpStre
     } else {
         MaybeTlsStream::Plain(socket)
     };
-    let (socket, _) = tokio_tungstenite::client_async(request, stream).await?;
+    let (socket, _) = tokio_tungstenite::client_async_with_config(request, stream, Some(diverge_sdk::wire::connection::config())).await?;
     Ok(socket)
 }
 

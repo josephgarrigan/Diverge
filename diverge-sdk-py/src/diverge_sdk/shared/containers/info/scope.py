@@ -11,9 +11,7 @@ Scope = Literal["instance", "template"]
 template, for every agent that has it, whatever agent template they are
 made from. A `Tool`'s document states one, and no template says another:
 how far a tool is shared is what its program is built for. It is read
-wherever a tool is made from the image: where an agent's program
-declares a template of it, and where an agent's record lists one. An
-agent's document has none.
+wherever a tool is made from the image. An agent's document has none.
 
 The scope names the tool: the same template under the same owner (the
 one agent, or nobody in particular) is the same tool, joined and not

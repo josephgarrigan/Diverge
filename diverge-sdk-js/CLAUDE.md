@@ -231,30 +231,13 @@ tag table is stated once, in the module, as the Rust states it.
   the channels over the provider protocol's readers,
   `provider.endpoints.containers.client.{unary, ChannelStream}`, as
   the Rust borrows them.
-- `tools.connect` asks for a hold as well: its channel request frame
-  is the nine-way union, with `hold` and `hold_cancel` after the
-  seven; `server/channel_response/hold/` is the hold's one answer,
-  `held` or the error; and `client/execute/hold.ts` is the `Hold`
-  that `ExecuteHandle.hold` hands back once it is `held`. The connect
-  by itself keeps no lazy tool running: the `Hold` does, until its
-  `close`, which sends the hold's cancel, or until the civilization ends
-  it, which `ended` tells. One not closed keeps the tool held until
-  the connect ends.
-- On `tools.connect` the civilization opens channels too: its
-  `server/channel_request/frame.ts` is the two-way union (`message`,
-  `message_cancel`), its `client/channel_response/` re-exports the
-  `agents.message` response with its `encode`, and
-  `client/execute/asks.ts` reads the scope's request receiver —
-  `execute` answers every ask as a connect held for no agent does,
-  and `executeAttended` hands the `Asks` back. The request receiver
-  of a connect is never left unread.
 - `server/response/frame.ts`: the response `Frame` schema in its
   JSON form — the externally tagged snake-case union the CLI prints,
   `{"found":…}`, `"not_found"` — the tag consts, and `decode(bytes)`,
   which reads the tag and parses the variant's JSON by its schema,
   so a decoded frame is a validated one. A list's frame also exports
   `change(frame)`, a `Change` or `null` for the answers that end the
-  scope, and the record beside it (`account.ts`, `role.ts`) exports
+  scope, and the record beside it (`account.ts`, `provider.ts`) exports
   the schema and its `key`. A variant whose payload is not JSON —
   a download's chunk, a filetree's postcard tree — is decoded by its
   own codec: the tree into the `Node`s the schema states, the chunk

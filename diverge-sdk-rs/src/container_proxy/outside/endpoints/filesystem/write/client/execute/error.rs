@@ -44,7 +44,7 @@ impl fmt::Display for ExecuteError {
             ExecuteError::Unanswered => f.write_str("the proxy could not serve the write"),
             ExecuteError::Misrouted => f.write_str("a frame that cannot open a write answered it"),
             ExecuteError::Response(error) => write!(f, "{error}"),
-            ExecuteError::Refused(_) => f.write_str("the proxy refused the write"),
+            ExecuteError::Refused(error) => write!(f, "the proxy refused the write: {error}"),
             ExecuteError::Content(_) => f.write_str("the content ended in an error before the write was whole"),
         }
     }

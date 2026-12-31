@@ -12,6 +12,10 @@ import { Source } from "./source.js";
  * provider's `images.push`, asked by the civilization as itself.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The provider to push to, and whose Store of the civilization's the image goes into. */
   provider: Identity,
   /**
@@ -26,7 +30,6 @@ export const Frame = z.object({
   /** Served by another civilization: see `Relay`. Absent, served here. */
   /** The platforms to hold of the image; every one must be a platform the image has: one or more, each once, each `os/architecture` such as `linux/amd64`. Required. */
   platforms: z.array(z.string()).min(1),
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

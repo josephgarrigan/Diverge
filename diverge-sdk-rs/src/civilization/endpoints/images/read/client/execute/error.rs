@@ -12,7 +12,7 @@ use crate::wire::frame;
 /// is each ask's to report.
 ///
 /// Six of these are this end's view of something going wrong. The last
-/// three are the civilization speaking: a not found and a forbidden are
+/// three are the civilization speaking: a not found and a unauthorized are
 /// answers, and an error is the civilization saying it could not answer.
 #[derive(Debug)]
 pub enum ExecuteError {
@@ -32,9 +32,12 @@ pub enum ExecuteError {
     /// No source the civilization asked can supply the image, and it said so;
     /// its finish follows, and no ask is answered.
     NotFound,
-    /// The account the request is served for holds neither `read` over a
-    /// provider nor `relay` over a civilization; nothing was asked.
-    Forbidden,
+    /// The authorizer refused the request.
+    Unauthorized,
+    /// The authorizer gave no answer, and this is why.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and this is its message.
+    UnauthorizedWithMessage(String),
     /// The civilization could not answer, and said so.
     ///
     /// **Not a not found.** This is the absence of an answer, where
@@ -52,7 +55,9 @@ impl fmt::Display for ExecuteError {
             ExecuteError::Unanswered => f.write_str("images read scope finished without an answer"),
             ExecuteError::Response(error) => write!(f, "images read answer did not parse: {error}"),
             ExecuteError::NotFound => f.write_str("the civilization cannot supply the image"),
-            ExecuteError::Forbidden => f.write_str("images read forbidden"),
+            ExecuteError::Unauthorized => f.write_str("the request was not authorized"),
+            ExecuteError::UnauthorizedWithError(_) => f.write_str("the authorizer gave no answer"),
+            ExecuteError::UnauthorizedWithMessage(message) => write!(f, "the request was not authorized: {message}"),
             ExecuteError::Civilization(_) => f.write_str("the civilization could not answer the images read scope"),
         }
     }
@@ -71,7 +76,9 @@ impl std::error::Error for ExecuteError {
             ExecuteError::Closed
             | ExecuteError::Unanswered
             | ExecuteError::NotFound
-            | ExecuteError::Forbidden
+            | ExecuteError::Unauthorized
+            | ExecuteError::UnauthorizedWithError(_)
+            | ExecuteError::UnauthorizedWithMessage(_)
             | ExecuteError::Civilization(_) => None,
         }
     }

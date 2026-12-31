@@ -51,11 +51,9 @@
 //!    to the provider as the empty finish, which is what a caller that does not hold the digest
 //!    says; the push is then `Unavailable`, or `ProofFailed`, and
 //!    nothing is owned.
-//! 5. **Judged by provider alone.** The caller holds `push` over
-//!    images, reaching the provider named, by its identity or its
-//!    tags: see [`grant::images`](crate::civilization::grant::images). The
-//!    source is judged by nothing: a client is the source of its own
-//!    image, and the civilization asks as itself, as it does for a run.
+//! 5. **The source is the civilization's to ask.** A client is the source
+//!    of its own image, and the civilization asks as itself, as it does
+//!    for a run.
 //! 6. **A push is stopped by its cancel**, the one channel a client
 //!    opens on it: [`Cancel`](client::channel_request::Frame::Cancel),
 //!    which a client that lets go of the push's answer sends by itself

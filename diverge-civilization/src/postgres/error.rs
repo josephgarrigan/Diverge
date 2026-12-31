@@ -1,4 +1,4 @@
-//! Why the local Postgres could not be started.
+//! Why the local Postgres could not be started, or is no more.
 
 use std::fmt;
 use std::io;
@@ -25,6 +25,9 @@ pub enum Error {
     /// Its stdout ended before it wrote the ready line: the program
     /// failed to start, and said why on its own stderr.
     Ended,
+    /// It ended by itself, the civilization running: it said why on its
+    /// own stderr.
+    Lost,
     /// The remote URL did not parse, so no password could be set in it.
     Url(url::ParseError),
     /// The remote URL names no user, so it takes no password.
@@ -38,6 +41,7 @@ impl fmt::Display for Error {
             Error::Spawn { path, source } => write!(f, "`{}` could not be started: {source}", path.display()),
             Error::Stdout(error) => write!(f, "diverge-postgres could not be read: {error}"),
             Error::Ended => write!(f, "diverge-postgres ended before it was ready"),
+            Error::Lost => write!(f, "diverge-postgres ended by itself, and the civilization with it"),
             Error::Url(error) => write!(f, "the remote URL did not parse: {error}"),
             Error::NoUser => write!(f, "the remote URL names no user, so it takes no password"),
         }
@@ -50,7 +54,7 @@ impl std::error::Error for Error {
             Error::Executable(error) | Error::Stdout(error) => Some(error),
             Error::Spawn { source, .. } => Some(source),
             Error::Url(error) => Some(error),
-            Error::Ended | Error::NoUser => None,
+            Error::Ended | Error::Lost | Error::NoUser => None,
         }
     }
 }

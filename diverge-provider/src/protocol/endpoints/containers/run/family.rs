@@ -14,15 +14,13 @@ use serde_json::Value;
 use super::begin::Begun;
 use super::own::Own;
 use super::run::Run;
+use super::setup::Failed;
 use diverge_sdk::wire::client::handle::Handle;
 use diverge_sdk::container_proxy::outside::client::Ask;
 use diverge_sdk::wire::decode::Decode;
 use diverge_sdk::wire::encode::Encode;
 use diverge_sdk::shared::containers::response::Id;
-use diverge_sdk::shared::containers::dependencies::Template;
 use diverge_sdk::shared::containers::request::{Image, Which};
-use diverge_sdk::shared::permission::Grant;
-use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::shared::error::Error;
 use diverge_sdk::shared::filetree;
 
@@ -55,6 +53,8 @@ pub(crate) trait Family: Send + Sync + 'static {
     fn filetree(frame: filetree::response::Frame) -> Option<Vec<u8>>;
     /// A filetree channel's error.
     fn filetree_error(error: &Error) -> Option<Vec<u8>>;
+    /// A filetree over the limit.
+    fn filetree_too_large() -> Option<Vec<u8>>;
     /// One piece of a read.
     fn read_body(bytes: &[u8]) -> Option<Vec<u8>>;
     /// A read channel's error.
@@ -81,22 +81,9 @@ pub(crate) trait Runs: Family {
     /// its `template`, the id of the template it is made from,
     /// `which`, the record of that template it is, and
     /// its `image`, the image of the run request, each verbatim. What
-    /// comes back is the scope and what rides it, with what the
-    /// container declared; an error is the run's, in the proxy's
-    /// words where it refused.
-    fn begin(proxy: &Handle, arguments: Value, template: String, which: Which, image: Image) -> impl Future<Output = Result<Begun, Error>> + Send;
-
-    /// What the container declared, registered with the caller before
-    /// the id goes out but with the id minted and told: the
-    /// `dependencies` it declared, for the caller to deploy, and the
-    /// `permissions` it holds, for the caller to
-    /// hold it to — on the family's `registration` channel, one ask
-    /// carrying both. `Ok(())` is the registration accepted, or a
-    /// container that declared neither, for which nothing is asked;
-    /// anything
-    /// else is the run's error, in the caller's words where it
-    /// refused.
-    fn register(scope: &ScopeHandle, id: &str, dependencies: &[Template], permissions: &[Grant]) -> impl Future<Output = Result<(), Error>> + Send;
+    /// comes back is the scope and what rides it; an error is the
+    /// run's, in the proxy's words where it refused.
+    fn begin(proxy: &Handle, arguments: Value, template: String, which: Which, image: Image) -> impl Future<Output = Result<Begun, Failed>> + Send;
 
     /// The proxy's ask on the begin scope, as this family's frame to
     /// the caller — or [`None`] for one that is not carried as it
@@ -116,6 +103,9 @@ pub(crate) trait Runs: Family {
     /// The run failed because the caller did not prove that it holds
     /// the image it supplied, on channel `0`.
     fn proof_failed() -> Option<Vec<u8>>;
+    /// The run failed because what the program registered with is over
+    /// the limit, on channel `0`.
+    fn too_large() -> Option<Vec<u8>>;
 }
 
 /// What a caller opened, classified.

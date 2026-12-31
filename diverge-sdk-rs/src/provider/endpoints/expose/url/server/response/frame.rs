@@ -70,7 +70,7 @@ impl Decode<'_> for Frame {
     fn decode(bytes: &[u8]) -> Result<Self, Self::Error> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
-            URL => serde_json::from_slice(rest).map(Frame::Url).map_err(FrameError::Url),
+            URL => crate::wire::decode::json(rest).map(Frame::Url).map_err(FrameError::Url),
             UNSUPPORTED => Ok(Frame::Unsupported),
             tag => Err(FrameError::UnknownTag(tag)),
         }

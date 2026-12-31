@@ -1,7 +1,7 @@
 // What an info channel answers.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../wire/decode.js";
 import { json, serdeJson, tagged, utf8 } from "../../../../wire/encode.js";
 import { Error } from "../../../error.js";
 import { Document, members } from "../document.js";
@@ -56,11 +56,11 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case INFO:
-      return { info: Document.parse(jsonOf(rest)) };
+      return { info: Document.parse(valueOf(rest)) };
     case MISSING:
       return "missing";
     case ERROR:
-      return { error: Error.parse(jsonOf(rest)) };
+      return { error: Error.parse(valueOf(rest)) };
     case TOO_LARGE:
       return "too_large";
     default:

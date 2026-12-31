@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 /// running, as the image itself says. Every document states one — an
 /// [`Agent`](super::Agent)'s and a [`Tool`](super::Tool)'s — and none
 /// leaves it out: it is what
-/// the program is built to be, and no template and no declaration says
+/// the program is built to be, and no template says
 /// another. Snake case on the wire: `"lazy"`, `"eager"`.
 ///
 /// # A lazy agent runs while something holds it
@@ -45,8 +45,8 @@ use serde::{Deserialize, Serialize};
 /// # An eager tool is held by the agents that have it as well
 ///
 /// Its container is held, besides, for as long as any agent has
-/// the tool — its program declaring the tool's template, or its
-/// record listing it — whether or not that agent runs: started when
+/// the tool — by its template, or attached to it
+/// — whether or not that agent runs: started when
 /// an agent first comes to have it, started
 /// again whenever its run ends, and started at every start of the
 /// caller's while an agent has it. It serves no

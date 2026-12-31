@@ -19,7 +19,6 @@
 //! | trait | answers |
 //! |-------|---------|
 //! | [`OciStore`] | whether the caller holds an image, under what name, its manifests and blobs, and the proof that it holds it |
-//! | [`Registrar`] | the container's registration: the dependencies it declared, each a tool container, run; the permissions it holds |
 //! | [`PostgresDialer`] | the container's database connections |
 //! | [`Civilization`] | the frames of the container's civilization connection, answered by the civilization's session for it |
 //! | [`McpServer`] | the container's tool calls outward |
@@ -36,11 +35,9 @@ mod civilization;
 mod mcp_server;
 mod oci_store;
 mod postgres_dialer;
-mod registrar;
 
 pub use answerers::*;
 pub use civilization::*;
 pub use mcp_server::*;
 pub use oci_store::*;
 pub use postgres_dialer::*;
-pub use registrar::*;

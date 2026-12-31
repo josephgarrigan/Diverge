@@ -16,29 +16,25 @@
 //! exchanges the proxy relays to the caller's servers, their methods in
 //! `mcp.rs`, their notifications ignored, and [`mcp_url`] for a program
 //! whose MCP client is not this crate's, an agent container's alone,
-//! since a tool container makes no tool call outward — the civilization, the whole of its
-//! protocol over one WebSocket at `/civilization`, in `civilization.rs`, either
-//! kind of container's, served under the permissions its program
-//! declared — Postgres, the
-//! caller's database on the container's loopback, whose methods in
-//! `postgres.rs` are the address and the URL the program's driver
-//! dials, one URL for each of the container's three scopes — and, an
-//! agent container's alone, a run of the program's own, asked for by
-//! `POST /autonomous`, in `autonomous.rs`.
+//! since a tool container makes no tool call outward — the civilization,
+//! the whole of its protocol over one WebSocket at `/civilization`, in
+//! `civilization.rs`, either kind of container's — Postgres, the caller's
+//! database on the container's loopback, whose methods in `postgres.rs`
+//! are the address and the URL the program's driver dials, one URL for
+//! each of the container's three scopes — and, an agent container's
+//! alone, a run of the program's own, asked for by `POST /autonomous`, in
+//! `autonomous.rs`.
 //!
-//! The program's own server is not here. Every container's program
-//! is its own HTTP server, on the loopback at the port [`port()`]
-//! names, and the proxy dials it, forwarding what the provider's
-//! server asks: `/register` on either kind of container —
-//! [`register`] is its body, the arguments, the template id and the
-//! image, and its answer, the dependencies the program declares and
-//! the permissions it holds — and, for
-//! an agent container, the loop's `/run` and `/enqueue` that
-//! [`agent`] states; for a tool container, the MCP server at
-//! `/mcp` that [`tool`] states. Each surface is stated there, once,
-//! and nothing here stands between the two. What the arguments may
-//! be is asked of no program: it is the image's `/.diverge/DIVERGE.md`, which
-//! the proxy reads from the container.
+//! The program's own server is not here. Every container's program is its
+//! own HTTP server, on the loopback at the port [`port()`] names, and the
+//! proxy dials it, forwarding what the provider's server asks:
+//! `/register` on either kind of container — [`register`] is its body,
+//! the arguments, the template id and the image — and, for an agent container, the
+//! loop's `/run` and `/enqueue` that [`agent`] states; for a tool
+//! container, the MCP server at `/mcp` that [`tool`] states. Each surface
+//! is stated there, once, and nothing here stands between the two. What
+//! the arguments may be is asked of no program: it is the image's
+//! `/.diverge/DIVERGE.md`, which the proxy reads from the container.
 
 pub mod agent;
 mod autonomous;

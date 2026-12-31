@@ -8,12 +8,9 @@ use diverge_sdk::civilization::endpoints::requests::RequestId;
 use rmcp::model::ContentBlock;
 use tokio::sync::{Mutex, oneshot};
 
-use crate::judge::Standing;
 
-/// Every request whose creator's scope is open, by id: the creator's
-/// grants as they were at the create, which every party it is made of
-/// is judged by, and the way its answer goes back to the scope. The
-/// rows are the store's — see [`store::requests`](crate::store::requests)
+/// Every request whose creator's scope is open, by id: the way its
+/// answer goes back to the scope. The rows are the store's — see [`store::requests`](crate::store::requests)
 /// — and this is what a row cannot hold. The rules:
 ///
 /// 1. **Entered before the row, left after it.** The scope enters its
@@ -33,8 +30,6 @@ pub struct Asking {
 /// One request's creator, as its scope holds it.
 #[derive(Debug)]
 pub struct Asker {
-    /// The creator's grants, as they were at the create.
-    pub standing: Standing,
     /// The way back to the scope: rule 2.
     back: Mutex<Option<oneshot::Sender<Answered>>>,
 }
@@ -54,11 +49,11 @@ impl Asking {
         Asking::default()
     }
 
-    /// Rule 1: the request of the id entered, its creator's grants
-    /// `standing`; what its answer will come on.
-    pub async fn enter(&self, id: RequestId, standing: Standing) -> oneshot::Receiver<Answered> {
+    /// Rule 1: the request of the id entered; what its answer will come
+    /// on.
+    pub async fn enter(&self, id: RequestId) -> oneshot::Receiver<Answered> {
         let (back, answered) = oneshot::channel();
-        self.held.lock().await.insert(id, Arc::new(Asker { standing, back: Mutex::new(Some(back)) }));
+        self.held.lock().await.insert(id, Arc::new(Asker { back: Mutex::new(Some(back)) }));
         answered
     }
 

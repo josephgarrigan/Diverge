@@ -5,8 +5,7 @@ use serde::{Deserialize, Serialize};
 /// The filter over the civilization's identities: every member optional, and
 /// every one given a condition an identity passes or does not. In a
 /// [list request](super::Frame) it is flattened into the request and
-/// narrows what the civilization sends; in a grant it is how far the grant
-/// reaches. A filter with no member given passes every identity.
+/// narrows what the civilization sends. A filter with no member given passes every identity.
 ///
 /// # Any one of, every one of
 ///
@@ -34,12 +33,4 @@ pub struct Filter {
     /// empty, and then any tags.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub any_tags: Vec<String>,
-}
-
-/// As a grant's `within`: `identities` and `subjects` name records, and
-/// `all_tags` and `any_tags` are the tags. Every other member narrows.
-impl crate::shared::permission::Only for Filter {
-    fn mixed(&self) -> Option<&'static str> {
-        crate::shared::permission::mixed(&[!self.identities.is_empty(), !self.subjects.is_empty()], !self.all_tags.is_empty() || !self.any_tags.is_empty())
-    }
 }

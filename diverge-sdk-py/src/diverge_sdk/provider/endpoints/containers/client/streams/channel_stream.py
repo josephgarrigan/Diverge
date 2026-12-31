@@ -16,7 +16,7 @@ __all__ = ["ChannelStream", "ChannelStreamError", "ChannelStreamErrorKind"]
 T = TypeVar("T")
 R = TypeVar("R")
 
-ChannelStreamErrorKind: TypeAlias = Literal["closed", "frame", "misrouted", "response", "refused"]
+ChannelStreamErrorKind: TypeAlias = Literal["closed", "frame", "misrouted", "response", "refused", "too_large"]
 """Why a channel stopped without ending."""
 
 _SAYS: dict[ChannelStreamErrorKind, str] = {
@@ -25,6 +25,7 @@ _SAYS: dict[ChannelStreamErrorKind, str] = {
     "misrouted": "a frame arrived that does not belong on a channel",
     "response": "channel frame did not parse",
     "refused": "the provider refused to go on",
+    "too_large": "what there was to send is over the limit",
 }
 
 
@@ -42,7 +43,9 @@ class ChannelStreamError(Exception, Generic[R]):
     - `response`: a frame did not parse; the parser's error is the cause.
     - `refused`: the provider said it will not, or cannot, go on (an
       answer of a kind, but not one of the channel's items) carried as
-      `refusal`."""
+      `refusal`.
+    - `too_large`: the provider said that what there was to send is over
+      `MAX_VALUE_SIZE`, and it ends there."""
 
     kind: ChannelStreamErrorKind
     """Which."""
@@ -128,6 +131,8 @@ class ChannelStream(Generic[T, R]):
             answer = self._answered(frame.payload)
         except Exception as cause:
             raise self._end(ChannelStreamError[R]("response")) from cause
+        if answer == "too_large":
+            raise self._end(ChannelStreamError[R]("too_large"))
         if isinstance(answer, Refusal):
             raise self._end(ChannelStreamError("refused", answer.refusal))
         return answer.item

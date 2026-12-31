@@ -1,7 +1,7 @@
 // What a server's response frame carries for a container's usage.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../wire/decode.js";
 import { json, tagged } from "../../../../wire/encode.js";
 import { Error } from "../../../error.js";
 import { Usage } from "./usage.js";
@@ -43,11 +43,11 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case USAGE:
-      return { usage: Usage.parse(jsonOf(rest)) };
+      return { usage: Usage.parse(valueOf(rest)) };
     case UNSUPPORTED:
       return "unsupported";
     case ERROR:
-      return { error: Error.parse(jsonOf(rest)) };
+      return { error: Error.parse(valueOf(rest)) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

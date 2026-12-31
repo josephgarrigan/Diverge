@@ -14,7 +14,7 @@ __all__ = ["ExecuteStream"]
 def _decode(payload: bytes) -> Decoded[Event]:
     """One main-stream frame as the run's response frame: the two words
     are items, the provider's error is the end, and the id or the refusal
-    (forbidden after the first response) is read past."""
+    (unauthorized after the first response) is read past."""
     frame = response.decode(payload)
     if frame == "active":
         return DecodedItem[Event]("active")

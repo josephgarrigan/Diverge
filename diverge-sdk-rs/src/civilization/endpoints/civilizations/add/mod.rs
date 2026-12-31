@@ -1,6 +1,6 @@
 //! Adding a remote civilization: one account of ours on it. One request, one
 //! answer: added, with the record's ID; a record of that ID already,
-//! with it; forbidden; or a failure — and the scope finishes.
+//! with it; unauthorized; or a failure — and the scope finishes.
 //!
 //! Split by who SENDS, as everywhere else. A client asks — so the
 //! question is in [`client`] — and the civilization answers, so the answer is

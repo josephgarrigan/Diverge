@@ -29,6 +29,8 @@ pub enum Error {
     /// with no reference serving the image, a registry could not be
     /// asked whether it does.
     Registry(String),
+    /// Whoever asked is gone, or cancelled it.
+    Stopped,
 }
 
 impl fmt::Display for Error {
@@ -40,6 +42,7 @@ impl fmt::Display for Error {
             Error::Json(error) => write!(f, "an image's record did not parse: {error}"),
             Error::Random(error) => write!(f, "no nonce could be drawn: {error}"),
             Error::Registry(error) => write!(f, "the registry did not answer for the image: {error}"),
+            Error::Stopped => f.write_str("it was cancelled"),
         }
     }
 }
@@ -50,7 +53,7 @@ impl std::error::Error for Error {
             Error::Podman(error) => Some(error),
             Error::Io(error) => Some(error),
             Error::Json(error) => Some(error),
-            Error::Absent | Error::Random(_) | Error::Registry(_) => None,
+            Error::Absent | Error::Random(_) | Error::Registry(_) | Error::Stopped => None,
         }
     }
 }
@@ -81,6 +84,7 @@ impl From<Error> for error::Error {
             Error::Json(_) => "record",
             Error::Random(_) => "random",
             Error::Registry(_) => "registry",
+            Error::Stopped => "cancelled",
         };
         error::Error(json!({
             "kind": kind,

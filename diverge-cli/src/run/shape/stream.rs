@@ -58,8 +58,10 @@ where
         stream::execute_cancellable::<Q, A, E>(handle, request, |_, payload| A::decode(payload))
             .await
             .map_err(exchange::open)?;
+    let mut answered = false;
     while let Some(item) = answers.next().await {
-        let answer = item.map_err(exchange::stream)?;
+        let answer = item.map_err(|error| exchange::broken(error, answered))?;
+        answered = true;
         let value = emitter.emit(&answer).await?;
         if stop(&value) {
             let _ = cancel.cancel().await;

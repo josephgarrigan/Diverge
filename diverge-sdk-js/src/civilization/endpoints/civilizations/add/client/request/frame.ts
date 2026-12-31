@@ -16,6 +16,10 @@ import { Relay } from "../../../../../../shared/relay.js";
  * record: the answer waits for none.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** What it is, in the caller's words. Absent, none. */
   description: z.string().optional(),
   /** The remote civilization, by the identity it answers a handshake as. */
@@ -26,8 +30,6 @@ export const Frame = z.object({
   address: z.string(),
   /** The tags to put on it. Absent, none. */
   tags: skipEmpty(z.array(z.string())),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

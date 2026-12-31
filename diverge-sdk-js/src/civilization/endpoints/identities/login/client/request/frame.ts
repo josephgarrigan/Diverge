@@ -9,6 +9,10 @@ import { Relay } from "../../../../../../shared/relay.js";
  * device authorization grant.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The issuer, exactly as its discovery document names it. */
   issuer: z.string(),
   /** The subject to sign in as: the `sub` the approval must name. */
@@ -19,8 +23,6 @@ export const Frame = z.object({
   scope: z.string().optional(),
   /** What the access token is for, RFC 8707's `resource`. Absent, the issuer's own choice. */
   resource: z.string().optional(),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

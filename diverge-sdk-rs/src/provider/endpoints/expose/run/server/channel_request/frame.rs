@@ -55,6 +55,6 @@ impl Decode<'_> for Frame {
     type Error = serde_json::Error;
 
     fn decode(bytes: &[u8]) -> Result<Self, Self::Error> {
-        serde_json::from_slice(bytes)
+        crate::wire::decode::json(bytes)
     }
 }

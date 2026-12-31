@@ -25,11 +25,6 @@
 //! common, which is everything but one exchange each: asking for a
 //! container, working with its files, and the asks it makes back.
 //!
-//! [`permission`] is what a grant is made of — the actions over each
-//! kind of thing the civilization holds, and the grants that reach by tags
-//! alone, which a container's program declares and the civilization's
-//! own grants are built of.
-//!
 //! [`description`] is one short line of plain text: what an image
 //! is described by.
 //!
@@ -58,7 +53,6 @@ pub mod filetree;
 pub mod listing;
 pub mod mcp;
 pub mod nullable;
-pub mod permission;
 pub mod platform;
 pub mod relay;
 

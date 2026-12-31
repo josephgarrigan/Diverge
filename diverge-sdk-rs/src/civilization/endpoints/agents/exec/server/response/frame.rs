@@ -13,8 +13,21 @@ use crate::wire::encode::{Encode, Writer};
 /// One answer: a frame of the command's stream, as
 /// [`exec`](crate::shared::containers::exec) states it — any number of
 /// `Stdout` and `Stderr`, then exactly one `Exited` or `Signaled` — or
-/// exactly one `NotFound`, `Forbidden` or `Error`, and the finish. As
+/// exactly one `NotFound`, `Unauthorized` or `Error`, and the finish. As
 /// JSON, the bytes of stdout and stderr are standard base64.
+///
+/// # Unauthorized
+///
+/// [`Unauthorized`](Self::Unauthorized), tag `5`,
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), tag `8`
+/// and then the message, and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError), tag `7`
+/// and then the error, are answers every endpoint has: the authorizer
+/// of whoever the request is served for refused it, saying more or not,
+/// or gave no answer,
+/// and nothing was done. Each comes alone, with nothing before it,
+/// then the finish. Nothing is retried. See
+/// [`authorizer`](crate::civilization::authorizer).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -37,8 +50,14 @@ pub enum Frame {
     Signaled(i32),
     /// Tag `4`: nothing is an agent by that reference.
     NotFound,
-    /// Tag `5`: the account holds no `exec` grant reaching it.
-    Forbidden,
+    /// The authorizer refused the request; nothing was done. Tag `5`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `7`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `8`.
+    UnauthorizedWithMessage(String),
     /// Tag `6`: the command never ran, or the civilization failed: the
     /// container's words, or its own.
     Error(Error),
@@ -49,7 +68,13 @@ const STDERR: u8 = 1;
 const EXITED: u8 = 2;
 const SIGNALED: u8 = 3;
 const NOT_FOUND: u8 = 4;
-const FORBIDDEN: u8 = 5;
+const UNAUTHORIZED: u8 = 5;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 7;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 8;
 const ERROR: u8 = 6;
 
 impl From<exec::response::Owned> for Frame {
@@ -95,9 +120,17 @@ impl Encode for Frame {
                 out.extend_from_slice(&[NOT_FOUND]);
                 Ok(())
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -118,7 +151,9 @@ pub fn decode(bytes: &Bytes, payload: &[u8]) -> Result<Frame, FrameError> {
         EXITED => Frame::Exited(serde_json::from_slice(rest).map_err(FrameError::Body)?),
         SIGNALED => Frame::Signaled(serde_json::from_slice(rest).map_err(FrameError::Body)?),
         NOT_FOUND => Frame::NotFound,
-        FORBIDDEN => Frame::Forbidden,
+        UNAUTHORIZED => Frame::Unauthorized,
+        UNAUTHORIZED_WITH_ERROR => Frame::UnauthorizedWithError(Error::decode(rest).map_err(FrameError::Body)?),
+        UNAUTHORIZED_WITH_MESSAGE => Frame::UnauthorizedWithMessage(serde_json::from_slice(rest).map_err(FrameError::Body)?),
         ERROR => Frame::Error(Error::decode(rest).map_err(FrameError::Body)?),
         tag => return Err(FrameError::UnknownTag(tag)),
     })

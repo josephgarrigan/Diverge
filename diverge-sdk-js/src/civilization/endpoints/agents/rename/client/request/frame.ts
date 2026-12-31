@@ -10,12 +10,14 @@ import { Agent } from "../../../../../../civilization/reference/agent.js";
  * whatever the agent is doing.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The agent: by name, or by template and index. */
   agent: Agent,
   /** The name it is to have, unique among the civilization's agents: another's is `in_use`. `null` or absent, the agent has no name from then on. The name it has already changes nothing. */
   name: z.string().nullable().optional(),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

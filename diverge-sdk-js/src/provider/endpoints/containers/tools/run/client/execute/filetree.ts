@@ -9,6 +9,9 @@ import * as filetree from "../../server/channel_response/filetree/frame.js";
 /** A snapshot, then every change, until the watch ends; an `error` is the tree that could not be watched, or is no longer. */
 export const Filetree: Answered<tree.Frame, Refusal> = (payload) => {
   const frame = filetree.decode(payload);
+  if (frame === "too_large") {
+    return "too_large";
+  }
   return "error" in frame ? { refusal: frame.error } : { item: frame.filetree };
 };
 

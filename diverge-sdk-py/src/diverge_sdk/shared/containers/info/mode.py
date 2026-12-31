@@ -10,7 +10,7 @@ Mode = Literal["lazy", "eager"]
 """Lazy or eager: how every agent or tool made from an image is kept
 running, as the image itself says. Every document states one (an
 `Agent`'s and a `Tool`'s) and none leaves it out: it is what the program is built to be, and no
-template and no declaration says another. Snake case on the wire:
+template says another. Snake case on the wire:
 `"lazy"`, `"eager"`; the default is `lazy`.
 
 - `lazy`: run while anything holds it, stopped the caller's idle time
@@ -47,8 +47,8 @@ again at once, and a start that fails is tried again after a pause,
 until the tool is up or no agent holds it.
 
 **An eager tool is held by the agents that have it as well.** Its
-container is held, besides, for as long as any agent has the tool (its
-program declaring the tool's template, or its record listing it),
+container is held, besides, for as long as any agent has the tool (by
+its template, or attached to it),
 whether or not that agent runs: started when an agent first comes to
 have it, started again whenever its run ends, and started at every
 start of the caller's while an agent has it. It serves no agent's run in

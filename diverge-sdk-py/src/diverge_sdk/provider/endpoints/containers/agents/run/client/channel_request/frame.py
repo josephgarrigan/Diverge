@@ -18,7 +18,7 @@ from diverge_sdk.shared.containers.terminal import session
 from diverge_sdk.shared.containers.transfer.request import request as transfer_req
 from diverge_sdk.shared.containers.write_path.request import request as write_path_req
 from diverge_sdk.wire import cancel
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = [
@@ -461,14 +461,14 @@ def decode(data: bytes) -> Frame:
     if tag == _TERMINAL_OPEN:
         return TerminalOpen(terminal_open=terminal_open.decode(rest))
     if tag == _TERMINAL_ATTACH:
-        return TerminalAttach(terminal_attach=parse(session.Id, rest))
+        return TerminalAttach(terminal_attach=value_of(session.Id, rest))
     if tag == _TERMINAL_STDIN:
         stdin = session.decode_stdin(rest)
         return TerminalStdin(terminal_stdin=TerminalStdinBody(id=stdin.id, bytes=stdin.bytes))
     if tag == _TERMINAL_RESIZE:
-        return TerminalResize(terminal_resize=parse(session.Resize, rest))
+        return TerminalResize(terminal_resize=value_of(session.Resize, rest))
     if tag == _TERMINAL_CLOSE:
-        return TerminalClose(terminal_close=parse(session.Id, rest))
+        return TerminalClose(terminal_close=value_of(session.Id, rest))
     if tag == _CIVILIZATION:
         return Civilization(civilization=civilization_req.decode(rest))
     if tag == _FILETREE_CANCEL:

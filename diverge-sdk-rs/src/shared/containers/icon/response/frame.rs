@@ -114,6 +114,8 @@ impl Decode<'_> for Frame {
     fn decode(bytes: &[u8]) -> Result<Self, FrameError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
+            // One sent over the limit is read as the one that says so.
+            ICON if rest.len() as u64 > crate::shared::containers::info::MAX_BYTES => Ok(Frame::TooLarge),
             ICON => Ok(Frame::Icon(rest.to_vec())),
             MISSING => Ok(Frame::Missing),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),

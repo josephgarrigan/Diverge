@@ -4,11 +4,10 @@ use std::future::Future;
 
 use diverge_sdk::civilization::endpoints::accounts::list::client::request::{self, Filter};
 use diverge_sdk::civilization::endpoints::accounts::list::server::response::{Account, Frame};
-use diverge_sdk::civilization::grant::accounts::Over;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
 use crate::civilization::{Civilization, Kind};
-use crate::judge::{self, Standing, Who, filter};
+use crate::judge::{Who, filter};
 use crate::serve::stream::{self, Source};
 use crate::serve::reply;
 use crate::store::{self, accounts};
@@ -22,40 +21,31 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
     scope.send_response_finish().await;
 }
 
-/// One `Forbidden` with no `list` grant at all; else every account
-/// any `list` grant reaches that the request's filter lets through,
-/// oldest created first, the first `count` of them, one frame each,
-/// then the word that the list is whole — and from then on each
-/// account added, changed or removed as the records, the roles and the
-/// connections change, until the client cancels. Whether a client is
-/// connected is read afresh at every change.
+/// Every account the request's filter lets through, oldest created first,
+/// the first `count` of them, one frame each, then the word that the list
+/// is whole — and from then on each account added, changed or removed as
+/// the records and the connections change, until the client cancels.
+/// Whether a client is connected is read afresh at every change.
 async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, civilization: &Civilization) -> Result<(), store::Error> {
-    let standing = {
+    let asker = {
         let mut conn = civilization.store.acquire().await?;
-        Standing::of(&mut conn, who).await?
+        who.identity(&mut conn).await?
     };
-    let Some(standing) = standing else {
-        reply::reply(scope, &Frame::Forbidden).await;
-        return Ok(());
-    };
-    if !judge::accounts::holds(&standing, Over::List) {
-        reply::reply(scope, &Frame::Forbidden).await;
-        return Ok(());
-    }
     let source = Listed {
         civilization,
-        standing: &standing,
         filter: &frame.filter,
+        asker: asker.as_ref(),
     };
-    stream::listing(scope, civilization, &[Kind::Accounts, Kind::Roles], frame.count, &source, Frame::from)
+    stream::listing(scope, civilization, &[Kind::Accounts], frame.count, &source, Frame::from)
     .await
 }
 
 /// The accounts as the caller may list them now.
 struct Listed<'a> {
     civilization: &'a Civilization,
-    standing: &'a Standing,
     filter: &'a Filter,
+    /// Whom `self` lets through: the caller, an account.
+    asker: Option<&'a Identity>,
 }
 
 impl Source for Listed<'_> {
@@ -73,8 +63,7 @@ impl Source for Listed<'_> {
             Ok(all
                 .iter()
                 .map(|account| (account, connected.contains(&account.id)))
-                .filter(|(account, connected)| judge::accounts::over(self.standing, Over::List, account, *connected))
-                .filter(|(account, connected)| filter::accounts::test(self.filter, account, *connected, self.standing.identity.as_ref()))
+                .filter(|(account, connected)| filter::accounts::test(self.filter, account, *connected, self.asker))
                 .map(|(account, connected)| (account.identity.clone(), account.report(connected)))
                 .collect())
         }

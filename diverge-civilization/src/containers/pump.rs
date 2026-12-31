@@ -8,11 +8,12 @@ use diverge_sdk::civilization::agent_log::{self as log, Item};
 use diverge_sdk::provider::endpoints::containers::agents::run::client::execute::{Event, ExecuteStream};
 use diverge_sdk::provider::endpoints::containers::agents::run::server::response::AgenticLoopChunk;
 use diverge_sdk::provider::endpoints::containers::client::WaitError;
+use diverge_sdk::wire::encode::json_fits;
 use futures_util::{FutureExt as _, StreamExt as _};
 use tokio::sync::oneshot;
 
 use super::lifecycle::{self, End};
-use super::{AgentRun, Decisions, Ended, stop};
+use super::{AgentRun, Decisions, Ended, activity, stop};
 use crate::civilization::Civilization;
 use crate::logs;
 use crate::store::AgentId;
@@ -20,8 +21,10 @@ use crate::store::AgentId;
 /// Read the run's stream to its end: every chunk kept, the agent
 /// attested under its `_meta` — a user part as its sender's, by the
 /// key the message was enqueued under — the loop's begin and end kept
-/// as whether a loop runs (what that makes of the agent's activity,
-/// and of its hold on its tools, is
+/// as whether a loop runs, and what that makes of the agent's activity
+/// kept in the log before anything after it is read, so that no loop's
+/// items land past its `inactive` or before it is there (the rest of
+/// the agent's activity, and its hold on its tools, is
 /// [`activity`](super::activity)'s) — nothing is started here: every
 /// tool the agent is served was deployed before the message that
 /// began the loop was delivered, and this task only reads — the
@@ -59,13 +62,14 @@ pub async fn pump(civilization: Arc<Civilization>, run: Arc<AgentRun>, stream: E
         Ok(ended) => ended,
         Err(_) => {
             let words = "the civilization's reader of the run panicked".to_string();
-            let _ = append(
+            kept(
                 &civilization,
                 &run,
                 crate::logs::agent_error(diverge_sdk::shared::error::Error(serde_json::json!({
                     "kind": "run",
                     "error": words,
                 }))),
+                None,
             )
             .await;
             Ended::Failed(words)
@@ -77,46 +81,47 @@ pub async fn pump(civilization: Arc<Civilization>, run: Arc<AgentRun>, stream: E
 
 /// Rule 1 of [`pump`]: the stream read to its end, and how it ended.
 async fn read(civilization: &Arc<Civilization>, run: &Arc<AgentRun>, mut stream: ExecuteStream) -> Ended {
-    let (civilization, run) = (civilization.as_ref(), run.as_ref());
     let mut ended = Ended::Finished;
     while let Some(event) = stream.next().await {
         match event {
             Ok(Event::Chunk(mut chunk)) => {
                 chunk.attest(&run.stamp.attestation());
+                // Measured as it is kept: one over the limit is what the
+                // proxy says one is.
+                if !json_fits(&chunk) {
+                    too_large(civilization, run).await;
+                    continue;
+                }
                 match chunk {
-                    // A structured decision, or its answers: numbered,
-                    // under the one lock, so the ids follow the order
-                    // the items are written in. The answers are given
+                    // A structured decision, or its answers: numbered
+                    // under the lock of the log, as it is written, so
+                    // that both are of one stretch of work. The answers are given
                     // their `choice` and `score` here, as they are
                     // written: the agent's program states neither.
                     AgenticLoopChunk::UserStructuredDecisions(chunk) => {
-                        let (sender, echo) = echoed(&run, &chunk.decision.key).await;
-                        let mut decisions = run.decisions.lock().await;
-                        let id = match numbering(&civilization, &run, &mut decisions).await {
-                            Ok(numbering) => numbering.decision(&chunk.decision.key),
-                            Err(error) => {
-                                ended = failed(&civilization, &run, error.to_string()).await;
-                                break;
-                            }
+                        let (sender, echo) = echoed(run, &chunk.decision.key).await;
+                        let make = move |decisions: &mut Decisions, stretch| {
+                            let id = decisions.decision(stretch, &chunk.decision.key);
+                            Item::UserStructuredDecisions(log::UserStructuredDecisions { id, sender, chunk })
                         };
-                        let item = Item::UserStructuredDecisions(log::UserStructuredDecisions { id, sender, chunk });
-                        say(echo, kept(&civilization, &run, item).await);
+                        if let Err(error) = numbered(civilization, run, make, echo).await {
+                            ended = failed(civilization, run, error.to_string()).await;
+                            break;
+                        }
                     }
                     AgenticLoopChunk::StructuredDecisionsResponse(chunk) => {
-                        let mut decisions = run.decisions.lock().await;
-                        let id = match numbering(&civilization, &run, &mut decisions).await {
-                            Ok(numbering) => numbering.response(chunk.key.as_deref()),
-                            Err(error) => {
-                                ended = failed(&civilization, &run, error.to_string()).await;
-                                break;
-                            }
+                        let make = move |decisions: &mut Decisions, stretch| {
+                            let id = decisions.response(stretch, chunk.key.as_deref());
+                            Item::StructuredDecisionsResponse(log::StructuredDecisionsResponse::new(id, chunk))
                         };
-                        let item = Item::StructuredDecisionsResponse(log::StructuredDecisionsResponse::new(id, chunk));
-                        let _ = append(&civilization, &run, item).await;
+                        if let Err(error) = numbered(civilization, run, make, None).await {
+                            ended = failed(civilization, run, error.to_string()).await;
+                            break;
+                        }
                     }
                     mut chunk => {
                         let (sender, echo) = match user_key(&chunk) {
-                            Some(key) => echoed(&run, key).await,
+                            Some(key) => echoed(run, key).await,
                             None => (None, None),
                         };
                         let item = match sender {
@@ -128,17 +133,20 @@ async fn read(civilization: &Arc<Civilization>, run: &Arc<AgentRun>, mut stream:
                                 Item::Chunk(chunk)
                             }
                         };
-                        say(echo, kept(&civilization, &run, item).await);
+                        kept(civilization, run, item, echo).await;
                     }
                 }
             }
+            Ok(Event::TooLarge) => too_large(civilization, run).await,
             Ok(Event::Active) => {
                 run.loop_active.send_replace(true);
                 run.touch();
+                activity::kept(civilization, run).await;
             }
             Ok(Event::Inactive) => {
                 run.loop_active.send_replace(false);
                 run.touch();
+                activity::kept(civilization, run).await;
                 // Counted before the sweep, which takes the messages'
                 // lock: rule 5 of `Message`.
                 run.inactives.send_modify(|read| *read += 1);
@@ -149,7 +157,7 @@ async fn read(civilization: &Arc<Civilization>, run: &Arc<AgentRun>, mut stream:
                 break;
             }
             Err(error) => {
-                ended = failed(&civilization, &run, error.to_string()).await;
+                ended = failed(civilization, run, error.to_string()).await;
                 break;
             }
         }
@@ -157,50 +165,55 @@ async fn read(civilization: &Arc<Civilization>, run: &Arc<AgentRun>, mut stream:
     ended
 }
 
+/// One chunk over [`MAX_VALUE_SIZE`](diverge_sdk::MAX_VALUE_SIZE), whoever
+/// found it so: an `error` item in its place, and the agent goes on.
+async fn too_large(civilization: &Civilization, run: &AgentRun) {
+    let error = diverge_sdk::shared::error::Error::too_large("agent", "one piece of the agent's output");
+    kept(civilization, run, crate::logs::agent_error(error), None).await;
+}
+
 /// A failure that ends the run: kept as a `run` error item, and the
 /// end it makes.
 async fn failed(civilization: &Civilization, run: &AgentRun, words: String) -> Ended {
-    let _ = append(
+    kept(
         civilization,
         run,
         crate::logs::agent_error(diverge_sdk::shared::error::Error(serde_json::json!({
             "kind": "run",
             "error": words,
         }))),
+        None,
     )
     .await;
     Ended::Failed(words)
 }
 
-/// Where the numbering of the agent's structured decisions stands,
-/// read back from its log the first time a run needs it: the highest
-/// id any decision or response there has, and every decision no
-/// response has taken, by its key. A log that cannot be read is the
-/// run's failure: numbering from nothing would give an id the log
-/// already holds again.
-async fn numbering<'a>(civilization: &Civilization, run: &AgentRun, decisions: &'a mut Option<Decisions>) -> Result<&'a mut Decisions, logs::Error> {
-    if decisions.is_none() {
-        let mut read = Decisions::default();
-        // The items that carry an id, and no other.
-        let filter = logs::Filter::only(&[log::ItemType::UserStructuredDecisions.name(), log::ItemType::StructuredDecisionsResponse.name()]);
-        let mut next = 1;
-        loop {
-            let page = logs::page(&civilization.store, run.id, None, next, u64::MAX, &filter).await?;
-            for entry in page.items {
-                match entry.item {
-                    Item::UserStructuredDecisions(item) => read.kept_decision(item.id, &item.chunk.decision.key),
-                    Item::StructuredDecisionsResponse(item) => read.kept_response(item.id, item.key.as_deref()),
-                    _ => {}
-                }
-            }
-            if !page.more {
-                break;
-            }
-            next = page.next;
+/// A structured decision, or answers to one, kept as `make` makes it of
+/// where the numbering stands and of the stretch of the run's work it is
+/// kept in: see [`Decisions`]. The first of a run has the highest id read
+/// from the log, once what waits to be written there is. A log that
+/// cannot be read is the run's failure: numbering from less would give an
+/// id the log already holds again.
+async fn numbered(
+    civilization: &Civilization,
+    run: &AgentRun,
+    make: impl FnOnce(&mut Decisions, Option<u64>) -> Item + Send + 'static,
+    echo: Option<oneshot::Sender<u64>>,
+) -> Result<(), logs::Error> {
+    let mut held = run.decisions.lock().await;
+    let mut decisions = match held.take() {
+        Some(decisions) => decisions,
+        None => {
+            run.log.flush(&civilization.logs).await?;
+            Decisions::new(logs::highest_decision(&civilization.store, run.id).await?)
         }
-        *decisions = Some(read);
-    }
-    Ok(decisions.get_or_insert_default())
+    };
+    let make = move |stretch| {
+        let item = make(&mut decisions, stretch);
+        (item, decisions)
+    };
+    *held = lifecycle::note_within(&civilization.logs, &run.log, run.epoch, make, echo).await;
+    Ok(())
 }
 
 /// Who sent the message enqueued under `key`, and — for the first item
@@ -219,34 +232,20 @@ async fn echoed(run: &AgentRun, key: &str) -> (Option<diverge_sdk::civilization:
     }
 }
 
-/// The echo said, where this item is one and it was kept: its
-/// `logs_index`. An item the log did not keep is no echo, and the
-/// sender is dropped unsaid.
-fn say(echo: Option<oneshot::Sender<u64>>, index: Option<u64>) {
-    if let (Some(echo), Some(index)) = (echo, index) {
-        let _ = echo.send(index);
-    }
-}
-
 /// One item onto the run's log — the one it took at its start — under
-/// its live lock, and the watchers told: its `logs_index`, or `None`
-/// where the log kept nothing.
-async fn kept(civilization: &Civilization, run: &AgentRun, item: Item) -> Option<u64> {
-    lifecycle::note(civilization.store.clone(), run.id, Arc::clone(&run.log), item).await
-}
-
-/// One item onto the run's log, as [`kept`] keeps it.
-pub async fn append(civilization: &Civilization, run: &AgentRun, item: Item) -> Result<(), logs::Error> {
-    let _ = kept(civilization, run, item).await;
-    Ok(())
+/// its live lock, and the watchers told. `echo` is who is told its
+/// `logs_index`, once it is written: the message's sender, where the
+/// item is the message's echo. An item the log never keeps is no echo,
+/// and the sender is dropped unsaid.
+async fn kept(civilization: &Civilization, run: &AgentRun, item: Item, echo: Option<oneshot::Sender<u64>>) {
+    lifecycle::note(&civilization.logs, &run.log, item, echo).await;
 }
 
 /// One item onto the log of the agent with the id, running or not; a
 /// deleted agent's keeps nothing.
-pub async fn append_for(civilization: &Civilization, id: AgentId, item: Item) -> Result<(), logs::Error> {
-    let log = civilization.live.log(&civilization.store, id).await;
-    let _ = lifecycle::note(civilization.store.clone(), id, log, item).await;
-    Ok(())
+pub async fn append_for(civilization: &Civilization, id: AgentId, item: Item) {
+    let log = civilization.live.log(&civilization.logs, &civilization.store, id).await;
+    lifecycle::note(&civilization.logs, &log, item, None).await;
 }
 
 /// The key a user part carries: the message it landed from.

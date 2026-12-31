@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use diverge_sdk::civilization::agent_log::Identity;
+use diverge_sdk::shared::containers::authorizer;
 use diverge_sdk::shared::filetree::response::Frame;
 use futures_util::{Stream, StreamExt as _};
 
@@ -208,6 +209,15 @@ impl Opened {
         match self {
             Opened::Agent(..) => Err("an agent's program serves no frontend and no API".to_string()),
             Opened::Tool(run, _) => run.handle.door(door, head, body).await,
+        }
+    }
+
+    /// A request put to a tool's program, an authorizer. An agent's
+    /// program is none: the reason.
+    pub async fn authorize(&self, request: authorizer::request::Request) -> Result<authorizer::response::Answer, String> {
+        match self {
+            Opened::Agent(..) => Err("an agent's program is no authorizer".to_string()),
+            Opened::Tool(run, _) => run.handle.authorize(request).await,
         }
     }
 

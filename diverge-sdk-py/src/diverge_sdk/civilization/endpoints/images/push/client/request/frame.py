@@ -22,6 +22,12 @@ class Frame(Model):
     provider's `images.push`, asked by the civilization as itself. See `push`
     for where the image comes from and what the request is judged by."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     provider: Identity
     """The provider to push to, and whose Store of the civilization's the image
     goes into: see `Identity`."""
@@ -40,8 +46,6 @@ class Frame(Model):
     nothing is added. A provider holds a platform it could not run, and a
     push of a digest the civilization owns there already adds the platforms it
     lacked."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 160

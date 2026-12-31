@@ -1,7 +1,7 @@
 // What a server's channel request frame carries for an agent container
 // run.
 
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../../wire/decode.js";
 import { tagged } from "../../../../../../../wire/encode.js";
 import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
 import * as oci_blob from "../../../../../../../shared/containers/oci/blob/request/request.js";
@@ -9,7 +9,6 @@ import * as oci_has from "../../../../../../../shared/containers/oci/has/request
 import * as oci_manifest from "../../../../../../../shared/containers/oci/manifest/request/request.js";
 import * as oci_prove from "../../../../../../../shared/containers/oci/prove/request/request.js";
 import * as connect from "../../../../../../../shared/containers/postgres/request/connect.js";
-import * as registration from "../../../../../../../shared/containers/registration/request/request.js";
 import * as write_bytes from "../../../../../../../shared/containers/write_bytes/request/request.js";
 import * as call_tool from "../../../../../../../shared/mcp/call_tool/request/request.js";
 import * as list_resources from "../../../../../../../shared/mcp/list_resources/request/request.js";
@@ -28,7 +27,7 @@ import * as read_resource from "../../../../../../../shared/mcp/read_resource/re
  * | `0` | `oci_manifest`: a manifest of the run's image, by digest, opened by the container runtime's appetite when the provider takes the image from the caller |
  * | `1` | `oci_blob`: a blob of the run's image, by digest: the other half of a pull |
  * | `2` | `oci_has`: whether the caller holds an image, and under what name; carries the run's own image, before anything of it is asked |
- * | `3` | `registration`: deploy the dependencies the container declared, and hold it to the permissions it declared; opened once, before the id, answered once |
+ * | `3` | unused |
  * | `4` | `write`: the content for a write the caller started, sent as responses on this channel |
  * | `5` | `postgres`: the provider's half of a database connection the container opened, by the id the provider minted and the scope the container's driver dialled, which the caller takes from here; the caller opens the other half, or declines |
  * | `6` | `mcp_list_tools`: what tools the caller's servers have — the container asking OUTWARD |
@@ -40,10 +39,10 @@ import * as read_resource from "../../../../../../../shared/mcp/read_resource/re
  * | `20` | `oci_prove`: the proof that the caller holds the image it supplied, the nonce check; opened last, once, whenever the provider took the image from the caller; one frame of 32 bytes, or the empty finish for not held |
  * | `21` | `civilization`: a civilization connection the program opened, by the id the provider minted; what comes back is everything the civilization says |
  *
- * Thirteen. Six are the provider's own asks and the rest are the
+ * Twelve. Five are the provider's own asks and the rest are the
  * CONTAINER's, relayed: its database connections, its tool calls
  * outward to the caller's MCP servers, and its civilization
- * connection. The OCI, registration and MCP
+ * connection. The OCI and MCP
  * bodies are JSON; a write's and a civilization connection's id four bytes,
  * big-endian; a database connection's id the same four, then its
  * scope's one byte.
@@ -52,7 +51,6 @@ export type Frame =
   | { readonly oci_manifest: oci_manifest.Request }
   | { readonly oci_blob: oci_blob.Request }
   | { readonly oci_has: oci_has.Request }
-  | { readonly registration: registration.Request }
   | { readonly write: write_bytes.Request }
   | { readonly postgres: connect.Connect }
   | { readonly mcp_list_tools: list_tools.Request }
@@ -66,7 +64,6 @@ export type Frame =
 const OCI_MANIFEST = 0;
 const OCI_BLOB = 1;
 const OCI_HAS = 2;
-const REGISTRATION = 3;
 const WRITE = 4;
 const POSTGRES = 5;
 const MCP_LIST_TOOLS = 6;
@@ -82,7 +79,6 @@ export function encode(frame: Frame): Uint8Array {
   if ("oci_manifest" in frame) return tagged(OCI_MANIFEST, oci_manifest.encode(frame.oci_manifest));
   if ("oci_blob" in frame) return tagged(OCI_BLOB, oci_blob.encode(frame.oci_blob));
   if ("oci_has" in frame) return tagged(OCI_HAS, oci_has.encode(frame.oci_has));
-  if ("registration" in frame) return tagged(REGISTRATION, registration.encode(frame.registration));
   if ("write" in frame) return tagged(WRITE, write_bytes.encode(frame.write));
   if ("postgres" in frame) return tagged(POSTGRES, connect.encodeConnect(frame.postgres));
   if ("mcp_list_tools" in frame) return tagged(MCP_LIST_TOOLS, list_tools.encode(frame.mcp_list_tools));
@@ -99,13 +95,11 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case OCI_MANIFEST:
-      return { oci_manifest: oci_manifest.Request.parse(jsonOf(rest)) };
+      return { oci_manifest: oci_manifest.Request.parse(valueOf(rest)) };
     case OCI_BLOB:
-      return { oci_blob: oci_blob.Request.parse(jsonOf(rest)) };
+      return { oci_blob: oci_blob.Request.parse(valueOf(rest)) };
     case OCI_HAS:
       return { oci_has: oci_has.decode(rest) };
-    case REGISTRATION:
-      return { registration: registration.decode(rest) };
     case WRITE:
       return { write: write_bytes.decode(rest) };
     case POSTGRES:
@@ -121,7 +115,7 @@ export function decode(bytes: Uint8Array): Frame {
     case MCP_NOTIFICATIONS:
       return { mcp_notifications: notifications.decode(rest) };
     case OCI_PROVE:
-      return { oci_prove: oci_prove.Request.parse(jsonOf(rest)) };
+      return { oci_prove: oci_prove.Request.parse(valueOf(rest)) };
     case CIVILIZATION:
       return { civilization: civilization.decode(rest) };
     default:

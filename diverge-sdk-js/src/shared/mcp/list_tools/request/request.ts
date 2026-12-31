@@ -3,7 +3,7 @@
 import type { z } from "zod";
 import { PaginatedRequestParamsSchema } from "../../rmcp.js";
 import { json } from "../../../../wire/encode.js";
-import { jsonOf } from "../../../../wire/decode.js";
+import { valueOf } from "../../../../wire/decode.js";
 
 /**
  * `tools/list`: the params, MCP's own, or `null` for none — a
@@ -19,5 +19,5 @@ export function encode(request: Request): Uint8Array {
 
 /** The request out of its JSON: `null`, no params, or MCP's params, parsed. */
 export function decode(bytes: Uint8Array): Request {
-  return PaginatedRequestParamsSchema.nullable().parse(jsonOf(bytes));
+  return PaginatedRequestParamsSchema.nullable().parse(valueOf(bytes));
 }

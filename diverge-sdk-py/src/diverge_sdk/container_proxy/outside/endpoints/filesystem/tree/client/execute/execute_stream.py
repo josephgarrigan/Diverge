@@ -14,7 +14,7 @@ from ...server.response import frame as response
 
 __all__ = ["ExecuteStream", "ExecuteStreamError", "ExecuteStreamErrorKind"]
 
-ExecuteStreamErrorKind = Literal["closed", "frame", "misrouted", "response", "refused"]
+ExecuteStreamErrorKind = Literal["closed", "frame", "misrouted", "response", "refused", "too_large"]
 """Why the stream stopped short of the proxy's finish."""
 
 _MESSAGES: dict[ExecuteStreamErrorKind, str] = {
@@ -23,6 +23,7 @@ _MESSAGES: dict[ExecuteStreamErrorKind, str] = {
     "misrouted": "a frame that cannot be on a main stream arrived",
     "response": "a response that is not this scope's arrived",
     "refused": "the proxy ended the scope with an error",
+    "too_large": "what there was to send is over the limit",
 }
 
 
@@ -32,7 +33,8 @@ class ExecuteStreamError(Exception):
     not decode (`frame`); a frame that cannot be on a main stream
     (`misrouted`); a response that is not this scope's (`response`); or
     the tree could not be watched, or is no longer (`refused`), in the proxy's own words, carried as
-    `refusal`."""
+    `refusal`; or the tree, or one change to it, is over `MAX_VALUE_SIZE`
+    (`too_large`)."""
 
     kind: ExecuteStreamErrorKind
     """Which."""
@@ -45,8 +47,10 @@ class ExecuteStreamError(Exception):
         self.refusal = refusal
 
 
-def _read(payload: bytes) -> Item[filetree.Frame] | Refusal[shared_error.Error]:
+def _read(payload: bytes) -> Item[filetree.Frame] | Refusal[shared_error.Error] | Literal["too_large"]:
     frame = response.decode(payload)
+    if frame == "too_large":
+        return "too_large"
     if isinstance(frame, response.Filetree):
         return Item(frame.filetree)
     return Refusal(frame.error)

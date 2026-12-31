@@ -8,8 +8,7 @@ use crate::civilization::endpoints::postgres::compartments::{Compartment, Scope,
 /// The filter over compartments: every member optional, and every one
 /// given a condition a compartment passes or does not. In a [list
 /// request](super::Frame) it is flattened into the request and narrows
-/// what the civilization sends; in a grant's `within` it is how far the
-/// grant reaches. A filter with no member given passes every
+/// what the civilization sends. A filter with no member given passes every
 /// compartment.
 ///
 /// # Any one of, every one of
@@ -66,12 +65,4 @@ pub struct Filter {
     /// On record at or before this instant. Absent, no upper bound.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_to: Option<DateTime<Utc>>,
-}
-
-/// As a grant's `within`, the one record-naming member is
-/// `compartments`: see [`Only`](crate::shared::permission::Only).
-impl crate::shared::permission::Only for Filter {
-    fn mixed(&self) -> Option<&'static str> {
-        crate::shared::permission::mixed(&[!self.compartments.is_empty()], !self.all_tags.is_empty() || !self.any_tags.is_empty())
-    }
 }

@@ -34,13 +34,13 @@ use diverge_sdk::shared::error::Error;
 ///
 /// # But for what the container cannot say of itself
 ///
-/// Two exchanges are not the proxy's:
+/// Three exchanges are not the proxy's: [`exited`](Self::exited),
 /// [`memory_usage`](Self::memory_usage) and
 /// [`disk_usage`](Self::disk_usage). How much a container is using is
 /// measured by whatever runs it, from outside it, and nothing inside
 /// can be asked: a container sees the whole disk it shares where no
 /// quota holds it to its own, and cannot tell what it wrote from what
-/// its image shipped. So these two are methods here, and the only
+/// its image shipped; nor can it say that it ended. So these are methods here, and the only
 /// ones the runtime itself answers.
 ///
 /// # Why an address is a method and never a field
@@ -87,6 +87,11 @@ pub trait Container: Send + Sync {
     /// container is one of the things that leads to that. This does not
     /// send a frame and does not know there is one to send.
     fn stop(&self) -> impl Future<Output = ()> + Send;
+
+    /// The status its program exited with, as this provider's runtime
+    /// says; [`None`] while it runs, and where the runtime would not
+    /// say. Asked once a container failed to come up, to say why.
+    fn exited(&self) -> impl Future<Output = Option<i64>> + Send;
 
     /// How much memory it is using now, in BYTES, as this provider's
     /// runtime counts it. Whether that leaves out what the kernel

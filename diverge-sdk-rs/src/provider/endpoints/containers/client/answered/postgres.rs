@@ -5,8 +5,8 @@ use std::convert::Infallible;
 
 use bytes::Bytes;
 
-use super::Answered;
-use crate::wire::decode::Decode as _;
+use super::{Answered, Refused};
+use crate::wire::decode::{Decode as _, TooLarge};
 use crate::shared::containers::postgres;
 
 /// The bytes the container wrote, one piece per frame, never parsed;
@@ -16,10 +16,10 @@ pub struct Postgres;
 
 impl Answered for Postgres {
     type Item = Bytes;
-    type Error = Infallible;
+    type Error = TooLarge;
     type Refusal = Infallible;
 
-    fn decode(payload: Bytes) -> Result<Result<Bytes, Infallible>, Infallible> {
+    fn decode(payload: Bytes) -> Result<Result<Bytes, Refused<Infallible>>, TooLarge> {
         let frame = postgres::response::Frame::decode(&payload)?;
         Ok(Ok(payload.slice_ref(frame.0)))
     }

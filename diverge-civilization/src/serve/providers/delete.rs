@@ -4,18 +4,16 @@ use std::sync::Arc;
 
 use diverge_sdk::civilization::endpoints::providers::delete::client::request;
 use diverge_sdk::civilization::endpoints::providers::delete::server::response::Frame;
-use diverge_sdk::civilization::grant::providers::Over;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use crate::providers;
 
 use crate::civilization::{Civilization, Kind};
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::store;
 
 /// Answer the request and finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) {
-    let answer = match serve(frame, who, civilization).await {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Arc<Civilization>) {
+    let answer = match serve(frame, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
     };
@@ -23,27 +21,16 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
     scope.send_response_finish().await;
 }
 
-/// `Forbidden` with no `delete` grant at all; `NotFound`; `Forbidden`
-/// for a record the grants do not reach; `Enabled` while the
-/// record is enabled, since a delete stops no work; `InUse` while a
-/// live tool template names the provider in what it exposes;
-/// else the record gone, the book read again, and
-/// the lists told. The row is held for the transaction, so no template naming it lands
-/// between the check and the delete.
-async fn serve(frame: request::Frame, who: Who, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
+/// `NotFound`; `Enabled` while the record is enabled, since a delete
+/// stops no work; `InUse` while a live tool template names the provider
+/// in what it exposes; else the record gone, the book read again, and the
+/// lists told. The row is held for the transaction, so no template naming
+/// it lands between the check and the delete.
+async fn serve(frame: request::Frame, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
     let mut tx = civilization.store.begin().await?;
-    let Some(standing) = Standing::of(&mut tx, who).await? else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::providers::holds(&standing, Over::Delete) {
-        return Ok(Frame::Forbidden);
-    }
     let Some(record) = store::providers::by_identity(&mut tx, &frame.identity, true).await? else {
         return Ok(Frame::NotFound);
     };
-    if !judge::providers::over(&standing, Over::Delete, &record) {
-        return Ok(Frame::Forbidden);
-    }
     if record.enabled {
         return Ok(Frame::Enabled);
     }

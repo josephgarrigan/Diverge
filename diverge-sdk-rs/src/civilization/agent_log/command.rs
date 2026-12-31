@@ -5,13 +5,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::civilization::command_log;
 
-/// One request the agent's own container put to the civilization, over its
-/// civilization connection, under the permissions its program declared.
-/// `type` is the string `command`, and the command's members — its
-/// path, its body, whether it was let through — lie beside it: see
-/// [`command_log::Command`], and
-/// [`command_log`](crate::civilization::command_log) for the rules it is
-/// kept by. It moves nothing in the run's life: a command makes the
+/// One request the agent's own container put to the civilization, over
+/// its civilization connection. `type` is the string `command`, and the
+/// command's members — its path, its body, its authorizer and whether it
+/// authorized the request — lie beside it: see [`command_log::Command`],
+/// and [`command_log`](crate::civilization::command_log) for the rules it
+/// is kept by. It moves nothing in the run's life: a command makes the
 /// agent neither active nor inactive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]

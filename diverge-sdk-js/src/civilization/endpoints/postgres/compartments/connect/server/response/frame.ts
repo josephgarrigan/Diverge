@@ -15,7 +15,7 @@ import { base64 } from "../../../../../../../shared/containers/exec/response/bas
  * 1. `bytes` comes zero or more times, in the order the database
  *    said them, and the finish follows the last: the session over,
  *    by either end. Where they are cut means nothing.
- * 2. `not_found`, `forbidden` and `error` each come alone, with
+ * 2. `not_found`, `unauthorized` and `error` each come alone, with
  *    nothing before them, and the finish follows: no connection was
  *    made.
  * 3. What fails once the connection is admitted is in the bytes, as
@@ -26,19 +26,25 @@ export const Frame = z.union([
   z.strictObject({ bytes: z.base64() }),
   /** What the compartment would be of is not there, and it is on no record. Tag `1`. */
   z.literal("not_found"),
-  /** The account the request is served for holds no grant allowing it. Tag `2`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `2`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `4`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `5`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure before anything was dialled. Tag `3`. */
   z.strictObject({ error: Error }),
 ]);
 export type Frame = z.infer<typeof Frame>;
 
 /** One answer as the stream yields it: the frame with the database's bytes. */
-export type Item = { readonly bytes: Uint8Array } | "not_found" | "forbidden" | { readonly error: Error };
+export type Item = { readonly bytes: Uint8Array } | "not_found" | "unauthorized" | { readonly unauthorized_with_error: Error } | { readonly unauthorized_with_message: string } | { readonly error: Error };
 
 const BYTES = 0;
 const NOT_FOUND = 1;
-const FORBIDDEN = 2;
+const UNAUTHORIZED = 2;
+const UNAUTHORIZED_WITH_ERROR = 4;
+const UNAUTHORIZED_WITH_MESSAGE = 5;
 const ERROR = 3;
 
 /**
@@ -54,8 +60,12 @@ export function decode(bytes: Uint8Array): Item {
       return { bytes: rest };
     case NOT_FOUND:
       return "not_found";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:

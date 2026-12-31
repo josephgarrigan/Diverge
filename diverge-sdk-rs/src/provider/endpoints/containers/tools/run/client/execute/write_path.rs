@@ -4,7 +4,7 @@ use bytes::Bytes;
 
 use crate::wire::decode::Decode as _;
 use crate::provider::endpoints::containers::tools::run::server::channel_response;
-use crate::provider::endpoints::containers::client::Answered;
+use crate::provider::endpoints::containers::client::{Answered, Refused};
 use crate::shared::error::Error;
 
 /// The file is at the path, once; or the `Error` that it is not.
@@ -16,10 +16,10 @@ impl Answered for WritePath {
     type Error = channel_response::write_path::FrameError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<(), Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<(), Refused<Error>>, Self::Error> {
         Ok(match channel_response::write_path::Frame::decode(&payload)? {
             channel_response::write_path::Frame::Written(_) => Ok(()),
-            channel_response::write_path::Frame::Error(error) => Err(error),
+            channel_response::write_path::Frame::Error(error) => Err(Refused::With(error)),
         })
     }
 }

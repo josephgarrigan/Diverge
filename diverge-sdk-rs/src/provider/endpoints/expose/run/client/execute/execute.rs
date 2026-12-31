@@ -75,7 +75,7 @@ impl fmt::Display for ExecuteError {
             ExecuteError::Unanswered => f.write_str("the expose run finished without an answer"),
             ExecuteError::Misrouted => f.write_str("a frame arrived that does not belong on the main stream"),
             ExecuteError::Response(error) => write!(f, "expose run answer did not parse: {error}"),
-            ExecuteError::Provider(_) => f.write_str("the provider refused the exposure with an error"),
+            ExecuteError::Provider(error) => write!(f, "the provider refused the exposure: {error}"),
             ExecuteError::Unsupported => f.write_str("the provider does not expose"),
             ExecuteError::AlreadyExposed => f.write_str("the path is exposed already"),
         }

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import TypeAdapter
+from pydantic import Field, TypeAdapter
 
-from diverge_sdk._model import Model
-from diverge_sdk.shared.error import JsonValue
+from diverge_sdk._model import Model, is_none
+from diverge_sdk.civilization.authorizer.authorizer import Authorizer
+from diverge_sdk.shared.error import Error, JsonValue
 
 __all__ = ["Item", "ITEM", "CommandVariant"]
 
@@ -21,8 +22,14 @@ class CommandVariant(Model):
     """See `Command.path`."""
     request: JsonValue
     """See `Command.request`."""
-    allowed: bool
-    """See `Command.allowed`."""
+    authorizer: Authorizer
+    """See `Command.authorizer`."""
+    authorized: bool
+    """See `Command.authorized`."""
+    authorizer_error: Error | None = Field(default=None, exclude_if=is_none)
+    """See `Command.authorizer_error`."""
+    authorizer_message: str | None = Field(default=None, exclude_if=is_none)
+    """See `Command.authorizer_message`."""
 
 
 Item = CommandVariant

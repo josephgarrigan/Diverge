@@ -10,10 +10,12 @@ import { Reference } from "../../../../../../civilization/endpoints/accounts/ref
  * it is closed.
  */
 export const Frame = z.object({
-  /** The account. */
-  account: Reference,
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+  /** The account. */
+  account: Reference,
 });
 export type Frame = z.infer<typeof Frame>;
 

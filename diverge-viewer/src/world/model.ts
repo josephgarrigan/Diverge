@@ -7,8 +7,8 @@ import type { Snapshot } from "./snapshot";
 /** The five kinds of entity. */
 export type Kind = "account" | "agent" | "tool" | "provider" | "civilization";
 
-/** Whose log an entity is: what the root `logs` read names. */
-export type Subject = civilization.endpoints.logs.client.request.Subject;
+/** Whose log an entity is: what the `logs list` read names. */
+export type Subject = civilization.endpoints.logs.Subject;
 
 /**
  * Whose files an entity's are: a container's — an agent's or a tool's —

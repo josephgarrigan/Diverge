@@ -5,7 +5,8 @@
 // tree the civilization's own module tree has. Around them the vocabulary
 // every family is made of: who made a thing, `creator`; how one list
 // item points at another, `key`; how a request names a record,
-// `reference`; what a role allows, `grant`; how a record is edited,
+// `reference`; what authorizes a request,
+// `authorizer`; how a record is edited,
 // `patch`; what an agent is made from, `template`, and what its
 // create names, `create`; where a transfer lands, `transfer`; what a
 // download sends, `download`; how a program points a reader at one tab
@@ -13,13 +14,13 @@
 
 export * as client from "./client/index.js";
 export * as agent_log from "./agent_log/index.js";
+export * as authorizer from "./authorizer/index.js";
 export * as command_log from "./command_log/index.js";
 export * as create from "./create/index.js";
 export * as creator from "./creator/index.js";
 export * as download from "./download/index.js";
 export * as expose from "./expose/index.js";
 export * as endpoints from "./endpoints/index.js";
-export * as grant from "./grant/index.js";
 export * as key from "./key/index.js";
 export * as lifecycle from "./lifecycle/index.js";
 export * as link from "./link/index.js";

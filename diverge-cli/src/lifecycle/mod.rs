@@ -12,8 +12,8 @@
 //!
 //! - [`start`] spawns the program detached — its stdin nothing, its
 //!   stdout and stderr the program's log in the root — and ends once
-//!   the program holds the root's lock with its process id written
-//!   in it, polling the lock file every 200 ms, since the programs
+//!   the program is up — it holds the root's lock, with its process id
+//!   written in it, which it writes once its ports are bound — polling the lock file every 200 ms, since the programs
 //!   announce nothing of their own. A root already held is refused
 //!   with the holder's id; a program that exits first is reported
 //!   with its log.

@@ -14,6 +14,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::AbortHandle;
 
 use super::{Batch, Cmd, Fate, Outcome, run};
+use crate::program::Failed;
 use crate::proxy::Proxy;
 
 /// The batches handed to the run in flight — one `/enqueue` on the
@@ -176,7 +177,7 @@ async fn drive(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, mut commands: mpsc::U
         closed: false,
         autonomous: false,
     };
-    let mut starting: Option<oneshot::Receiver<Result<reqwest::Response, Error>>> = None;
+    let mut starting: Option<oneshot::Receiver<Result<reqwest::Response, Failed>>> = None;
     let mut ended: Option<oneshot::Receiver<()>> = None;
     // The last loop's `Inactive`, on its way: the next loop's
     // relay waits for it, so the main stream keeps its order.
@@ -214,7 +215,7 @@ async fn drive(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, mut commands: mpsc::U
                     }
                     Ok(Err(error)) => {
                         for batch in batches {
-                            let _ = batch.fate.send(Fate::Error(error.clone()));
+                            let _ = batch.fate.send(Fate::from(error.clone()));
                         }
                     }
                     Err(_) => {
@@ -332,7 +333,7 @@ fn settle(driver: &mut Driver, batches: Vec<Batch>, outcome: Outcome) {
         }
         Outcome::Refused(error) => {
             for batch in batches {
-                let _ = batch.fate.send(Fate::Error(error.clone()));
+                let _ = batch.fate.send(Fate::from(error.clone()));
             }
         }
         Outcome::Returned => {

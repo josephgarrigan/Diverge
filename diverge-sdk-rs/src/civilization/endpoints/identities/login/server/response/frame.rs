@@ -16,7 +16,7 @@ use crate::wire::encode::{Encode, Writer};
 /// [`Denied`](Self::Denied), [`Expired`](Self::Expired),
 /// [`OtherSubject`](Self::OtherSubject) or [`Error`](Self::Error), then
 /// the finish. A login refused is exactly one of
-/// [`Held`](Self::Held), [`Forbidden`](Self::Forbidden) or
+/// [`Held`](Self::Held), [`Unauthorized`](Self::Unauthorized) or
 /// [`Error`](Self::Error), then the finish. A payload leads with one
 /// byte saying which — `0` to `7`, in the order of the variants — and
 /// the rest is that variant's own JSON, or nothing for a bare one. No
@@ -27,13 +27,16 @@ use crate::wire::encode::{Encode, Writer};
 /// The client cancelled, or its connection ended, before the person
 /// decided: the login ended, and nothing was written.
 ///
-/// # Forbidden
+/// # Unauthorized
 ///
-/// [`Forbidden`](Self::Forbidden) is an answer every endpoint has: the
-/// account the request is served for — the connection's — or the tool
-/// the request came from holds no grant allowing what the request
-/// asks, and nothing changed. Nothing is retried. See
-/// [`grant`](crate::civilization::grant).
+/// [`Unauthorized`](Self::Unauthorized),
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage) and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError) are answers
+/// every endpoint has: the authorizer of whoever the request is served
+/// for refused it, saying more or not,
+/// or gave no answer, and nothing was done. Each
+/// comes alone, with nothing before it, then the finish. Nothing is
+/// retried. See [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
@@ -62,9 +65,14 @@ pub enum Frame {
     /// Approved as another identity, the one carried; nothing was
     /// written. Tag `5`.
     OtherSubject(Identity),
-    /// The account the request is served for holds no grant allowing
-    /// it; nothing was asked of the issuer. Tag `6`.
-    Forbidden,
+    /// The authorizer refused the request; nothing was asked of the issuer. Tag `6`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `8`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `9`.
+    UnauthorizedWithMessage(String),
     /// A failure: the issuer could not be reached, refused, or the
     /// identity could not be written. Tag `7`.
     ///
@@ -96,7 +104,13 @@ const HELD: u8 = 2;
 const DENIED: u8 = 3;
 const EXPIRED: u8 = 4;
 const OTHER_SUBJECT: u8 = 5;
-const FORBIDDEN: u8 = 6;
+const UNAUTHORIZED: u8 = 6;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 8;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 9;
 const ERROR: u8 = 7;
 
 /// A tag, then the variant's own JSON, if it has any.
@@ -132,9 +146,17 @@ impl Encode for Frame {
                 out.extend_from_slice(&[OTHER_SUBJECT]);
                 serde_json::to_writer(out, identity)
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -158,7 +180,9 @@ impl Decode<'_> for Frame {
             DENIED => Ok(Frame::Denied),
             EXPIRED => Ok(Frame::Expired),
             OTHER_SUBJECT => serde_json::from_slice(rest).map(Frame::OtherSubject).map_err(FrameError::Body),
-            FORBIDDEN => Ok(Frame::Forbidden),
+            UNAUTHORIZED => Ok(Frame::Unauthorized),
+            UNAUTHORIZED_WITH_ERROR => Error::decode(rest).map(Frame::UnauthorizedWithError).map_err(FrameError::Error),
+            UNAUTHORIZED_WITH_MESSAGE => serde_json::from_slice(rest).map(Frame::UnauthorizedWithMessage).map_err(FrameError::Error),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -170,11 +194,11 @@ impl Decode<'_> for Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's eight.
+    /// A tag that is none of this frame's ten.
     UnknownTag(u8),
     /// A variant's own JSON did not parse.
     Body(serde_json::Error),
-    /// The error did not parse.
+    /// The error or the message did not parse.
     Error(serde_json::Error),
 }
 

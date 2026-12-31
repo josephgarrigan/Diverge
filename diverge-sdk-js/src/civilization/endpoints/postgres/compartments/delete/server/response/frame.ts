@@ -6,7 +6,7 @@ import { Error } from "../../../../../../../shared/error.js";
 
 /**
  * A delete's answer: the compartment is gone, none is the one named,
- * it is not deletable, it is in use, forbidden, or a failure. Exactly
+ * it is not deletable, it is in use, unauthorized, or a failure. Exactly
  * one per scope, before the finish.
  */
 export const Frame = z.union([
@@ -18,8 +18,12 @@ export const Frame = z.union([
   z.literal("not_deletable"),
   /** A container holds a connection through the compartment. Nothing changed: wait for the container to stop, and ask again. Tag `3`. */
   z.literal("in_use"),
-  /** The account the request is served for holds no grant allowing it; nothing changed. Tag `4`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `4`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `6`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `7`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure. See `shared.error.Error` for why it says so little. Tag `5`. */
   z.strictObject({ error: Error }),
 ]);
@@ -29,7 +33,9 @@ const DELETED = 0;
 const NOT_FOUND = 1;
 const NOT_DELETABLE = 2;
 const IN_USE = 3;
-const FORBIDDEN = 4;
+const UNAUTHORIZED = 4;
+const UNAUTHORIZED_WITH_ERROR = 6;
+const UNAUTHORIZED_WITH_MESSAGE = 7;
 const ERROR = 5;
 
 /**
@@ -49,8 +55,12 @@ export function decode(bytes: Uint8Array): Frame {
       return "not_deletable";
     case IN_USE:
       return "in_use";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:

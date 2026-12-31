@@ -37,7 +37,7 @@ pub type AskDecoder = fn(&[u8]) -> Result<Option<String>, serde_json::Error>;
 /// error. The first frame on the scope's response receiver is the
 /// answer, whichever the civilization chose, and this returns it; a civilization
 /// that answers before asking for anything — a container it cannot
-/// find, forbidden — is read the same way, and no content is sent.
+/// find, unauthorized — is read the same way, and no content is sent.
 ///
 /// Content channels are answered on tasks of their own, so files
 /// stream at once; one still streaming when the answer arrives ends

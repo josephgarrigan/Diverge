@@ -15,12 +15,12 @@ use super::Inflight;
 ///    hands out the one kept under the key, made at the first ask.
 ///    A run takes it at its start and keeps it for its life.
 /// 2. **`agents`** counts the agents the tool is served to that hold
-///    their tools now — each in setup past its registration, with a
+///    their tools now — each in setup, with a
 ///    message on its way, or active: entered when an agent comes to
 ///    hold its tools, left when it holds them no more and at its
 ///    run's end — see [`Holding`](super::Holding).
-/// 3. **`attached`** is whether any agent has the tool, declared or
-///    listed, running or not, said only of an eager tool — see
+/// 3. **`attached`** is whether any agent has the tool, running or not,
+///    or anything names it its authorizer, said only of an eager tool — see
 ///    [`eager::held`](super::eager::held). A lazy tool's is never
 ///    `true`.
 /// 4. **Forgotten when it holds nothing.** An entry leaves the live

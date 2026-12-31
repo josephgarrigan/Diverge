@@ -40,9 +40,8 @@ async def execute(
     order, `misrouted`. The main stream then carries the proxy's two words
     about the container's activity, which the `Events` hand out, and its
     end is how theirs is heard. What comes back is the handle, the asks
-    the proxy will open, the events, and what the container's program
-    declared: the permissions it holds, which the server has the caller
-    register before it sends the run's id."""
+    the proxy will open, the events, and the name the
+    container's MCP server gives itself."""
     try:
         scope = await _opening.open(handle, lambda: request.encode(request.of(arguments, template, which, image)))
         payload = _opening.answer(await scope.response_receiver.recv())
@@ -52,6 +51,10 @@ async def execute(
         frame = response.decode(payload)
     except Exception as cause:
         raise ExecuteError("response") from cause
+    if frame == "too_large":
+        scope.response_receiver.close()
+        scope.request_receiver.close()
+        raise ExecuteError("too_large")
     if isinstance(frame, response.ErrorVariant):
         scope.response_receiver.close()
         scope.request_receiver.close()

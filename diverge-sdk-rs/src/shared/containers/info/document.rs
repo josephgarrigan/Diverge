@@ -17,17 +17,17 @@ use crate::shared::description::Description;
 /// `schema`, `memory`, `disk` and `mode`. An agent's has
 /// `chat` and `structured_decisions` besides, at least one of them an
 /// object. A tool's has `scope` besides, and
-/// `frontend` where its program serves one, and `api` where its
-/// program serves one; an agent's has none of the three. No frontmatter has a
+/// `frontend` where its program serves one, `api` where its
+/// program serves one, and `authorizer` where its program answers as
+/// one; an agent's has none of the four. No frontmatter has a
 /// member that is none of its type's. The body is the image's prose — what it runs,
 /// kept as the author left it — and is the long account of the image,
 /// as `description` is the short one.
 ///
 /// An image is one of the two and never both. How an agent comes to
 /// have a tool of a tool's image is not the image's to say: its
-/// program declares a template of the image, or its record lists one,
-/// and one image may be had both ways at
-/// once. See [`Tool`].
+/// template lists a tool template of the image, or one is attached to
+/// it. See [`Tool`].
 ///
 /// The two are different documents and not one with members left
 /// out: an image is asked for its document by its digest, by a caller
@@ -86,6 +86,8 @@ struct ToolFrontmatter {
     frontend: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     api: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    authorizer: bool,
 }
 
 /// A frontmatter as it is written out: `type` first, then its
@@ -162,13 +164,14 @@ impl Document {
     ///      `structured_decisions`, each `false` or an object as
     ///      [`FalseOr`] reads one, `false` when absent.
     ///    - A tool's has, besides, `scope`, the string `instance` or
-    ///      the string `template`, required; and perhaps `frontend`
-    ///      and perhaps `api`, each a boolean, `false` when absent.
+    ///      the string `template`, required; and perhaps `frontend`,
+    ///      perhaps `api` and perhaps `authorizer`, each a boolean,
+    ///      `false` when absent.
     ///
     ///    A member of the other type's is a member that is none of
     ///    this type's, whatever its value: `chat` or
-    ///    `structured_decisions` in a tool's, `scope`, `frontend` or
-    ///    `api` in an agent's. A member missing — a
+    ///    `structured_decisions` in a tool's, `scope`, `frontend`,
+    ///    `api` or `authorizer` in an agent's. A member missing — a
     ///    tool's `scope` among them — a member that is none
     ///    of its type's, a member of the wrong type, or a
     ///    `description` that is no [`Description`], is
@@ -240,10 +243,10 @@ impl Document {
                 Document::Agent(Agent { name, description, schema, memory, disk, chat, structured_decisions, mode, body })
             }
             "tool" => {
-                let ToolFrontmatter { name, description, schema, memory, disk, mode, scope, frontend, api } =
+                let ToolFrontmatter { name, description, schema, memory, disk, mode, scope, frontend, api, authorizer } =
                     serde_json::from_value(members).map_err(ParseError::Json)?;
                 held(&name, &schema)?;
-                Document::Tool(Tool { name, description, schema, memory, disk, mode, scope, frontend, api, body })
+                Document::Tool(Tool { name, description, schema, memory, disk, mode, scope, frontend, api, authorizer, body })
             }
             _ => return Err(ParseError::Type),
         })
@@ -252,8 +255,8 @@ impl Document {
     /// Write the document back as its text: `---`, the frontmatter —
     /// `type` first, then the name, the description, the schema, the
     /// memory, the disk, in a tool's the
-    /// `mode` and the `scope`, and its `frontend`
-    /// and `api`, each when it is
+    /// `mode` and the `scope`, and its `frontend`,
+    /// `api` and `authorizer`, each when it is
     /// `true`, and, in an agent's, `chat` and `structured_decisions`
     /// when they are not `false`, and then the `mode` — pretty-printed, `---`, and the
     /// body, each fence on a line of its own. One shape is written and
@@ -288,6 +291,7 @@ impl Document {
                 scope: tool.scope,
                 frontend: tool.frontend,
                 api: tool.api,
+                authorizer: tool.authorizer,
             }),
         };
         let frontmatter = serde_json::to_string_pretty(&frontmatter)?;
@@ -369,6 +373,15 @@ impl Document {
         match self {
             Document::Agent(_) => false,
             Document::Tool(tool) => tool.api,
+        }
+    }
+
+    /// Whether the program answers whether a request is authorized: a
+    /// tool's says; an agent's never does.
+    pub fn authorizer(&self) -> bool {
+        match self {
+            Document::Agent(_) => false,
+            Document::Tool(tool) => tool.authorizer,
         }
     }
 

@@ -4,6 +4,7 @@
 import { channelCancel, channelOf, NONE, withChannels, type Cancels } from "../../../../../../../wire/cancel.js";
 import { DecodeError, splitTag } from "../../../../../../../wire/decode.js";
 import { tagged } from "../../../../../../../wire/encode.js";
+import * as authorizer from "../../../../../../../shared/containers/authorizer/request/request.js";
 import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
 import * as postgres from "../../../../../../../shared/containers/postgres/request/postgres.js";
 import type * as call_tool from "../../../../../../../shared/mcp/call_tool/request/request.js";
@@ -32,6 +33,7 @@ import * as session from "../../../../../../../shared/mcp/session.js";
  * | `8` | unused |
  * | `9` | `mcp_close_session`: the session named, closed |
  * | `10` | `mcp_notifications_cancel`: stop a stream of notifications |
+ * | `11` | `authorizer`: whether the program authorizes a request put to the civilization: the proxy asks its `POST /authorizer`, and answers once; it marks the container neither active nor inactive |
  *
  * The first two tags are the same in both begin scopes — the second
  * unused in each — so a reader of one is a reader of both. The five
@@ -74,7 +76,8 @@ export type Frame =
   | { readonly mcp_read_resource: session.Sessioned<read_resource.Request> }
   | { readonly mcp_notifications: session.Sessioned<notifications.Request> }
   | { readonly mcp_close_session: session.Sessioned<close_session.Request> }
-  | { readonly mcp_notifications_cancel: number };
+  | { readonly mcp_notifications_cancel: number }
+  | { readonly authorizer: authorizer.Request };
 
 const POSTGRES = 0;
 const CIVILIZATION = 2;
@@ -85,6 +88,7 @@ const MCP_READ_RESOURCE = 6;
 const MCP_NOTIFICATIONS = 7;
 const MCP_CLOSE_SESSION = 9;
 const MCP_NOTIFICATIONS_CANCEL = 10;
+const AUTHORIZER = 11;
 
 /**
  * What the request says of cancels: its scope has none — a tool's
@@ -119,6 +123,9 @@ export function encode(frame: Frame): Uint8Array {
   if ("mcp_close_session" in frame) {
     return tagged(MCP_CLOSE_SESSION, session.encode(frame.mcp_close_session, session.closeSession));
   }
+  if ("authorizer" in frame) {
+    return tagged(AUTHORIZER, authorizer.encode(frame.authorizer));
+  }
   return channelCancel(MCP_NOTIFICATIONS_CANCEL, frame.mcp_notifications_cancel);
 }
 
@@ -142,6 +149,8 @@ export function decode(bytes: Uint8Array): Frame {
       return { mcp_notifications: session.decode(rest, session.notificationsRequest) };
     case MCP_CLOSE_SESSION:
       return { mcp_close_session: session.decode(rest, session.closeSession) };
+    case AUTHORIZER:
+      return { authorizer: authorizer.decode(rest) };
     case MCP_NOTIFICATIONS_CANCEL: {
       const channel = channelOf(bytes);
       if (channel === undefined) {

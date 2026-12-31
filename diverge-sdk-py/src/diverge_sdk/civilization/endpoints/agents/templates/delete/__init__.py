@@ -1,12 +1,13 @@
-"""Deleting an agent template by id.
+"""Deleting a template by id.
 
-One request, one answer. A client names a template of its own by its id;
-the civilization answers that the template is deleted, that no template has
-that id, that an agent was made from it and it was left as it is,
-forbidden, or that it failed, and the scope finishes.
+One request, one answer. A client names a template of its own by
+its id; the civilization answers that the template is deleted, that no
+template has that id, that an agent was made from it and it was
+left as it is, or that it failed, and the scope finishes.
 
-Split by who SENDS, as everywhere else: the question is in `client`, the
-answer in `server`."""
+Split by who SENDS, as everywhere else. A client asks - so the
+question is in `client` - and the civilization answers, so the answer
+is in `server`. Neither side holds both halves of the exchange."""
 
 from typing import TYPE_CHECKING
 

@@ -1,7 +1,7 @@
-# Agent images: mode, declared tools, and python-agent
+# Agent images: mode, the tools an image needs, and python-agent
 
-Reference for what every agent image shares (its mode, runs of its own, the tool templates its program
-declares) and for `diverge/python-agent`, the agent with no model that the examples in these skills use:
+Reference for what every agent image shares (its mode, runs of its own, how it says which tools it
+needs) and for `diverge/python-agent`, the agent with no model that the examples in these skills use:
 what it is, its `arguments`, and a minimal working **agent template body** for
 `diverge run agents templates create`. Every other agent image is at the registry's
 [agents](https://diverge.network/registry/agents) page, and its own page and `DIVERGE.md` say what it takes.
@@ -49,65 +49,43 @@ run of its own:
 - **What joins it.** Chat messages arriving during it are enqueued onto it, as onto a chat run. A
   structured decision waits for it to end.
 
-## Declared tools: the `dependencies` an agent's program answers
+## The tools an agent image needs
 
-An agent's program answers its registration with `dependencies`: the tool containers the agent depends
-on. The civilization deploys each entry and serves it to the agent as an MCP server. Empty is none. Which tools
-they are is the image's own, written into its program or taken from its arguments, as its `DIVERGE.md`
-says.
+An agent has the tools its **template** lists and the tools attached to it (`agents attach`). Its image gives it
+none: no program and no `DIVERGE.md` frontmatter lists a tool. An image that needs one says so in the body of its
+`DIVERGE.md`, and whoever makes the agent template follows it.
 
-One entry:
+**Using such an image.** For each tool its `DIVERGE.md` asks for:
 
-```json
-{
-  "image": { "digest": "sha256:…", "references": [{ "registry": "registry.diverge.network", "name": "diverge/notes" }] },
-  "extra_memory": 0,
-  "extra_disk": 0,
-  "arguments": {}
-}
-```
+1. Make the tool template, as the document says to: its image, `arguments`, `authorizer`, and `expose` if it asks for
+   one.
 
-| member | meaning |
-|---|---|
-| `image` | the tool's image, same shape as everywhere. It must be a `tool` image: an agent image here fails the registration |
-| `extra_memory`, `extra_disk` | required, in bytes: what the tool container gets beyond the `memory` and `disk` its image's `DIVERGE.md` states. The container's limit is the sum; `0` is what the image needs and no more |
-| `arguments` | handed to the tool's program verbatim; what it may be is the tool image's `DIVERGE.md` schema. A credential the tool needs is a member of them |
-| `expose` | optional: public URLs for the tool's frontend or API. See `diverge-tools` |
+   ```bash
+   ID="$(diverge run tools templates create --jq '.created // .exists' '{
+     "image": {"digest": "sha256:…", "references": [{"registry": "registry.diverge.network", "name": "diverge/notes"}]},
+     "extra_memory": 0,
+     "extra_disk": 0,
+     "arguments": {},
+     "authorizer": "none"
+   }' | tr -d '"')"
+   ```
 
-An entry states no `mode` and no `scope`. The tool image's own `DIVERGE.md` states both, and no entry
-says another: read them with `diverge run images read --info`.
-
-`"mode":"lazy"` in the tool image's document — runs while anything holds it, and is undeployed the civilization's
-idle time after the last hold lets go (the holds are listed in `diverge-tools`). With `"scope":"instance"` it is
-deployed when the agent's container starts, or by the first thing that uses it. With `"scope":"template"`
-it is one container for every agent that has it, deployed when an agent that has it starts or by the
-first thing that uses it.
-
-`"mode":"eager"` in the tool image's document — started when the first agent comes to have it, and held
-as well while any agent has it, running or not. The document's `scope` says whose the tool is, and so how far its container is shared:
-
-| `scope` | one tool per |
-|---|---|
-| `"instance"` | agent: the tool is that agent's own |
-| `"template"` | tool template, full stop (every agent that has it, from any agent template); the tool is nobody's in particular |
+2. List its id in the agent template: `"tools": ["<id>", …]`, in the order the document gives, if it gives one.
 
 Rules:
 
-- An entry is a **tool template**: the same template `diverge run tools templates create` makes, with the
-  same id. It has no name. Its id is the hash of the entry (image digest without references,
-  `extra_memory`, `extra_disk`, arguments, exposures). Declaring the same entry twice in one list
-  is refused. The same template under the same owner is the same tool.
-- A declaration makes the template on the civilization if it has none, and the template stays there until it is
-  deleted by hand (`tools templates delete`).
-- **Changing an entry (an argument, a limit, the digest) makes it a different template, so a different
-  tool.** The tool of the old entry is deleted when the agent no longer declares it, with its own
-  `instance` data, unless the agent's record lists it.
-- An agent can be given further tools without changing its image or its template: `agents attach`
-  (`diverge-tools`). Those are not in `dependencies`.
-- What a tool may ask of the civilization (its permissions) is **not** in the entry: the tool's
-  own program declares it at its registration.
-- An agent sees each tool's MCP tools as `<the tool server's own name>_<tool>`, not under the entry's id.
-- Only agents have dependencies. A tool container's own list is ignored.
+- The tool templates must exist before the agent template is made.
+- The agent has these tools for as long as it exists. A change to one (an argument, a limit, the digest) is another tool
+  template, so another agent template and a new agent. To give an agent a tool you can take back, attach it.
+- **Nothing checks what an image needs against what its template lists.** An agent that behaves as if a tool were
+  missing: compare its `DIVERGE.md` with `diverge run agents connect list-tools '{"agent":…}'`.
+- What a tool may ask of the civilization is decided by its own template's `authorizer` (`diverge-access`).
+  `"admin"` lets it do everything: give it that only when the document asks for it and you trust the image that far.
+- An agent sees each tool's MCP tools as `<the tool server's own name>_<tool>`, not under the template's id.
+- Only agents have tools. A tool has none.
+
+**Writing such an image.** Its `DIVERGE.md` should give, for each tool: the image's name at the registry, the
+`arguments`, which authorizer it needs and why, and whether the agent works without it. See `diverge-development`.
 
 ## python-agent ([Python-Agent](https://github.com/divergenetwork/Python-Agent))
 
@@ -148,7 +126,8 @@ Minimal template body (an echo agent):
   "extra_disk": 0,
   "arguments": {
     "python": "last = input[-1] if input else []\nsaid = ' '.join(b.get('text', '') for b in last if isinstance(b, dict) and b.get('type') == 'text') if isinstance(last, list) else ''\n[{'type': 'assistant_text_content', 'text': 'echo: ' + said}]\n"
-  }
+  },
+  "authorizer": "admin"
 }
 ```
 

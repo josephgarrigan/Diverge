@@ -7,10 +7,12 @@ import { Relay } from "../../../../../../shared/relay.js";
 
 /** Ask the civilization to forget a disabled provider that no tool template's `expose` names. */
 export const Frame = z.object({
-  /** The provider, by the identity its token establishes. */
-  identity: Identity,
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+  /** The provider, by the identity its token establishes. */
+  identity: Identity,
 });
 export type Frame = z.infer<typeof Frame>;
 

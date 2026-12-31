@@ -14,12 +14,14 @@ export const BATCH = 25;
 const NEAR = 48;
 
 /**
- * The kinds the sheet draws nothing for, left out of every read: an
- * agent's or a tool's `active` and `inactive`.
- * A batch is then `BATCH` entries there is something to see of, or
- * that close a message.
+ * The kinds that change nothing the sheet draws, left out of every read:
+ * `active`, and, but for an agent's, `inactive`, which ends an agent's
+ * tool calls. A batch is then `BATCH` entries there is something to see
+ * of, or that close something.
  */
-const UNDRAWN: civilization.endpoints.logs.client.request.Types = { exclude: ["active", "inactive"] };
+function undrawn(subject: Subject): civilization.endpoints.logs.list.client.request.Types {
+  return { exclude: subject.type === "agent" ? ["active"] : ["active", "inactive"] };
+}
 
 /**
  * What draws a log: a `Fold` or a `ToolFold`, taking its items in order,
@@ -119,7 +121,7 @@ export class History<I extends { logs_index: number }> {
     this.following = follow(
       reading.subject,
       reading.route,
-      { last: BATCH, ...UNDRAWN },
+      { last: BATCH, ...undrawn(reading.subject) },
       (entry) => {
         const item = reading.unwrap(entry);
         if (!item) return;
@@ -194,7 +196,7 @@ export class History<I extends { logs_index: number }> {
     let failed: string | null = null;
     let drew = false;
     try {
-      const batch = await older(reading.subject, reading.route, oldest - 1, { last: BATCH, ...UNDRAWN });
+      const batch = await older(reading.subject, reading.route, oldest - 1, { last: BATCH, ...undrawn(reading.subject) });
       // Rule 9.
       if (this.stopped) return;
       // Rule 5.

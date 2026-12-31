@@ -1,6 +1,8 @@
-"""The get response: the agent, no such agent, forbidden, or a failure.
-The agent comes back as `agents.list.server.response.Agent`, the very
-shape a list reports it in, defined beside the list and not repeated
-here."""
+"""The get response: the agent, no such agent, unauthorized, or a failure.
+
+`Frame` is what a response frame holds. The agent comes back as
+`Agent`,
+the very shape a list reports it in, defined beside the list and not
+repeated here."""
 
 from .frame import *  # noqa: F403

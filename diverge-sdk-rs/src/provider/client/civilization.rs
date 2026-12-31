@@ -28,15 +28,13 @@ use crate::shared::containers::civilization;
 /// program mints the scopes and the channels, as a client of the civilization
 /// does, and the numbers mean nothing outside the connection.
 ///
-/// # The permissions are the container's
+/// # Who asks is the container
 ///
-/// Nothing here carries a credential, and the connection presents
-/// none: the session is served under the permissions the container's
-/// program declared at its registration, which the caller holds from
-/// the run's [`Registrar`](super::Registrar) ask.
-/// Two connections of one container are two sessions, with scopes of
-/// their own. An agent container's and a tool container's alike:
-/// either run scope carries the connection.
+/// Nothing here carries a credential, and the connection presents none:
+/// the session is the container's own, and its template's authorizer is
+/// asked of every request on it. Two connections of one container are two
+/// sessions, with scopes of their own. An agent container's and a tool
+/// container's alike: either run scope carries the connection.
 pub trait Civilization: Send + Sync {
     /// The server frames the civilization sends on one connection, in order,
     /// then the end.

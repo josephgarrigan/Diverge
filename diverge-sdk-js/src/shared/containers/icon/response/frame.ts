@@ -1,8 +1,9 @@
 // What an icon channel answers.
 
-import { DecodeError, jsonOf, splitTag } from "../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../wire/decode.js";
 import { json, tagged } from "../../../../wire/encode.js";
 import { Error } from "../../../error.js";
+import { MAX_BYTES } from "../../info/limit.js";
 
 /**
  * One of an image's icons, that the image ships none, why it could not
@@ -52,11 +53,12 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case ICON:
-      return { icon: rest };
+      // One sent over the limit is read as the one that says so.
+      return rest.length > MAX_BYTES ? "too_large" : { icon: rest };
     case MISSING:
       return "missing";
     case ERROR:
-      return { error: Error.parse(jsonOf(rest)) };
+      return { error: Error.parse(valueOf(rest)) };
     case TOO_LARGE:
       return "too_large";
     default:

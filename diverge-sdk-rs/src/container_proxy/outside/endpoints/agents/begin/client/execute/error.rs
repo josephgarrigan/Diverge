@@ -30,6 +30,9 @@ pub enum ExecuteError {
     /// The proxy would not begin: the connection had begun already,
     /// or the container's server refused the arguments. Its own words.
     Refused(crate::shared::error::Error),
+    /// What the program registered with, its name or its error, is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE): it is not begun.
+    TooLarge,
 }
 
 impl fmt::Display for ExecuteError {
@@ -42,7 +45,8 @@ impl fmt::Display for ExecuteError {
             ExecuteError::Unanswered => f.write_str("the proxy could not serve the begin"),
             ExecuteError::Misrouted => f.write_str("a frame that cannot open a begin answered it"),
             ExecuteError::Response(error) => write!(f, "{error}"),
-            ExecuteError::Refused(_) => f.write_str("the proxy refused the begin"),
+            ExecuteError::Refused(error) => write!(f, "the proxy refused the begin: {error}"),
+            ExecuteError::TooLarge => write!(f, "what the program registered with is over {} bytes", crate::MAX_VALUE_SIZE),
         }
     }
 }
@@ -54,7 +58,11 @@ impl std::error::Error for ExecuteError {
             ExecuteError::Request(error) => Some(error),
             ExecuteError::Frame(error) => Some(error),
             ExecuteError::Response(error) => Some(error),
-            ExecuteError::Closed | ExecuteError::Unanswered | ExecuteError::Misrouted | ExecuteError::Refused(_) => None,
+            ExecuteError::Closed
+            | ExecuteError::Unanswered
+            | ExecuteError::Misrouted
+            | ExecuteError::Refused(_)
+            | ExecuteError::TooLarge => None,
         }
     }
 }

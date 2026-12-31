@@ -1,10 +1,10 @@
-//! A tool an agent's record comes to list, or lists no more, while
-//! the agent runs: its served set kept in step, and the agent told
+//! A tool attached to an agent, or detached from it, while the agent
+//! runs: its served set kept in step, and the agent told
 //! its tool list changed.
 
 use std::sync::Arc;
 
-use super::mcp::{How, Kind};
+use super::mcp::Kind;
 use super::{AgentRun, ToolKey, ToolRun};
 use crate::civilization::Civilization;
 
@@ -32,22 +32,20 @@ pub async fn unhold(civilization: &Civilization, agent: &AgentRun, tool: ToolKey
     }
 }
 
-/// The running agent's record lists the tool, whose run is `run`, up:
+/// The tool is attached to the running agent, its run, `run`, up:
 /// it is served from this instant, of `kind`, and named by its run's
-/// name, which is what tells the agent its tool list changed. One the
-/// agent's program declares already is served as it was, and listed
-/// as well.
+/// name, which is what tells the agent its tool list changed.
 pub async fn listed(agent: &AgentRun, tool: ToolKey, template: &str, kind: Kind, run: &ToolRun) {
     let mut served = agent.served.lock().await;
-    served.insert(tool, template, kind, How::Listed);
+    served.insert(tool, template, kind);
     served.started();
     served.name(tool, &run.name);
 }
 
-/// The running agent's record lists `tools` no more, by a taking
+/// `tools` are detached from the running agent, by a taking
 /// [`leave`](super::mcp::Served::leave) allowed: it is served none of
-/// them from this one instant and hears its tool list changed, but for
-/// one its program declares, which it has still. For each that left,
+/// them from this one instant and hears its tool list changed. For each
+/// that left,
 /// the agent's hold on it is let go, and the tool's run, if one is up,
 /// is used as of now, so that its idle clock counts from here; nothing
 /// of the run is stopped here. Those that left.

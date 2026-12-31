@@ -1,6 +1,6 @@
 //! The download response: one chunk each, no such tool
 //! or no such path,
-//! forbidden, or a failure.
+//! unauthorized, or a failure.
 //!
 //! [`Frame`] is what a response frame holds. A chunk is the civilization's
 //! one [`Chunk`](crate::civilization::download::Chunk), defined beside the

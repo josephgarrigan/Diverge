@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-from pydantic import Field
-
-from diverge_sdk._model import is_none
 from diverge_sdk.civilization.endpoints.agents.templates.agent_type import Template
-from diverge_sdk.shared.relay import Relay
+from diverge_sdk.civilization._request import RequestHead
 from diverge_sdk.wire.decode import DecodeError, parse, split_tag
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = ["Frame", "TAG", "encode", "decode"]
 
 
-class Frame(Template):
+class Frame(Template, RequestHead):
     """Ask the civilization to make an agent template.
 
     The template and nothing else, flat: its members are the request's.
@@ -22,8 +19,6 @@ class Frame(Template):
     before, so a caller that creates the same template twice holds
     one."""
 
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 9

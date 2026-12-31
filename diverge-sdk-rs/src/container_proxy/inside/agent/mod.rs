@@ -13,20 +13,18 @@
 //!
 //! | the proxy calls | with | the program answers |
 //! |-----------------|------|---------------------|
-//! | `POST /register` | the [`register::request::Request`](crate::container_proxy::inside::register::request::Request) JSON | `2xx` with the [`register::response::Response`](crate::container_proxy::inside::register::response::Response) JSON, the dependencies the program declares and the permissions it holds, the arguments, the template id and the image held for the container's life; or a non-`2xx` |
+//! | `POST /register` | the [`register::request::Request`](crate::container_proxy::inside::register::request::Request) JSON | `2xx`, its body not read, the arguments, the template id and the image held for the container's life; or a non-`2xx` |
 //! | `POST /run` | the [`run::request::Request`] JSON: chat messages, one structured decision, or nothing — a run the program asked for itself by [`autonomous`](crate::container_proxy::inside::Client::autonomous) — by its `type` | `2xx` as `text/event-stream`, every `data:` one `AgenticLoopChunk` JSON — the messages' user parts first, or the decision as one chunk — the stream's end the run ended; or a non-`2xx` |
 //! | `POST /enqueue` | the [`enqueue::request::Request`] JSON, by its `type`: chat messages, the proxy's chat joined, for a chat run or the program's own; or one structured decision, for a run a decision started | `204` once the program has the item — at once, or held until it can take it; `409` `{"kind":"closed"}` once the run's last look has closed it; or another `4xx`, content the program will not take, checked before accepting |
 //!
 //! # Registration comes first, and once
 //!
-//! The arguments are fixed for the container's life, and so are the
-//! dependencies and the permissions the program answers with. The proxy registers them
-//! exactly once, before the
-//! first loop; the program refuses a `/run` before that
-//! (`{"kind":"unregistered"}`) and refuses any second `/register`,
-//! whatever it carries (`{"kind":"registered"}`, `409`). Every loop runs as the agent the program made of the
-//! arguments, on its own prompt, each resuming the conversation the
-//! last one left.
+//! The arguments are fixed for the container's life. The proxy registers
+//! them exactly once, before the first loop; the program refuses a `/run`
+//! before that (`{"kind":"unregistered"}`) and refuses any second
+//! `/register`, whatever it carries (`{"kind":"registered"}`, `409`).
+//! Every loop runs as the agent the program made of the arguments, on its
+//! own prompt, each resuming the conversation the last one left.
 //!
 //! # The stream never carries an error
 //!

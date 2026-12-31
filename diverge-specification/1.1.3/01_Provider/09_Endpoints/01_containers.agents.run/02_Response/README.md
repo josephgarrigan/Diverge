@@ -1,5 +1,5 @@
 ---
-summary: 'The server sends the id, the refusal to run containers, the failed nonce check, or an error, as the first response; after the id it sends active before each loop, the agent’s chunks as they come, and inactive after the loop, and nothing else until the finish; the finish carries no error.'
+summary: 'The server sends the id, the refusal to run containers, the failed nonce check, an error, or that the error is too large, as the first response; after the id it sends active before each loop, the agent’s chunks as they come, and inactive after the loop, and nothing else until the finish; the finish carries no error.'
 files:
   frame: diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/frame.rs
   id: diverge-sdk-rs/src/shared/containers/response/id.rs
@@ -42,23 +42,25 @@ finish ends the scope. No frame bearing the scope follows the finish.
 [9]                                     inactive: that loop ended
 [10]                                    unsupported: once, when the server runs no containers
 [11]                                    proof failed: once, when the nonce check failed
+[12]                                    too large: one chunk, or the error, is not sent
 ```
 
-- **The sequence.** Before the id, the server sends no response.
-  The first response is the id, `Unsupported`, `ProofFailed`, or an
-  error. `Unsupported`, `ProofFailed` and an error before the id are
-  each followed by the response finish, and the container is not running and will not
-  be. After the id, the server sends zero or more loops, and no other
-  response until the finish. A loop is exactly one response whose
-  payload is the byte `8` and nothing else, followed by zero or more
-  chunks, each as one response, in the order the proxy sent them,
-  followed by exactly one response whose payload is the byte `9` and
-  nothing else. The finish carries no error: a run that ended after its id
-  ended by the client's cancel, by the container's own end,
-  or by the client's connection ending. A response
-  finish that no response precedes states that the request was not
-  served, as [Endpoints](../../) provides, or that the run ended
-  before the server had an id to send.
+- **The sequence.** Before the id, the server sends no response. The
+  first response is the id, `Unsupported`, `ProofFailed`, an error, or
+  `TooLarge`. `Unsupported`, `ProofFailed`, an error and `TooLarge`
+  before the id are each followed by the response finish, and the
+  container is not running and will not be. After the id, the server
+  sends zero or more loops, and no other response until the finish. A
+  loop is exactly one response whose payload is the byte `8` and
+  nothing else, followed by zero or more chunks, each as one response,
+  in the order the proxy sent them, a `TooLarge` in the place of each
+  that is too large, followed by exactly one response whose payload is
+  the byte `9` and nothing else. The finish carries no error: a run
+  that ended after its id ended by the client's cancel, by the
+  container's own end, or by the client's connection ending. A
+  response finish that no response precedes states that the request
+  was not served, as [Endpoints](../../) provides, or that the run
+  ended before the server had an id to send.
 - **The id.** A payload whose first byte is `0` carries the id after
   that byte as JSON, an object with the member `id`, a string, and
   the member `source`, the source from which the server obtained the
@@ -91,6 +93,14 @@ finish ends the scope. No frame bearing the scope follows the finish.
   [images.list response](../../15_images.list/02_Response/) page.
   The server sends it only before the id, and this revision
   prescribes nothing about its content.
+- **Too large.** A payload that is the byte `12` and nothing else
+  states that the container's program produced a value of more than
+  67108864 bytes, no part of which is sent. After the id, it stands in
+  the place of exactly one chunk, and the loop goes on. Before the id,
+  it stands in the place of the error with which the program refused
+  its registration: it is the only response, the response finish
+  follows it, and the container is not running. The server sends it
+  where the proxy sent its own.
 - **The chunk.** A payload whose first byte is `7` carries, after
   that byte as JSON, one chunk of the agent's conversation, exactly as
   the proxy sent it; the server does not read it. The server sends a
@@ -118,7 +128,10 @@ finish ends the scope. No frame bearing the scope follows the finish.
   and in its member `decisions`, an object with one member for each
   question the program answered, named by the question's `id`. The
   answers to several decisions of one run may come in any order. A
-  chunk with no `key` answers no decision. The server relays
+  chunk with no `key` answers no decision. The answers to a decision
+  precede the byte `9` that ends the loop which took it, and a chunk of
+  type `tool_response` precedes the byte `9` that ends the loop of the
+  `assistant_tool_call` it answers. The server relays
   both as the proxy sent them and reads neither. A message's user
   parts mark it landing, and a
   `notification` chunk whose `is_fatal` is `true` marks a loop that
@@ -137,12 +150,12 @@ finish ends the scope. No frame bearing the scope follows the finish.
   next `8` the agent is idle; between an `8` and its `9` it is
   working, whether or not a chunk is sent.
 - **Malformed.** A payload with no byte, a payload whose first byte
-  is none of `0` and `6` to `11`, a payload whose bytes after `0` do
+  is none of `0` and `6` to `12`, a payload whose bytes after `0` do
   not parse as the id, a payload whose bytes after `7`
   do not parse as a chunk, and a payload whose bytes after `6` are not
   one JSON value are malformed. A payload whose first byte is `8` is
   read by that byte alone; bytes after it are not read. A payload
-  whose first byte is `9`, `10` or `11` is read the same way.
+  whose first byte is `9`, `10`, `11` or `12` is read the same way.
 
 The response is defined by `diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/response/frame.rs`:
 

@@ -12,7 +12,7 @@
 // payload with bytes after its value is read, not refused.
 
 import { Reader, type Writer } from "../postcard.js";
-import { jsonOf } from "../../../wire/decode.js";
+import { value, valueOf } from "../../../wire/decode.js";
 import { json, tagged } from "../../../wire/encode.js";
 import { Error } from "../../../shared/error.js";
 import type { Reference } from "../../../shared/containers/request/reference.js";
@@ -20,7 +20,7 @@ import type { Source } from "../../../shared/containers/response/source.js";
 
 /** A value read off the front of `bytes` by `read`, what follows it left unread. */
 export function body<T>(bytes: Uint8Array, read: (reader: Reader) => T): T {
-  return read(new Reader(bytes));
+  return read(new Reader(value(bytes)));
 }
 
 /** A `Reference`: the registry, then the name, each a string. */
@@ -83,5 +83,5 @@ export function errorPayload(tag: number, error: Error): Uint8Array {
 
 /** The error after a tag, parsed. */
 export function readError(rest: Uint8Array): Error {
-  return Error.parse(jsonOf(rest));
+  return Error.parse(valueOf(rest));
 }

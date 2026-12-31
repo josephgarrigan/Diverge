@@ -12,7 +12,7 @@ export type Outcome =
   | { kind: "done"; bytes: number }
   | { kind: "cancelled" }
   | { kind: "not_found" }
-  | { kind: "forbidden" }
+  | { kind: "unauthorized" }
   | { kind: "exists"; path: string }
   | { kind: "failed"; why: string };
 

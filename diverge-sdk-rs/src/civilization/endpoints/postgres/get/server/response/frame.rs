@@ -9,14 +9,17 @@ use crate::shared::error::Error;
 
 use crate::civilization::endpoints::postgres::Mode;
 
-/// A get's answer: the mode, forbidden, or a failure.
+/// A get's answer: the mode, unauthorized, or a failure.
 ///
-/// A get is one question and one reply, so there is exactly one of
-/// these per scope, before the finish that ends it. A payload leads
-/// with one byte saying which — `0` for [`Mode`](Self::Mode), `1` for
-/// [`Forbidden`](Self::Forbidden), `2` for [`Error`](Self::Error) — and
-/// the rest is that variant's own JSON: the mode for the first, nothing
-/// for the bare answers, the error for the last.
+/// A get is one question and one reply, so there is exactly one of these
+/// per scope, before the finish that ends it. A payload leads with one byte
+/// saying which — `0` for [`Mode`](Self::Mode), `1` for
+/// [`Unauthorized`](Self::Unauthorized), `3` for
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError), `4` for
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), `2` for
+/// [`Error`](Self::Error) — and the rest is that variant's own JSON: the
+/// mode for the first, nothing for the bare answers, the error for the
+/// last.
 ///
 /// # Answers, and one failure
 ///
@@ -27,15 +30,16 @@ use crate::civilization::endpoints::postgres::Mode;
 /// the absence of an answer: the civilization could not say, for whatever
 /// reason it knows.
 ///
-/// # Forbidden
+/// # Unauthorized
 ///
-/// [`Forbidden`](Self::Forbidden) is an answer every endpoint has: the
-/// account the request is served for — the connection's — or the tool
-/// the request came from holds no grant allowing
-/// what the request asks over what it names, and nothing changed. Where
-/// the answer is a stream it comes as an error does: exactly one, with
-/// nothing before it, then the finish. Nothing is retried. See
-/// [`grant`](crate::civilization::grant).
+/// [`Unauthorized`](Self::Unauthorized),
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage) and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError) are answers
+/// every endpoint has: the authorizer of whoever the request is served
+/// for refused it, saying more or not,
+/// or gave no answer, and nothing was done. Each
+/// comes alone, with nothing before it, then the finish. Nothing is
+/// retried. See [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
@@ -50,9 +54,14 @@ pub enum Frame {
     /// Which database the civilization serves: local, or remote with the URL,
     /// its password taken out. Tag `0`.
     Mode(Mode),
-    /// The account the request is served for holds no grant allowing
-    /// it; nothing changed. Tag `1`.
-    Forbidden,
+    /// The authorizer refused the request; nothing changed. Tag `1`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `3`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `4`.
+    UnauthorizedWithMessage(String),
     /// A failure. Tag `2`.
     ///
     /// See [`shared::error::Error`](crate::shared::error::Error) for
@@ -63,8 +72,14 @@ pub enum Frame {
 /// Tag for [`Frame::Mode`].
 const MODE: u8 = 0;
 
-/// Tag for [`Frame::Forbidden`].
-const FORBIDDEN: u8 = 1;
+/// Tag for [`Frame::Unauthorized`].
+const UNAUTHORIZED: u8 = 1;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 3;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 4;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 2;
@@ -82,9 +97,17 @@ impl Encode for Frame {
                 out.extend_from_slice(&[MODE]);
                 serde_json::to_writer(out, mode)
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -103,7 +126,9 @@ impl Decode<'_> for Frame {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
             MODE => serde_json::from_slice(rest).map(Frame::Mode).map_err(FrameError::Mode),
-            FORBIDDEN => Ok(Frame::Forbidden),
+            UNAUTHORIZED => Ok(Frame::Unauthorized),
+            UNAUTHORIZED_WITH_ERROR => Error::decode(rest).map(Frame::UnauthorizedWithError).map_err(FrameError::Error),
+            UNAUTHORIZED_WITH_MESSAGE => serde_json::from_slice(rest).map(Frame::UnauthorizedWithMessage).map_err(FrameError::Error),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -115,11 +140,11 @@ impl Decode<'_> for Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's three.
+    /// A tag that is none of this frame's five.
     UnknownTag(u8),
     /// The mode did not parse.
     Mode(serde_json::Error),
-    /// The error did not parse.
+    /// The error or the message did not parse.
     Error(serde_json::Error),
 }
 

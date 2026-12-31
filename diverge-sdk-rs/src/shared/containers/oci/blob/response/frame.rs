@@ -2,7 +2,7 @@
 
 use std::convert::Infallible;
 
-use crate::wire::decode::Decode;
+use crate::wire::decode::{Decode, TooLarge, content};
 use crate::wire::encode::{Encode, Writer};
 
 /// A piece of the blob's bytes, verbatim — no header, no tag: the
@@ -46,9 +46,9 @@ impl Encode for Frame<'_> {
 
 impl<'a> Decode<'a> for Frame<'a> {
     /// Bytes taken as bytes: nothing to fail.
-    type Error = Infallible;
+    type Error = TooLarge;
 
-    fn decode(bytes: &'a [u8]) -> Result<Self, Infallible> {
-        Ok(Frame { body: bytes })
+    fn decode(bytes: &'a [u8]) -> Result<Self, TooLarge> {
+        content(bytes).map(|body| Frame { body })
     }
 }

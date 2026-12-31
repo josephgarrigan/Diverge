@@ -22,14 +22,16 @@ import { CivilizationId } from "../../../id.js";
  * beside it.
  */
 export const Frame = z.strictObject({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The record, by its ID. */
   id: CivilizationId,
   /** The description, in place of the record's. */
   description: z.string().optional(),
   /** The address, in place of the record's: `host:port`, or a URL with a scheme of its own. Not checked here. */
   address: z.string().optional(),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

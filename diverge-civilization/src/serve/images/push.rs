@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use diverge_sdk::civilization::endpoints::images::push::client::request::{self, Source};
 use diverge_sdk::civilization::endpoints::images::push::server::response::{Added, Exists, Frame, Pushed};
-use diverge_sdk::civilization::grant::images::Action;
 use diverge_sdk::provider::endpoints::images::push::client::request::Frame as Ask;
 use diverge_sdk::wire::client::handle::Handle;
 use diverge_sdk::wire::credit::Receiver;
@@ -17,16 +16,15 @@ use tokio::task::JoinSet;
 
 use super::bring::{self, Brought, Ended, Failure, Step};
 use crate::civilization::Civilization;
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::store;
 use crate::images;
 
 /// Answer the push — each blob pulled and each set of platforms added
 /// as it comes, then how it ended — and finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Arc<Civilization>) {
     let scope = Arc::new(scope);
-    let answer = match serve(&scope, frame, who, civilization).await {
+    let answer = match serve(&scope, frame, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
     };
@@ -37,42 +35,25 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 /// The answer that ends the push, every blob pulled and every set of
 /// platforms added sent on the scope before it. The rules:
 ///
-/// 1. `Forbidden` with no `push` grant over images at all.
-/// 2. `NotFound` for a provider the civilization keeps no record of;
-///    `Forbidden` for one no `push` grant reaches, by its identity or
-///    its tags.
-/// 3. **The source is judged by nothing.** The client is the source
+/// 1. `NotFound` for a provider the civilization keeps no record of.
+/// 2. **The source is asked for by the civilization.** The client is the source
 ///    of its own image; the civilization asks as itself, as it does for a
 ///    run.
-/// 4. `Error` for a provider not connected now.
-/// 5. **From the client**, one push to the provider: see
+/// 3. `Error` for a provider not connected now.
+/// 4. **From the client**, one push to the provider: see
 ///    [`from_client`]. **From the civilization**, one for each source it
 ///    finds: see [`from_civilization`] and [`bring`].
-async fn serve(scope: &Arc<ScopeHandle>, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
-    let mut conn = civilization.store.acquire().await?;
-    let Some(standing) = Standing::of(&mut conn, who).await? else {
-        return Ok(Frame::Forbidden);
-    };
+async fn serve(scope: &Arc<ScopeHandle>, frame: request::Frame, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
     // Rule 1.
-    if !judge::images::holds(&standing, Action::Push) {
-        return Ok(Frame::Forbidden);
-    }
-    // Rule 2.
-    let records = civilization.providers.all();
-    let Some(record) = records.iter().find(|record| record.identity == frame.provider) else {
+    if civilization.providers.record(&frame.provider).is_none() {
         return Ok(Frame::NotFound);
-    };
-    if !judge::images::over(&standing, Action::Push, record) {
-        return Ok(Frame::Forbidden);
     }
-    drop(conn);
-    scope.allowed().await;
-    // Rule 4.
+    // Rule 3.
     let handle = match images::handle(civilization, &frame.provider).await {
         Ok(handle) => handle,
         Err(fail) => return Ok(Frame::Error(fail.error())),
     };
-    // Rule 5.
+    // Rule 4.
     Ok(match frame.source {
         Source::Client => from_client(scope, &handle, frame).await,
         Source::Civilization => from_civilization(scope, &handle, frame, civilization).await,

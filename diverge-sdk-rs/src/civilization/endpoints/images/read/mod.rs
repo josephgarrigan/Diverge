@@ -21,14 +21,8 @@
 //!    connected provider whose capabilities keep a Store or list a
 //!    registry, and this scope on every remote civilization it records, all
 //!    at once.
-//! 2. **Only what the grants reach.** A provider is asked only where a
-//!    `providers` grant reaches it with `read`, and a remote civilization only
-//!    where a `civilizations` grant reaches its record with `relay`, the one
-//!    permission to use a remote civilization; see
-//!    [`grant`](crate::civilization::grant). An account that holds neither is
-//!    answered
-//!    [`Forbidden`](server::response::Frame::Forbidden), and nothing is
-//!    asked.
+//! 2. **Everywhere.** Every connected provider is asked, and every remote
+//!    civilization on record, but those the request says to ignore.
 //! 3. **Never one it is told to ignore.** A remote civilization whose
 //!    identity is in the request's `ignore`, or is this civilization's own,
 //!    is not asked. Asking a remote civilization, the civilization sends `ignore`
@@ -40,7 +34,7 @@
 //!    sent in one [`Held`](server::response::Frame::Held), and the
 //!    source is kept. A source that adds none is cancelled at once.
 //!    Every other answer from a source — not found, unsupported,
-//!    forbidden, an error, a scope that would not open — is a no. See
+//!    unauthorized, an error, a scope that would not open — is a no. See
 //!    [`Frame`](server::response::Frame) for the stream.
 //! 4a. **No longer than it takes.** The moment every platform wanted
 //!    is found, every source still being asked is cancelled, unwaited,
@@ -54,7 +48,7 @@
 //!    the last source has answered. A request that names no platform
 //!    wants any: the first source that can supply anything settles it.
 //! 5. **Exactly one answer, first.** Exactly one of `Held`, `NotFound`,
-//!    `Forbidden` and [`Error`](server::response::Frame::Error) is the
+//!    `Unauthorized` and [`Error`](server::response::Frame::Error) is the
 //!    first response on the main stream. After any but `Held` the
 //!    finish follows at once, and no channel is answered.
 //! 6. **Served through the sources kept.** Every ask on a held scope

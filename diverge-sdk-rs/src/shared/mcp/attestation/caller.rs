@@ -25,14 +25,14 @@ use crate::shared::Identity;
 ///    administrators, reaching the tool by a frontend request or an
 ///    API request: `kind` `client`, the identity the civilization
 ///    established at the handshake and the scope's id. Nothing more.
-/// 3. **A tool.** A tool container of that civilization's reaching the tool
-///    over its own civilization connection, by a frontend request or an API
-///    request: `kind` `tool`, the tool as the civilization attests one, and
-///    the scope's id.
+/// 3. **A tool.** A tool container of that civilization's reaching the
+///    tool over its own civilization connection, by a frontend request or
+///    an API request: `kind` `tool`, the tool as the civilization attests
+///    one, and the scope's id.
 /// 3a. **The public.** Whoever sent an HTTP request to a public URL
 ///    the tool is [exposed](crate::civilization::expose) at: `kind`
 ///    `public`, and the id of the one request, as a scope's is.
-///    Nothing else is known of it, and the civilization judged no grant for
+///    Nothing else is known of it, and no authorizer was asked about
 ///    it: what the public may do is the tool's program's to decide.
 ///    It comes by a frontend request or an API request only, never by
 ///    an MCP call.

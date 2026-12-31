@@ -7,7 +7,8 @@ from typing import Annotated, Generic, TypeVar, cast
 
 from pydantic import BaseModel, Field
 
-from diverge_sdk._model import is_none
+from diverge_sdk._model import is_empty, is_none
+from diverge_sdk.civilization.authorizer.authorizer import Authorizer
 from diverge_sdk.civilization.endpoints.agents.create.client.request.image import Image
 from diverge_sdk.shared.error import JsonValue
 
@@ -27,11 +28,10 @@ class Shown(Flat, Generic[TypeT]):
 
     A template's arguments are what its image is told, and an image may
     be told a credential: so whether an answer carries them is the
-    request's to say (its `arguments` member, required) and the caller's
-    to be allowed, by the `arguments` action over the template. Asked
-    for and allowed, `arguments` is the template's own, verbatim; not
-    asked for, the member is absent, and what is left is not the bytes
-    the id is the hash of. This is an answer's shape alone: a template
+    request's to say (its `arguments` member, required). Asked for,
+    `arguments` is the template's own, verbatim; not asked for, the
+    member is absent, and what is left is not the bytes the id is the
+    hash of. Whoever may see the template may see them. This is an answer's shape alone: a template
     handed to a create is a `Template`, whose arguments are required."""
 
     type: TypeT
@@ -46,6 +46,10 @@ class Shown(Flat, Generic[TypeT]):
     arguments: JsonValue | None = Field(default=None, exclude_if=is_none)
     """The template's `arguments`, where the request said
     `"arguments": true`. Absent where it said `false`."""
+    authorizer: Authorizer
+    """The template's `authorizer`."""
+    tools: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
+    """The template's `tools`. Absent when empty."""
 
 
 def shown(template: Template[TypeT], arguments: bool) -> Shown[TypeT]:
@@ -60,4 +64,6 @@ def shown(template: Template[TypeT], arguments: bool) -> Shown[TypeT]:
         extra_memory=template.extra_memory,
         extra_disk=template.extra_disk,
         arguments=template.arguments if arguments else None,
+        authorizer=template.authorizer,
+        tools=list(template.tools),
     )

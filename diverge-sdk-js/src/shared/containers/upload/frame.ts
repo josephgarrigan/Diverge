@@ -1,6 +1,6 @@
 // One file's content, as whoever has it sends it.
 
-import { DecodeError, jsonOf, splitTag } from "../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../wire/decode.js";
 import { json, tagged } from "../../../wire/encode.js";
 import { Error } from "../../error.js";
 import * as write_bytes from "../write_bytes/response/frame.js";
@@ -45,7 +45,7 @@ export function decode(bytes: Uint8Array): Frame {
     case BODY:
       return { body: write_bytes.decode(rest) };
     case ERROR:
-      return { error: Error.parse(jsonOf(rest)) };
+      return { error: Error.parse(valueOf(rest)) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

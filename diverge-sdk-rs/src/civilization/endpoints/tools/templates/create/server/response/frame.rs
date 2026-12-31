@@ -11,33 +11,39 @@ use crate::wire::encode::{Encode, Writer};
 /// of the same hash was made before, and this is its id; or a
 /// failure.
 ///
-/// A create is one question and one reply, so there is exactly one of
-/// these per scope, before the finish that ends it. A payload leads
-/// with one byte saying which — `0` for [`Created`](Self::Created), `1`
-/// for [`Exists`](Self::Exists), `2` for
-/// [`Forbidden`](Self::Forbidden), `3` for [`Error`](Self::Error) — and
-/// the rest is that variant's own JSON: the id as a JSON string for the
-/// first two, the error for the third.
+/// A create is one question and one reply, so there is exactly one of these
+/// per scope, before the finish that ends it. A payload leads with one byte
+/// saying which — `0` for [`Created`](Self::Created), `1` for
+/// [`Exists`](Self::Exists), `2` for [`Unauthorized`](Self::Unauthorized),
+/// `4` for [`UnauthorizedWithError`](Self::UnauthorizedWithError), `6` for
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), `5` for
+/// [`AuthorizerNotFound`](Self::AuthorizerNotFound), `3` for
+/// [`Error`](Self::Error) — and the rest is that variant's own JSON: the id
+/// as a JSON string for the first two, the error for the third.
 ///
 /// # Exists is not a failure
 ///
 /// [`Exists`](Self::Exists) is an ANSWER: the civilization holds a template
-/// of exactly this hash already, made by a create or declared by an
-/// agent's program, and it made nothing — the id
+/// of exactly this hash already, and it made nothing — the id
 /// answered is the one that template has, and nothing is retried. An
 /// [`Error`](Self::Error) is the absence of an answer: the template
 /// could not be made, for whatever reason the civilization knows, and
 /// nothing is held.
 ///
-/// # Forbidden
+/// [`AuthorizerNotFound`](Self::AuthorizerNotFound) is an answer too, of
+/// the template and not of the caller: see
+/// [`authorizer`](crate::civilization::authorizer).
 ///
-/// [`Forbidden`](Self::Forbidden) is an answer every endpoint has: the
-/// account the request is served for — the connection's — or the tool
-/// the request came from holds no grant allowing
-/// what the request asks over what it names, and nothing changed. Where
-/// the answer is a stream it comes as an error does: exactly one, with
-/// nothing before it, then the finish. Nothing is retried. See
-/// [`grant`](crate::civilization::grant).
+/// # Unauthorized
+///
+/// [`Unauthorized`](Self::Unauthorized),
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage) and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError) are answers
+/// every endpoint has: the authorizer of whoever the request is served
+/// for refused it, saying more or not,
+/// or gave no answer, and nothing was done. Each
+/// comes alone, with nothing before it, then the finish. Nothing is
+/// retried. See [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
@@ -54,9 +60,18 @@ pub enum Frame {
     /// A template of the same hash was made before, and this is its
     /// id; nothing was made. Tag `1`.
     Exists(String),
-    /// The account the request is served for holds no grant allowing
-    /// it; nothing changed. Tag `2`.
-    Forbidden,
+    /// The authorizer refused the request; nothing changed. Tag `2`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `4`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `6`.
+    UnauthorizedWithMessage(String),
+    /// The template's own `authorizer` names a tool template, or a tool
+    /// of an agent's, the civilization does not have; nothing was made.
+    /// Tag `5`.
+    AuthorizerNotFound,
     /// A failure. Tag `3`.
     ///
     /// Nothing is held. See
@@ -71,8 +86,17 @@ const CREATED: u8 = 0;
 /// Tag for [`Frame::Exists`].
 const EXISTS: u8 = 1;
 
-/// Tag for [`Frame::Forbidden`].
-const FORBIDDEN: u8 = 2;
+/// Tag for [`Frame::Unauthorized`].
+const UNAUTHORIZED: u8 = 2;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 4;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 6;
+
+/// Tag for [`Frame::AuthorizerNotFound`].
+const AUTHORIZER_NOT_FOUND: u8 = 5;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 3;
@@ -94,8 +118,20 @@ impl Encode for Frame {
                 out.extend_from_slice(&[EXISTS]);
                 serde_json::to_writer(out, id)
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
+                Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
+            }
+            Frame::AuthorizerNotFound => {
+                out.extend_from_slice(&[AUTHORIZER_NOT_FOUND]);
                 Ok(())
             }
             Frame::Error(error) => {
@@ -116,7 +152,10 @@ impl Decode<'_> for Frame {
         match *tag {
             CREATED => serde_json::from_slice(rest).map(Frame::Created).map_err(FrameError::Id),
             EXISTS => serde_json::from_slice(rest).map(Frame::Exists).map_err(FrameError::Id),
-            FORBIDDEN => Ok(Frame::Forbidden),
+            UNAUTHORIZED => Ok(Frame::Unauthorized),
+            UNAUTHORIZED_WITH_ERROR => Error::decode(rest).map(Frame::UnauthorizedWithError).map_err(FrameError::Error),
+            UNAUTHORIZED_WITH_MESSAGE => serde_json::from_slice(rest).map(Frame::UnauthorizedWithMessage).map_err(FrameError::Error),
+            AUTHORIZER_NOT_FOUND => Ok(Frame::AuthorizerNotFound),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -128,11 +167,11 @@ impl Decode<'_> for Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's four.
+    /// A tag that is none of this frame's seven.
     UnknownTag(u8),
     /// The id did not parse as a JSON string.
     Id(serde_json::Error),
-    /// The error did not parse.
+    /// The error or the message did not parse.
     Error(serde_json::Error),
 }
 

@@ -17,10 +17,14 @@ class Frame(Model):
     """Ask the civilization to forget a provider, by its identity. A delete never
     stops work: the provider is disabled first, by `disable`."""
 
-    identity: Identity
-    """The provider, by the identity its token establishes."""
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
     relay: Relay | None = Field(default=None, exclude_if=is_none)
     """Served by another civilization: see `Relay`. Absent, served here."""
+    identity: Identity
+    """The provider, by the identity its token establishes."""
 
 
 TAG = 138

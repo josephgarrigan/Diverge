@@ -10,7 +10,7 @@ use std::net::AddrParseError;
 pub enum Error {
     /// The database refused, or could not be reached.
     Database(sqlx::Error),
-    /// A JSON column — a creator, a role's grants — did not parse as
+    /// A JSON column — a creator, an authorizer — did not parse as
     /// the type it holds.
     Json(serde_json::Error),
     /// An address column did not parse as an address.

@@ -22,12 +22,14 @@
 //! 2. **Active and inactive only while deployed, only on a change.**
 //!    [`active`] keeps `active` or `inactive` only while the log stands
 //!    deployed under the caller's epoch, and only when it changes what
-//!    the log holds. A run that is not the one deployed writes nothing:
+//!    the log holds. Whether the run works is looked at under the lock,
+//!    so whichever of two that tell the log is later, it holds what is
+//!    so by then. A run that is not the one deployed writes nothing:
 //!    no `active` before `deployed`, and none from an old run.
 //! 3. **Asks open and close the work.** [`begin`] keeps an ask only
 //!    while the log stands deployed under the caller's epoch, after
 //!    `active` when none was open, and holds it open; it is not kept
-//!    otherwise, and the ask goes on unlogged. [`end`] keeps the ask's
+//!    otherwise: the run has ended under it. [`end`] keeps the ask's
 //!    answer only while that run is deployed and the ask open, closes
 //!    it, and keeps `inactive` after the answer that leaves none open.
 //!    An answer that is the run going down — [`Answer::Interrupted`] —
@@ -47,14 +49,25 @@
 //!    `interrupted` true exactly when the run was active. The log then
 //!    stands undeployed, and nothing of that epoch is ever kept again:
 //!    no `inactive` after `undeployed`.
-//! 5. **Forgotten.** [`forget`] makes the log stand forgotten — its
-//!    record deleted — and nothing is kept on it again, by anyone.
+//! 5. **Forgotten.** Its record deleted, the log is
+//!    [forgotten](crate::logs::Live::forget), what waited in it dropped,
+//!    and nothing is kept on it again, by anyone.
 //! 6. **Uncancellable.** Every write here runs in a task of its own,
 //!    holding the lock for its whole length, and is waited for: a
 //!    caller cancelled midway — a task aborted at a run's end, a
 //!    caller gone — leaves neither an entry unsaid to the watchers nor
-//!    the log half moved. A failed append fails nothing it records: the write is
-//!    let go, and the state moves as though it had landed.
+//!    the log half moved.
+//! 7. **A failed write is only late.** What the database will not take
+//!    waits in the log's queue, in its order, with all that comes after
+//!    it — see [`Live`](crate::logs::Live) — and fails nothing it
+//!    records. The state moves as it is kept, not as it is written, so
+//!    what is written in the end is what these rules say, whole.
+//!
+//! So an ask is answered in the stretch it was asked in, and in no
+//! other: `inactive` is kept once none is open, and nothing is kept
+//! `undeployed` with one open. A civilization that ends with entries
+//! waiting leaves the log cut short where they began, which is what one
+//! killed there leaves, and [`integrity`](crate::integrity) closes it.
 //!
 //! [`End`] is how a run is ending, said once by whoever ends it, and
 //! [`End::reason`] is what its `undeployed` carries.
@@ -67,17 +80,18 @@ use diverge_sdk::civilization::agent_log;
 use diverge_sdk::civilization::lifecycle::{self as items, Provider, Reason};
 use diverge_sdk::civilization::tool_log;
 use diverge_sdk::shared::Identity;
-use tokio::sync::{Mutex, watch};
+use tokio::sync::oneshot;
 
 use super::ToolKey;
-use crate::logs::{self, Book, Entry};
-use crate::store::{AgentId, Store};
+use crate::logs::{Book, Entry, Live, Logs, Make, New, Place};
+use crate::store::AgentId;
 
 /// Where a run's log stands: what its lock holds.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub enum Lifecycle {
     /// No run is deployed: before the first, and after every
     /// `undeployed`.
+    #[default]
     Undeployed,
     /// The run of `epoch` is deployed on `provider`.
     Deployed {
@@ -88,15 +102,26 @@ pub enum Lifecycle {
         /// Whether the log holds it working: after an `active`, before
         /// the `inactive` that answers it.
         active: bool,
-        /// The asks kept and not yet answered, by `logs_index`; a tool's
-        /// only.
-        open: BTreeMap<u64, Ask>,
-        /// The open asks answered [`Answer::Interrupted`], by
-        /// `logs_index`: rule 3a.
+        /// How many times it has ceased: how many `inactive`s the log
+        /// holds of the run.
+        ceased: u64,
+        /// How many asks the run has been put: what the next is known by.
+        asked: u64,
+        /// The asks kept and not yet answered, by when they were asked;
+        /// a tool's only.
+        open: BTreeMap<u64, Open>,
+        /// The open asks answered [`Answer::Interrupted`]: rule 3a.
         interrupted: BTreeSet<u64>,
     },
-    /// The record is deleted: nothing is kept again.
-    Forgotten,
+}
+
+/// An ask kept and not yet answered.
+#[derive(Debug)]
+pub struct Open {
+    /// Which kind it is.
+    pub ask: Ask,
+    /// Its `logs_index`, once it is written.
+    pub place: Place,
 }
 
 /// Which kind an open ask is, for its interrupted answer.
@@ -110,8 +135,9 @@ pub enum Ask {
 
 /// The answer to an ask, as [`end`] takes it.
 pub enum Answer<I> {
-    /// The tool answered, or failed to in words of its own: kept.
-    Kept(I),
+    /// The tool answered, or failed to in words of its own: kept, made
+    /// of the `logs_index` of its ask.
+    Kept(Box<dyn FnOnce(u64) -> I + Send>),
     /// The run's scope or its connection ended under the ask: nothing
     /// is kept now; the run's `undeployed` answers it — rule 3.
     Interrupted,
@@ -139,36 +165,9 @@ impl End {
 }
 
 /// One run's log as it is live — an agent's or a tool's: the lock every
-/// append is made under, holding where the log stands; and the latest
-/// index as a watch, so a reader waiting on more learns of every append and every
-/// count. The sender gone — the record deleted — ends every watch.
-#[derive(Debug)]
-pub struct RunLog {
-    /// Taken for the length of one write, holding where the log stands.
-    pub lock: Mutex<Lifecycle>,
-    /// The `logs_index` of the latest item kept since the start —
-    /// appended, or counted again; `0` before any. What a reader waits
-    /// on: sent again on a count, so its readers wake.
-    pub latest: watch::Sender<u64>,
-}
-
-impl RunLog {
-    /// A log that stands undeployed, nothing appended since the start.
-    pub fn new() -> Self {
-        RunLog { lock: Mutex::new(Lifecycle::Undeployed), latest: watch::channel(0).0 }
-    }
-
-    /// A log that stands forgotten: what a deleted record's writers get.
-    pub fn forgotten() -> Self {
-        RunLog { lock: Mutex::new(Lifecycle::Forgotten), latest: watch::channel(0).0 }
-    }
-}
-
-impl Default for RunLog {
-    fn default() -> Self {
-        RunLog::new()
-    }
-}
+/// write is made under, holding where the log stands and what the
+/// database has not taken yet.
+pub type RunLog<B> = Live<B, Lifecycle>;
 
 /// A book a run's log is kept in: how each lifecycle item is written
 /// in it. An agent's and a tool's write the same JSON.
@@ -181,9 +180,9 @@ pub trait RunBook: Book + Send + Sync + 'static {
     fn inactive() -> <Self::Entry as Entry>::Item;
     /// `undeployed`.
     fn undeployed(undeployed: items::Undeployed) -> <Self::Entry as Entry>::Item;
-    /// The interrupted answer to the open ask at `index`, when the book
-    /// keeps asks.
-    fn interrupted(index: u64, ask: Ask) -> Option<<Self::Entry as Entry>::Item>;
+    /// How the interrupted answer to an open ask is made of its
+    /// `logs_index`, when the book keeps asks.
+    fn interrupted(ask: Ask) -> Option<fn(u64) -> <Self::Entry as Entry>::Item>;
 }
 
 impl RunBook for AgentId {
@@ -204,7 +203,7 @@ impl RunBook for AgentId {
     }
 
     /// An agent's log keeps no asks.
-    fn interrupted(_index: u64, _ask: Ask) -> Option<agent_log::Item> {
+    fn interrupted(_ask: Ask) -> Option<fn(u64) -> agent_log::Item> {
         None
     }
 }
@@ -226,13 +225,16 @@ impl RunBook for ToolKey {
         tool_log::Item::Undeployed(undeployed)
     }
 
-    fn interrupted(index: u64, ask: Ask) -> Option<tool_log::Item> {
+    fn interrupted(ask: Ask) -> Option<fn(u64) -> tool_log::Item> {
         Some(match ask {
-            Ask::Call => tool_log::Item::CallInterrupted(tool_log::CallInterrupted { call: index }),
-            Ask::Read => tool_log::Item::ReadInterrupted(tool_log::ReadInterrupted { read: index }),
+            Ask::Call => |call| tool_log::Item::CallInterrupted(tool_log::CallInterrupted { call }),
+            Ask::Read => |read| tool_log::Item::ReadInterrupted(tool_log::ReadInterrupted { read }),
         })
     }
 }
+
+/// What a run's log is written with, one after another.
+type Entries<B> = Vec<New<<<B as Book>::Entry as Entry>::Item>>;
 
 /// Rule 6: `work` in a task of its own, waited for. A task that
 /// panicked answers `None`.
@@ -240,143 +242,143 @@ async fn whole<T: Send + 'static>(work: impl Future<Output = T> + Send + 'static
     tokio::spawn(work).await.ok()
 }
 
-/// One item kept under the held lock — appended, or an error counted
-/// on the latest — the watchers told; its index, or `None` when it
-/// could not be written.
-async fn write<B: RunBook>(store: &Store, book: B, log: &RunLog, item: <B::Entry as Entry>::Item) -> Option<u64> {
-    let mut conn = store.logs().await.ok()?;
-    let index = logs::append(&mut conn, book, item).await.ok()?;
-    log.latest.send_replace(index);
-    Some(index)
+/// `ask` answered as interrupted, where the book keeps asks.
+fn interrupted<B: RunBook>(ask: Open, entries: &mut Entries<B>) {
+    if let Some(make) = B::interrupted(ask.ask) {
+        entries.push(New { make: Make::Answer(ask.place, Box::new(make)), told: None });
+    }
 }
 
-/// Rule 4's closing, under the held lock: every open ask answered as
-/// interrupted, `inactive` when active, `undeployed`; the log left
+/// Rule 4's closing: what it keeps, in order — every open ask answered
+/// as interrupted, `inactive` when active, `undeployed` — the log left
 /// undeployed. Whether the run was active.
-async fn close<B: RunBook>(store: &Store, book: B, log: &RunLog, state: &mut Lifecycle, reason: Option<Reason>) -> bool {
-    let Lifecycle::Deployed { provider, active, open, .. } = std::mem::replace(state, Lifecycle::Undeployed) else {
+fn close<B: RunBook>(state: &mut Lifecycle, reason: Option<Reason>, entries: &mut Entries<B>) -> bool {
+    let Lifecycle::Deployed { provider, active, open, .. } = std::mem::take(state) else {
         return false;
     };
-    for (index, ask) in open {
-        if let Some(item) = B::interrupted(index, ask) {
-            write(store, book, log, item).await;
-        }
+    for ask in open.into_values() {
+        interrupted::<B>(ask, entries);
     }
     if active {
-        write(store, book, log, B::inactive()).await;
+        entries.push(B::inactive().into());
     }
     let undeployed = items::Undeployed { provider: Provider { identity: provider }, reason, interrupted: active };
-    write(store, book, log, B::undeployed(undeployed)).await;
+    entries.push(B::undeployed(undeployed).into());
     active
 }
 
 /// Rule 1: the run of `epoch` deployed on `provider`, by `cause`.
-pub async fn deployed<B: RunBook>(store: Store, book: B, log: Arc<RunLog>, epoch: u64, provider: Identity, cause: items::Cause) {
+pub async fn deployed<B: RunBook>(logs: &Logs, log: &Arc<RunLog<B>>, epoch: u64, provider: Identity, cause: items::Cause) {
+    let (logs, log) = (logs.clone(), Arc::clone(log));
     whole(async move {
-        let mut state = log.lock.lock().await;
-        match &*state {
-            Lifecycle::Forgotten => return,
-            Lifecycle::Deployed { .. } => {
-                close(&store, book, &log, &mut state, None).await;
-            }
-            Lifecycle::Undeployed => {}
+        let mut held = log.hold().await;
+        if held.forgotten() {
+            return;
         }
-        let deployed = items::Deployed { provider: Provider { identity: provider.clone() }, cause };
-        write(&store, book, &log, B::deployed(deployed)).await;
-        *state = Lifecycle::Deployed { epoch, provider, active: false, open: BTreeMap::new(), interrupted: BTreeSet::new() };
+        let mut entries = Vec::new();
+        close::<B>(&mut held.state, None, &mut entries);
+        entries.push(B::deployed(items::Deployed { provider: Provider { identity: provider.clone() }, cause }).into());
+        held.state = Lifecycle::Deployed { epoch, provider, active: false, ceased: 0, asked: 0, open: BTreeMap::new(), interrupted: BTreeSet::new() };
+        log.keep_all(&logs, &mut held, entries).await;
     })
     .await;
 }
 
-/// Rule 2: the run of `epoch` working, or not. Whether the log moved.
-pub async fn active<B: RunBook>(store: Store, book: B, log: Arc<RunLog>, epoch: u64, working: bool) -> bool {
+/// Rule 2: the run of `epoch` working, or not, as `working` says once
+/// the lock is held. Whether the log moved.
+pub async fn active<B: RunBook>(logs: &Logs, log: &Arc<RunLog<B>>, epoch: u64, working: impl FnOnce() -> bool + Send + 'static) -> bool {
+    let (logs, log) = (logs.clone(), Arc::clone(log));
     whole(async move {
-        let mut state = log.lock.lock().await;
-        let Lifecycle::Deployed { epoch: deployed, active, .. } = &mut *state else {
+        let mut held = log.hold().await;
+        let Lifecycle::Deployed { epoch: deployed, active, ceased, .. } = &mut held.state else {
             return false;
         };
-        if *deployed != epoch || *active == working {
+        if *deployed != epoch {
+            return false;
+        }
+        let working = working();
+        if *active == working {
             return false;
         }
         *active = working;
+        if !working {
+            *ceased += 1;
+        }
         let item = if working { B::active() } else { B::inactive() };
-        write(&store, book, &log, item).await;
+        log.keep(&logs, &mut held, [item.into()]).await;
         true
     })
     .await
     .unwrap_or(false)
 }
 
-/// Rule 3a, under the held lock: every open ask marked interrupted
-/// answered as interrupted, in the order asked, and closed.
-async fn settle<B: RunBook>(store: &Store, book: B, log: &RunLog, open: &mut BTreeMap<u64, Ask>, interrupted: &mut BTreeSet<u64>) {
-    for index in std::mem::take(interrupted) {
-        if let Some(ask) = open.remove(&index)
-            && let Some(item) = B::interrupted(index, ask)
-        {
-            write(store, book, log, item).await;
-        }
-    }
-}
-
-/// Rule 3: the ask kept for the run of `epoch`, open: its index, and
-/// whether it made the run active; `None` when it was not kept.
-pub async fn begin<B: RunBook>(store: Store, book: B, log: Arc<RunLog>, epoch: u64, ask: <B::Entry as Entry>::Item, kind: Ask) -> Option<(u64, bool)> {
+/// Rule 3: the ask kept for the run of `epoch`, open: what it is known
+/// by, and whether it made the run active; `None` when it was not kept.
+pub async fn begin<B: RunBook>(logs: &Logs, log: &Arc<RunLog<B>>, epoch: u64, item: <B::Entry as Entry>::Item, ask: Ask) -> Option<(u64, bool)> {
+    let (logs, log) = (logs.clone(), Arc::clone(log));
     whole(async move {
-        let mut state = log.lock.lock().await;
-        let Lifecycle::Deployed { epoch: deployed, active, open, .. } = &mut *state else {
+        let mut held = log.hold().await;
+        let Lifecycle::Deployed { epoch: deployed, active, asked, open, .. } = &mut held.state else {
             return None;
         };
         if *deployed != epoch {
             return None;
         }
         let began = open.is_empty() && !*active;
-        if began {
-            *active = true;
-            write(&store, book, &log, B::active()).await;
+        *active = true;
+        *asked += 1;
+        let known = *asked;
+        let place = match began {
+            true => log.keep(&logs, &mut held, [B::active().into(), item.into()]).await.map(|[_, place]| place),
+            false => log.keep(&logs, &mut held, [item.into()]).await.map(|[place]| place),
+        }?;
+        if let Lifecycle::Deployed { open, .. } = &mut held.state {
+            open.insert(known, Open { ask, place });
         }
-        let index = write(&store, book, &log, ask).await?;
-        open.insert(index, kind);
-        Some((index, began))
+        Some((known, began))
     })
     .await
     .flatten()
 }
 
-/// Rules 3 and 3a: the ask at `index` answered for the run of `epoch`
-/// — or, interrupted, marked so and left open. An answer kept proves
-/// the run alive: every ask marked interrupted is closed first.
+/// Rules 3 and 3a: the ask known by `known` answered for the run of
+/// `epoch` — or, interrupted, marked so and left open. An answer kept
+/// proves the run alive: every ask marked interrupted is closed first.
 /// Whether its answer left the run inactive.
-pub async fn end<B: RunBook>(
-    store: Store,
-    book: B,
-    log: Arc<RunLog>,
-    epoch: u64,
-    index: u64,
-    answer: Answer<<B::Entry as Entry>::Item>,
-) -> bool {
+pub async fn end<B: RunBook>(logs: &Logs, log: &Arc<RunLog<B>>, epoch: u64, known: u64, answer: Answer<<B::Entry as Entry>::Item>) -> bool {
+    let (logs, log) = (logs.clone(), Arc::clone(log));
     whole(async move {
-        let mut state = log.lock.lock().await;
-        let Lifecycle::Deployed { epoch: deployed, active, open, interrupted, .. } = &mut *state else {
+        let mut held = log.hold().await;
+        let Lifecycle::Deployed { epoch: deployed, active, ceased, open, interrupted: marked, .. } = &mut held.state else {
             return false;
         };
-        if *deployed != epoch || !open.contains_key(&index) {
+        if *deployed != epoch || !open.contains_key(&known) {
             return false;
         }
-        let Answer::Kept(answer) = answer else {
-            interrupted.insert(index);
+        let Answer::Kept(make) = answer else {
+            marked.insert(known);
             return false;
         };
-        open.remove(&index);
-        interrupted.remove(&index);
-        settle(&store, book, &log, open, interrupted).await;
-        write(&store, book, &log, answer).await;
-        if open.is_empty() && *active {
+        let mut entries: Entries<B> = Vec::new();
+        marked.remove(&known);
+        let answered = open.remove(&known);
+        // Rule 3a, in the order they were asked.
+        for lost in std::mem::take(marked) {
+            if let Some(ask) = open.remove(&lost) {
+                interrupted::<B>(ask, &mut entries);
+            }
+        }
+        if let Some(Open { place, .. }) = answered {
+            entries.push(New { make: Make::Answer(place, make), told: None });
+        }
+        let ends = open.is_empty() && *active;
+        if ends {
             *active = false;
-            write(&store, book, &log, B::inactive()).await;
-            return true;
+            *ceased += 1;
+            entries.push(B::inactive().into());
         }
-        false
+        log.keep_all(&logs, &mut held, entries).await;
+        ends
     })
     .await
     .unwrap_or(false)
@@ -384,40 +386,58 @@ pub async fn end<B: RunBook>(
 
 /// Rule 4: the run of `epoch` down, for `reason`. Whether it was
 /// active.
-pub async fn undeployed<B: RunBook>(store: Store, book: B, log: Arc<RunLog>, epoch: u64, reason: Option<Reason>) -> bool {
+pub async fn undeployed<B: RunBook>(logs: &Logs, log: &Arc<RunLog<B>>, epoch: u64, reason: Option<Reason>) -> bool {
+    let (logs, log) = (logs.clone(), Arc::clone(log));
     whole(async move {
-        let mut state = log.lock.lock().await;
-        let Lifecycle::Deployed { epoch: deployed, .. } = &*state else {
-            return false;
-        };
-        if *deployed != epoch {
+        let mut held = log.hold().await;
+        if !matches!(&held.state, Lifecycle::Deployed { epoch: deployed, .. } if *deployed == epoch) {
             return false;
         }
-        close(&store, book, &log, &mut state, reason).await
+        let mut entries = Vec::new();
+        let active = close::<B>(&mut held.state, reason, &mut entries);
+        log.keep_all(&logs, &mut held, entries).await;
+        active
     })
     .await
     .unwrap_or(false)
 }
 
 /// Any other item — a chunk, a notification, an error, a command —
-/// kept under the lock, moving nothing; not on a forgotten log. Its
-/// index, or `None`.
-pub async fn note<B: RunBook>(store: Store, book: B, log: Arc<RunLog>, item: <B::Entry as Entry>::Item) -> Option<u64> {
+/// kept under the lock, moving nothing; not on a forgotten log. `told`
+/// is told its index once it is written, and is dropped unsaid where it
+/// never will be.
+pub async fn note<B: RunBook>(logs: &Logs, log: &Arc<RunLog<B>>, item: <B::Entry as Entry>::Item, told: Option<oneshot::Sender<u64>>) {
+    let (logs, log) = (logs.clone(), Arc::clone(log));
     whole(async move {
-        let state = log.lock.lock().await;
-        if let Lifecycle::Forgotten = &*state {
-            return None;
-        }
-        write(&store, book, &log, item).await
-    })
-    .await
-    .flatten()
-}
-
-/// Rule 5: nothing is kept on the log again.
-pub async fn forget(log: Arc<RunLog>) {
-    whole(async move {
-        *log.lock.lock().await = Lifecycle::Forgotten;
+        let mut held = log.hold().await;
+        log.keep(&logs, &mut held, [New { make: Make::Item(item), told }]).await;
     })
     .await;
+}
+
+/// As [`note`], an item made of the stretch of work it is kept in, under
+/// the lock it is kept under, so that no stretch ends between the two.
+/// `make` is given which of the run of `epoch`'s stretches that is — the
+/// same number for as long as the log keeps no `inactive` — or `None`
+/// where that run is not deployed; what it answers beside the item is
+/// answered here, and `None` where it was not called.
+pub async fn note_within<B: RunBook, T: Send + 'static>(
+    logs: &Logs,
+    log: &Arc<RunLog<B>>,
+    epoch: u64,
+    make: impl FnOnce(Option<u64>) -> (<B::Entry as Entry>::Item, T) + Send + 'static,
+    told: Option<oneshot::Sender<u64>>,
+) -> Option<T> {
+    let (logs, log) = (logs.clone(), Arc::clone(log));
+    whole(async move {
+        let mut held = log.hold().await;
+        let stretch = match &held.state {
+            Lifecycle::Deployed { epoch: deployed, ceased, .. } if *deployed == epoch => Some(*ceased),
+            _ => None,
+        };
+        let (item, answer) = make(stretch);
+        log.keep(&logs, &mut held, [New { make: Make::Item(item), told }]).await;
+        answer
+    })
+    .await
 }

@@ -29,23 +29,27 @@ const common = {
 const body = z.string();
 
 /**
- * What a tool's document has, and no agent's: the two doors of its
+ * What a tool's document has, and no agent's: the doors of its
  * program. `frontend`: whether it serves pages beneath
- * `/frontend`. `api`: whether it serves an API beneath `/api`. Each
+ * `/frontend`. `api`: whether it serves an API beneath `/api`.
+ * `authorizer`: whether it answers, on `POST /authorizer`, whether a
+ * request may be served. Each
  * `true` only where the frontmatter says so; absent, `false`.
  */
 const doors = {
   frontend: skipFalse(z.boolean()),
   api: skipFalse(z.boolean()),
+  authorizer: skipFalse(z.boolean()),
 };
 
 /**
  * An agent's image's document: `"type":"agent"`. What every document
  * has, how the program chats and makes structured decisions, at least
  * one of the two an object, and how a container of it is kept running:
- * its `mode`, required. It has no `scope`, and neither door: an
- * agent's program serves no frontend and no API, and a document that
- * states `scope`, `frontend` or `api` is no agent's.
+ * its `mode`, required. It has no `scope`, and no door: an
+ * agent's program serves no frontend and no API and is no authorizer,
+ * and a document that states `scope`, `frontend`, `api` or
+ * `authorizer` is no agent's.
  *
  * `mode`: `lazy`, run while something holds it, or `eager`, kept
  * running for as long as the agent is. See `Mode`.
@@ -67,12 +71,11 @@ export type Agent = z.infer<typeof Agent>;
  * has, its two doors, the `mode` its tools are kept by and the
  * `scope` a tool of it is shared by, both required. A tool is made
  * from the image by a tool template of it — see
- * `shared.containers.dependencies` — and an agent comes to have one
- * two ways, which the image does not choose between: declared, the
- * agent's program naming the template at its registration, a
- * dependency; or listed, the caller naming the template on the
- * agent's record. One template may be had both ways at once, and is
- * one tool. The image's `mode` and its `scope` are read either way:
+ * `civilization.endpoints.tools` — and an agent comes to have one in one
+ * of two ways, which the image does not choose between: by its template,
+ * which lists the tool template, for as long as the agent is; or
+ * attached, by a caller who may detach it. The image's `mode` and its
+ * `scope` are read either way:
  * how the tool is kept running, and how far it is shared.
  */
 export const Tool = z.strictObject({
@@ -91,8 +94,8 @@ export type Tool = z.infer<typeof Tool>;
  * `schema`, `memory`, `disk` and `mode`. An agent's has `chat` and
  * `structured_decisions` besides, at least one of them an object. A
  * tool's has `scope` besides, and `frontend` where its program serves
- * one, and `api` where its program serves one; an agent's has none of
- * the three. An image is one of the two and never both.
+ * one, `api` where its program serves one, and `authorizer` where
+ * its program is one; an agent's has none of the four. An image is one of the two and never both.
  *
  * `document.mode` is how an agent or a tool made from the image is
  * kept running, whichever type it is: the Rust's `Document::mode`.
@@ -105,8 +108,8 @@ export type Document = z.infer<typeof Document>;
  * order and as serde writes them: the name, the description, the
  * schema, the memory, the disk; in an agent's `chat` and
  * `structured_decisions`, each left out when `false`, then `mode`; in
- * a tool's `mode` and `scope`, then `frontend` and `api`, each left out
- * unless `true`. The body is not among them.
+ * a tool's `mode` and `scope`, then `frontend`, `api` and `authorizer`, each left
+ * out unless `true`. The body is not among them.
  */
 export function members(document: Document): Record<string, unknown> {
   const { name, description, schema, memory, disk } = document;
@@ -132,6 +135,7 @@ export function members(document: Document): Record<string, unknown> {
     scope: document.scope,
     ...(document.frontend === true ? { frontend: true } : {}),
     ...(document.api === true ? { api: true } : {}),
+    ...(document.authorizer === true ? { authorizer: true } : {}),
   };
 }
 
@@ -169,6 +173,7 @@ const ToolFrontmatter = z.strictObject({
   scope: Scope,
   frontend: skipFalse(z.boolean()),
   api: skipFalse(z.boolean()),
+  authorizer: skipFalse(z.boolean()),
 });
 
 /** Whether one line, with or without the `\n` that ends it, is a fence: exactly `---`. */
@@ -215,11 +220,11 @@ function held(name: string, schema: unknown): void {
  *    `mode` absent is `lazy`, as every agent was before an agent's
  *    document stated one; an agent's perhaps `chat` and
  *    `structured_decisions`, each `false` or an object; a tool's
- *    `scope`, required, and perhaps `frontend` and `api`, each a
- *    boolean. A member missing — an agent's `mode` among them, unless
+ *    `scope`, required, and perhaps `frontend`, `api` and `authorizer`,
+ *    each a boolean. A member missing — an agent's `mode` among them, unless
  *    the parse is backwards compatible — one that is none of its
  *    type's (`chat` or `structured_decisions` in a tool's, `scope`,
- *    `frontend` or `api` in an agent's), or one of the wrong type is
+ *    `frontend`, `api` or `authorizer` in an agent's), or one of the wrong type is
  *    `json`.
  * 6. `name` is an image's name, as `named` states one. Otherwise
  *    `name`.

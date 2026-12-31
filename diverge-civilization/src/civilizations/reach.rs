@@ -4,13 +4,12 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Weak};
 
-use arc_swap::ArcSwap;
 use diverge_sdk::civilization::endpoints::civilizations::CivilizationId;
 use diverge_sdk::shared::Identity;
 use diverge_sdk::wire::client::handle::Handle;
 use diverge_sdk::wire::connection::Connection;
 use diverge_sdk::wire::handshake::{self, Handshook};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
 
 use crate::civilization::{Civilization, Kind};
@@ -61,7 +60,7 @@ pub struct Remote {
     /// Its connections.
     pub pool: Arc<Pool<Reach>>,
     /// The record's address: rule 3.
-    address: Arc<ArcSwap<String>>,
+    address: watch::Sender<String>,
     /// The task of rule 4, until the remote is ended.
     telling: Mutex<Option<JoinHandle<()>>>,
 }
@@ -70,13 +69,13 @@ impl Remote {
     /// The remote civilization of `record`, which has an address, begun with
     /// no connection: its pool made, dialling from now.
     pub fn start(civilization: &Arc<Civilization>, record: &Record) -> Arc<Remote> {
-        let address = Arc::new(ArcSwap::from_pointee(record.address.clone()));
+        let (address, dialled) = watch::channel(record.address.clone());
         let opener = Arc::new(Reaching {
             civilization: Arc::downgrade(civilization),
             id: record.id,
             ours: record.identity.clone(),
             remote: record.civilization.clone(),
-            address: Arc::clone(&address),
+            address: dialled,
         });
         let pool = Pool::new(civilization.connections, Some(opener as Arc<dyn Opener<Reach>>));
         // Rule 4.
@@ -98,13 +97,19 @@ impl Remote {
     /// The record's address is `address` from now: rule 3. Stored
     /// first and the connections dialled elsewhere retired after, so a
     /// connection being dialled at the old one either is found and
-    /// retired or finds the new one as it enters — see
-    /// [`current`](Opener::current).
+    /// retired, or is let go and dialled at the new one: rule 1 of
+    /// [`Reaching`].
     pub async fn readdress(&self, address: &str) {
-        if self.address.load().as_str() == address {
+        let changed = self.address.send_if_modified(|held| {
+            let changed = held != address;
+            if changed {
+                *held = address.to_string();
+            }
+            changed
+        });
+        if !changed {
             return;
         }
-        self.address.store(Arc::new(address.to_string()));
         self.pool.retire_where(|reach| reach.address != address).await;
     }
 
@@ -124,10 +129,13 @@ impl Remote {
 /// remote's [`pool`](crate::pool) opens each of its connections by.
 /// The rules:
 ///
-/// 1. **At the record's address**, as it is when the open begins: a
+/// 1. **At the record's address**, as it stands: a
 ///    `host:port`, or a URL with a scheme of its own, as a provider's
 ///    is — see [`url`] — dialled by the civilization itself. No provider is
-///    asked, and none carries it.
+///    asked, and none carries it. An address that changes while an open
+///    is under way ends the dial, which nothing else might, and the new
+///    one is dialled in its place; a remote that is ended ends it for
+///    good.
 /// 2. **As our account, to that civilization alone.** The handshake presents
 ///    the record's identity and admits only the record's remote — see
 ///    [`toward`](crate::judge::CivilizationAuthenticator::toward). Whatever
@@ -152,7 +160,24 @@ pub struct Reaching {
     /// The remote: the one identity that may answer.
     remote: Identity,
     /// The record's address, as it stands.
-    address: Arc<ArcSwap<String>>,
+    address: watch::Receiver<String>,
+}
+
+impl Reaching {
+    /// Rules 1 to 4: one connection made at `address`, the handshake
+    /// done.
+    async fn dial(&self, civilization: &Civilization, address: &str) -> Result<Connection, String> {
+        let socket = keepalive::connect(&url(address))
+            .await
+            .map_err(|error| format!("the civilization `{}` could not be dialled at {address}: {error}", self.id))?;
+        let ip = peer_ip(&socket);
+        // Rule 2.
+        let authenticator = civilization.authenticator.toward(self.ours.clone(), self.remote.clone());
+        let Handshook { connection, .. } = handshake::connect(Connection::Outgoing(socket), &authenticator, ip)
+            .await
+            .map_err(|error| format!("the handshake with the civilization `{}` at {address} did not complete: {error}", self.id))?;
+        Ok(connection)
+    }
 }
 
 impl Opener<Reach> for Reaching {
@@ -162,16 +187,16 @@ impl Opener<Reach> for Reaching {
                 return Err("the civilization is stopping".to_string());
             };
             // Rule 1.
-            let address = self.address.load_full();
-            let socket = keepalive::connect(&url(&address))
-                .await
-                .map_err(|error| format!("the civilization `{}` could not be dialled at {address}: {error}", self.id))?;
-            let ip = peer_ip(&socket);
-            // Rule 2.
-            let authenticator = civilization.authenticator.toward(self.ours.clone(), self.remote.clone());
-            let Handshook { connection, .. } = handshake::connect(Connection::Outgoing(socket), &authenticator, ip)
-                .await
-                .map_err(|error| format!("the handshake with the civilization `{}` at {address} did not complete: {error}", self.id))?;
+            let mut standing = self.address.clone();
+            let (address, connection) = loop {
+                let address = standing.borrow_and_update().clone();
+                tokio::select! {
+                    dialled = self.dial(&civilization, &address) => break (address, dialled?),
+                    changed = standing.changed() => if changed.is_err() {
+                        return Err("the connections to it were closed".to_string());
+                    },
+                }
+            };
             let era = pool.era();
             let (handle, router) = Handle::open(connection, diverge_sdk::civilization::endpoints::cancels);
             Ok(Opened {
@@ -179,7 +204,7 @@ impl Opener<Reach> for Reaching {
                 reading: Box::pin(async move {
                     let _ = router.run().await;
                 }),
-                carries: Reach { address: (*address).clone() },
+                carries: Reach { address },
                 era,
             })
         })
@@ -188,6 +213,6 @@ impl Opener<Reach> for Reaching {
     /// A connection dialled at an address the record has no more is
     /// not one this opens now.
     fn current(&self, carries: &Reach) -> bool {
-        carries.address == *self.address.load().as_str()
+        carries.address == *self.address.borrow()
     }
 }

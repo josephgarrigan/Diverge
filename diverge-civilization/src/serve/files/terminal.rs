@@ -24,7 +24,8 @@ use crate::serve::reply;
 ///    the shell waits while the client falls behind.
 /// 3. `Stdin` and `Resize` are served as they arrive, beside the
 ///    output, and each channel is finished once the provider has done
-///    it; a failure is the scope's error.
+///    it; a failure is the scope's error, and so is a `Stdin` over
+///    [`CHUNK_SIZE`](diverge_sdk::CHUNK_SIZE).
 /// 4. The scope ends at the shell's end — its exit or signal sent, or
 ///    the container stopped under it —, at the client's `Close`, or
 ///    at the client gone; a stream that breaks is the error, after
@@ -49,48 +50,64 @@ where
     ended
 }
 
-/// Rules 2 to 4: the output out, the channels in.
+/// Rules 2 to 4: the output out, the channels in — two futures, polled
+/// together, neither waiting on the other, as a
+/// [`door`](super::door::door)'s two directions are: a client that reads
+/// slowly holds the output alone, and its input, an interrupt above
+/// all, and its `Close` are taken all the same. The end of either is the
+/// end of both.
 async fn relay<R>(scope: &ScopeHandle, opened: &Opened, id: u32) -> Result<(), String>
 where
     R: From<terminal::output::Owned> + Encode,
 {
     let mut output = opened.terminal_attach(id).await?;
-    let mut serving = FuturesUnordered::new();
-    loop {
-        tokio::select! {
-            frame = output.next() => match frame {
+    let out = async {
+        while let Some(frame) = output.next().await {
+            match frame {
                 // Rule 2.
-                Some(Ok(frame)) => reply::reply(scope, &R::from(frame)).await,
+                Ok(frame) => reply::reply(scope, &R::from(frame)).await,
                 // Rule 4.
-                Some(Err(error)) => return Err(error),
-                None => return Ok(()),
-            },
-            request = scope.recv_channel_request() => {
-                // Rule 4: the client gone.
-                let Some(bytes) = request else {
-                    return Ok(());
-                };
-                let Ok(ClientFrame::ChannelRequest { channel, payload, .. }) = ClientFrame::decode(&bytes) else {
-                    continue;
-                };
-                match channel_request::Frame::decode(payload) {
-                    // Rule 4.
-                    Ok(channel_request::Frame::Close) => return Ok(()),
-                    // Rule 3.
-                    Ok(channel_request::Frame::Stdin(bytes)) => {
-                        let bytes = bytes.to_vec();
-                        serving.push(Box::pin(async move { (channel, opened.terminal_stdin(id, bytes).await) }) as std::pin::Pin<Box<dyn Future<Output = (u32, Result<(), String>)> + Send + '_>>);
-                    }
-                    Ok(channel_request::Frame::Resize(size)) => {
-                        serving.push(Box::pin(async move { (channel, opened.terminal_resize(id, size).await) }));
-                    }
-                    Err(_) => scope.send_channel_response_finish(channel).await,
-                }
-            }
-            Some((channel, done)) = serving.next(), if !serving.is_empty() => {
-                scope.send_channel_response_finish(channel).await;
-                done?;
+                Err(error) => return Err(error),
             }
         }
+        Ok(())
+    };
+    let inward = async {
+        let mut serving = FuturesUnordered::new();
+        loop {
+            tokio::select! {
+                request = scope.recv_channel_request() => {
+                    // Rule 4: the client gone.
+                    let Some(bytes) = request else {
+                        return Ok(());
+                    };
+                    let Ok(ClientFrame::ChannelRequest { channel, payload, .. }) = ClientFrame::decode(&bytes) else {
+                        continue;
+                    };
+                    match channel_request::Frame::decode(payload) {
+                        // Rule 4.
+                        Ok(channel_request::Frame::Close) => return Ok(()),
+                        // Rule 3.
+                        Ok(channel_request::Frame::Stdin(bytes)) => {
+                            let bytes = bytes.to_vec();
+                            serving.push(Box::pin(async move { (channel, opened.terminal_stdin(id, bytes).await) }) as std::pin::Pin<Box<dyn Future<Output = (u32, Result<(), String>)> + Send + '_>>);
+                        }
+                        Ok(channel_request::Frame::Resize(size)) => {
+                            serving.push(Box::pin(async move { (channel, opened.terminal_resize(id, size).await) }));
+                        }
+                        Err(error @ channel_request::FrameError::TooLarge(_)) => return Err(error.to_string()),
+                        Err(_) => scope.send_channel_response_finish(channel).await,
+                    }
+                }
+                Some((channel, done)) = serving.next(), if !serving.is_empty() => {
+                    scope.send_channel_response_finish(channel).await;
+                    done?;
+                }
+            }
+        }
+    };
+    tokio::select! {
+        ended = out => ended,
+        ended = inward => ended,
     }
 }

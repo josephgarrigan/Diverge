@@ -1,9 +1,9 @@
-"""Publishing images to a registry as one image. One request, a stream of
-answers. A client names one or more images by digest, the platforms to
-take of each, and a repository at a registry; the civilization picks a
-provider, brings onto it whatever it lacks, makes one image of the
-parts where there is more than one, and has the provider send it to
-the registry.
+"""Publishing images to a registry as one image. One request, a
+stream of answers. A client names one or more images by digest, the
+platforms to take of each, and a repository at a registry; the
+civilization picks a provider, brings onto it whatever it lacks, makes
+one image of the parts where there is more than one, and has the
+provider send it to the registry.
 
 The rules:
 
@@ -17,13 +17,12 @@ The rules:
    `PlatformRepeated`, and nothing is asked of any provider: an
    image has one image per platform.
 3. **The provider.** The work is done on one provider: one that is
-   connected, keeps a Store, lists the registry named among those
-   it uses, and that the caller's `publish` grant reaches. Named by
-   the request, it is that one, or the answer saying which of
-   these it is not. Not named, it is the one whose Store of the
-   civilization's holds the most of the platforms taken already, the
-   first on the civilization's record where several hold as many; with no
-   such provider the answer is `NoProvider`.
+   connected, keeps a Store and lists the registry named among those
+   it uses. Named by the request, it is that one, or the answer saying
+   which of these it is not. Not named, it is the one whose Store of
+   the civilization's holds the most of the platforms taken already,
+   the first on the civilization's record where several hold as many;
+   with no such provider the answer is `NoProvider`.
 4. **Brought in.** Every part's platforms that the provider does
    not hold are pushed onto it as an
    `images.push` whose source is the civilization pushes
@@ -50,21 +49,16 @@ The rules:
    leaves in the civilization's Store on the provider what it had pushed
    and merged by then, and one that succeeds leaves it all:
    `images.delete` removes it.
-9. **The credential is used and not kept.** The civilization hands it to
+8. **The credential is used and not kept.** The civilization hands it to
    the provider with the publish and keeps it nowhere; the record
    of the request it keeps has no password in it.
-10. **Judged by provider.** The caller holds `publish` over images,
-    reaching the provider the work is done on: see
-    `grant.images`. The sources
-    the parts are brought from are judged by nothing, as a push's
-    are not.
-11. **A publish is stopped by its cancel**, the one channel a client
+9. **A publish is stopped by its cancel**, the one channel a client
     opens on it: `Cancel`,
     which a client that lets go of the publish's answer sends by
     itself (see `cancel`).
 
-Split by who SENDS, as everywhere else: the request and the executor
-are in `client`; the answers in `server`."""
+Split by who SENDS, as everywhere else: the request and the
+executor are in `client`; the answers in `server`."""
 
 from typing import TYPE_CHECKING
 

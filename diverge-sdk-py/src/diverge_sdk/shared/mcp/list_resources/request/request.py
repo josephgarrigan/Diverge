@@ -6,7 +6,7 @@ from pydantic import TypeAdapter
 
 from mcp_types import PaginatedRequestParams
 
-from diverge_sdk.wire.decode import parse
+from diverge_sdk.wire.decode import value_of
 
 from ..._json import dump
 
@@ -31,4 +31,4 @@ def decode(data: bytes) -> Request:
     """The request out of its JSON. There is no tag to be unknown and no
     empty case: no bytes at all is a JSON document that ended too early,
     the `body` `DecodeError`."""
-    return parse(REQUEST, data)
+    return value_of(REQUEST, data)

@@ -4,24 +4,41 @@ import { z } from "zod";
 
 /**
  * Who answers the provider's asks for the image being pushed: its
- * manifests, its blobs and the proof that it is held. It is asked only
- * where the provider asks: not for a digest the civilization owns there
- * already, and not for one a registry the provider uses serves.
+ * manifests, its blobs and the proof that it is held. Snake case on
+ * the wire: the string `"client"`, or the string `"civilization"`.
  *
- * - `"client"`: the client that sent the request. The civilization carries
- *   each ask to the client's scope and the answer back.
- * - `"civilization"`: the civilization answers the asks itself and picks where
- *   from. Every provider connected, the one pushed to among them, and
- *   every remote civilization on record is asked at once which platforms of
- *   the image it can supply. Once every platform named has a source,
- *   the civilization puts one push to the provider for each source, naming
- *   that source's platforms, all at once: an image whose platforms are
- *   spread over several sources is pushed from all of them. A platform
- *   no source supplies is `unavailable`, and nothing moved.
+ * The rules:
  *
- * Neither needs a grant beyond `push` over images reaching the
- * provider pushed to. A source that stops answering is answered to the
- * provider as not held: the push it was answering is `unavailable`.
+ * 1. **Asked only when the provider asks.** A digest the civilization owns
+ *    on the provider already is `exists`, and a reference naming a
+ *    registry the provider uses, which serves the digest, supplies
+ *    it: in neither case is the source asked anything, whichever it
+ *    is, and nothing is opened on it.
+ * 2. **`client`.** The provider's asks are the
+ *    client's to answer: the civilization opens each on the client's scope
+ *    and carries the answer back, reading none of it.
+ * 3. **`civilization`.** The civilization answers the asks
+ *    itself, and picks where from. Every provider connected that
+ *    keeps a Store or lists a registry, the one pushed to among them,
+ *    and every remote civilization on record, is asked at once which
+ *    platforms of the image it can supply, by an
+ *    `images.read` scope
+ *    opened on it. Each source that supplies a platform named which
+ *    no source before it did is kept for those platforms; every
+ *    other is let go, and the asking ends once every platform named
+ *    has a source.
+ * 4. **Sources are combined.** An image whose platforms are spread
+ *    over several sources is pushed from all of them: one push to
+ *    the provider for each source, naming that source's platforms,
+ *    all at once. See `push`.
+ * 5. **Asked for as a run's image is.** The civilization asks as itself,
+ *    of every source it reaches.
+ * 6. **All found, or nothing moved.** A civilization that finds no source
+ *    for a platform named asks nothing of the provider, and the push
+ *    is `unavailable`. A client that does not answer, or a source
+ *    that stops answering part way, is answered to the provider as
+ *    not held, and the push it was answering is then `unavailable`,
+ *    or `proof_failed`. No second source is asked for its platforms.
  */
 export const Source = z.enum(["client", "civilization"]);
 export type Source = z.infer<typeof Source>;

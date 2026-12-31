@@ -19,15 +19,18 @@ class Frame(Model):
     compared as the civilization compares ids and not read. A template any
     tool is made from is not deleted, and the civilization says so with a
     variant of its own, because a caller acts on it differently from a
-    failure: no request deletes a tool, so the caller asks again once no
-    agent declares the template or lists it and no connect is open on a
-    tool of it."""
+    failure: it deletes every tool of the template, each with a
+    `tools.delete`, and asks again."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     id: str
     """The template's id, as its create answered it."""
 
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 28

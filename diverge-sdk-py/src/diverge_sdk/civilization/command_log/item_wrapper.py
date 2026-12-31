@@ -22,7 +22,7 @@ class ItemWrapper(Flat):
 
     logs_index: Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)]
     """The item's index: counts up by one per item, from `1`, and never
-    repeats."""
+    repeats, whatever of the log was deleted."""
     created: UtcDateTime
     """When the civilization kept the item, an RFC 3339 timestamp in UTC."""
     item: Item

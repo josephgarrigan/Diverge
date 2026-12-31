@@ -152,8 +152,8 @@ impl Decode<'_> for Frame {
     fn decode(bytes: &[u8]) -> Result<Self, FrameDecodeError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameDecodeError::Empty)?;
         match *tag {
-            MERGED => postcard::from_bytes(rest).map(Frame::Merged).map_err(FrameDecodeError::Merged),
-            EXISTS => postcard::from_bytes(rest).map(Frame::Exists).map_err(FrameDecodeError::Merged),
+            MERGED => crate::wire::decode::postcard(rest).map(Frame::Merged).map_err(FrameDecodeError::Merged),
+            EXISTS => crate::wire::decode::postcard(rest).map(Frame::Exists).map_err(FrameDecodeError::Merged),
             NOT_FOUND => Ok(Frame::NotFound),
             PLATFORM_NOT_HELD => Ok(Frame::PlatformNotHeld),
             PLATFORM_REPEATED => Ok(Frame::PlatformRepeated),

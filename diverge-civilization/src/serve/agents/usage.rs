@@ -2,21 +2,18 @@
 
 use std::sync::Arc;
 
-use diverge_sdk::civilization::grant::agents::Over;
 use diverge_sdk::civilization::reference;
 use diverge_sdk::civilization::usage::Frame;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
-use super::state;
 use crate::civilization::Civilization;
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::serve::usage::{self, Which};
 use crate::store::{self, agents};
 
 /// Answer, and finish the scope.
-pub async fn handle(scope: ScopeHandle, agent: reference::Agent, which: Which, who: Who, civilization: &Arc<Civilization>) {
-    let answer = match serve(&scope, &agent, which, who, civilization).await {
+pub async fn handle(scope: ScopeHandle, agent: reference::Agent, which: Which, civilization: &Arc<Civilization>) {
+    let answer = match serve(&agent, which, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
     };
@@ -24,26 +21,15 @@ pub async fn handle(scope: ScopeHandle, agent: reference::Agent, which: Which, w
     scope.send_response_finish().await;
 }
 
-/// `Forbidden` with no `usage` grant at all; `NotFound`; `Forbidden`
-/// for an agent the grants do not reach; `NotDeployed` for one whose
-/// container is not up, which nothing here starts; else the
-/// provider's answer (see [`usage::of_agent`]).
-async fn serve(scope: &ScopeHandle, reference: &reference::Agent, which: Which, who: Who, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
+/// `NotFound`; `NotDeployed` for one whose container is not up, which
+/// nothing here starts; else the provider's answer (see
+/// [`usage::of_agent`]).
+async fn serve(reference: &reference::Agent, which: Which, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
     let mut conn = civilization.store.acquire().await?;
-    let Some(standing) = Standing::of(&mut conn, who).await? else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::agents::holds(&standing, Over::Usage) {
-        return Ok(Frame::Forbidden);
-    }
     let Some(agent) = agents::by_reference(&mut conn, reference, false).await? else {
         return Ok(Frame::NotFound);
     };
     drop(conn);
-    if !judge::agents::over(&standing, Over::Usage, &agent, state(civilization, agent.id).await) {
-        return Ok(Frame::Forbidden);
-    }
-    scope.allowed().await;
     let Some(run) = civilization.live.agent_run(agent.id).await else {
         return Ok(Frame::NotDeployed);
     };

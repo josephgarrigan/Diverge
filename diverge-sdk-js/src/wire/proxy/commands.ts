@@ -41,9 +41,10 @@
 // refused.
 //
 // A REFUSAL. A command that cannot send rejects with a `Refusal`:
-// `{ "kind": "connection" | "scope", "message": string }`, the Rust
-// handle's send error in this package's own two kinds. `scope` is
-// the one scope not being open; everything else — the socket gone,
+// `{ "kind": "connection" | "scope" | "too_large", "message": string }`,
+// the Rust handle's send error in this package's own three kinds.
+// `scope` is the one scope not being open; `too_large` is a request
+// over the limit, and nothing was sent; everything else — the socket gone,
 // the router gone, nothing dialled, a dial that failed — is
 // `connection`. The handle throws `SendError(kind, cause)`.
 //
@@ -95,7 +96,7 @@ export { Refusal } from "./refusal.js";
  * itself failing, the app's Rust not holding the command.
  */
 export function refusalKind(cause: unknown): SendErrorKind {
-  if (typeof cause === "object" && cause !== null && "kind" in cause && (cause.kind === "connection" || cause.kind === "scope")) {
+  if (typeof cause === "object" && cause !== null && "kind" in cause && (cause.kind === "connection" || cause.kind === "scope" || cause.kind === "too_large")) {
     return cause.kind;
   }
   return "connection";

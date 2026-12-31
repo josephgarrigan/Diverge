@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
+from diverge_sdk.shared.containers.info.limit import MAX_BYTES
 from diverge_sdk.wire.decode import DecodeError, split_tag
 from diverge_sdk.wire.encode import tagged
 
@@ -71,7 +72,8 @@ def decode(data: bytes) -> Frame:
     """A frame out of its payload."""
     tag, rest = split_tag(data)
     if tag == ICON:
-        return IconVariant(icon=rest)
+        # One sent over the limit is read as the one that says so.
+        return "too_large" if len(rest) > MAX_BYTES else IconVariant(icon=rest)
     if tag == MISSING:
         return "missing"
     if tag == ERROR:

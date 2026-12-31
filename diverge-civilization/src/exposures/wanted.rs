@@ -1,6 +1,6 @@
 //! What the records want exposed, now.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use diverge_sdk::civilization::agent_log::Identity;
 use diverge_sdk::civilization::expose::{Door, Expose};
@@ -48,8 +48,8 @@ pub(super) struct Wanted {
 /// [`expose`](diverge_sdk::civilization::expose):
 ///
 /// 1. **Whose.** A tool's are its template's entries, in order, for
-///    as long as the tool is on record: while an agent has it,
-///    declared or listed.
+///    as long as it is on record, whether anything has it or not. Which
+///    are to be open is [`wanted`]'s to say.
 /// 2. **The path.** The one the entry names; else the first
 ///    thirty-two characters of the hash of the door and of what names
 ///    the tool once and for all: its template and its owner — the
@@ -157,14 +157,18 @@ pub(super) fn resolve(entry: &Entry, exposing: &[Identity], picks: &mut HashMap<
 }
 
 /// Every exposure the records want, each on its provider by
-/// [`resolve`]: the records read now, the providers as they are
+/// [`resolve`]: the entries of every tool that an agent has, or that an account or a template names its authorizer; the records read now, the providers as they are
 /// connected now, and the picks kept. A pick of an entry that is no
 /// more is forgotten.
 pub(super) async fn wanted(civilization: &Civilization) -> Result<Vec<Wanted>, store::Error> {
     let exposing = exposing(civilization).await;
     let entries = {
         let mut conn = civilization.store.acquire().await?;
-        entries(&mut conn).await?
+        let mut had: HashSet<ToolKey> = tools::holds::all(&mut conn).await?.into_iter().map(|hold| hold.tool).collect();
+        had.extend(tools::named::all(&mut conn).await?);
+        let mut entries = entries(&mut conn).await?;
+        entries.retain(|entry| had.contains(&entry.tool));
+        entries
     };
     let mut state = civilization.exposures.state.lock().await;
     state.picks.retain(|pick, _| entries.iter().any(|entry| entry.tool == pick.tool && entry.door == pick.door && entry.path == pick.path));

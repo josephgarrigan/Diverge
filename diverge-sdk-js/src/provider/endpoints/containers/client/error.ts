@@ -16,7 +16,7 @@ export class OpenError extends Error {
 }
 
 /** Why a unary channel got no answer, or a refusal. */
-export type UnaryErrorKind = "request" | "send" | "closed" | "frame" | "unanswered" | "misrouted" | "response" | "refused";
+export type UnaryErrorKind = "request" | "send" | "closed" | "frame" | "unanswered" | "misrouted" | "response" | "refused" | "too_large";
 
 /**
  * A one-answer channel that did not get its answer: the open
@@ -24,7 +24,9 @@ export type UnaryErrorKind = "request" | "send" | "closed" | "frame" | "unanswer
  * read; the channel finishing without answering; a frame routed
  * here by mistake; an answer that is not what the exchange reads;
  * or the server's refusal — the answer that says no, carried as
- * `refusal`, which is an answer and not a failure of the machinery.
+ * `refusal`, which is an answer and not a failure of the machinery;
+ * or its word that what there was to answer with is over
+ * `MAX_VALUE_SIZE` (`too_large`), an answer too.
  */
 export class UnaryError<R> extends Error {
   /** Which. */
@@ -41,14 +43,15 @@ export class UnaryError<R> extends Error {
 }
 
 /** Why a channel stream ended with no finish. */
-export type ChannelStreamErrorKind = "closed" | "frame" | "misrouted" | "response" | "refused";
+export type ChannelStreamErrorKind = "closed" | "frame" | "misrouted" | "response" | "refused" | "too_large";
 
 /**
  * A channel stream that ended other than by its finish: the
  * connection ending; a frame that could not be read; a frame routed
  * here by mistake; an item that is not what the exchange reads; or
  * the server's refusal, carried as `refusal`, the last thing on the
- * channel. Every one is terminal.
+ * channel; or, there too, its word that what there was to send is over
+ * `MAX_VALUE_SIZE` (`too_large`). Every one is terminal.
  */
 export class ChannelStreamError<R> extends Error {
   /** Which. */

@@ -7,7 +7,7 @@ from typing import TypeAlias
 from pydantic import TypeAdapter
 
 from diverge_sdk.shared.containers.request.container import CONTAINER, Container
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = ["Frame", "FRAME", "TAG", "encode", "decode"]
@@ -42,4 +42,4 @@ def decode(data: bytes) -> Frame:
     tag, rest = split_tag(data)
     if tag != TAG:
         raise DecodeError("unexpected_tag", tag)
-    return parse(CONTAINER, rest)
+    return value_of(CONTAINER, rest)

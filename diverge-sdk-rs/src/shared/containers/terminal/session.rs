@@ -21,7 +21,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::shared::error::Error;
-use crate::wire::decode::Decode;
+use crate::wire::decode::{Decode, TooLarge, content};
 use crate::wire::encode::{Encode, Writer};
 
 /// How many bytes of output a terminal keeps while nobody is attached:
@@ -69,25 +69,33 @@ impl Encode for Stdin<'_> {
 
 impl<'a> Decode<'a> for Stdin<'a> {
     /// Fewer than four bytes: no id.
-    type Error = Short;
+    type Error = StdinError;
 
-    fn decode(bytes: &'a [u8]) -> Result<Self, Short> {
-        let (id, rest) = bytes.split_first_chunk::<4>().ok_or(Short)?;
-        Ok(Stdin { id: u32::from_be_bytes(*id), bytes: rest })
+    fn decode(bytes: &'a [u8]) -> Result<Self, StdinError> {
+        let (id, rest) = bytes.split_first_chunk::<4>().ok_or(StdinError::Short)?;
+        Ok(Stdin { id: u32::from_be_bytes(*id), bytes: content(rest).map_err(StdinError::TooLarge)? })
     }
 }
 
 /// A stdin with no id in front.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Short;
+pub enum StdinError {
+    /// It holds no whole id.
+    Short,
+    /// Its bytes are over [`CHUNK_SIZE`](crate::CHUNK_SIZE).
+    TooLarge(TooLarge),
+}
 
-impl fmt::Display for Short {
+impl fmt::Display for StdinError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("terminal stdin holds no id")
+        match self {
+            StdinError::Short => f.write_str("terminal stdin holds no id"),
+            StdinError::TooLarge(error) => write!(f, "terminal stdin is not read: {error}"),
+        }
     }
 }
 
-impl std::error::Error for Short {}
+impl std::error::Error for StdinError {}
 
 const OPENED: u8 = 0;
 const DONE: u8 = 0;
@@ -142,7 +150,7 @@ impl Decode<'_> for Opened {
         let (&tag, rest) = bytes.split_first().ok_or(AnswerError::Empty)?;
         match tag {
             OPENED => rest.first_chunk::<4>().map(|id| Opened::Opened(u32::from_be_bytes(*id))).ok_or(AnswerError::Empty),
-            ERROR => serde_json::from_slice(rest).map(Opened::Error).map_err(AnswerError::Body),
+            ERROR => crate::wire::decode::json(rest).map(Opened::Error).map_err(AnswerError::Body),
             other => Err(AnswerError::UnknownTag(other)),
         }
     }
@@ -175,7 +183,7 @@ impl Decode<'_> for Answer {
         let (&tag, rest) = bytes.split_first().ok_or(AnswerError::Empty)?;
         match tag {
             DONE => Ok(Answer::Done),
-            ERROR => serde_json::from_slice(rest).map(Answer::Error).map_err(AnswerError::Body),
+            ERROR => crate::wire::decode::json(rest).map(Answer::Error).map_err(AnswerError::Body),
             other => Err(AnswerError::UnknownTag(other)),
         }
     }

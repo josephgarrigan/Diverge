@@ -34,6 +34,9 @@
 //! 5. One session is no caller's: the one the begin asks the server's
 //!    name on ([`name()`]), dialled once, when the program has
 //!    registered, and closed as soon as it has answered.
+//! 6. One exchange is no session's and no MCP: the question an
+//!    authorizer is asked ([`authorizer()`]), put to the program on its
+//!    own path.
 //!
 //! The four exchanges that reach the server — list-tools,
 //! list-resources, call-tool, read-resource — are the container's
@@ -44,6 +47,7 @@
 
 mod activity;
 mod attesting;
+mod authorizer;
 mod call_tool;
 mod client;
 mod close_session;
@@ -58,6 +62,7 @@ mod version;
 
 pub use activity::*;
 pub use attesting::*;
+pub use authorizer::*;
 pub use call_tool::*;
 pub use client::*;
 pub use close_session::*;

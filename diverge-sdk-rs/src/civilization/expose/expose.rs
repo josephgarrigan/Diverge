@@ -16,9 +16,9 @@ use crate::civilization::agent_log::Identity;
 #[derive(schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Expose {
-    /// Which door. The image's document must state it: a door the
-    /// image does not declare is exposed, and every request to it is
-    /// declined.
+    /// Which door: one the image's document states. No agent is given
+    /// a tool whose template exposes a door its image does not state,
+    /// by rule 10 of [`expose`](super).
     pub door: Door,
     /// The provider that serves the URL, by its [`Identity`], as the
     /// civilization knows it. Absent, the civilization chooses, by rule 2 of

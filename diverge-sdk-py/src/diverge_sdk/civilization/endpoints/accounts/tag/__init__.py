@@ -2,7 +2,7 @@
 
 One request, one answer. A client names an account and the tags to
 put on it; the civilization answers that the tags are on it, that no
-account is the one named, forbidden, or that it failed, and the
+account is the one named, unauthorized, or that it failed, and the
 scope finishes. A tag the account held already is held still, and is
 not a failure. A tag is a string of the caller's choosing, compared
 and not read, as a name is; what an account holds is a set of them,

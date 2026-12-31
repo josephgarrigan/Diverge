@@ -17,7 +17,7 @@ scope's `Event`."""
 
 __all__ = ["Events", "EventsError", "EventsErrorKind"]
 
-EventsErrorKind = Literal["closed", "frame", "misrouted", "response", "refused"]
+EventsErrorKind = Literal["closed", "frame", "misrouted", "response", "refused", "too_large"]
 """Why the stream stopped short of the proxy's finish."""
 
 _MESSAGES: dict[EventsErrorKind, str] = {
@@ -26,6 +26,7 @@ _MESSAGES: dict[EventsErrorKind, str] = {
     "misrouted": "a frame that cannot follow begun arrived on the main stream",
     "response": "a response that is not this scope's arrived",
     "refused": "the proxy ended the begin scope with an error",
+    "too_large": "what there was to send is over the limit",
 }
 
 
@@ -48,8 +49,10 @@ class EventsError(Exception):
         self.refusal = refusal
 
 
-def _read(payload: bytes) -> Item[Event] | Refusal[shared_error.Error] | Literal["misrouted"]:
+def _read(payload: bytes) -> Item[Event] | Refusal[shared_error.Error] | Literal["misrouted", "too_large"]:
     frame = response.decode(payload)
+    if frame == "too_large":
+        return "too_large"
     if isinstance(frame, str):
         return Item(frame)
     if isinstance(frame, response.ErrorVariant):

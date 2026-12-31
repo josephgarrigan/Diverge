@@ -1,7 +1,7 @@
 // What opens a frontend request: its method, its path and its headers.
 
 import { z } from "zod";
-import { jsonOf } from "../../../../wire/decode.js";
+import { valueOf } from "../../../../wire/decode.js";
 import { json } from "../../../../wire/encode.js";
 import { Head, headed } from "./head.js";
 
@@ -67,5 +67,5 @@ export function encode(head: Head): Uint8Array {
 
 /** A head out of its JSON. */
 export function decode(bytes: Uint8Array): Head {
-  return Head.parse(jsonOf(bytes));
+  return Head.parse(valueOf(bytes));
 }

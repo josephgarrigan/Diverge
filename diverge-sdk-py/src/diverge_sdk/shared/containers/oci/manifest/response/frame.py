@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from diverge_sdk.wire.decode import DecodeError, text
+from diverge_sdk.wire.decode import DecodeError, text, value
 
 from .error import EncodeError
 
@@ -53,4 +53,4 @@ def decode(data: bytes) -> Frame:
     rest = data[_MEDIA_TYPE_LEN:]
     if len(rest) < length:
         raise DecodeError("body")
-    return Frame(media_type=text(rest[:length]), body=rest[length:])
+    return Frame(media_type=text(rest[:length]), body=value(rest[length:]))

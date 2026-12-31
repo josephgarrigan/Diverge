@@ -157,9 +157,9 @@ impl Decode<'_> for Frame {
     fn decode(bytes: &[u8]) -> Result<Self, FrameDecodeError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameDecodeError::Empty)?;
         match *tag {
-            ADDED => postcard::from_bytes(rest).map(Frame::Added).map_err(FrameDecodeError::Image),
-            CHANGED => postcard::from_bytes(rest).map(Frame::Changed).map_err(FrameDecodeError::Image),
-            REMOVED => postcard::from_bytes(rest).map(Frame::Removed).map_err(FrameDecodeError::Image),
+            ADDED => crate::wire::decode::postcard(rest).map(Frame::Added).map_err(FrameDecodeError::Image),
+            CHANGED => crate::wire::decode::postcard(rest).map(Frame::Changed).map_err(FrameDecodeError::Image),
+            REMOVED => crate::wire::decode::postcard(rest).map(Frame::Removed).map_err(FrameDecodeError::Image),
             LISTED => Ok(Frame::Listed),
             UNSUPPORTED => Ok(Frame::Unsupported),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameDecodeError::Error),

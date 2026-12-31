@@ -1,30 +1,35 @@
-//! Reading a log: its length, and a span of it a page at a time.
+//! Reading a log: its last number, and a span of it a page at a time.
 
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use sqlx::Row as _;
+use sqlx::{AssertSqlSafe, PgConnection, Row as _};
 
-use super::{Book, Entry, Error, Filter, restored, signed, unsigned};
+use super::{Book, Entry, Error, Filter, last_number, restored, signed, unsigned};
 use crate::store::{AgentId, Store};
 
 /// How many items one [`page`] holds at most.
 const PAGE: u8 = 64;
 
-/// How many items `book`'s log holds: the `logs_index` of its
-/// latest, `0` for a log never appended to.
+/// The last number `book`'s log has given: see [`last_number`]. `0` for
+/// a log never appended to.
 pub async fn count<B: Book>(store: &Store, book: B) -> Result<u64, Error> {
     let mut conn = store.logs().await?;
-    let latest: Option<i32> = sqlx::query_scalar("SELECT MAX(index) FROM diverge.logs WHERE owner = $1 AND owner_type = $2::TEXT::diverge.log_owner_type")
+    count_on(&mut conn, book).await
+}
+
+/// [`count`], on the caller's connection.
+pub async fn count_on<B: Book>(conn: &mut PgConnection, book: B) -> Result<u64, Error> {
+    let last: i32 = sqlx::query_scalar(AssertSqlSafe(format!("SELECT {}", last_number::<B>())))
         .bind(book.owner())
         .bind(B::OWNER_TYPE)
         .fetch_one(&mut *conn)
         .await?;
-    Ok(latest.map_or(0, unsigned))
+    Ok(unsigned(last))
 }
 
 /// [`count`] of each of `agents`' logs, in one statement: an agent
-/// whose log was never appended to is not in it.
+/// that is on record no more is not in it.
 pub async fn counts(store: &Store, agents: &[AgentId]) -> Result<HashMap<AgentId, u64>, Error> {
     if agents.is_empty() {
         return Ok(HashMap::new());
@@ -33,20 +38,21 @@ pub async fn counts(store: &Store, agents: &[AgentId]) -> Result<HashMap<AgentId
     let mut conn = store.logs().await?;
     // The latest of each looked up by itself: grouping would read every
     // entry of every log.
-    let rows: Vec<(i64, Option<i32>)> = sqlx::query_as(
-        "SELECT asked.owner, (SELECT MAX(kept.index) FROM diverge.logs AS kept WHERE kept.owner = asked.owner AND kept.owner_type = 'agent')
-           FROM unnest($1::BIGINT[]) AS asked (owner)",
+    let rows: Vec<(i64, i32)> = sqlx::query_as(
+        "SELECT record.id, GREATEST(record.logs_index, (SELECT MAX(kept.index) FROM diverge.logs AS kept WHERE kept.owner = record.id AND kept.owner_type = 'agent'))
+           FROM diverge.agents AS record WHERE record.id = ANY($1)",
     )
     .bind(owners)
     .fetch_all(&mut *conn)
     .await?;
-    Ok(rows.into_iter().filter_map(|(owner, latest)| latest.map(|latest| (AgentId(owner), unsigned(latest)))).collect())
+    Ok(rows.into_iter().map(|(owner, last)| (AgentId(owner), unsigned(last))).collect())
 }
 
 /// One page of a log: see [`page`].
 #[derive(Debug)]
 pub struct Page<E> {
-    /// How many items the log held.
+    /// The last number the log had given: its latest item's, deleted
+    /// since or not.
     pub length: u64,
     /// The entry read again.
     pub again: Option<E>,
@@ -79,9 +85,9 @@ pub async fn page<B: Book>(store: &Store, book: B, again: Option<u64>, from: u64
     let from = from.max(1);
     let rows = {
         let mut conn = store.logs().await?;
-        sqlx::query(
+        sqlx::query(AssertSqlSafe(format!(
             "SELECT log.length, entry.index, entry.created, entry.type::TEXT AS type, entry.item::TEXT AS item
-               FROM (SELECT COALESCE(MAX(index), 0) AS length FROM diverge.logs WHERE owner = $1 AND owner_type = $2::TEXT::diverge.log_owner_type) AS log
+               FROM (SELECT {} AS length) AS log
                LEFT JOIN (
                    (SELECT index, created, type, item FROM diverge.logs
                      WHERE owner = $1 AND owner_type = $2::TEXT::diverge.log_owner_type AND index = $3 AND index < $4)
@@ -95,7 +101,8 @@ pub async fn page<B: Book>(store: &Store, book: B, again: Option<u64>, from: u64
                      ORDER BY index LIMIT $10)
                ) AS entry ON TRUE
               ORDER BY entry.index",
-        )
+            last_number::<B>(),
+        )))
         .bind(book.owner())
         .bind(B::OWNER_TYPE)
         .bind(again.map(signed))

@@ -24,8 +24,8 @@ import * as channel_response from "../../server/channel_response/index.js";
 /** How a connect ended. */
 export type End = "finished" | "closed";
 
-/** The agent's tools' notifications, for as long as the channel lives. */
-export type McpNotificationsStream = ChannelStream<Notification, ErrorData>;
+/** The agent's tools' notifications, for as long as the channel lives; `null` is one over `MAX_VALUE_SIZE`, which was not sent. */
+export type McpNotificationsStream = ChannelStream<Notification | null, ErrorData>;
 
 /**
  * A connected agent, held open: the channels this side opens on the
@@ -53,6 +53,9 @@ export class ExecuteHandle {
   listTools(params: list_tools.Request): Promise<z.infer<typeof ListToolsResultSchema>> {
     return unary(this.#handle, this.scope, channel_request.encode({ mcp_list_tools: params }), (payload) => {
       const frame = channel_response.mcp_list_tools.decode(payload);
+      if (frame === "too_large") {
+        return "too_large";
+      }
       return "error" in frame ? { refusal: frame.error } : { item: frame.result };
     });
   }
@@ -61,6 +64,9 @@ export class ExecuteHandle {
   listResources(params: list_resources.Request): Promise<z.infer<typeof ListResourcesResultSchema>> {
     return unary(this.#handle, this.scope, channel_request.encode({ mcp_list_resources: params }), (payload) => {
       const frame = channel_response.mcp_list_resources.decode(payload);
+      if (frame === "too_large") {
+        return "too_large";
+      }
       return "error" in frame ? { refusal: frame.error } : { item: frame.result };
     });
   }
@@ -69,6 +75,9 @@ export class ExecuteHandle {
   callTool(params: call_tool.Request): Promise<z.infer<typeof CallToolResultSchema>> {
     return unary(this.#handle, this.scope, channel_request.encode({ mcp_call_tool: params }), (payload) => {
       const frame = channel_response.mcp_call_tool.decode(payload);
+      if (frame === "too_large") {
+        return "too_large";
+      }
       return "error" in frame ? { refusal: frame.error } : { item: frame.result };
     });
   }
@@ -77,11 +86,14 @@ export class ExecuteHandle {
   readResource(params: read_resource.Request): Promise<z.infer<typeof ReadResourceResultSchema>> {
     return unary(this.#handle, this.scope, channel_request.encode({ mcp_read_resource: params }), (payload) => {
       const frame = channel_response.mcp_read_resource.decode(payload);
+      if (frame === "too_large") {
+        return "too_large";
+      }
       return "error" in frame ? { refusal: frame.error } : { item: frame.result };
     });
   }
 
-  /** Everything the agent's tools say on their own account, for as long as the channel lives. */
+  /** Everything the agent's tools say on their own account, for as long as the channel lives; `null` is one over `MAX_VALUE_SIZE`, which was not sent. */
   async notifications(): Promise<McpNotificationsStream> {
     let channel;
     try {
@@ -89,8 +101,11 @@ export class ExecuteHandle {
     } catch (cause) {
       throw new OpenError("send", cause);
     }
-    return new ChannelStream<Notification, ErrorData>(channel.responseReceiver, (payload) => {
+    return new ChannelStream<Notification | null, ErrorData>(channel.responseReceiver, (payload) => {
       const frame = channel_response.mcp_notifications.decode(payload);
+      if (frame === "too_large") {
+        return { item: null };
+      }
       return "error" in frame ? { refusal: frame.error } : { item: frame.notification };
     });
   }

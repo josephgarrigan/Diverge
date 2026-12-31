@@ -24,13 +24,15 @@ class UserStructuredDecisions(Flat):
     agent's log:
 
     1. A decision takes one more than the highest id any decision or
-       response before it in the log has, and `0` where none has one,
+       response before it in the log has, or had until it was deleted,
+       and `0` where none has one,
        and is open under its key (the later, where two open decisions
-       have one key).
+       have one key) until the agent ceases to work: an `inactive` or
+       an `undeployed` in the log closes every one.
     2. A response whose `key` is an open decision's takes that
        decision's id, and the decision is open no more.
     3. Any other response (one with no `key`, or a key no open decision
-       has: never asked, or answered already) takes one more than the
+       has: never asked, answered already, or closed) takes one more than the
        highest id before it, and `0` where none has one: an answer no
        decision asked for.
 

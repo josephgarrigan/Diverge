@@ -5,6 +5,8 @@ use diverge_sdk::shared::containers::enqueue::request::Item;
 use diverge_sdk::shared::error::Error;
 use tokio::sync::oneshot;
 
+use crate::program::Failed;
+
 /// What became of a batch, every message in it alike, as the server's
 /// enqueue channel is answered.
 pub enum Fate {
@@ -16,6 +18,17 @@ pub enum Fate {
     /// The agent's server refused it, or no loop could start on it:
     /// its own words.
     Error(Error),
+    /// The same, with an error over the limit.
+    TooLarge,
+}
+
+impl From<Failed> for Fate {
+    fn from(failed: Failed) -> Self {
+        match failed {
+            Failed::Error(error) => Fate::Error(error),
+            Failed::TooLarge => Fate::TooLarge,
+        }
+    }
 }
 
 impl From<Fate> for enqueue::response::Frame {
@@ -23,6 +36,7 @@ impl From<Fate> for enqueue::response::Frame {
         match fate {
             Fate::Delivered => enqueue::response::Frame::Delivered,
             Fate::Error(error) => enqueue::response::Frame::Error(error),
+            Fate::TooLarge => enqueue::response::Frame::TooLarge,
         }
     }
 }

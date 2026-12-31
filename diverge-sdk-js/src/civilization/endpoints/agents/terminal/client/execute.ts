@@ -1,5 +1,6 @@
 // Performing the exchange: the terminal's output, and the way in.
 
+import { CHUNK_SIZE } from "../../../../../limits.js";
 import { SendError } from "../../../../../wire/client/error.js";
 import type { Handle } from "../../../../../wire/client/handle.js";
 import * as stream from "../../../../../civilization/client/stream.js";
@@ -47,8 +48,11 @@ export class Terminal {
   }
 
   /** Write `bytes` to the shell's stdin; resolves once written. Send the next once this resolves. */
-  stdin(bytes: Uint8Array): Promise<void> {
-    return this.#send({ stdin: bytes }, true);
+  async stdin(bytes: Uint8Array): Promise<void> {
+    // Pieces of the size of one, in order.
+    for (let at = 0; at < bytes.length; at += CHUNK_SIZE) {
+      await this.#send({ stdin: bytes.subarray(at, at + CHUNK_SIZE) }, true);
+    }
   }
 
   /** Set the terminal's size; resolves once set. */

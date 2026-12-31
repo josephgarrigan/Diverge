@@ -2,7 +2,7 @@
 
 use std::convert::Infallible;
 
-use crate::wire::decode::Decode;
+use crate::wire::decode::{Decode, TooLarge, content};
 use crate::wire::encode::{Encode, Writer};
 
 /// pgwire, as one side wrote it, on its way to the other.
@@ -50,9 +50,9 @@ impl Encode for Frame<'_> {
 impl<'a> Decode<'a> for Frame<'a> {
     /// [`Infallible`]: there is nothing to get wrong about a slice
     /// that is already the answer.
-    type Error = Infallible;
+    type Error = TooLarge;
 
     fn decode(bytes: &'a [u8]) -> Result<Self, Self::Error> {
-        Ok(Frame(bytes))
+        content(bytes).map(Frame)
     }
 }

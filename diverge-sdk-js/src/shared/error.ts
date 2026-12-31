@@ -1,6 +1,7 @@
 // The one failure.
 
 import { z } from "zod";
+import { MAX_VALUE_SIZE } from "../limits.js";
 
 /**
  * A failure, as every endpoint answers one: a JSON value and nothing
@@ -13,3 +14,8 @@ import { z } from "zod";
  */
 export const Error = z.json();
 export type Error = z.infer<typeof Error>;
+
+/** The failure of what is over `MAX_VALUE_SIZE`: `kind` whose it is, `what` what was. The same words whoever finds it. */
+export function tooLarge(kind: string, what: string): Error {
+  return { kind, error: `${what} is over ${MAX_VALUE_SIZE} bytes` };
+}

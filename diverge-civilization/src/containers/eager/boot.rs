@@ -8,10 +8,9 @@ use super::{held, keep_agent};
 use crate::civilization::Civilization;
 use crate::store::{self, agents, tools};
 
-/// At the civilization's start: every eager tool an agent has, declared or
-/// listed, is kept — its supervisor starts its
-/// container, as a restart. One no agent has is left as it is:
-/// nothing holds it, and the reaping that follows removes it. Every eager agent
+/// At the civilization's start: every eager tool an agent has, or something names its authorizer, is kept — its supervisor starts its
+/// container, as a restart. One with neither is left as it is:
+/// nothing holds it, and it is down until something uses it. Every eager agent
 /// on record is kept as well, its supervisor starting its container,
 /// as a restart.
 pub async fn boot(civilization: &Arc<Civilization>) -> Result<(), store::Error> {
@@ -19,7 +18,7 @@ pub async fn boot(civilization: &Arc<Civilization>) -> Result<(), store::Error> 
         let mut conn = civilization.store.acquire().await?;
         let mut kept = Vec::new();
         for tool in tools::all(&mut conn).await? {
-            if tool.is_eager() && tools::holds::held(&mut conn, tool.id).await? {
+            if tool.is_eager() && (tools::holds::held(&mut conn, tool.id).await? || tools::named::is(&mut conn, tool.id).await?) {
                 kept.push(tool.id);
             }
         }

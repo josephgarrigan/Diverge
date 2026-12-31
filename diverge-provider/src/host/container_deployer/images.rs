@@ -148,12 +148,7 @@ impl Images {
             let Some(victim) = self.state.lock().await.victim(&listed, &kept, strangers) else {
                 break;
             };
-            let removed = podman::podman(["rmi", &victim])
-                .await
-                .map_err(Error::Podman)?
-                .require("podman", |status| status.success())
-                .is_ok();
-            if removed {
+            if podman::remove_image(&victim).await.map_err(Error::Podman)? {
                 self.state.lock().await.forget(&victim);
                 listed.retain(|image| image.id != victim);
             } else {
@@ -163,7 +158,7 @@ impl Images {
         let mut state = self.state.lock().await;
         if listed.iter().map(|image| image.size).sum::<u64>() > self.cap {
             if listed.iter().any(|image| image.id == id && state.removable(image, strangers)) {
-                let _ = podman::podman(["rmi", id]).await;
+                let _ = podman::remove_image(id).await;
                 state.forget(id);
             }
             return Err(Error::ImageCache);

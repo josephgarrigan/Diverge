@@ -32,18 +32,22 @@ use super::Filter;
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    /// Served by another civilization: see [`Relay`]. Absent, served here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<Relay>,
     /// The filter: see [`Filter`]. Flattened, so its members are this
     /// object's own.
     #[serde(flatten)]
     pub filter: Filter,
     /// Whether the list carries each template's arguments. Required,
     /// `true` or `false`, and never supposed, so `{}` is no request.
-    /// `true`, every template the list sends has its `arguments`, and
-    /// the caller's `arguments` grants reach every tool the list
-    /// shows: where they do not reach one of them the list is
-    /// answered `Forbidden`, and nothing is sent. `false`, no
-    /// template the list sends has them, and nothing beyond the
-    /// `list` is asked.
+    /// `true`, every template the list sends has its `arguments`;
+    /// `false`, none has. Either is judged by the `list` alone.
     pub arguments: bool,
     /// How many tools the list is kept to, counting what matches
     /// and not what the filter reads: the first that many that match
@@ -52,9 +56,6 @@ pub struct Frame {
     /// once. Absent, no cap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count: Option<u64>,
-    /// Served by another civilization: see [`Relay`]. Absent, served here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<Relay>,
 }
 
 /// This frame's tag among the scope-opening requests.

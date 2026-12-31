@@ -34,6 +34,7 @@ from typing import TypeVar
 
 from diverge_sdk.wire import postcard
 from diverge_sdk.wire.decode import DecodeError
+from diverge_sdk.wire.decode import value as whole
 
 __all__ = ["PostcardError", "Reader", "Writer", "encode", "decode"]
 
@@ -100,9 +101,10 @@ def encode(value: T, write: Callable[[Writer, T], object]) -> bytes:
 
 def decode(data: bytes, read: Callable[[Reader], T]) -> T:
     """A value read off the front of `data` by `read`, what follows it
-    left unread, as `postcard::from_bytes` reads; bytes that are not the
+    left unread, as `postcard::from_bytes` reads; `data` over
+    `MAX_VALUE_SIZE` is the `too_large` `DecodeError`, and bytes that are not the
     value are the `body` `DecodeError`, the postcard error its cause."""
     try:
-        return read(Reader(data))
+        return read(Reader(whole(data)))
     except (PostcardError, ValueError) as cause:
         raise DecodeError("body") from cause

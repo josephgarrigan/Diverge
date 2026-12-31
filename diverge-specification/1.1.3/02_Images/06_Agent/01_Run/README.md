@@ -36,6 +36,9 @@ or exactly `autonomous`.
   two messages may carry the same `key`. The proxy does not read it.
   The program states it again on every chunk that reports the
   message, as [Chunks](../03_Chunks/#the-user-parts) states.
+- **The size of the array.** Each request of the caller that brought
+  messages is at most 67108864 bytes. The array joins the messages of
+  every such request that waits, and has no limit of its own.
 - **One user turn.** The program takes all the messages of the
   request as exactly one user turn: the content of every message, in
   the order of the array.
@@ -97,6 +100,9 @@ events, of the media type `text/event-stream`.
 - **The end of the stream is the end of the loop.** The program ends
   the stream when the loop has ended, and not before. The proxy
   reports the loop as ended when the stream ends, however it ends.
+- **A chunk that is too large.** A chunk of more than 67108864 bytes
+  is not relayed. The proxy reports in its place that a chunk was too
+  large, and relays the chunks after it.
 - **Relayed verbatim.** The proxy relays the data of each event to
   the provider's server as the program wrote it, in the order the
   program wrote it, and sets nothing in it.

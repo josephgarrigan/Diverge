@@ -9,24 +9,23 @@ from diverge_sdk._model import Model, is_empty, is_none
 from diverge_sdk.civilization._time import UtcDateTime
 from diverge_sdk.container_proxy.inside.postgres import Scope
 from diverge_sdk.civilization.endpoints.postgres.compartments.compartment import Compartment, Kind
-from diverge_sdk.shared.permission.within import mixed
 
 __all__ = ["Filter"]
 
 
 class Filter(Model):
     """The filter over compartments: every member optional, and every one
-    given a condition a compartment passes or does not. In a list request
-    it is flattened into the request and narrows what the civilization sends; in
-    a grant's `within` it is how far the grant reaches. A filter with no
-    member given passes every compartment.
+    given a condition a compartment passes or does not. In a list
+    request it is flattened into the request and narrows
+    what the civilization sends. A filter with no member given passes every
+    compartment.
 
     # Any one of, every one of
 
-    A member that lists candidates matches a compartment that is any one
-    of them; `all_tags` one that carries every one of them, `any_tags` one
-    that carries any one of them. An empty list is absent, and matches
-    every compartment."""
+    A member that lists candidates matches a compartment that is any
+    one of them; `all_tags` one that carries every one of them,
+    `any_tags` one that carries any one of them. An empty list is
+    absent, and matches every compartment."""
 
     compartments: list[Compartment] = Field(default_factory=list[Compartment], exclude_if=is_empty)
     """Exactly these, each as the civilization answers it: an agent by its template
@@ -58,8 +57,3 @@ class Filter(Model):
     Absent, no lower bound."""
     created_to: UtcDateTime | None = Field(default=None, exclude_if=is_none)
     """On record at or before this instant. Absent, no upper bound."""
-
-    def mixed(self) -> str | None:
-        """As a grant's `within`, the one record-naming member is
-        `compartments`: see `shared.permission.Only`."""
-        return mixed([bool(self.compartments)], bool(self.all_tags) or bool(self.any_tags))

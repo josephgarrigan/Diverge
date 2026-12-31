@@ -36,8 +36,9 @@ use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 ///    `ProofFailed`, `Malformed`, or the stream's error, flattened —
 ///    sent and the stream left. A stream that ends with none of them
 ///    is the error that the push ended without a result. The
-///    caller's cancel, or its connection gone, leaves the stream too,
-///    with nothing sent: the stream is dropped, which stops the push.
+///    caller's cancel, or its connection gone, stops the push, with
+///    nothing sent: the stream is read to its end all the same, and a
+///    push that was done already is told to every listing.
 /// 2. The finish.
 ///
 /// The push is not one of the endpoints held one at a time per
@@ -70,6 +71,13 @@ pub async fn handle<M>(
         let item = tokio::select! {
             item = push.next() => item,
             _ = scope.over() => {
+                // The push stops by itself; one that had just taken the
+                // image has it, and the listings are told all the same.
+                while let Some(item) = push.next().await {
+                    if let Ok(Pushing::Pushed(pushed)) = item {
+                        changes.changed(client_identity, &pushed.digest);
+                    }
+                }
                 ended = true;
                 break;
             }

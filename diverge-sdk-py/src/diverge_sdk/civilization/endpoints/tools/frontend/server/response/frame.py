@@ -18,11 +18,11 @@ __all__ = [
     "FRAME",
     "HeadVariant",
     "Body",
-    "ErrorVariant",
+    "UnauthorizedWithError", "UnauthorizedWithMessage", "ErrorVariant",
     "HEAD",
     "BODY",
     "NOT_FOUND",
-    "FORBIDDEN",
+    "UNAUTHORIZED", "UNAUTHORIZED_WITH_ERROR", "UNAUTHORIZED_WITH_MESSAGE",
     "NO_FRONTEND",
     "ERROR",
     "encode",
@@ -44,6 +44,20 @@ class Body(Strict):
     body: Base64
 
 
+class UnauthorizedWithError(Strict):
+    """The authorizer gave no answer, so the request was not let
+    through; nothing changed. The error says why. Tag `6`."""
+
+    unauthorized_with_error: shared_error.Error
+
+
+class UnauthorizedWithMessage(Strict):
+    """The authorizer refused the request, and says more; nothing
+    changed. Its message, as it wrote it. Tag `7`."""
+
+    unauthorized_with_message: str
+
+
 class ErrorVariant(Strict):
     """Tag `5`: no answer, or the civilization failed: the container's words,
     or its own."""
@@ -51,21 +65,35 @@ class ErrorVariant(Strict):
     error: shared_error.Error
 
 
-Frame = HeadVariant | Body | Literal["not_found", "forbidden", "no_frontend"] | ErrorVariant
+Frame = HeadVariant | Body | Literal["not_found", "unauthorized", "no_frontend"] | UnauthorizedWithError | UnauthorizedWithMessage | ErrorVariant
 """One answer: a frame of the program's answer, as
-`shared.containers.frontend` states it (exactly one `head`, then any number
-of `body`) or exactly one `not_found` (tag `2`: nothing is a tool by
-that reference), `forbidden` (tag `3`: the requester holds no `frontend`
-grant reaching it), `no_frontend` (tag `4`: the tool's image declares no
-frontend) or `error`, and the finish; an `error` also ends a body broken
-off. As JSON, the bytes of a body are standard base64."""
+`frontend` states it -
+exactly one `Head`, then any number of `Body` - or exactly one
+`NotFound`, `Unauthorized`, `NoFrontend` or `Error`, and the finish; an
+`Error` also ends a body broken off. As JSON, the bytes of a body
+are standard base64.
+
+# Unauthorized
+
+`Unauthorized`, tag `3`,
+`UnauthorizedWithMessage`, tag `7`
+and then the message, and
+`UnauthorizedWithError`, tag `6`
+and then the error, are answers every endpoint has: the authorizer
+of whoever the request is served for refused it, saying more or not,
+or gave no answer,
+and nothing was done. Each comes alone, with nothing before it,
+then the finish. Nothing is retried. See
+`authorizer`."""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 
 HEAD = 0
 BODY = 1
 NOT_FOUND = 2
-FORBIDDEN = 3
+UNAUTHORIZED = 3
+UNAUTHORIZED_WITH_ERROR = 6
+UNAUTHORIZED_WITH_MESSAGE = 7
 NO_FRONTEND = 4
 ERROR = 5
 
@@ -87,12 +115,16 @@ def encode(frame: Frame) -> bytes:
         return tagged(HEAD, json(frame.head))
     if isinstance(frame, Body):
         return tagged(BODY, frame.body)
+    if isinstance(frame, UnauthorizedWithError):
+        return tagged(UNAUTHORIZED_WITH_ERROR, shared_error.encode(frame.unauthorized_with_error))
+    if isinstance(frame, UnauthorizedWithMessage):
+        return tagged(UNAUTHORIZED_WITH_MESSAGE, json(frame.unauthorized_with_message))
     if isinstance(frame, ErrorVariant):
         return tagged(ERROR, shared_error.encode(frame.error))
     if frame == "not_found":
         return tagged(NOT_FOUND)
-    if frame == "forbidden":
-        return tagged(FORBIDDEN)
+    if frame == "unauthorized":
+        return tagged(UNAUTHORIZED)
     return tagged(NO_FRONTEND)
 
 
@@ -106,8 +138,12 @@ def decode(data: bytes) -> Frame:
         return Body(body=rest)
     if tag == NOT_FOUND:
         return "not_found"
-    if tag == FORBIDDEN:
-        return "forbidden"
+    if tag == UNAUTHORIZED:
+        return "unauthorized"
+    if tag == UNAUTHORIZED_WITH_ERROR:
+        return UnauthorizedWithError(unauthorized_with_error=shared_error.decode(rest))
+    if tag == UNAUTHORIZED_WITH_MESSAGE:
+        return UnauthorizedWithMessage(unauthorized_with_message=parse(str, rest))
     if tag == NO_FRONTEND:
         return "no_frontend"
     if tag == ERROR:

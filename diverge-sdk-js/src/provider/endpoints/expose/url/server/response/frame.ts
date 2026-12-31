@@ -1,7 +1,7 @@
 // What a server's response frame carries for an expose url.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../wire/encode.js";
 
 /** The base URL of one identity, as the provider answers it. */
@@ -42,7 +42,7 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case URL:
-      return { url: Url.parse(jsonOf(rest)) };
+      return { url: Url.parse(valueOf(rest)) };
     case UNSUPPORTED:
       return "unsupported";
     default:

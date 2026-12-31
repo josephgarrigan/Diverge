@@ -127,6 +127,7 @@ class SocketHandle:
         self._registry.meter.wrote(len(data))
 
     async def send_request(self, payload: bytes) -> Scope:
+        SendError.sendable(payload)
         scope = self._mint_scope()
         entry = self._registry.open(scope, self._protocol(payload))
         self._registry.meter.opened()
@@ -143,6 +144,7 @@ class SocketHandle:
         return Scope(scope, entry.response_receiver, entry.request_receiver)
 
     async def send_channel_request(self, scope: int, payload: bytes) -> Channel:
+        SendError.sendable(payload)
         opened = self._registry.get(scope)
         if opened is None or opened.cancelled:
             raise SendError("scope")

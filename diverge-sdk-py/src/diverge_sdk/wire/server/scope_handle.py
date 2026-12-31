@@ -8,7 +8,6 @@ from ..credit import Ended, Receiver, Window, receiver
 from ..frame import server as server_frame
 from .channel import Channel
 from .notice import Minter, Notice
-from .verdict import Hook, Response, Verdict
 
 __all__ = ["ScopeHandle"]
 
@@ -77,26 +76,8 @@ class ScopeHandle:
         self._answers = answers
         self._minter = minter
         self._notice = notice
-        self._verdict: Hook | None = None
         self._finished = False
         self._closed = False
-
-    def _tell(self, verdict: Verdict) -> None:
-        """The hook, taken out to be told: whoever comes first tells it."""
-        hook, self._verdict = self._verdict, None
-        if hook is not None:
-            hook(verdict)
-
-    def on_verdict(self, hook: Hook) -> None:
-        """Have `hook` told this scope's verdict: whichever comes first of
-        `allowed`, the first response, and the scope ending with none. A
-        second hook replaces the first, untold."""
-        self._verdict = hook
-
-    def allowed(self) -> None:
-        """Say the request was let through, before any answer: for a
-        scope whose first response is long in coming."""
-        self._tell("allowed")
 
     async def recv_channel_request(self) -> bytes | None:
         """Take the next channel the client opened inside this scope:
@@ -133,7 +114,6 @@ class ScopeHandle:
         exactly one `send_response_finish`. Without room this waits (see
         `wire.credit`); with no scope, it is nothing. The payload is
         written as given, tag and all."""
-        self._tell(Response(payload))
         if await self._responses.take() is not None:
             return
         self._send(server_frame.Response(self.scope, payload))
@@ -145,7 +125,6 @@ class ScopeHandle:
         free from the moment the client could act on the finish and reuse
         it. A scope the client cancelled was finished where the cancel
         arrived, by the session, and nothing is sent."""
-        self._tell("nothing")
         self._requests.end()
         self._finished = True
         # Ending the responses here settles, with a cancel arriving at
@@ -209,8 +188,7 @@ class ScopeHandle:
         return await self._responses.ready()
 
     def close(self) -> None:
-        """Let go of the scope, the Rust's drop. The hook is told
-        `"nothing"` if it was told nothing yet; the inbox closes and the
+        """Let go of the scope, the Rust's drop. The inbox closes and the
         session is told; and a scope not finished is finished here, since
         the client would otherwise keep it, and wait on it, for the
         connection's life, unless the client cancelled it, which the
@@ -218,7 +196,6 @@ class ScopeHandle:
         if self._closed:
             return
         self._closed = True
-        self._tell("nothing")
         self._requests.end()
         finish = not self._finished and (self._responses.end("scope") or self._responses.ended() != "cancelled")
         self._notice.closed()

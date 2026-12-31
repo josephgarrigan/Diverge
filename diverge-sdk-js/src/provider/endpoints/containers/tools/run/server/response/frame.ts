@@ -1,7 +1,7 @@
 // What a server's response frame carries for a tool container run.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { DecodeError, over, splitTag, valueOf } from "../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../wire/encode.js";
 import { Id } from "./id.js";
 import { Error } from "../../../../../../../shared/error.js";
@@ -48,6 +48,13 @@ export const Frame = z.union([
   z.literal("unsupported"),
   /** Refused: the provider took the image from the caller, and the caller did not prove it holds it. Tag `10`, and nothing after it. */
   z.literal("proof_failed"),
+  /**
+   * What the program registered with is over `MAX_VALUE_SIZE`, and the run
+   * failed: the finish follows. Tag `11`.
+   *
+   * One sent over the limit all the same is read as this.
+   */
+  z.literal("too_large"),
 ]);
 export type Frame = z.infer<typeof Frame>;
 
@@ -59,9 +66,13 @@ export const ACTIVE = 7;
 export const INACTIVE = 8;
 const UNSUPPORTED = 9;
 const PROOF_FAILED = 10;
+const TOO_LARGE = 11;
 
 /** The tag, then the variant's JSON; the bare words are the tag alone. */
 export function encode(frame: Frame): Uint8Array {
+  if (frame === "too_large") {
+    return tagged(TOO_LARGE);
+  }
   switch (frame) {
     case "active":
       return Uint8Array.of(ACTIVE);
@@ -79,12 +90,15 @@ export function encode(frame: Frame): Uint8Array {
 /** The frame out of its payload, each variant parsed by its schema: an empty one, a tag that is none of these, or a body that does not parse is the `DecodeError`. */
 export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
+  if (over(rest)) {
+    return "too_large";
+  }
   try {
     switch (tag) {
       case ID:
-        return { id: Id.parse(jsonOf(rest)) };
+        return { id: Id.parse(valueOf(rest)) };
       case ERROR:
-        return { error: Error.parse(jsonOf(rest)) };
+        return { error: Error.parse(valueOf(rest)) };
       case ACTIVE:
         return "active";
       case INACTIVE:
@@ -93,6 +107,8 @@ export function decode(bytes: Uint8Array): Frame {
         return "unsupported";
       case PROOF_FAILED:
         return "proof_failed";
+      case TOO_LARGE:
+        return "too_large";
     }
   } catch (cause) {
     throw new DecodeError("body", undefined, cause);

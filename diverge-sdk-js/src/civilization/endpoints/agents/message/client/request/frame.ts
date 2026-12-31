@@ -19,6 +19,10 @@ import { Message } from "./message.js";
 export const Frame = z.intersection(
   z.intersection(
     z.object({
+      /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+      justification: z.string().optional(),
+      /** Served by another civilization: see `Relay`. Absent, served here. */
+      relay: Relay.optional(),
       /**
        * The agent: one of this civilization's, by its name, as its create
        * gave it, or by its template and its index, which name it once
@@ -35,8 +39,6 @@ export const Frame = z.intersection(
      * Absent or `false`, the answer is the request's fate alone.
      */
     watch: z.boolean().optional(),
-    /** Served by another civilization: see `Relay`. Absent, served here. */
-    relay: Relay.optional(),
   }),
 );
 export type Frame = z.infer<typeof Frame>;

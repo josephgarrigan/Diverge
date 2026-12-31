@@ -12,14 +12,15 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
-    /// What the request carries, as a JSON object: see
-    /// [`request::Frame`] — `request`, content blocks as a chat
-    /// message's are, which every party it is made of lists as they are; `respondable`, required, whether it
-    /// takes an answer: `true`, the first answer ends it, or `false`, it takes none and stands until
-    /// this command is ended; and `to`, whom it is made of: the
-    /// string `all`, or `{"only": {…}}` naming accounts, agents
-    /// and tools, each by itself or by a tag; `relay`
-    /// among its members has another civilization serve it.
+    /// What the request carries, as a JSON object: see [`request::Frame`] —
+    /// `request`, content blocks as a chat message's are, which every party
+    /// it is made of lists as they are; `respondable`, required, whether it
+    /// takes an answer: `true`, the first answer ends it, or `false`, it
+    /// takes none and stands until this command is ended; and `to`, whom it
+    /// is made of: the string `all`, or `{"only": {…}}` naming accounts,
+    /// agents and tools, each by itself or by a tag; among its members,
+    /// `justification` says why the command is being run, and `relay` has
+    /// another civilization serve it.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// What is beneath the request: `request-schema`, the JSON Schema

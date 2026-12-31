@@ -7,6 +7,7 @@ files:
 ```text
 [0]                  delivered: the agent's program has every message of the batch, or the structured decision
 [2][error JSON …]    the container refused the request, or no run could start on it
+[3]                  the same, and the error is too large
 ```
 
 - **The sequence.** Exactly one channel response, relayed as the
@@ -27,6 +28,10 @@ files:
   states that the container refused the batch's content, at the
   start of a loop or at its delivery, or that a loop the batch was
   to start did not start.
+- **Too large.** The payload is the byte `3` and nothing else. It
+  states what the byte `2` states, where the error is more than
+  67108864 bytes as JSON. No part of the error is sent. The batch was
+  not delivered, and is not offered again.
 
 The channel response is defined by `diverge-sdk-rs/src/shared/containers/enqueue/response/frame.rs`:
 

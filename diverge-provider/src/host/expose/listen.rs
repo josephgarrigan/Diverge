@@ -32,7 +32,12 @@ struct Listener {
     prefix: String,
 }
 
-/// Listen on `port`, on every interface, in plain HTTP, until `stop`
+/// `port` bound, on every interface.
+pub async fn bind(port: u16) -> Result<TcpListener, Error> {
+    TcpListener::bind(("0.0.0.0", port)).await.map_err(Error::ExposeBind)
+}
+
+/// Listen on `listener`, the exposing port, in plain HTTP, until `stop`
 /// says so: every request at every path is one to an exposure, or to
 /// nothing. `url` is the configured URL with no trailing `/`, and
 /// `prefix` its path.
@@ -68,8 +73,8 @@ struct Listener {
 /// every exposure ends with its scope, which the same stop ends. Every
 /// socket accepted has transport keepalive turned on, as the
 /// provider's own port has.
-pub async fn listen(exposures: Arc<Exposures>, url: String, prefix: String, port: u16, mut stop: watch::Receiver<bool>) -> Result<(), Error> {
-    let listener = TcpListener::bind(("0.0.0.0", port)).await.map_err(Error::ExposeBind)?.tap_io(|socket| keepalive::keepalive(socket));
+pub async fn listen(exposures: Arc<Exposures>, url: String, prefix: String, listener: TcpListener, mut stop: watch::Receiver<bool>) -> Result<(), Error> {
+    let listener = listener.tap_io(|socket| keepalive::keepalive(socket));
     let router = Router::new().fallback(serve).with_state(Arc::new(Listener { exposures, url, prefix }));
     axum::serve(listener, router)
         .with_graceful_shutdown(async move {

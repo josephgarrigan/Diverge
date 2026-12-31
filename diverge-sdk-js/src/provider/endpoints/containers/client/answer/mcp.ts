@@ -16,6 +16,8 @@ import { finish, respond } from "./send.js";
 const RESULT = 0;
 /** Tag of the server's error. */
 const ERROR = 1;
+/** Tag of the word that what there was to answer with is over the limit. */
+const TOO_LARGE = 2;
 
 /** A thrown value as an MCP internal error. */
 function internal(error: unknown): ErrorData {
@@ -28,7 +30,10 @@ function internal(error: unknown): ErrorData {
  * A result the schema refuses — one rmcp could not hold — is answered
  * as an internal error, as the Rust answers one it cannot read.
  */
-function answer(frame: { readonly result: unknown } | { readonly notification: unknown } | { readonly error: ErrorData }, schema: z.ZodType): Uint8Array | undefined {
+function answer(frame: { readonly result: unknown } | { readonly notification: unknown } | { readonly error: ErrorData } | "too_large", schema: z.ZodType): Uint8Array | undefined {
+  if (frame === "too_large") {
+    return tagged(TOO_LARGE);
+  }
   try {
     if ("error" in frame) {
       return tagged(ERROR, json(rmcp.ErrorDataSchema, frame.error));
@@ -47,7 +52,7 @@ function answer(frame: { readonly result: unknown } | { readonly notification: u
 }
 
 /** One frame — the result, or the server's error — then the finish. A server that throws answers an internal error. */
-async function once(handle: Handle, scope: number, channel: number, schema: z.ZodType, call: () => Promise<{ readonly result: unknown } | { readonly error: ErrorData }>): Promise<void> {
+async function once(handle: Handle, scope: number, channel: number, schema: z.ZodType, call: () => Promise<{ readonly result: unknown } | { readonly error: ErrorData } | "too_large">): Promise<void> {
   let frame;
   try {
     frame = await call();
@@ -88,7 +93,7 @@ export async function notifications(handle: Handle, scope: number, channel: numb
   const stream = await server.notifications();
   for await (const frame of stream) {
     await respond(handle, scope, channel, answer(frame, rmcp.NotificationSchema));
-    if ("error" in frame) {
+    if (frame !== "too_large" && "error" in frame) {
       break;
     }
   }

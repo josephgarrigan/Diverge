@@ -3,7 +3,7 @@
 use std::error;
 use std::fmt;
 
-use crate::wire::decode::Decode;
+use crate::wire::decode::{Decode, over};
 use crate::wire::encode::{Encode, Writer};
 use crate::shared;
 
@@ -47,6 +47,11 @@ pub enum Frame {
     /// loop that merely ends with the batch waiting does not give
     /// this; the batch starts the next.
     Error(shared::error::Error),
+    /// The program refused the message, and its reason is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE). Tag `3`.
+    ///
+    /// One sent over the limit all the same is read as this.
+    TooLarge,
 }
 
 /// Tag for [`Frame::Delivered`].
@@ -54,6 +59,9 @@ const DELIVERED: u8 = 0;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 2;
+
+/// Tag for [`Frame::TooLarge`].
+const TOO_LARGE: u8 = 3;
 
 /// A tag, and — for the error alone — that variant's own JSON.
 impl Encode for Frame {
@@ -64,6 +72,10 @@ impl Encode for Frame {
     // called `Error`, so the associated type is ambiguous by that name.
     fn encode(&self, out: &mut Writer<'_>) -> Result<(), serde_json::Error> {
         match self {
+            Frame::TooLarge => {
+                out.extend_from_slice(&[TOO_LARGE]);
+                Ok(())
+            }
             Frame::Delivered => {
                 out.extend_from_slice(&[DELIVERED]);
                 Ok(())
@@ -83,7 +95,11 @@ impl Decode<'_> for Frame {
     // Spelled out for the same reason as `encode` above.
     fn decode(bytes: &[u8]) -> Result<Self, FrameError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
+        if over(rest) {
+            return Ok(Frame::TooLarge);
+        }
         match *tag {
+            TOO_LARGE => Ok(Frame::TooLarge),
             DELIVERED => Ok(Frame::Delivered),
             ERROR => shared::error::Error::decode(rest)
                 .map(Frame::Error)

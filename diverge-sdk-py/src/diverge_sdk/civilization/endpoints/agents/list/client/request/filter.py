@@ -8,8 +8,7 @@ from pydantic import Field
 from diverge_sdk.civilization._time import UtcDateTime
 from diverge_sdk._model import Model, is_empty, is_none
 from diverge_sdk.civilization.creator import Creator
-from diverge_sdk.shared.permission.agents.key import Key
-from diverge_sdk.shared.permission.within import mixed
+from diverge_sdk.civilization.key.exact.agent import Agent
 
 from .active import Active
 
@@ -17,22 +16,23 @@ __all__ = ["Filter"]
 
 
 class Filter(Model):
-    """The filter over agents: every member optional, and every one given
-    a condition an agent passes or does not. In a list request it is
-    flattened into the request and narrows what the civilization sends; in a
-    grant's `within` it is read as a test (`agents` and `names` name
-    records, `all_tags` and `any_tags` are the tags, every other member
-    narrows). A filter with no member given passes every agent.
+    """The filter over agents: every member optional, and every one given a
+    condition a agent passes or does not. In a list
+    request it is flattened into the request and narrows
+    what the civilization sends. A filter with no member given passes every
+    agent.
 
-    A member that lists candidates matches an agent that is any one of
-    them, or was made by any one of them; `all_tags` an agent that
+    # Any one of, every one of
+
+    A member that lists candidates matches a agent that is any one of
+    them, or was made by any one of them; `all_tags` a agent that
     carries every one of them, `any_tags` one that carries any one of
     them. An empty list is absent, and matches every agent."""
 
-    agents: list[Key] = Field(default_factory=list[Key], exclude_if=is_empty)
+    agents: list[Agent] = Field(default_factory=list[Agent], exclude_if=is_empty)
     """Exactly these agents, each by what names it once and for all: the
     template it was made from and its index. See
-    `shared.permission.agents.Key`. Absent when empty, and then any
+    `key.exact.Agent`. Absent when empty, and then any
     agent."""
     names: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Any one of these names, as a create gave them."""
@@ -50,9 +50,9 @@ class Filter(Model):
     absent, either."""
     tool_templates: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Having a tool of any one of these tool templates, by id: an agent
-    whose LAST registration declared one of them, as its `dependencies`
-    say, or whose record lists one, as its `tools` say. Absent when empty, and then whatever tools it has,
-    or none."""
+    whose template lists one of them, or whose record does, as its
+    `tools` say. Absent when empty, and then whatever tools it has, or
+    none."""
     all_tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Every one of these among the agent's tags, as `tag` put them.
     Absent when empty, and then any tags."""
@@ -63,9 +63,3 @@ class Filter(Model):
     """The earliest `created` to list, inclusive; absent, no earliest."""
     created_to: UtcDateTime | None = Field(default=None, exclude_if=is_none)
     """The latest `created` to list, inclusive; absent, no latest."""
-
-    def mixed(self) -> str | None:
-        """As a grant's `within`: `agents` and `names` name records, and
-        `all_tags` and `any_tags` are the tags. Every other member
-        narrows. See `shared.permission.Only`."""
-        return mixed([bool(self.agents), bool(self.names)], bool(self.all_tags) or bool(self.any_tags))

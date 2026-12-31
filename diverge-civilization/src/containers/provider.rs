@@ -102,7 +102,7 @@ pub async fn candidates(civilization: &Arc<Civilization>, needs: &Needs) -> Resu
         let civilization = Arc::clone(civilization);
         let image = image.clone();
         tokio::spawn(async move {
-            let reach = images::Reach::Full { except: None };
+            let reach = images::Reach { except: None };
             let Some(source) = images::locate(&civilization, &image, reach, &[], images::Wanted::Any).await else {
                 return false;
             };

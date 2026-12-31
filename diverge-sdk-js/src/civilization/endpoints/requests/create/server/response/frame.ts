@@ -10,7 +10,7 @@ import { Responded } from "./responded.js";
  * What becomes of a request, or the one refusal that ends the create.
  * `created`, first; then `responded` and the finish — or, where the
  * caller took the request back or went, the finish with no `responded`
- * before it. A create that is refused is exactly one of `forbidden`,
+ * before it. A create that is refused is exactly one of `unauthorized`,
  * `no_recipient` and `error`, with nothing before it, then the finish.
  */
 export const Frame = z.union([
@@ -18,9 +18,13 @@ export const Frame = z.union([
   z.strictObject({ created: Created }),
   /** It was answered. Tag `2`; tag `1` is retired, and once said that a listener was sent it. */
   z.strictObject({ responded: Responded }),
-  /** The caller holds no `request` grant: over accounts, over agents, or over tools. Tag `3`. */
-  z.literal("forbidden"),
-  /** The request is made of nobody: no account, no agent and no tool there is is both one the request addresses and one the caller's `request` grants reach. Tag `4`. */
+  /** The authorizer refused the request; nothing changed. Tag `3`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `1`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `6`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
+  /** The request is made of nobody: no account, no agent and no tool there is is one the request addresses. Tag `4`. */
   z.literal("no_recipient"),
   /** A failure. Tag `5`. */
   z.strictObject({ error: Error }),
@@ -40,11 +44,15 @@ export function decode(bytes: Uint8Array): Frame {
     case 2:
       return { responded: Responded.parse(jsonOf(rest)) };
     case 3:
-      return "forbidden";
+      return "unauthorized";
     case 4:
       return "no_recipient";
     case 5:
       return { error: Error.parse(jsonOf(rest)) };
+    case 1:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case 6:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

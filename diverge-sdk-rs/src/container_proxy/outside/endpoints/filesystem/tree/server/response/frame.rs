@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::wire::decode::Decode;
+use crate::wire::decode::{Decode, over};
 use crate::wire::encode::{Encode, Writer};
 use crate::shared::error::Error;
 use crate::shared::filetree;
@@ -42,6 +42,12 @@ pub enum Frame {
     /// See [`shared::error::Error`](crate::shared::error::Error) for
     /// why it says so little.
     Error(Error),
+    /// The snapshot, or one change, is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE), and is not sent. The last
+    /// frame before the finish. Tag `2`.
+    ///
+    /// One sent over the limit all the same is read as this.
+    TooLarge,
 }
 
 /// Tag for [`Frame::Filetree`].
@@ -49,6 +55,9 @@ const FILETREE: u8 = 0;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 1;
+
+/// Tag for [`Frame::TooLarge`].
+const TOO_LARGE: u8 = 2;
 
 /// Two variants, two encodings, and neither converted into the
 /// other's: a filetree frame is postcard's and is handed to postcard;
@@ -65,6 +74,10 @@ impl Encode for Frame {
         out: &mut Writer<'_>,
     ) -> Result<(), FrameEncodeError> {
         match self {
+            Frame::TooLarge => {
+                out.extend_from_slice(&[TOO_LARGE]);
+                Ok(())
+            }
             Frame::Filetree(frame) => {
                 out.extend_from_slice(&[FILETREE]);
                 frame.encode(out).map_err(FrameEncodeError::Filetree)
@@ -115,7 +128,11 @@ impl Decode<'_> for Frame {
     // Spelled out for the same reason as `encode` above.
     fn decode(bytes: &[u8]) -> Result<Self, FrameError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
+        if over(rest) {
+            return Ok(Frame::TooLarge);
+        }
         match *tag {
+            TOO_LARGE => Ok(Frame::TooLarge),
             FILETREE => filetree::response::Frame::decode(rest)
                 .map(Frame::Filetree)
                 .map_err(FrameError::Filetree),

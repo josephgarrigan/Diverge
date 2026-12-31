@@ -14,14 +14,19 @@ __all__ = ["Frame", "TAG", "encode", "decode"]
 
 
 class Frame(Model):
-    """Ask the civilization to make a compartment before any connection has: its
-    record, its role and its database. See `create` for the rules."""
+    """Ask the civilization to make a compartment before any connection has:
+    its record, its role and its database. See
+    `create` for the rules."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     compartment: Compartment
     """Which compartment: see `Compartment`. An agent is named by its name or
     by its template and index."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 175

@@ -8,11 +8,15 @@ import { skipEmpty } from "../../../../../../wire/encode.js";
 /**
  * The filter over the images in the civilization's Stores: every member
  * optional, and every one given a condition an image passes or does
- * not. In a list request it is flattened into the request and narrows
- * what the civilization sends. It is not what an images grant reaches by: a
- * grant reaches providers. A filter with no member given passes
- * everything. A member that lists candidates matches any one of them;
- * an empty list is absent, and matches everything.
+ * not. In a list request it is flattened into the
+ * request and narrows what the civilization sends. A filter with no
+ * member given passes every image.
+ *
+ * # Any one of
+ *
+ * A member that lists candidates matches an image that is any one of
+ * them, or is held by any one of them. An empty list is absent, and
+ * matches every image.
  */
 export const Filter = z.object({
   /** In the civilization's Store on any one of these providers. */

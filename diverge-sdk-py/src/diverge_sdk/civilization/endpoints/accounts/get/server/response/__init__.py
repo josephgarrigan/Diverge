@@ -1,4 +1,4 @@
-"""The get response: the account, no such account, forbidden, or a
+"""The get response: the account, no such account, unauthorized, or a
 failure.
 
 `Frame` is what a response frame holds. The account comes back as

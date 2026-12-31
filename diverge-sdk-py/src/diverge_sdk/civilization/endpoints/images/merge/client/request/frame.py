@@ -28,6 +28,12 @@ class Frame(Model):
     provider. See `merge` for where the images come from and what the
     request is judged by."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     provider: Identity
     """The provider the image is made on, and whose Store of the civilization's it
     goes into: see `Identity`."""
@@ -35,8 +41,6 @@ class Frame(Model):
     """The images, and the platforms taken of each: one or more. A platform
     two of them take is `platform_repeated`. A list that is empty does not
     parse."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 167

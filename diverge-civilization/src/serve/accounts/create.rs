@@ -4,14 +4,17 @@ use diverge_sdk::civilization::endpoints::accounts::create::client::request;
 use diverge_sdk::civilization::endpoints::accounts::create::server::response::Frame;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
-use super::{NamedRoles, named_roles};
+use std::sync::Arc;
+
+use crate::authorizers::{self, Refused};
 use crate::civilization::{Civilization, Kind};
-use crate::judge::{self, Standing, Who};
+use crate::judge::Who;
 use crate::serve::reply;
+use crate::store::tools::named::Namer;
 use crate::store::{self, accounts};
 
 /// Answer the create and finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Civilization) {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) {
     let answer = match serve(frame, who, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
@@ -20,37 +23,44 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
     scope.send_response_finish().await;
 }
 
-/// `Forbidden` without the `create` grant or the `grant` grant over
-/// a role named; `NoRole` for a role the civilization does not have;
-/// `Exists` for an identity another account is; else the account
-/// made, holding its roles from the first. From the commit on, a
+/// `AuthorizerNotFound`, or the error, for an authorizer that may not be
+/// named: see [`fit`](authorizers::fit) and [`name`](authorizers::name);
+/// `Exists` for an identity another account is; else the account made,
+/// its authorizer the one named from the first. From the commit on, a
 /// client whose token establishes the identity is admitted at the
 /// handshake as the account.
-async fn serve(frame: request::Frame, who: Who, civilization: &Civilization) -> Result<Frame, store::Error> {
-    let mut tx = civilization.store.begin().await?;
-    let Some(standing) = Standing::of(&mut tx, who).await? else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::accounts::create(&standing) {
-        return Ok(Frame::Forbidden);
+async fn serve(frame: request::Frame, who: Who, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
+    if let Err(refused) = authorizers::fit(civilization, &frame.authorizer).await? {
+        return Ok(refusal(refused));
     }
-    let roles = match named_roles(&mut tx, &standing, &frame.roles).await? {
-        NamedRoles::Roles(roles) => roles,
-        NamedRoles::NoRole => return Ok(Frame::NoRole),
-        NamedRoles::Forbidden => return Ok(Frame::Forbidden),
+    let mut tx = civilization.store.begin().await?;
+    let Some(creator) = who.creator(&mut tx).await? else {
+        return Ok(Frame::Unauthorized);
     };
     let new = accounts::New {
         identity: frame.identity,
         description: frame.description,
-        creator: standing.creator.clone(),
+        authorizer: frame.authorizer,
+        creator,
     };
     let id = match accounts::create(&mut tx, &new).await? {
         accounts::Created::Created(id) => id,
         accounts::Created::Exists => return Ok(Frame::Exists),
     };
-    accounts::set_roles(&mut tx, id, &roles).await?;
+    let named = match authorizers::name(&mut tx, Namer::Account(id), &new.authorizer, &new.creator).await? {
+        Ok(named) => named,
+        Err(refused) => return Ok(refusal(refused)),
+    };
     tx.commit().await?;
+    authorizers::settle(civilization, &named).await;
     civilization.live.changed(Kind::Accounts);
-    civilization.live.changed(Kind::Roles);
     Ok(Frame::Created)
+}
+
+/// An authorizer that may not be named, as the answer.
+fn refusal(refused: Refused) -> Frame {
+    match refused {
+        Refused::NotFound => Frame::AuthorizerNotFound,
+        Refused::Error(why) => Frame::Error(reply::failure(&why)),
+    }
 }

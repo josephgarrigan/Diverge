@@ -4,7 +4,7 @@ use std::convert::Infallible;
 
 use bytes::Bytes;
 
-use crate::provider::endpoints::containers::client::Answered;
+use crate::provider::endpoints::containers::client::{Answered, Refused};
 use crate::shared::containers::icon::response;
 use crate::wire::decode::Decode as _;
 
@@ -21,7 +21,7 @@ impl Answered for Icon {
     type Error = response::FrameError;
     type Refusal = Infallible;
 
-    fn decode(payload: Bytes) -> Result<Result<response::Frame, Infallible>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<response::Frame, Refused<Infallible>>, Self::Error> {
         Ok(Ok(response::Frame::decode(&payload)?))
     }
 }

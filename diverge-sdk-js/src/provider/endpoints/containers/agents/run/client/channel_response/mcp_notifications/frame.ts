@@ -11,7 +11,10 @@ import type { Frame } from "../../../../../../../../shared/mcp/notifications/res
  */
 export { Frame, decode } from "../../../../../../../../shared/mcp/notifications/response/frame.js";
 
-/** The frame as its payload: one byte — `0` for `notification`, `1` for `error` — then that variant's JSON. */
+/** The frame as its payload: one byte — `0` for `notification`, `1` for `error`, `2` for `too_large` — then that variant's JSON, or nothing. */
 export function encode(frame: Frame): Uint8Array {
+  if (frame === "too_large") {
+    return tagged(2);
+  }
   return "error" in frame ? tagged(1, json(rmcp.ErrorDataSchema, frame.error)) : tagged(0, json(rmcp.NotificationSchema, frame.notification));
 }

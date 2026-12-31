@@ -4,7 +4,6 @@ use chrono::{DateTime, Utc};
 use diverge_sdk::civilization::creator::Creator;
 use diverge_sdk::civilization::endpoints::tools::templates::Template;
 use diverge_sdk::shared::containers::info::Document;
-use diverge_sdk::shared::permission::Grant;
 use sqlx::Row as _;
 use sqlx::postgres::PgRow;
 use sqlx::types::Json;
@@ -14,7 +13,7 @@ use crate::store::{AgentId, Error, ToolId};
 
 /// A tool whole: its row, its template's body and its image's
 /// document.
-pub(super) const SELECT: &str = "SELECT t.id, t.template, d.template AS declared, i.document AS document, t.scope, t.owner_agent, t.tags, t.permissions, t.last_deployed, t.last_active, t.created, t.creator \
+pub(super) const SELECT: &str = "SELECT t.id, t.template, d.template AS declared, i.document AS document, t.scope, t.owner_agent, t.tags, t.last_deployed, t.last_active, t.created, t.creator \
      FROM diverge.tools t JOIN diverge.tools_templates d ON d.id = t.template \
      JOIN diverge.image_info i ON i.digest = d.template->'image'->>'digest'";
 
@@ -34,7 +33,6 @@ pub(super) fn tool(row: &PgRow) -> Result<Tool, Error> {
         return Err(Error::Json(serde::de::Error::custom("the image's document is not a tool's")));
     };
     let Json(creator): Json<Creator> = row.try_get("creator")?;
-    let Json(permissions): Json<Vec<Grant>> = row.try_get("permissions")?;
     let created: DateTime<Utc> = row.try_get("created")?;
     Ok(Tool {
         id: ToolId(row.try_get("id")?),
@@ -44,7 +42,6 @@ pub(super) fn tool(row: &PgRow) -> Result<Tool, Error> {
         scope,
         owner_agent: owner_agent.map(AgentId),
         tags: row.try_get("tags")?,
-        permissions,
         last_deployed: row.try_get("last_deployed")?,
         last_active: row.try_get("last_active")?,
         created,

@@ -18,18 +18,15 @@ use crate::wire::frame;
 /// `image` of the run request the server is serving — and wait for
 /// the proxy to say it has begun.
 ///
-/// Reads exactly one frame off the main stream before returning,
-/// because nothing may be opened on the scope before its `Begun`: a
-/// refusal is [`Refused`](ExecuteError::Refused), the container's
-/// server's own words; a finish first is
-/// [`Unanswered`](ExecuteError::Unanswered); a word about activity
-/// first is a proxy out of order. The main stream then carries the
-/// proxy's two words about the container's activity, which the
-/// [`Events`] hand out, and its end is how theirs is heard. What
-/// comes back is the handle, the asks the proxy will open, the
-/// events, and what the container's program declared — the
-/// permissions it holds, which the server has the caller register
-/// before it sends the run's id.
+/// Reads exactly one frame off the main stream before returning, because
+/// nothing may be opened on the scope before its `Begun`: a refusal is
+/// [`Refused`](ExecuteError::Refused), the container's server's own
+/// words; a finish first is [`Unanswered`](ExecuteError::Unanswered); a
+/// word about activity first is a proxy out of order. The main stream
+/// then carries the proxy's two words about the container's activity,
+/// which the [`Events`] hand out, and its end is how theirs is heard.
+/// What comes back is the handle, the asks the proxy will open, the
+/// events, and the name the container's MCP server gives itself.
 pub async fn execute(
     handle: &Handle,
     arguments: Value,
@@ -53,6 +50,7 @@ pub async fn execute(
     let registered = match response::Frame::decode(payload).map_err(ExecuteError::Response)? {
         response::Frame::Begun(registered) => registered,
         response::Frame::Error(error) => return Err(ExecuteError::Refused(error)),
+        response::Frame::TooLarge => return Err(ExecuteError::TooLarge),
         // No exchange is in flight before `Begun`; either word first
         // is a proxy out of order, which is a frame this end cannot
         // place.

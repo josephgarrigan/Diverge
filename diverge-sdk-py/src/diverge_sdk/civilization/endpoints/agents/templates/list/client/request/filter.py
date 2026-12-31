@@ -7,18 +7,18 @@ from pydantic import Field
 from diverge_sdk._model import Model, is_empty, is_none
 from diverge_sdk.civilization._time import UtcDateTime
 from diverge_sdk.civilization.creator import Creator
-from diverge_sdk.shared.permission.within import mixed
 
 __all__ = ["Filter"]
 
 
 class Filter(Model):
     """The filter over agent templates: every member optional, and every
-    one given a condition a template passes or does not. In a list request
-    it is flattened into the request and narrows what the civilization sends;
-    in a grant's `within` it is read as a test (`ids` names records,
-    `all_tags` and `any_tags` are the tags, every other member narrows).
-    A filter with no member given passes every template.
+    one given a condition a template passes or does not. In a list
+    request it is flattened into the request and narrows
+    what the civilization sends. A filter with no member given passes every
+    template.
+
+    # Any one of, every one of
 
     A member that lists candidates matches a template that is any one of
     them, or was made by any one of them; `all_tags` a template that
@@ -34,6 +34,10 @@ class Filter(Model):
     """Whether some agent of the caller's was made from it (what a
     `delete` answers `in_use` for), `True`, or none, `False`; absent,
     either."""
+    tool_templates: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
+    """Listing any one of these tool templates among its `tools`, by id:
+    what a tool template's `delete` answers `in_use` for. Absent when
+    empty, and then whatever tools it lists, or none."""
     all_tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Every one of these among the template's tags, as `tag` put them.
     Absent when empty, and then any tags."""
@@ -44,9 +48,3 @@ class Filter(Model):
     """The earliest `created` to list, inclusive; absent, no earliest."""
     created_to: UtcDateTime | None = Field(default=None, exclude_if=is_none)
     """The latest `created` to list, inclusive; absent, no latest."""
-
-    def mixed(self) -> str | None:
-        """As a grant's `within`: `ids` names records, and
-        `all_tags` and `any_tags` are the tags. Every other member
-        narrows. See `shared.permission.Only`."""
-        return mixed([bool(self.ids)], bool(self.all_tags) or bool(self.any_tags))

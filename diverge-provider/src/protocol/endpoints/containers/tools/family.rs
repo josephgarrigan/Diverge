@@ -1,6 +1,5 @@
 //! This scope's frames, named for the machinery.
 
-use std::borrow::Cow;
 use std::future::Future;
 use std::sync::Arc;
 
@@ -13,26 +12,25 @@ use diverge_sdk::provider::endpoints::containers::tools::run::client::channel_re
 use diverge_sdk::provider::endpoints::containers::tools::run::server::channel_response::{filetree, read, transfer, write_path};
 use diverge_sdk::provider::endpoints::containers::tools::run::server::{channel_request as ask, response};
 use diverge_sdk::wire::client::handle::Handle;
-use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::container_proxy::outside::client::Ask;
 use diverge_sdk::wire::decode::Decode as _;
 use crate::protocol::endpoints::containers::run::begin::{Begin, Begun};
 use crate::protocol::endpoints::containers::run::family::{Family, Opened, Runs};
 use crate::protocol::endpoints::containers::run::own::Own;
 use crate::protocol::endpoints::containers::run::run::Run;
+use crate::protocol::endpoints::containers::run::setup::Failed;
 use crate::protocol::endpoints::containers::run::serve::tool;
-use crate::protocol::endpoints::containers::run::setup::registered;
 use crate::protocol::endpoints::containers::run::{encoded::encoded, render};
 use diverge_sdk::container_proxy::outside::endpoints::tools::begin::client::execute as begin;
 use diverge_sdk::shared;
 use diverge_sdk::shared::containers::response::Id;
-use diverge_sdk::shared::permission::Grant;
-use diverge_sdk::shared::containers::{dependencies, oci, postgres, registration};
+use diverge_sdk::shared::containers::{oci, postgres};
 use diverge_sdk::shared::containers::civilization;
 use diverge_sdk::shared::error::Error;
 use diverge_sdk::shared::filetree as tree;
 
-/// A tool container run: the five MCP exchanges are the family's own.
+/// A tool container run: the five MCP exchanges, the close of an MCP
+/// session and the question an authorizer is asked are the family's own.
 pub(crate) struct Tools;
 
 impl Family for Tools {
@@ -73,6 +71,7 @@ impl Family for Tools {
             channel_request::Frame::McpReadResource(request) => Opened::Exchange(tool::Exchange::ReadResource(request)),
             channel_request::Frame::McpNotifications(request) => Opened::Exchange(tool::Exchange::Notifications(request)),
             channel_request::Frame::McpCloseSession(request) => Opened::Exchange(tool::Exchange::CloseSession(request)),
+            channel_request::Frame::Authorizer(request) => Opened::Exchange(tool::Exchange::Authorizer(request)),
             channel_request::Frame::FiletreeCancel(_)
             | channel_request::Frame::ReadCancel(_)
             | channel_request::Frame::ExecCancel(_)
@@ -113,6 +112,10 @@ impl Family for Tools {
         encoded(&filetree::Frame::Error(error.clone()))
     }
 
+    fn filetree_too_large() -> Option<Vec<u8>> {
+        encoded(&filetree::Frame::TooLarge)
+    }
+
     fn read_body(bytes: &[u8]) -> Option<Vec<u8>> {
         encoded(&read::Frame::Body(shared::containers::read::response::Frame(bytes)))
     }
@@ -139,9 +142,9 @@ impl Family for Tools {
 }
 
 impl Runs for Tools {
-    type Ask<'a> = ask::Frame<'a>;
+    type Ask<'a> = ask::Frame;
 
-    fn begin(proxy: &Handle, arguments: Value, template: String, which: shared::containers::request::Which, image: shared::containers::request::Image) -> impl Future<Output = Result<Begun, Error>> + Send {
+    fn begin(proxy: &Handle, arguments: Value, template: String, which: shared::containers::request::Which, image: shared::containers::request::Image) -> impl Future<Output = Result<Begun, Failed>> + Send {
         let proxy = proxy.clone();
         async move {
             match begin::execute(&proxy, arguments, template, which, image).await {
@@ -150,39 +153,17 @@ impl Runs for Tools {
                     asks,
                     chunks: None,
                     activity: Some(events),
-                    dependencies: Vec::new(),
-                    permissions: registered.permissions,
                     name: Some(registered.name),
                 }),
-                Err(begin::ExecuteError::Refused(error)) => Err(error),
-                Err(error) => Err(render::proxy(error)),
+                Err(begin::ExecuteError::Refused(error)) => Err(Failed::Error(error)),
+                Err(begin::ExecuteError::TooLarge) => Err(Failed::TooLarge),
+                Err(error) => Err(Failed::Error(render::proxy(error))),
             }
         }
     }
 
-    fn relayed<'a>(ask: &'a Ask) -> Option<ask::Frame<'a>> {
+    fn relayed(ask: &Ask) -> Option<ask::Frame> {
         Some(relayed(ask)?)
-    }
-
-    /// The permissions the tool holds, registered with the caller on
-    /// this family's `registration` channel — the dependencies always
-    /// empty, since a tool container declares none: nothing asked when
-    /// it declared none.
-    fn register(scope: &ScopeHandle, id: &str, dependencies: &[dependencies::Template], permissions: &[Grant]) -> impl Future<Output = Result<(), Error>> + Send {
-        let payload = (!dependencies.is_empty() || !permissions.is_empty()).then(|| {
-            encoded(&ask::Frame::Registration(registration::request::Request {
-                id: Cow::Borrowed(id),
-                dependencies: Cow::Borrowed(dependencies),
-                permissions: Cow::Borrowed(permissions),
-            }))
-        });
-        async move {
-            match payload {
-                None => Ok(()),
-                Some(Some(payload)) => registered(scope, &payload).await,
-                Some(None) => Err(render::registration_failed("the registration ask did not encode")),
-            }
-        }
     }
 
     /// The id, with the name the tool's begin told: a tool's begin
@@ -203,13 +184,17 @@ impl Runs for Tools {
     fn proof_failed() -> Option<Vec<u8>> {
         encoded(&response::Frame::ProofFailed)
     }
+
+    fn too_large() -> Option<Vec<u8>> {
+        encoded(&response::Frame::TooLarge)
+    }
 }
 
 /// The proxy's ask as this family's frame: none, as it came. A
 /// database connection and a civilization connection are re-asked under
 /// this end's own id, see `Own`, and a tool call outward is nothing a
 /// tool container's proxy opens, this wire having no frame for one.
-fn relayed(ask: &Ask) -> Option<ask::Frame<'_>> {
+fn relayed(ask: &Ask) -> Option<ask::Frame> {
     match ask {
         Ask::Postgres(_) | Ask::Civilization(_) => None,
         Ask::McpListTools(_)
@@ -222,7 +207,7 @@ fn relayed(ask: &Ask) -> Option<ask::Frame<'_>> {
 
 /// Every own ask as this family's frame: a tool container's wire has
 /// a frame for each.
-impl<'a> From<Own<'a>> for ask::Frame<'a> {
+impl<'a> From<Own<'a>> for ask::Frame {
     fn from(own: Own<'a>) -> Self {
         match own {
             Own::OciManifest(digest) => ask::Frame::OciManifest(oci::manifest::request::Request {

@@ -10,7 +10,7 @@
 ///
 /// - an account: its credential's identity, else its name — an
 ///   account has one or the other;
-/// - a role, a civilization record, an image: its name;
+/// - a civilization record, an image: its name;
 /// - an account, a provider: its identity;
 /// - an agent: its template and its index; an agent template or a
 ///   tool template: its id;

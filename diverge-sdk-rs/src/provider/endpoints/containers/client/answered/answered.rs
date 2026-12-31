@@ -23,8 +23,20 @@ pub trait Answered: fmt::Debug + Send + 'static {
     /// crate's [`Error`](crate::shared::error::Error), an MCP
     /// [`ErrorData`](rmcp::model::ErrorData), or nothing at all for a
     /// channel that has no such frame.
-    type Refusal: fmt::Debug + Send + 'static;
+    type Refusal: fmt::Debug + fmt::Display + Send + 'static;
 
     /// Read one payload.
-    fn decode(payload: Bytes) -> Result<Result<Self::Item, Self::Refusal>, Self::Error>;
+    fn decode(payload: Bytes) -> Result<Result<Self::Item, Refused<Self::Refusal>>, Self::Error>;
+}
+
+/// What came in the place of an item: the provider's own words, or its
+/// word that what there was to answer with was over the limit.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Refused<R> {
+    /// The provider refused, with its refusal.
+    With(R),
+    /// The answer was over [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE), and
+    /// was not sent, or was sent and not read: see
+    /// [`over`](crate::wire::decode::over).
+    TooLarge,
 }

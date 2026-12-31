@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Never
+from typing import Literal, Never
 
 from mcp_types import CallToolResult, ErrorData, ListResourcesResult, ListToolsResult, ReadResourceResult
 
 from diverge_sdk.provider.endpoints.containers.client import ChannelStream, OpenError, UnaryError, unary
 from diverge_sdk.provider.endpoints.containers.client.answered import (
+    Authorizer,
     Civilization,
     McpCallTool,
     McpCloseSession,
@@ -17,6 +18,8 @@ from diverge_sdk.provider.endpoints.containers.client.answered import (
     McpReadResource,
     Postgres,
 )
+from diverge_sdk.shared.containers.authorizer.request import request as authorizer_request
+from diverge_sdk.shared.containers.authorizer.response import answer as authorizer_answer
 from diverge_sdk.shared.containers.civilization.client import frame as civilization_client
 from diverge_sdk.shared.containers.civilization.request.civilization import Civilization as CivilizationRequest
 from diverge_sdk.shared.containers.postgres.request.postgres import Postgres as PostgresRequest
@@ -85,7 +88,7 @@ class ExecuteHandle:
         payload = _payload(channel_request.McpReadResource(mcp_read_resource=request))
         return await unary(self._handle, self._scope, payload, McpReadResource)
 
-    async def notifications(self, session: _Caller) -> ChannelStream[Notification, ErrorData]:
+    async def notifications(self, session: _Caller) -> ChannelStream[Notification | Literal["too_large"], ErrorData]:
         """Everything it says on its own account on `session`'s MCP
         session, for as long as the channel lives. Letting go of the
         stream before its finish sends the channel's own cancel."""
@@ -100,6 +103,12 @@ class ExecuteHandle:
         proxy's error is the `refused` `UnaryError`."""
         payload = _payload(channel_request.McpCloseSession(mcp_close_session=Sessioned(session=session, request=None)))
         await unary(self._handle, self._scope, payload, McpCloseSession)
+
+    async def authorize(self, request: authorizer_request.Request) -> authorizer_answer.Answer:
+        """Ask the program whether a request is authorized. Returns once it
+        has answered, however long that takes; why it gave no answer is the
+        `refused` `UnaryError`."""
+        return await unary(self._handle, self._scope, _payload(channel_request.Authorizer(authorizer=request)), Authorizer)
 
     async def civilization(self, connection_id: int) -> ChannelStream[civilization_client.Frame, Never]:
         """The server's half of a civilization connection the proxy announced,

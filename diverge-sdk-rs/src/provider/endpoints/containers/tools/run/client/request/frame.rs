@@ -58,7 +58,7 @@ impl Decode<'_> for Frame {
         if *tag != TAG {
             return Err(FrameError::UnexpectedTag(*tag));
         }
-        serde_json::from_slice(rest).map(Frame).map_err(FrameError::Body)
+        crate::wire::decode::json(rest).map(Frame).map_err(FrameError::Body)
     }
 }
 

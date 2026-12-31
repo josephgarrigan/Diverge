@@ -1,6 +1,7 @@
 //! One ask, one answer: the relay every one-message exchange rides.
 
 use bytes::Bytes;
+use diverge_sdk::wire::decode::over;
 use diverge_sdk::wire::server::channel::Channel;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
@@ -13,6 +14,8 @@ pub enum Asked {
     /// The ask would not encode — the one failure that is this side's
     /// own, which asking again cannot change.
     Encode,
+    /// What the ask carries is over the limit: nothing was sent.
+    TooLarge,
     /// The finish with nothing before it: the caller could not serve
     /// the ask.
     Empty,
@@ -25,7 +28,12 @@ pub enum Asked {
 /// channel, then the finish. Extras are ignored rather than obeyed; a
 /// channel that dies, or finishes with nothing, is the failure it is.
 /// No retry, per the wire: a tool call is not safe to repeat.
+///
+/// An ask over the limit is not put.
 pub async fn ask(scope: &ScopeHandle, payload: &[u8]) -> Result<Bytes, Asked> {
+    if over(payload.get(1..).unwrap_or_default()) {
+        return Err(Asked::TooLarge);
+    }
     let mut channel = scope.send_channel_request(payload).await;
     let mut first: Option<Bytes> = None;
     loop {

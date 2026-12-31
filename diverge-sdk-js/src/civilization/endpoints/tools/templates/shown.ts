@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { Image } from "../../../../shared/containers/request/image.js";
 import { skipEmpty } from "../../../../wire/encode.js";
+import { Authorizer } from "../../../authorizer/authorizer.js";
 import { Expose } from "../../../expose/expose.js";
 
 /**
@@ -13,14 +14,14 @@ import { Expose } from "../../../expose/expose.js";
  * A template's arguments are what its image is told, and an image
  * may be told a credential: so whether an answer carries them is the
  * request's to say — its `arguments` member, `true` or `false`,
- * required — and the caller's to be allowed, by the `arguments`
- * action over the tool or the template the answer is of. Asked for
- * and allowed, `arguments` is the template's own, verbatim; not asked for, the member is absent, and
- * what is left is not the bytes the id is the hash of. Every other
- * member is the template's, as it was made.
+ * required. Asked for, `arguments` is the template's own, verbatim;
+ * not asked for, the member is absent, and what is left is not the
+ * bytes the id is the hash of. Whoever may see the tool or the
+ * template the answer is of may see them. Every other member is the
+ * template's, as it was made.
  *
- * This is an answer's shape alone. What a create is given and a
- * program declares is a `Template`, whose arguments are required.
+ * This is an answer's shape alone. What a create is given is a
+ * `Template`, whose arguments are required.
  */
 export const Shown = z.object({
   /** The image: a digest and its references. See `Image`. */
@@ -31,6 +32,8 @@ export const Shown = z.object({
   extra_disk: z.number().int().nonnegative(),
   /** The template's `arguments`, where the request said `"arguments": true`. Absent where it said `false`: absent is not shown, and never a template without arguments, which has none. */
   arguments: z.json().optional(),
+  /** The template's `authorizer`. */
+  authorizer: Authorizer,
   /** The template's `expose`. Absent when empty. */
   expose: skipEmpty(z.array(Expose)),
 });

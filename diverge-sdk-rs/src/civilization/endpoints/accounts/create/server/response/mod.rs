@@ -1,5 +1,5 @@
 //! The create response: created, with the key when there is one, one
-//! like it already, no such role, forbidden, or a failure.
+//! like it already, no such authorizer, unauthorized, or a failure.
 
 mod frame;
 

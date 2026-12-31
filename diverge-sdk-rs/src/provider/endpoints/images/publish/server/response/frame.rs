@@ -162,8 +162,8 @@ impl Decode<'_> for Frame {
     fn decode(bytes: &[u8]) -> Result<Self, FrameDecodeError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameDecodeError::Empty)?;
         match *tag {
-            BLOB => postcard::from_bytes(rest).map(Frame::Blob).map_err(FrameDecodeError::Blob),
-            PUBLISHED => postcard::from_bytes(rest).map(Frame::Published).map_err(FrameDecodeError::Published),
+            BLOB => crate::wire::decode::postcard(rest).map(Frame::Blob).map_err(FrameDecodeError::Blob),
+            PUBLISHED => crate::wire::decode::postcard(rest).map(Frame::Published).map_err(FrameDecodeError::Published),
             NOT_FOUND => Ok(Frame::NotFound),
             INCOMPLETE => Ok(Frame::Incomplete),
             REGISTRY_UNLISTED => Ok(Frame::RegistryUnlisted),

@@ -7,10 +7,12 @@ import { CivilizationId } from "../../../id.js";
 
 /** Ask the civilization to delete a record, by its ID.  Every connection open to it is closed. */
 export const Frame = z.object({
-  /** The record, by its ID. */
-  id: CivilizationId,
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+  /** The record, by its ID. */
+  id: CivilizationId,
 });
 export type Frame = z.infer<typeof Frame>;
 

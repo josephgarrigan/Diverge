@@ -12,6 +12,8 @@ import type { ChannelStream } from "../../../../client/channel_stream.js";
 import { OpenError, UnaryError } from "../../../../client/error.js";
 import type { Scoped } from "../../../../client/scoped.js";
 import type { Content } from "../../../../client/writes.js";
+import type * as authorizer_request from "../../../../../../../shared/containers/authorizer/request/request.js";
+import type { Answer } from "../../../../../../../shared/containers/authorizer/response/answer.js";
 import type * as exec from "../../../../../../../shared/containers/exec/request/request.js";
 import type * as frontend_output from "../../../../../../../shared/containers/frontend/output/frame.js";
 import type { Head } from "../../../../../../../shared/containers/frontend/request/head.js";
@@ -31,7 +33,7 @@ import { Transfer } from "./transfer.js";
 import { WritePath } from "./write_path.js";
 
 /** The servers' notifications, for as long as the channel lives. */
-export type McpNotificationsStream = ChannelStream<Notification, ErrorData>;
+export type McpNotificationsStream = ChannelStream<Notification | null, ErrorData>;
 
 /** A channel request of this family as its bytes; one that will not encode is the `request` `OpenError`. */
 function opening(frame: channel_request.Frame): Uint8Array {
@@ -206,6 +208,11 @@ export class ExecuteHandle {
   /** `tools/call`, in `session`'s MCP session. */
   callTool(session: Caller, params: z.infer<typeof CallToolRequestParamsSchema>): Promise<z.infer<typeof CallToolResultSchema>> {
     return this.#scoped.unary(asking<ErrorData>({ mcp_call_tool: { session, request: params } }), answered.McpCallTool);
+  }
+
+  /** Ask the program whether a request is authorized. Resolves once it has answered, however long that takes; why it gave no answer is the `refused` `UnaryError`. */
+  authorize(request: authorizer_request.Request): Promise<Answer> {
+    return this.#scoped.unary(asking<Refusal>({ authorizer: request }), answered.Authorizer);
   }
 
   /** `resources/read`, in `session`'s MCP session. */

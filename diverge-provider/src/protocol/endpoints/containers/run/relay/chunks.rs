@@ -15,7 +15,8 @@ use diverge_sdk::provider::endpoints::containers::agents::run::server::response;
 /// own frame of the same meaning — a chunk as
 /// [`Chunk`](response::Frame::Chunk), the loop's begin as
 /// [`Active`](response::Frame::Active), its end as
-/// [`Inactive`](response::Frame::Inactive) — in order, until
+/// [`Inactive`](response::Frame::Inactive), a chunk over the limit as
+/// [`TooLarge`](response::Frame::TooLarge) — in order, until
 /// the begin's stream ends — which is the proxy gone, not a loop
 /// ended. A proxy that ends its stream with an error is relayed as
 /// the run's [`Error`](response::Frame::Error),
@@ -27,6 +28,7 @@ pub(crate) async fn chunks(run: Arc<Run>, mut chunks: Chunks) {
             Ok(Event::Chunk(chunk)) => response::Frame::Chunk(chunk),
             Ok(Event::Active) => response::Frame::Active,
             Ok(Event::Inactive) => response::Frame::Inactive,
+            Ok(Event::TooLarge) => response::Frame::TooLarge,
             Err(ChunksError::Refused(error)) => response::Frame::Error(error),
             Err(_) => break,
         };

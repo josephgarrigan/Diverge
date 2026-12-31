@@ -17,7 +17,7 @@ use diverge_sdk::civilization::endpoints::postgres::compartments::Kind as Of;
 use super::{Target, kind_of, lock_key, member_of, provision, reached, role_of, tool_template};
 use crate::containers::Key;
 use crate::civilization::{Civilization, Kind};
-use crate::store::{self, Store, ToolId, postgres_compartments, tools};
+use crate::store::{self, Store, agents, postgres_compartments, tools};
 
 /// One role, live — a compartment's own, or one of the compartment's
 /// roles: its name, the password the civilization minted for this civilization's
@@ -116,24 +116,8 @@ pub async fn scope(civilization: &Civilization, key: Key, wanted: inside::Scope,
             wanted.name()
         )));
     };
-    let tool = match key {
-        Key::Tool(id) => Some(id),
-        Key::Agent(_) => None,
-    };
-    let (scope, generation) = provisioned(civilization, &compartment, reached.kind, Making { tool, of: false }, seen).await?;
+    let (scope, generation) = provisioned(civilization, &compartment, reached.kind, Some(key), seen).await?;
     Ok((scope, generation, compartment))
-}
-
-/// What a making looks for, under its lock, before it makes.
-#[derive(Debug, Clone, Copy)]
-pub struct Making {
-    /// The tool whose container asks, whose row must be
-    /// there: rule 2 of [`provisioned`]. None for any other asker.
-    pub tool: Option<ToolId>,
-    /// Whether what the compartment is of must be there: rule 3. Set
-    /// for a compartment made from outside its container, which no
-    /// container's record vouches for.
-    pub of: bool,
 }
 
 /// The compartment's role, live, the compartment made if it was not
@@ -146,29 +130,33 @@ pub struct Making {
 /// 1. **A tool template's lock is taken first**, for the
 ///    transaction, where the compartment is that template's
 ///    `template` or a tool of its `instance`
-///    ([`tool_template`]): a removal of the template's tools for
-///    having nothing that has them — see
-///    [`reap`](crate::containers::reap) — and the template's own
+///    ([`tool_template`]): a removal of a tool of the template —
+///    see [`remove`](crate::containers::remove) — and the template's own
 ///    delete hold the same lock, so a tool's compartment is never made
 ///    after its row is gone, nor a template's after the template.
-/// 2. **A tool's container makes one only while its row is
-///    there** (`making.tool`): gone, the making is refused.
-/// 3. **One made from outside its container is made only while what
-///    it is of is there** (`making.of`), looked for again here, under
-///    the lock, by [`kind_of`]: gone, it is
+/// 2. **A container makes one only while its row is there**
+///    (`container`, the one that asks): gone, the making is refused. A tool's is
+///    looked for under its template's lock, and an agent's under the
+///    compartment's own, which the agent's delete holds from taking the
+///    compartment off record until it commits: so an agent's
+///    compartment is never made after the agent is gone.
+/// 3. **One asked for from outside its container** (`container` is
+///    `None`) is on record, or what it is of is there, by [`kind_of`]:
+///    both looked for here, under the compartment's own lock, whatever
+///    the caller found before. Neither, it is
 ///    [`Absent`](Refusal::Absent).
 /// 4. **A compartment made since the making the caller saw is found,
 ///    and nothing is looked for**: it is on record, and stays so until
 ///    it is removed, which forgets it here. A caller that found it not
 ///    as made — its password refused — passes the generation it was
 ///    given, and it is made again, once: see [`Scope::made`].
-pub async fn provisioned(civilization: &Civilization, compartment: &Compartment, kind: Of, making: Making, seen: u64) -> Result<(Arc<Scope>, u64), Refusal> {
+pub async fn provisioned(civilization: &Civilization, compartment: &Compartment, kind: Of, container: Option<Key>, seen: u64) -> Result<(Arc<Scope>, u64), Refusal> {
     let failed = |error: store::Error| Refusal::Failed(error.to_string());
     let scope = civilization.live.scope(role_of(compartment)).await;
     let generation = scope
         .made(seen, || async {
             let mut conn = civilization.store.acquire().await.map_err(failed)?;
-            let made = make(&mut conn, compartment, kind, making, &scope, &civilization.database).await;
+            let made = make(&mut conn, compartment, kind, container, &scope, &civilization.database).await;
             // Released whichever way the making went. A connection that
             // could not release it is closed, which releases it, rather
             // than given back to the pool holding it.
@@ -223,13 +211,13 @@ pub async fn member_provisioned(civilization: &Civilization, owner: &Scope, name
 
 /// The making of [`provisioned`], on one connection, the rules checked
 /// in its transaction and the compartment's lock taken there, after
-/// the dependency template's, the order a removal takes them in; the
+/// the template's, the order a removal takes them in; the
 /// record and the role committed; then the database made, which no
 /// transaction may hold. A compartment still to be dropped is dropped
 /// first, under the lock, and the making begun again, so that what is
 /// made is never what a drop pending since before it then takes. The
 /// lock is the caller's to release.
-async fn make(conn: &mut PgConnection, compartment: &Compartment, kind: Of, making: Making, scope: &Scope, target: &Target) -> Result<(), Refusal> {
+async fn make(conn: &mut PgConnection, compartment: &Compartment, kind: Of, container: Option<Key>, scope: &Scope, target: &Target) -> Result<(), Refusal> {
     let failed = |error: store::Error| Refusal::Failed(error.to_string());
     loop {
         let mut tx = sqlx::Connection::begin(&mut *conn).await.map_err(|error| failed(error.into()))?;
@@ -239,16 +227,25 @@ async fn make(conn: &mut PgConnection, compartment: &Compartment, kind: Of, maki
             tools::lock(&mut tx, template).await.map_err(failed)?;
         }
         // Rule 2.
-        if let Some(id) = making.tool {
+        if let Some(Key::Tool(id)) = container {
             if tools::by_id(&mut tx, id, false).await.map_err(failed)?.is_none() {
                 return Err(Refusal::Failed("the container's record is gone".to_string()));
             }
         }
+        provision::lock(&mut tx, &scope.role).await.map_err(failed)?;
+        // Rule 2.
+        if let Some(Key::Agent(id)) = container {
+            if agents::by_id(&mut tx, id, false).await.map_err(failed)?.is_none() {
+                return Err(Refusal::Failed("the container's record is gone".to_string()));
+            }
+        }
         // Rule 3.
-        if making.of && kind_of(&mut tx, compartment).await.map_err(failed)?.is_none() {
+        if container.is_none()
+            && postgres_compartments::by_role(&mut tx, &scope.role, false).await.map_err(failed)?.is_none()
+            && kind_of(&mut tx, compartment).await.map_err(failed)?.is_none()
+        {
             return Err(Refusal::Absent("what the compartment would be of is not there".to_string()));
         }
-        provision::lock(&mut tx, &scope.role).await.map_err(failed)?;
         if postgres_compartments::is_dropping(&mut tx, &scope.role).await.map_err(failed)? {
             tx.rollback().await.map_err(|error| failed(error.into()))?;
             let dropped = finish_drop(conn, &scope.role, target).await;

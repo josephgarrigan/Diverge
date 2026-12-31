@@ -112,7 +112,7 @@ impl fmt::Display for ExecuteError {
             ExecuteError::PlatformRepeated => f.write_str("a platform is named more than once"),
             ExecuteError::InsufficientCapacity => f.write_str("the provider has no room for the image"),
             ExecuteError::Unsupported => f.write_str("the provider has no Store"),
-            ExecuteError::Provider(_) => f.write_str("the provider could not complete the image merge"),
+            ExecuteError::Provider(error) => write!(f, "the provider could not complete the image merge: {error}"),
         }
     }
 }

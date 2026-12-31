@@ -4,7 +4,7 @@ use bytes::Bytes;
 
 use crate::wire::decode::Decode as _;
 use crate::provider::endpoints::containers::tools::run::server::channel_response;
-use crate::provider::endpoints::containers::client::{Answered, ChannelStream};
+use crate::provider::endpoints::containers::client::{Answered, Refused, ChannelStream};
 use crate::shared::error::Error;
 use crate::shared::filetree;
 
@@ -18,10 +18,11 @@ impl Answered for Filetree {
     type Error = channel_response::filetree::FrameError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<Self::Item, Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<Self::Item, Refused<Error>>, Self::Error> {
         Ok(match channel_response::filetree::Frame::decode(&payload)? {
             channel_response::filetree::Frame::Filetree(frame) => Ok(frame),
-            channel_response::filetree::Frame::Error(error) => Err(error),
+            channel_response::filetree::Frame::Error(error) => Err(Refused::With(error)),
+            channel_response::filetree::Frame::TooLarge => Err(Refused::TooLarge),
         })
     }
 }

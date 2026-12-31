@@ -17,7 +17,7 @@ import { Item } from "./item.js";
  */
 export const ItemWrapper = z.intersection(
   z.object({
-    /** The item's index: counts up by one per item of the agent's log, from `1`, and never repeats. What the request's `logs_index_from` and `logs_index_to` span. */
+    /** The item's index: counts up by one per item of the agent's log, from `1`, and never repeats, whatever of the log was deleted. What the request's `logs_index_from` and `logs_index_to` span. */
     logs_index: z.number().int().nonnegative(),
     /** When the civilization kept the item. On the wire an RFC 3339 timestamp in UTC, `2026-09-21T15:04:05.123456Z`. What the request's `created_from` and `created_to` span. */
     created: UtcDateTime,

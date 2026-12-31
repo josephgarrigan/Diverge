@@ -1,4 +1,4 @@
-//! The untag response: the tags off, no such tool, forbidden, or a
+//! The untag response: the tags off, no such tool, unauthorized, or a
 //! failure.
 
 mod frame;

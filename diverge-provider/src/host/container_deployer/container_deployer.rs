@@ -8,6 +8,7 @@ use crate::protocol::caller::Caller;
 use crate::protocol::container_deployer::{self, Deployed, Refused};
 use crate::protocol::deployment::Deployment;
 
+use super::abandoned::{Unclaimed, to_the_end};
 use super::deploy::deploy;
 use super::info::read_file;
 use crate::protocol::image_info::ImageInfo;
@@ -20,6 +21,7 @@ use crate::config::containers::Containers;
 use crate::config::podman::Podman;
 use crate::host::tools::podman;
 use diverge_sdk::shared::containers::request::Image;
+use tokio::sync::RwLock;
 
 /// The provider's container deployer: podman, with the caps, the
 /// image cache, and the way to the registry.
@@ -134,6 +136,7 @@ impl ContainerDeployer {
                 disk: Limit::new(containers.as_ref().map_or(0, |containers| containers.container_overlay_disk)),
                 memory: Limit::new(containers.as_ref().map_or(0, |containers| containers.memory)),
                 images: Images::new(podman.image_cache_disk),
+                open: RwLock::new(true),
             }),
             podman,
             proxy_path,
@@ -150,9 +153,12 @@ impl ContainerDeployer {
     /// Everything of this provider's that podman or the host still
     /// holds, gone: every container carrying its label removed at
     /// once. What the construction does, and what a
-    /// shutdown does after the connections are gone. A refusal is not
+    /// shutdown does after the connections are gone. No container is
+    /// made from here on, and one in the making is waited for, so none
+    /// comes up behind the sweep. A refusal is not
     /// reported, since there is nobody to report it to.
     pub async fn sweep(&self) {
+        *self.shared.open.write().await = false;
         let _ = sweep_all(&self.label).await;
     }
 
@@ -203,34 +209,11 @@ impl container_deployer::ContainerDeployer for Option<Arc<ContainerDeployer>> {
     type Container = Container;
     type Error = Error;
 
-    async fn deploy(
-        &self,
-        client_identity: &Identity,
-        deployment: &Deployment,
-        image: &Image,
-        caller: &Caller,
-    ) -> Result<Deployed<Container>, Refused<Error>> {
-        match self {
-            Some(deployer) => container_deployer::ContainerDeployer::deploy(&**deployer, client_identity, deployment, image, caller).await,
-            None => Err(Refused::Error(Error::NoPodman)),
-        }
-    }
-
-    async fn read_file(&self, client_identity: &Identity, image: &Image, file: &str) -> Result<ImageInfo, Error> {
-        match self {
-            Some(deployer) => container_deployer::ContainerDeployer::read_file(&**deployer, client_identity, image, file).await,
-            None => Err(Error::NoPodman),
-        }
-    }
-}
-
-impl container_deployer::ContainerDeployer for ContainerDeployer {
-    type Container = Container;
-    type Error = Error;
-
     /// Every reference's name checked as a repository path; then the
     /// deploy — the image obtained, and the
-    /// container run — with the source the image was taken from. A
+    /// container run — with the source the image was taken from, done
+    /// to its end whether or not the caller waits, and stopped where
+    /// it does not: see [`to_the_end`] and [`Unclaimed`]. A
     /// failed nonce check is [`Refused::ProofFailed`].
     async fn deploy(
         &self,
@@ -239,20 +222,41 @@ impl container_deployer::ContainerDeployer for ContainerDeployer {
         image: &Image,
         caller: &Caller,
     ) -> Result<Deployed<Container>, Refused<Error>> {
-        if let Some(reference) = image.references.iter().find(|reference| !name_ok(&reference.name)) {
-            return Err(Refused::Error(Error::Name(reference.name.clone())));
-        }
-        match deploy(self, client_identity, deployment, image, caller).await {
-            Ok((container, source)) => Ok(Deployed { container, source }),
-            Err(Error::ProofFailed) => Err(Refused::ProofFailed),
-            Err(error) => Err(Refused::Error(error)),
+        match self {
+            Some(deployer) => {
+                if let Some(reference) = image.references.iter().find(|reference| !name_ok(&reference.name)) {
+                    return Err(Refused::Error(Error::Name(reference.name.clone())));
+                }
+                let (deployer, client_identity, deployment, image, caller) = (Arc::clone(deployer), client_identity.clone(), deployment.clone(), image.clone(), caller.clone());
+                let deployed = to_the_end(|waited| async move {
+                    let (container, source) = deploy(&deployer, &client_identity, &deployment, &image, &caller, &waited).await?;
+                    Ok((Unclaimed::new(container), source))
+                })
+                .await;
+                match deployed {
+                    Ok((container, source)) => match container.claim() {
+                        Some(container) => Ok(Deployed { container, source }),
+                        None => Err(Refused::Error(Error::Unfinished)),
+                    },
+                    Err(Error::ProofFailed) => Err(Refused::ProofFailed),
+                    Err(error) => Err(Refused::Error(error)),
+                }
+            }
+            None => Err(Refused::Error(Error::NoPodman)),
         }
     }
 
     /// The image obtained as a deploy obtains it, less the caller, and
-    /// the file copied out of a container made of it and never started.
+    /// the file copied out of a container made of it and never started,
+    /// which is done to its end too.
     async fn read_file(&self, client_identity: &Identity, image: &Image, file: &str) -> Result<ImageInfo, Error> {
-        read_file(self, client_identity, image, file).await
+        match self {
+            Some(deployer) => {
+                let (deployer, client_identity, image, file) = (Arc::clone(deployer), client_identity.clone(), image.clone(), file.to_string());
+                to_the_end(|_| async move { read_file(&deployer, &client_identity, &image, &file).await }).await
+            }
+            None => Err(Error::NoPodman),
+        }
     }
 }
 

@@ -158,7 +158,7 @@ async fn taken(deployer: &ContainerDeployer, store: &Store, attempt: Attempt, ca
     };
     let id = through(deployer, origin, label, digest).await?;
     store.cache(digest).await.map_err(Error::Store)?;
-    store.make_room(0).await.map_err(Error::Store)?;
+    store.trim().await.map_err(Error::Store)?;
     Ok(id)
 }
 
@@ -167,10 +167,10 @@ async fn taken(deployer: &ContainerDeployer, store: &Store, attempt: Attempt, ca
 /// way: `127.0.0.1:<port>/<token>/<label>@<digest>`, at the port
 /// podman reaches the registry by.
 async fn through(deployer: &ContainerDeployer, origin: Origin, label: &str, digest: &Digest) -> Result<String, Error> {
-    let token = deployer.registry.mint(origin).map_err(Error::Registry)?;
+    let token = deployer.registry.mint(origin, digest).map_err(Error::Registry)?;
     let reference = format!("{}{}/{token}/{label}@{digest}", podman::CLIENT_PREFIX, deployer.registry_port);
     let pulled = pull(deployer, &reference, true).await;
-    deployer.registry.revoke(&token);
+    deployer.registry.revoke(&token, digest);
     pulled
 }
 

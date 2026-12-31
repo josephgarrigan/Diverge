@@ -13,11 +13,16 @@ use crate::shared::relay::Relay;
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
-    /// The provider, by the identity its token establishes.
-    pub identity: Identity,
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
     /// Served by another civilization: see [`Relay`]. Absent, served here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relay: Option<Relay>,
+    /// The provider, by the identity its token establishes.
+    pub identity: Identity,
 }
 
 /// This frame's tag among the scope-opening requests. See the table in

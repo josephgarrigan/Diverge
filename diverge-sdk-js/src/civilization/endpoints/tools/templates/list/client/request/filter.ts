@@ -7,9 +7,8 @@ import { skipEmpty } from "../../../../../../../wire/encode.js";
 
 /**
  * The filter over tool templates: every member optional, and every one given
- * a condition a template passes or does not. In a list request it is
- * flattened into the request and narrows what the civilization sends; in a
- * grant it is read as a test. A filter with no member given passes
+ * a condition a template passes or does not. It is
+ * flattened into the request and narrows what the civilization sends. A filter with no member given passes
  * everything. A member that lists candidates matches any one of them;
  * an empty list is absent, and matches everything.
  */

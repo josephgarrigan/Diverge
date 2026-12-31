@@ -30,7 +30,9 @@ pub async fn execute(handle: &Handle, request: &request::Frame) -> Result<Execut
     match response::Frame::decode(payload).map_err(ExecuteError::Response)? {
         response::Frame::Connected => {}
         response::Frame::NotFound => return Err(ExecuteError::NotFound),
-        response::Frame::Forbidden => return Err(ExecuteError::Forbidden),
+        response::Frame::Unauthorized => return Err(ExecuteError::Unauthorized),
+        response::Frame::UnauthorizedWithError(error) => return Err(ExecuteError::UnauthorizedWithError(error)),
+        response::Frame::UnauthorizedWithMessage(message) => return Err(ExecuteError::UnauthorizedWithMessage(message)),
         response::Frame::Error(error) => return Err(ExecuteError::Civilization(error)),
     };
     Ok(ExecuteHandle::new(handle.clone(), scope.scope, scope.response_receiver))
@@ -61,9 +63,12 @@ pub enum ExecuteError {
     Response(response::FrameError),
     /// No agent of the caller's is the one named.
     NotFound,
-    /// The account the request is served for holds no grant allowing
-    /// it.
-    Forbidden,
+    /// The authorizer refused the request.
+    Unauthorized,
+    /// The authorizer gave no answer, and this is why.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and this is its message.
+    UnauthorizedWithMessage(String),
     /// The civilization failed, and said so.
     Civilization(Error),
 }
@@ -79,7 +84,9 @@ impl fmt::Display for ExecuteError {
             ExecuteError::Misrouted => f.write_str("a frame arrived that does not belong on the main stream"),
             ExecuteError::Response(error) => write!(f, "agents connect answer did not parse: {error}"),
             ExecuteError::NotFound => f.write_str("no agent is the one named"),
-            ExecuteError::Forbidden => f.write_str("the account is not allowed to connect to the agent"),
+            ExecuteError::Unauthorized => f.write_str("the request was not authorized"),
+            ExecuteError::UnauthorizedWithError(_) => f.write_str("the authorizer gave no answer"),
+            ExecuteError::UnauthorizedWithMessage(message) => write!(f, "the request was not authorized: {message}"),
             ExecuteError::Civilization(_) => f.write_str("the civilization could not connect to the agent"),
         }
     }
@@ -99,7 +106,9 @@ impl std::error::Error for ExecuteError {
             | ExecuteError::Unanswered
             | ExecuteError::Misrouted
             | ExecuteError::NotFound
-            | ExecuteError::Forbidden
+            | ExecuteError::Unauthorized
+            | ExecuteError::UnauthorizedWithError(_)
+            | ExecuteError::UnauthorizedWithMessage(_)
             | ExecuteError::Civilization(_) => None,
         }
     }

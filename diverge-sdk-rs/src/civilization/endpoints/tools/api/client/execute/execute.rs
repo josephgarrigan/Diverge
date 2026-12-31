@@ -38,7 +38,11 @@ impl Api {
     /// Send a piece of the body; resolves once the civilization has taken it.
     /// The next is sent once this resolves, which keeps them in order.
     pub async fn body(&self, bytes: &[u8]) -> Result<(), SendError> {
-        self.send(&channel_request::Frame::Body(bytes), true).await
+        // Pieces of the size of one, in order.
+        for piece in bytes.chunks(crate::CHUNK_SIZE) {
+            self.send(&channel_request::Frame::Body(piece), true).await?;
+        }
+        Ok(())
     }
 
     /// End the body; resolves once the civilization has taken it.

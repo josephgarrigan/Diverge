@@ -7,9 +7,7 @@ twice is one template; an agent is created from a template by that id, with a
 name of its own; `get` answers one by id; `list` lists them, narrowed, with
 their tags; `delete` removes one no agent was made from; `tag` and `untag`
 change a template's tags, which are the caller's and not in the template's hash.
-A template lists no tools: the tools an agent has are its own record's and its
-program's:
-see `civilization.endpoints.tools`."""
+A template lists the tools every agent of it has for as long as it is: see `civilization.endpoints.tools`."""
 
 from typing import TYPE_CHECKING
 

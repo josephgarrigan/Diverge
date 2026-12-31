@@ -1,17 +1,10 @@
-//! What the container's program declared when it registered.
+//! The name a tool container's MCP server gives itself.
 
 use serde::{Deserialize, Serialize};
 
-use crate::shared::permission::Grant;
 
-/// The program's answer to its registration, as `Begun` carries it:
-/// the name its MCP server gives itself, and the permissions it holds
-/// over the civilization, the container's for its
-/// life. A tool container declares no dependencies — a list its
-/// program answers with is ignored by the proxy, and none rides here.
-/// The provider carries them to the caller in one
-/// [`registration`](crate::shared::containers::registration) ask when
-/// there is at least one, and reads nothing of them.
+/// What `Begun` carries of the program: the name its MCP server gives
+/// itself, the container's for its life.
 ///
 /// # The name
 ///
@@ -39,8 +32,4 @@ pub struct Registered {
     /// `serverInfo.name`, as it answered the proxy's `server/discover`
     /// or, failing that, its `initialize`.
     pub name: String,
-    /// What the program may ask of the civilization, as grants, in the order
-    /// it declared them: see [`Grant`]. Absent when empty.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub permissions: Vec<Grant>,
 }

@@ -45,10 +45,9 @@ three icons.
   exactly one `type`. No image is of two types.
 - **How a tool's image comes to be run.** The document does not
   state how a tool container of the image comes to be run. A caller
-  runs one for a tool that an agent has: because an agent container's
-  program declared a tool template of the image at its
-  [registration](../../09_Endpoints/01_containers.agents.run/04_Server%20Channels/04_Registration/),
-  or because the caller's own record of an agent lists one. One image
+  runs one for a tool that an agent has: because the
+  agent's template lists a tool template of the image, or because a
+  tool of the image is attached to the agent. One image
   is run both ways, by the same request and in the same form.
 - **The members of every type.** A frontmatter of any type has the
   member `name`, a string, the member `description`, a string, the
@@ -105,9 +104,9 @@ three icons.
   which both are `false`, in which both are absent, or in which one is
   `false` and the other is absent, is not a document.
 - **The members of a tool's.** A tool's frontmatter has the member
-  `scope` further, required, and at most two members besides:
-  `frontend` and `api`.
-- **`frontend`, `api`.** The value of each is a boolean. An absent
+  `scope` further, required, and at most three members besides:
+  `frontend`, `api` and `authorizer`.
+- **`frontend`, `api`, `authorizer`.** The value of each is a boolean. An absent
   member has the value `false`.
 - **`scope`.** The value of `scope` is exactly the string `instance`
   or exactly the string `template`. It states how far a caller shares
@@ -116,8 +115,8 @@ three icons.
   it is read of every tool container of the image.
 - **A member of another type.** A member of one type is not a member
   of another. `chat` and `structured_decisions` are members of an
-  agent's frontmatter only. `scope`, `frontend` and `api` are members
-  of a tool's only. `mode` is a member of every type. A frontmatter
+  agent's frontmatter only. `scope`, `frontend`, `api` and
+  `authorizer` are members of a tool's only. `mode` is a member of every type. A frontmatter
   that has a member of a type that is not its own, whatever the
   member's value, `false` included, is not a document.
 - **No other member.** A frontmatter has no member that is not a
@@ -190,8 +189,15 @@ is an agent's document or a tool's document, as the file is.
   frontmatter's `api` is `true`. It states that the image's program
   serves an API, as the [api](../../08_Container%20Proxy%20Endpoints/11_api/)
   endpoint provides. Its absence states that the program serves none.
-- **An agent's document has neither `frontend` nor `api`.** The
-  server sends neither member in an agent's document.
+- **`authorizer`.** In a tool's document only. Present only with the
+  value `true`, when the
+  frontmatter's `authorizer` is `true`. It states that the image's
+  program answers whether a request is authorized, as the
+  [authorizer](../../08_Container%20Proxy%20Endpoints/02_tools.begin/03_Client%20Channels/10_Authorizer/)
+  channel provides. Its absence states that the program does not.
+- **An agent's document has no `frontend`, no `api` and no
+  `authorizer`.** The server sends none of the three in an agent's
+  document.
 - **`chat`.** In an agent's document only. Present only with the
   frontmatter's object, when the frontmatter's `chat` is an object. It
   states how the agent's program chats. Its absence states that the
@@ -211,7 +217,7 @@ is an agent's document or a tool's document, as the file is.
   The server sends neither member in a tool's document.
 - **The count.** An agent's document has at least nine and at most
   ten members. A tool's document has at least nine and at most
-  eleven.
+  twelve.
 - **No other member.** The server sends no member further.
 
 ## Not a document
@@ -233,7 +239,8 @@ of the channel that asked states, and sends no part of the file.
    such a member.
 6. The object has a member that is not a member of its type. In a
    tool's frontmatter, `chat` and `structured_decisions` are such
-   members. In an agent's, `scope`, `frontend` and `api` are.
+   members. In an agent's, `scope`, `frontend`, `api` and
+   `authorizer` are.
    In a frontmatter of either type, `secrets` is.
 7. The value of `name` is not as [The file](#the-file) states the
    `name` of a frontmatter.

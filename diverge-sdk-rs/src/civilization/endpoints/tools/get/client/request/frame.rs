@@ -13,18 +13,21 @@ use crate::civilization::reference;
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    /// Served by another civilization: see [`Relay`]. Absent, served here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<Relay>,
     /// The tool: its template and its owner.
     pub tool: reference::Tool,
     /// Whether the answer carries the template's arguments. Required,
     /// `true` or `false`, and never supposed. `true`, the template in
-    /// the answer has its `arguments`, and the caller holds the
-    /// `arguments` action over the tool beside the `get`: one who
-    /// does not is answered `Forbidden`. `false`, the template in the
-    /// answer has none, and nothing beyond the `get` is asked.
+    /// the answer has its `arguments`; `false`, it has none. Either is
+    /// judged by the `get` alone.
     pub arguments: bool,
-    /// Served by another civilization: see [`Relay`]. Absent, served here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<Relay>,
 }
 
 /// This frame's tag among the scope-opening requests.

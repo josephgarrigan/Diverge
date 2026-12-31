@@ -1,6 +1,6 @@
 // The manifest, whole.
 
-import { DecodeError, text } from "../../../../../wire/decode.js";
+import { DecodeError, text, value } from "../../../../../wire/decode.js";
 import { EncodeError } from "./error.js";
 
 /**
@@ -46,6 +46,7 @@ export function decode(bytes: Uint8Array): Frame {
   if (bytes.length < MEDIA_TYPE_LEN) {
     throw new DecodeError("body");
   }
+  value(bytes);
   const length = ((bytes[0] as number) << 8) | (bytes[1] as number);
   const rest = bytes.subarray(MEDIA_TYPE_LEN);
   if (rest.length < length) {

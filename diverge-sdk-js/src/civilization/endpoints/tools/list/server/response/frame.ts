@@ -8,11 +8,11 @@ import { Listed } from "./listed.js";
 
 /**
  * A list's answer: a tool added, changed or removed, the word that
- * the list is whole, forbidden, or a failure. First every one that
+ * the list is whole, unauthorized, or a failure. First every one that
  * matches, oldest first, the first `count` of them, each as `added`;
  * then exactly one `listed`; then, for the scope's life, every
  * change — its tags, its agents or its run. The finish follows the client's cancel or
- * exactly one `error`; or the scope is exactly one `forbidden`.
+ * exactly one `error`; or the scope is exactly one `unauthorized`.
  */
 export const Frame = z.union([
   /** One tool that matches, listed now and not before. Tag `0`. */
@@ -23,8 +23,12 @@ export const Frame = z.union([
   z.strictObject({ removed: Listed }),
   /** Every tool that matched when the scope opened has been sent. A client that wants the list once cancels here; one that watches reads on. Tag `3`. */
   z.literal("listed"),
-  /** The account the request is served for holds no grant allowing it; nothing was sent. Tag `4`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `4`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `6`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `7`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure. See `shared.error.Error` for why it says so little. Tag `5`. */
   z.strictObject({ error: Error }),
 ]);
@@ -34,7 +38,9 @@ const ADDED = 0;
 const CHANGED = 1;
 const REMOVED = 2;
 const LISTED = 3;
-const FORBIDDEN = 4;
+const UNAUTHORIZED = 4;
+const UNAUTHORIZED_WITH_ERROR = 6;
+const UNAUTHORIZED_WITH_MESSAGE = 7;
 const ERROR = 5;
 
 /**
@@ -54,8 +60,12 @@ export function decode(bytes: Uint8Array): Frame {
       return { removed: Listed.parse(jsonOf(rest)) };
     case LISTED:
       return "listed";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:
@@ -65,14 +75,14 @@ export function decode(bytes: Uint8Array): Frame {
 
 /**
  * What this frame tells a listing — a `Change`, for `Listing.push` —
- * or `null` where it tells a listing nothing: forbidden, or a
+ * or `null` where it tells a listing nothing: unauthorized, or a
  * failure, the answers that end the scope.
  */
 export function change(frame: Frame): Change<Listed> | null {
   if (frame === "listed") {
     return { kind: "listed" };
   }
-  if (frame === "forbidden") {
+  if (frame === "unauthorized") {
     return null;
   }
   if ("added" in frame) {

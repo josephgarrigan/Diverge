@@ -4,7 +4,7 @@ use std::convert::Infallible;
 
 use bytes::Bytes;
 
-use crate::provider::endpoints::containers::client::Answered;
+use crate::provider::endpoints::containers::client::{Answered, Refused};
 use crate::shared::containers::oci::prove::response;
 use crate::wire::decode::Decode as _;
 
@@ -18,7 +18,7 @@ impl Answered for OciProve {
     type Error = response::FrameError;
     type Refusal = Infallible;
 
-    fn decode(payload: Bytes) -> Result<Result<[u8; 32], Infallible>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<[u8; 32], Refused<Infallible>>, Self::Error> {
         let frame = response::Frame::decode(&payload)?;
         Ok(Ok(frame.proof))
     }

@@ -8,10 +8,12 @@ from typing import Annotated
 from pydantic import Field
 
 from diverge_sdk._model import Model, is_empty, is_none
+from diverge_sdk.civilization.authorizer.authorizer import Authorizer
 from diverge_sdk.civilization.expose.expose import Expose
-from diverge_sdk.shared.containers.dependencies.template import Template
 from diverge_sdk.shared.containers.request.image import Image
 from diverge_sdk.shared.error import JsonValue
+
+from .template import Template
 
 __all__ = ["Shown"]
 
@@ -22,14 +24,12 @@ class Shown(Model):
 
     A template's arguments are what its image is told, and an image may be
     told a credential: so whether an answer carries them is the request's
-    to say (its `arguments` member, required) and the caller's to be
-    allowed, by the `arguments` action over the tool or the template the
-    answer is of. Asked for and allowed, `arguments` is the template's
-    own, verbatim; not asked for, the member is absent, and what is left
-    is not the bytes the id is the hash of. Every other member is the
+    to say (its `arguments` member, required). Asked for, `arguments` is
+    the template's own, verbatim; not asked for, the member is absent, and
+    what is left is not the bytes the id is the hash of. Whoever may see
+    the tool or the template the answer is of may see them. Every other member is the
     template's, as it was made. This is an answer's shape alone: what a
-    create is given and a program declares is a `Template`, whose
-    arguments are required."""
+    create is given is a `Template`, whose arguments are required."""
 
     image: Image
     """The image: a digest and its references. See `Image`."""
@@ -41,6 +41,8 @@ class Shown(Model):
     """The template's `arguments`, where the request said
     `"arguments": true`. Absent where it said `false`: absent is not
     shown, and never a template without arguments, which has none."""
+    authorizer: Authorizer
+    """The template's `authorizer`."""
     expose: list[Expose] = Field(default_factory=list[Expose], exclude_if=is_empty)
     """The template's `expose`. Absent when empty."""
 
@@ -53,5 +55,6 @@ class Shown(Model):
             extra_memory=template.extra_memory,
             extra_disk=template.extra_disk,
             arguments=template.arguments if arguments else None,
+            authorizer=template.authorizer,
             expose=list(template.expose),
         )

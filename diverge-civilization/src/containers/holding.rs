@@ -10,13 +10,11 @@ use super::{Guard, Inflight, ToolKey};
 use crate::civilization::Civilization;
 
 /// One agent's hold on the tools it is served: made with the start
-/// that makes its run, shared by its answerer — which the
-/// registration reaches before there is a run — and the run. The
-/// rules:
+/// that makes its run, and kept on the run. The rules:
 ///
 /// 1. **When it holds.** The agent holds every tool it is served
 ///    while any of these is so, and at no other time:
-///    - it is in setup past its registration (rule 2);
+///    - it is in setup, its container up (rule 2);
 ///    - a message is on its way into it — the run's `pending`;
 ///    - it is active.
 ///
@@ -25,11 +23,8 @@ use crate::civilization::Civilization;
 ///    the agent active.
 /// 2. **Setup.** An agent's setup is its start, from its container
 ///    coming up to the start being over. The hold begins partway —
-///    [`begin`](Self::begin) — at its registration, once what its
-///    program declared is on record and so the tools it is served are
-///    known: at the registration itself where the program declared a
-///    dependency, and where it declared nothing, which is registered
-///    for nothing, as soon as its container's id is out. `setup` is
+///    [`begin`](Self::begin) — as soon as its container's id is out:
+///    a provider that does not run the container begins none. `setup` is
 ///    counted in from there until the start is over —
 ///    [`end`](Self::end) — or has failed — [`forget`](Self::forget).
 /// 3. **One hold per tool, by its key.** A hold is on the tool,
@@ -53,7 +48,7 @@ pub struct Holding {
     /// `None` while it does not, one guard to a tool. Taken before the
     /// served set by whoever takes both: rule 4.
     pub held: Mutex<Option<HashMap<ToolKey, Guard>>>,
-    /// Whether the agent is in setup past its registration: counted
+    /// Whether the agent is in setup, its container up: counted
     /// in by [`begin`](Self::begin), once. What its
     /// [`activity`](super::activity) reads, beside the two others of
     /// rule 1.
@@ -69,27 +64,17 @@ impl Holding {
         Arc::new(Holding { held: Mutex::new(None), setup: Arc::new(Inflight::new()), entered: Mutex::new(None) })
     }
 
-    /// Rule 2: the setup is past its registration from now — counted
-    /// in, once, however many times this is asked — and the agent
-    /// holds every tool it is served, with every one of `declared`: the
-    /// tools this registration put on record, which are
-    /// served only once they are deployed.
-    pub async fn begin(&self, civilization: &Civilization, served: &Mutex<Served>, declared: &[ToolKey]) {
+    /// Rule 2: the container is up. The setup is counted in, once,
+    /// however many times this is asked, and the agent holds every tool
+    /// it is served.
+    pub async fn begin(&self, civilization: &Civilization, served: &Mutex<Served>) {
         {
             let mut entered = self.entered.lock().await;
             if entered.is_none() {
                 *entered = Some(self.setup.enter());
             }
         }
-        let mut held = self.held.lock().await;
-        let mut keys = served.lock().await.keys();
-        keys.extend(declared.iter().copied());
-        let held = held.get_or_insert_default();
-        for key in keys {
-            if !held.contains_key(&key) {
-                held.insert(key, civilization.live.hold_agent(key).await);
-            }
-        }
+        self.hold(civilization, served).await;
     }
 
     /// Rule 2: the start is over. The setup's count, for whoever

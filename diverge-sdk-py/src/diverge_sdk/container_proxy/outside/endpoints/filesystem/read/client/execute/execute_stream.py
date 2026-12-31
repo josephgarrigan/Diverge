@@ -12,7 +12,7 @@ from ...server.response import frame as response
 
 __all__ = ["ExecuteStream", "ExecuteStreamError", "ExecuteStreamErrorKind"]
 
-ExecuteStreamErrorKind = Literal["closed", "frame", "misrouted", "response", "refused"]
+ExecuteStreamErrorKind = Literal["closed", "frame", "misrouted", "response", "refused", "too_large"]
 """Why the stream stopped short of the proxy's finish."""
 
 _MESSAGES: dict[ExecuteStreamErrorKind, str] = {
@@ -21,6 +21,7 @@ _MESSAGES: dict[ExecuteStreamErrorKind, str] = {
     "misrouted": "a frame that cannot be on a main stream arrived",
     "response": "a response that is not this scope's arrived",
     "refused": "the proxy ended the scope with an error",
+    "too_large": "what there was to send is over the limit",
 }
 
 

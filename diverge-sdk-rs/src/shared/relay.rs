@@ -12,11 +12,10 @@ use crate::civilization::endpoints::civilizations::CivilizationId;
 /// absent, or empty, the request is served by the civilization it was sent to.
 /// The rules:
 ///
-/// 1. **The first ID is this civilization's.** A civilization that reads a request
-///    with `relay` does not serve it: it takes the first ID off, finds
-///    its record of that ID, and judges that the caller may relay to it
-///    — the civilizations grant's `relay` over that record — and nothing else
-///    of the request.
+/// 1. **The first ID is this civilization's.** A civilization that reads
+///    a request with `relay` does not serve it: it takes the first ID
+///    off, finds its record of that ID, and has the caller's authorizer
+///    authorize the whole of the request, `relay` included.
 /// 2. **The rest is the next civilization's.** It puts the request on a
 ///    connection to that remote, one of those it keeps to the record,
 ///    as the account the record names, with the first ID taken off —
@@ -45,11 +44,11 @@ use crate::civilization::endpoints::civilizations::CivilizationId;
 ///
 /// # What a refusal looks like
 ///
-/// A relay the civilization will not make — no record of the first ID, the
-/// caller holds no grant to relay to it, the remote could not be reached
-/// — is answered as the request's own `forbidden` or `error`, the one
-/// answer every endpoint has, so a client reading the endpoint's own
-/// frames reads it.
+/// A relay the civilization will not make — no record of the first ID,
+/// the caller's authorizer did not authorize it, the remote could not be
+/// reached — is answered as the request's own `unauthorized`,
+/// `unauthorized_with_message`, `unauthorized_with_error` or `error`, the one answer every endpoint
+/// has, so a client reading the endpoint's own frames reads it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[serde(transparent)]

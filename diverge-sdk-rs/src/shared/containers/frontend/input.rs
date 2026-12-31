@@ -50,7 +50,7 @@ impl<'a> Decode<'a> for Input<'a> {
     fn decode(bytes: &'a [u8]) -> Result<Self, InputError> {
         let (&tag, rest) = bytes.split_first().ok_or(InputError::Empty)?;
         Ok(match tag {
-            BODY => Input::Body(rest),
+            BODY => Input::Body(crate::wire::decode::content(rest).map_err(InputError::TooLarge)?),
             END => Input::End,
             CANCEL => Input::Cancel,
             other => return Err(InputError::UnknownTag(other)),
@@ -65,6 +65,8 @@ pub enum InputError {
     Empty,
     /// A tag no variant is.
     UnknownTag(u8),
+    /// The content is over [`CHUNK_SIZE`](crate::CHUNK_SIZE).
+    TooLarge(crate::wire::decode::TooLarge),
 }
 
 impl fmt::Display for InputError {
@@ -72,6 +74,7 @@ impl fmt::Display for InputError {
         match self {
             InputError::Empty => f.write_str("frontend input is empty"),
             InputError::UnknownTag(tag) => write!(f, "unknown frontend input tag {tag}"),
+            InputError::TooLarge(error) => write!(f, "content is not read: {error}"),
         }
     }
 }

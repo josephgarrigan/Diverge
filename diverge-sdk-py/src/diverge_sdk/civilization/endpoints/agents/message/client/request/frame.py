@@ -24,6 +24,12 @@ class ChatFrame(Model):
     then the message's `type` and members, flattened, then the frame's
     own."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     agent: reference.Agent
     """The agent: one of this civilization's, by its name, as its create
     gave it, or by its template and its index, which name it once and
@@ -35,8 +41,6 @@ class ChatFrame(Model):
     """Whether to watch: `True` has the answer be the part of the
     agent's log that is the request's, as the response states. Absent
     or `False`, the answer is the request's fate alone."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
     @property
     def message(self) -> Chat:
@@ -49,6 +53,12 @@ class StructuredDecisionsFrame(Model):
     agent, then the message's `type` and members, flattened, then the
     frame's own."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     agent: reference.Agent
     """The agent: see `ChatFrame.agent`."""
     type: Literal["structured_decisions"] = "structured_decisions"
@@ -58,8 +68,6 @@ class StructuredDecisionsFrame(Model):
     """The questions, in order: see `Question`."""
     watch: bool | None = Field(default=None, exclude_if=is_none)
     """Whether to watch: see `ChatFrame.watch`."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
     @property
     def message(self) -> StructuredDecisions:
@@ -87,17 +95,19 @@ def of(
     message: Message,
     watch: bool | None = None,
     relay: Relay | None = None,
+    justification: str | None = None,
 ) -> ChatFrame | StructuredDecisionsFrame:
     """The frame that asks `agent` `message`: the Rust's struct, built
     from its members."""
     if isinstance(message, Chat):
-        return ChatFrame(agent=agent, content=message.content, watch=watch, relay=relay)
+        return ChatFrame(justification=justification, relay=relay, agent=agent, content=message.content, watch=watch)
     return StructuredDecisionsFrame(
+        justification=justification,
+        relay=relay,
         agent=agent,
         content=message.content,
         questions=message.questions,
         watch=watch,
-        relay=relay,
     )
 
 

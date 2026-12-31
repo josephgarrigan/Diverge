@@ -78,14 +78,17 @@ impl JsonSchema for Chunk<'_> {
 
 /// The schema of a download's answer as JSON writes it — the shape
 /// the download response frames and the download items
-/// share: `"not_found"`, `"forbidden"`, `{"error":…}`, or
-/// `{"chunk":{"path":…,"bytes":…}}`.
+/// share: `"not_found"`, `"unauthorized"`,
+/// `{"unauthorized_with_error":…}`, `{"unauthorized_with_message":…}`,
+/// `{"error":…}`, or `{"chunk":{"path":…,"bytes":…}}`.
 pub fn answer_schema(generator: &mut SchemaGenerator) -> Schema {
     let error = generator.subschema_for::<crate::shared::error::Error>();
     let chunk = generator.subschema_for::<ChunkJson>();
     schemars::json_schema!({ "anyOf": [
         { "type": "string", "const": "not_found" },
-        { "type": "string", "const": "forbidden" },
+        { "type": "string", "const": "unauthorized" },
+        { "type": "object", "properties": { "unauthorized_with_error": error }, "required": ["unauthorized_with_error"], "additionalProperties": false },
+        { "type": "object", "properties": { "unauthorized_with_message": { "type": "string" } }, "required": ["unauthorized_with_message"], "additionalProperties": false },
         { "type": "object", "properties": { "error": error }, "required": ["error"], "additionalProperties": false },
         { "type": "object", "properties": { "chunk": chunk }, "required": ["chunk"], "additionalProperties": false },
     ] })

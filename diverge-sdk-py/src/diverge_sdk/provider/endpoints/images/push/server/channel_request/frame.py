@@ -8,7 +8,7 @@ from diverge_sdk._model import Strict
 from diverge_sdk.shared.containers.oci.blob.request import request as blob
 from diverge_sdk.shared.containers.oci.manifest.request import request as manifest
 from diverge_sdk.shared.containers.oci.prove.request import request as prove
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import tagged
 
 __all__ = ["Frame", "FRAME", "OciManifest", "OciBlob", "OciProve", "encode", "decode"]
@@ -72,9 +72,9 @@ def decode(data: bytes) -> Frame:
     none of the three is `unexpected_tag`."""
     tag, rest = split_tag(data)
     if tag == OCI_MANIFEST:
-        return OciManifest(oci_manifest=parse(manifest.Request, rest))
+        return OciManifest(oci_manifest=value_of(manifest.Request, rest))
     if tag == OCI_BLOB:
-        return OciBlob(oci_blob=parse(blob.Request, rest))
+        return OciBlob(oci_blob=value_of(blob.Request, rest))
     if tag == OCI_PROVE:
-        return OciProve(oci_prove=parse(prove.Request, rest))
+        return OciProve(oci_prove=value_of(prove.Request, rest))
     raise DecodeError("unexpected_tag", tag)

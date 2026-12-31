@@ -5,7 +5,7 @@ use std::fmt;
 
 use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
-use crate::shared::containers::{civilization, oci, postgres, registration, write_bytes};
+use crate::shared::containers::{civilization, oci, postgres, write_bytes};
 use crate::shared::mcp;
 
 /// What a provider asks a caller for while an agent container runs.
@@ -18,7 +18,7 @@ use crate::shared::mcp;
 /// | `0` | [`OciManifest`](Self::OciManifest) |
 /// | `1` | [`OciBlob`](Self::OciBlob) |
 /// | `2` | [`OciHas`](Self::OciHas) |
-/// | `3` | [`Registration`](Self::Registration) |
+/// | `3` | unused |
 /// | `4` | [`Write`](Self::Write) |
 /// | `5` | [`Postgres`](Self::Postgres) |
 /// | `6` | [`McpListTools`](Self::McpListTools) |
@@ -38,17 +38,17 @@ use crate::shared::mcp;
 /// | `20` | [`OciProve`](Self::OciProve) |
 /// | `21` | [`Civilization`](Self::Civilization) |
 ///
-/// Thirteen. Six are the provider's own asks — whether the caller
-/// holds an image, its manifest and blobs, the container's
-/// registration, a write's content, and the proof that the caller
+/// Twelve. Five are the provider's own asks — whether the caller
+/// holds an image, its manifest and blobs, a write's content, and the proof that the caller
 /// holds the image, numbered last because it came last — and the
 /// rest are the CONTAINER's, relayed: its database connections, its tool calls
 /// outward to the caller's MCP servers, and its civilization connection,
 /// numbered after the proof because it came after. The unused tags once
-/// carried what a mount asked of the caller, and are never given to
+/// carried a container's registration and what a mount asked of the
+/// caller, and are never given to
 /// another request.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Frame<'a> {
+pub enum Frame {
     /// A manifest of the run's image, by digest. Tag `0`.
     ///
     /// Opened when the provider takes the image from the caller, and
@@ -71,14 +71,6 @@ pub enum Frame<'a> {
     /// the image from the caller, before it asks for anything of it;
     /// see [`oci::has`](crate::shared::containers::oci::has).
     OciHas(oci::has::request::Request),
-    /// Register the container: deploy the dependencies it declared,
-    /// and hold it to the permissions it declared. Tag `3`.
-    ///
-    /// Opened once, after the proxy's `Begun` carried a non-empty
-    /// list of dependencies or of permissions, and before the id; answered once,
-    /// deployed or why not, and the id follows a deploy. See
-    /// [`registration`](crate::shared::containers::registration).
-    Registration(registration::request::Request<'a>),
     /// Send the content for a write. Tag `4`.
     ///
     /// Opened in answer to a write the caller started. A write cannot
@@ -141,9 +133,6 @@ const OCI_BLOB: u8 = 1;
 /// Tag for [`Frame::OciHas`].
 const OCI_HAS: u8 = 2;
 
-/// Tag for [`Frame::Registration`].
-const REGISTRATION: u8 = 3;
-
 /// Tag for [`Frame::Write`].
 const WRITE: u8 = 4;
 
@@ -171,7 +160,7 @@ const OCI_PROVE: u8 = 20;
 /// Tag for [`Frame::Civilization`].
 const CIVILIZATION: u8 = 21;
 
-impl Encode for Frame<'_> {
+impl Encode for Frame {
     /// The JSON failure from the asks that are JSON; everything else is bytes copied.
     type Error = FrameEncodeError;
 
@@ -187,10 +176,6 @@ impl Encode for Frame<'_> {
             }
             Frame::OciHas(request) => {
                 out.extend_from_slice(&[OCI_HAS]);
-                request.encode(out).map_err(FrameEncodeError::Json)
-            }
-            Frame::Registration(request) => {
-                out.extend_from_slice(&[REGISTRATION]);
                 request.encode(out).map_err(FrameEncodeError::Json)
             }
             Frame::Write(request) => {
@@ -260,11 +245,11 @@ impl std::error::Error for FrameEncodeError {
     }
 }
 
-impl<'a> Decode<'a> for Frame<'a> {
+impl Decode<'_> for Frame {
     /// Several ways to fail, and each names which ask it was.
     type Error = FrameError;
 
-    fn decode(bytes: &'a [u8]) -> Result<Self, Self::Error> {
+    fn decode(bytes: &[u8]) -> Result<Self, Self::Error> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
             OCI_MANIFEST => oci::manifest::request::Request::decode(rest)
@@ -276,9 +261,6 @@ impl<'a> Decode<'a> for Frame<'a> {
             OCI_HAS => oci::has::request::Request::decode(rest)
                 .map(Frame::OciHas)
                 .map_err(FrameError::Oci),
-            REGISTRATION => registration::request::Request::decode(rest)
-                .map(Frame::Registration)
-                .map_err(FrameError::Registration),
             WRITE => write_bytes::request::Request::decode(rest)
                 .map(Frame::Write)
                 .map_err(FrameError::Write),
@@ -321,12 +303,10 @@ impl<'a> Decode<'a> for Frame<'a> {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's twenty-two.
+    /// A tag that is none of this frame's twelve.
     UnknownTag(u8),
     /// An image ask did not parse.
     Oci(serde_json::Error),
-    /// The registration did not parse.
-    Registration(serde_json::Error),
     /// The write content request did not decode.
     Write(write_bytes::request::RequestError),
     /// The connection id was not four bytes.
@@ -352,9 +332,6 @@ impl fmt::Display for FrameError {
             FrameError::Oci(error) => {
                 write!(f, "image ask did not parse: {error}")
             }
-            FrameError::Registration(error) => {
-                write!(f, "registration did not parse: {error}")
-            }
             FrameError::Write(error) => {
                 write!(f, "write content request did not decode: {error}")
             }
@@ -371,7 +348,6 @@ impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             FrameError::Oci(error)
-            | FrameError::Registration(error)
             | FrameError::McpParams(error) => Some(error),
             FrameError::Write(error) => Some(error),
             FrameError::Postgres(error) => Some(error),

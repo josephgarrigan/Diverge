@@ -37,9 +37,9 @@ pub struct Arguments {
 /// a request without `--path` does not parse.
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 pub struct Regular {
-    /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another civilization
-    /// serve it. Absent, `{}`.
+    /// What the request carries, as a JSON object: see [`request::Frame`];
+    /// among its members, `justification` says why the command is being
+    /// run, and `relay` has another civilization serve it. Absent, `{}`.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// The local file a file download is written to, or the local
@@ -101,7 +101,9 @@ impl Downloaded for execute::Item {
         match self {
             execute::Item::Chunk { path, body } => Ok((path, body)),
             execute::Item::NotFound => Err(Answer::NotFound),
-            execute::Item::Forbidden => Err(Answer::Forbidden),
+            execute::Item::Unauthorized => Err(Answer::Unauthorized),
+            execute::Item::UnauthorizedWithError(error) => Err(Answer::UnauthorizedWithError(error)),
+            execute::Item::UnauthorizedWithMessage(message) => Err(Answer::UnauthorizedWithMessage(message)),
             execute::Item::Error(error) => Err(Answer::Error(error)),
         }
     }

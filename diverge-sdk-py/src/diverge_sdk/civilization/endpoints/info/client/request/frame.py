@@ -16,9 +16,14 @@ class Frame(Model):
     """Ask the civilization what it is.
 
     Carries nothing of its own: the question is the whole request, as
-    the provider's `info` is. Only the `relay` every civilization request
-    carries, to ask another civilization instead."""
+    the provider's `info` is. Only what every civilization request
+    carries: a `justification`, and the `relay` that asks another
+    civilization instead."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
     relay: Relay | None = Field(default=None, exclude_if=is_none)
     """Served by another civilization: see `Relay`. Absent, served here."""
 

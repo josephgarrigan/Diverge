@@ -5,15 +5,24 @@ use crate::wire::encode::{Encode, Writer};
 use serde::{Deserialize, Serialize};
 use crate::shared::relay::Relay;
 
+use crate::civilization::authorizer::Authorizer;
 use crate::shared::Identity;
 
 /// Ask the civilization to create an account: an identity it admits from now
-/// on, with `description` and `roles` beside. An identity that is an
-/// account's already is refused; so is a role the civilization does not
-/// have.
+/// on, with `description` and `authorizer` beside. An identity that is an
+/// account's already is refused; so is an authorizer the civilization does
+/// not have.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    /// Served by another civilization: see [`Relay`]. Absent, served here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<Relay>,
     /// The identity the account is: the `(issuer, subject)` a client's
     /// token must establish to be served as it.
     pub identity: Identity,
@@ -21,14 +30,9 @@ pub struct Frame {
     /// nobody and read by people. Absent, none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// The roles it holds, by name, each one the civilization has and the
-    /// caller holds the `grant` grant over. Empty, an account that may
-    /// do nothing, which is not a failure.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub roles: Vec<String>,
-    /// Served by another civilization: see [`Relay`]. Absent, served here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<Relay>,
+    /// What authorizes every request the account puts to the civilization:
+    /// see [`authorizer`](crate::civilization::authorizer). Required.
+    pub authorizer: Authorizer,
 }
 
 /// This frame's tag among the scope-opening requests.

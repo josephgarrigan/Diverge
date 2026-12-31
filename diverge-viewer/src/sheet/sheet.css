@@ -965,6 +965,7 @@
 .sheet .call.tool .args::before { content: "arguments"; }
 .sheet .call.tool .response::before { content: "result"; }
 .sheet .call.command .args::before { content: "request"; }
+.sheet .call.command .response::before { content: "authorizer"; }
 
 /* A structured decision: a rank and the decision's muted green mark it out, as a tool call's slate does. The rank is dim until answered, green once it is. Closed, the line says who asked, what, and what came back; opened, the content and each question, and the answers beneath. */
 .sheet .call.decision {

@@ -1,7 +1,7 @@
 // The one form a value is hashed in: compact JSON with every object
 // key sorted, at every depth.
 //
-// Every id that is a hash — a template's, a dependency's — is the
+// Every id that is a hash — a template's — is the
 // SHA-256 of the value's canonical bytes, and nothing else: the value
 // as JSON with no whitespace, absent members omitted, and the keys of
 // EVERY object sorted bytewise, the `arguments` and whatever maps lie

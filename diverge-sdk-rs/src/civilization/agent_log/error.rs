@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 /// 4. **A watch sends it again.** A read that watches, and has sent
 ///    the item, sends it again, whole, under the same `logs_index`,
 ///    each time it is counted: see
-///    [`logs`](crate::civilization::endpoints::logs::server::response::Frame).
+///    [`logs`](crate::civilization::endpoints::logs::list::server::response::Frame).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Error {

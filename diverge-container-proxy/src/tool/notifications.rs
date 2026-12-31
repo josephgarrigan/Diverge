@@ -7,7 +7,7 @@ use diverge_sdk::shared::mcp::session::Sessioned;
 use tokio::sync::broadcast;
 
 use crate::proxy::Proxy;
-use crate::encode::encoded;
+use crate::encode::fitting;
 use crate::reply::reply;
 
 /// Subscribe to the caller's session, then relay: one frame per
@@ -19,7 +19,8 @@ use crate::reply::reply;
 ///    once rather than a silence that could mean anything.
 /// 2. Each notification is one frame. A subscriber that fell behind
 ///    loses the oldest and goes on, which the stream does not report
-///    — a notification is a nudge, not a record.
+///    — a notification is a nudge, not a record. One over the limit is
+///    said to be so in its place, and the stream goes on.
 /// 3. The server's cancel of the channel, or the scope or the
 ///    connection ending, is the finish, and the task ends: nothing
 ///    waits on a broadcast nobody hears.
@@ -29,7 +30,7 @@ pub async fn notifications(proxy: &Proxy, scope: &ScopeHandle, channel: u32, req
     let session = proxy.sessions.get(&request.session).await;
     let mut receiver = session.subscribe();
     if let Err(error) = session.client().await {
-        reply(scope, channel, encoded(&response::Frame::Error(error))).await;
+        reply(scope, channel, fitting(&response::Frame::Error(error), &response::Frame::TooLarge)).await;
         return;
     }
     loop {
@@ -39,7 +40,7 @@ pub async fn notifications(proxy: &Proxy, scope: &ScopeHandle, channel: u32, req
         };
         match received {
             Ok(notification) => {
-                let Some(payload) = encoded(&response::Frame::Notification(notification)) else {
+                let Some(payload) = fitting(&response::Frame::Notification(notification), &response::Frame::TooLarge) else {
                     continue;
                 };
                 scope.send_channel_response(channel, &payload).await;

@@ -2,9 +2,8 @@
 //! per family, and the scope the proxy's own asks ride.
 //!
 //! Either begin registers the arguments with the program's own server
-//! and answers `Begun` with what the program declared — the
-//! dependencies and the permissions, for an agent container, and the
-//! permissions, for a tool container. [`agents()`] then starts the
+//! and answers `Begun`, with the name its MCP server gives itself for a
+//! tool container. [`agents()`] then starts the
 //! queue's driver and serves the family's channels — the image's
 //! `/.diverge/DIVERGE.md`, the queue's two verbs, the server's half
 //! of each database connection and of each civilization connection — for

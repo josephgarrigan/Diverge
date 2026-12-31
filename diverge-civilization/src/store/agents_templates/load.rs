@@ -22,3 +22,12 @@ pub async fn by_id(conn: &mut PgConnection, id: &str, lock: bool) -> Result<Opti
         .await?;
     row.as_ref().map(row::record).transpose()
 }
+
+/// Whether any agent template lists the tool template.
+pub async fn lists(conn: &mut PgConnection, tool_template: &str) -> Result<bool, Error> {
+    Ok(sqlx::query("SELECT 1 FROM diverge.agents_templates_tools WHERE tools_template = $1 LIMIT 1")
+        .bind(tool_template)
+        .fetch_optional(&mut *conn)
+        .await?
+        .is_some())
+}

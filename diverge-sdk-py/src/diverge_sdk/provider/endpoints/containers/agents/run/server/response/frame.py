@@ -11,7 +11,7 @@ from diverge_sdk.shared import error as shared_error
 from diverge_sdk.shared.containers.response import (
     Id,
 )
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, over, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 from .chunk import AGENTIC_LOOP_CHUNK, AgenticLoopChunk
@@ -70,15 +70,16 @@ Frame = (
     | Literal["inactive"]
     | Literal["unsupported"]
     | Literal["proof_failed"]
+    | Literal["too_large"]
 )
 """A run's answer: the container's id, then the agent's conversation for
 as long as the scope lives, each loop of it bracketed by the proxy's own
 word that it began and that it ended;  a refusal, or a failure.
 
 A payload leads with one byte saying which (`0` id, `6` error, `7` chunk, `8`
-active, `9` inactive, `10` unsupported, `11` proof failed; `1` through `5` are
-unused) and the rest is that variant's own JSON, or nothing: the four bare words
-carry nothing after the byte.
+active, `9` inactive, `10` unsupported, `11` proof failed, `12` too large; `1` through
+`5` are unused) and the rest is that variant's own JSON, or nothing: the five
+bare words carry nothing after the byte.
 
 | the scope | means |
 |-----------|-------|
@@ -115,7 +116,13 @@ own variants apart by a `type` constant inside each one, while an
 `Error` is an arbitrary JSON value, including, legitimately, an object
 with a `type` member. The byte in front is what keeps a provider's
 error text from being read as a chunk, and what keeps `"active"` and
-`"inactive"` the proxy's alone."""
+`"inactive"` the proxy's alone.
+
+`"too_large"` (tag `12`, nothing after it): in the place of the id, the
+error there was to answer with is over `MAX_VALUE_SIZE`, and the run failed:
+the finish follows. After the id, one chunk is, and is not sent: the
+conversation goes on. One sent over the limit all the same is read as this.
+"""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 
@@ -137,16 +144,19 @@ the whole frame."""
 _UNSUPPORTED = 10
 _PROOF_FAILED = 11
 
+_TOO_LARGE = 12
+
 _BARE: dict[str, int] = {
     "active": ACTIVE,
     "inactive": INACTIVE,
     "unsupported": _UNSUPPORTED,
     "proof_failed": _PROOF_FAILED,
+    "too_large": _TOO_LARGE,
 }
 
 
 def encode(frame: Frame) -> bytes:
-    """The tag, then the variant's JSON, or the tag alone for the four
+    """The tag, then the variant's JSON, or the tag alone for the five
     bare words."""
     if isinstance(frame, str):
         return tagged(_BARE[frame])
@@ -161,12 +171,14 @@ def decode(data: bytes) -> Frame:
     """The frame out of its payload, each variant's JSON parsed by its
     model; a tag that names no variant is the `unexpected_tag` error."""
     tag, rest = split_tag(data)
+    if over(rest):
+        return "too_large"
     if tag == _ID:
-        return IdVariant(id=parse(Id, rest))
+        return IdVariant(id=value_of(Id, rest))
     if tag == _ERROR:
         return ErrorVariant(error=shared_error.decode(rest))
     if tag == CHUNK:
-        return Chunk(chunk=parse(AGENTIC_LOOP_CHUNK, rest))
+        return Chunk(chunk=value_of(AGENTIC_LOOP_CHUNK, rest))
     if tag == ACTIVE:
         return "active"
     if tag == INACTIVE:
@@ -175,4 +187,6 @@ def decode(data: bytes) -> Frame:
         return "unsupported"
     if tag == _PROOF_FAILED:
         return "proof_failed"
+    if tag == _TOO_LARGE:
+        return "too_large"
     raise DecodeError("unexpected_tag", tag)

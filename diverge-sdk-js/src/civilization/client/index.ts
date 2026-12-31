@@ -15,7 +15,7 @@
 //
 // THE ANSWER IS THE FRAME. A civilization response is one of several
 // answers and one failure, and an executor returns the whole frame:
-// `forbidden`, `not_found` and the civilization's own `error` are values a
+// `unauthorized`, `not_found` and the civilization's own `error` are values a
 // caller matches, since each is something the civilization said. An
 // executor's error is the absence of an answer.
 

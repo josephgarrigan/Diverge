@@ -15,29 +15,27 @@ pub(crate) fn proxy(error: impl fmt::Display) -> Error {
     }))
 }
 
-/// The caller did not answer the ask to register the container — its
-/// dependencies deployed, its permissions held: a finish with
-/// nothing before it, or a caller gone.
-pub(crate) fn registration_unserved() -> Error {
-    Error(serde_json::json!({
-        "kind": "registration",
-        "error": "the caller did not register the container",
-    }))
-}
-
-/// The registration ask could not be written, or its answer could
-/// not be read: `error` is the encoder's or the decoder's word.
-pub(crate) fn registration_failed(error: impl fmt::Display) -> Error {
-    Error(serde_json::json!({
-        "kind": "registration",
-        "error": error.to_string(),
-    }))
-}
-
 /// A caller's content stopped before its finish.
 pub(crate) fn content_stopped() -> Error {
     Error(serde_json::json!({
         "kind": "content",
         "error": "the caller's content stopped",
+    }))
+}
+
+/// The scope ended while its container was being brought up. Nobody
+/// is left to be sent it.
+pub(crate) fn over() -> Error {
+    Error(serde_json::json!({
+        "kind": "over",
+        "error": "the run was over before its container was up",
+    }))
+}
+
+/// The container's program ended, with `status`, before it registered.
+pub(crate) fn exited(status: i64) -> Error {
+    Error(serde_json::json!({
+        "kind": "exited",
+        "error": format!("the container's program exited with status {status} before it registered"),
     }))
 }

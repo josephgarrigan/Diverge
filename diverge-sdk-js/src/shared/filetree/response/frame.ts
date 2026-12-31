@@ -1,5 +1,6 @@
 // One change on a filetree stream.
 
+import { value } from "../../../wire/decode.js";
 import { z } from "zod";
 import { Reader, Writer } from "../../../wire/postcard.js";
 import { Node, readNode, writeNode } from "./node.js";
@@ -59,7 +60,7 @@ export function encode(frame: Frame): Uint8Array {
 
 /** A frame out of its postcard bytes, the whole payload consumed. */
 export function decode(bytes: Uint8Array): Frame {
-  const reader = new Reader(bytes);
+  const reader = new Reader(value(bytes));
   const components = (r: Reader) => r.seq((rr) => rr.string());
   let frame: Frame;
   switch (reader.varint()) {

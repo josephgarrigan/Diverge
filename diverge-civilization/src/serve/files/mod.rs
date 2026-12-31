@@ -1,7 +1,7 @@
 //! What the file operations of every family share: a container
 //! opened and closed for one, the chunks of a download, the channels
 //! of an upload, a watch of a container's tree, a transfer's
-//! destination judged, a terminal held, a request through a tool's
+//! destination found, a terminal held, a request through a tool's
 //! frontend or its API, and the one cancel.
 //!
 //! Its own files are flattened into it, so everything is named

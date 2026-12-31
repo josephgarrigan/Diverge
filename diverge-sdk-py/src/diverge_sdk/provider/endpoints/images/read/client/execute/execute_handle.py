@@ -6,8 +6,9 @@ import asyncio
 from dataclasses import dataclass
 from typing import Literal, Never, TypeAlias
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
+from diverge_sdk.wire.decode import DecodeError, value_of
 from diverge_sdk.provider.client.oci_store import Manifest
 from diverge_sdk.shared.containers.icon.response import frame as icon
 from diverge_sdk.shared.containers.info.document import Document
@@ -132,8 +133,8 @@ class ExecuteHandle:
                 tag, rest = envelope.payload[0], envelope.payload[1:]
                 if tag == _HELD:
                     try:
-                        return Held(_PLATFORMS.validate_json(rest))
-                    except ValidationError:
+                        return Held(value_of(_PLATFORMS, rest))
+                    except DecodeError:
                         continue
                 if tag == _SETTLED:
                     return "settled"

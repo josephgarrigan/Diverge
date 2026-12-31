@@ -20,6 +20,12 @@ class Frame(Model):
     as `shared.containers.frontend.request.Head` states them, flattened
     in."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     tool: reference.Tool
     """Whose frontend: see `reference.Tool`."""
     method: str
@@ -30,8 +36,6 @@ class Frame(Model):
     headers: list[tuple[str, str]] = Field(default_factory=list[tuple[str, str]])
     """The headers, each a name and a value, in their order; a name may
     repeat. Always written; absent reads as none."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
     @property
     def head(self) -> Head:

@@ -9,5 +9,8 @@ import * as frame from "../../../../../shared/mcp/list_resources/response/frame.
 /** The resource list, once; or the server's MCP error. */
 export const McpListResources: Answered<z.infer<typeof ListResourcesResultSchema>, ErrorData> = (payload) => {
   const answer = frame.decode(payload);
+  if (answer === "too_large") {
+    return "too_large";
+  }
   return "result" in answer ? { item: answer.result } : { refusal: answer.error };
 };

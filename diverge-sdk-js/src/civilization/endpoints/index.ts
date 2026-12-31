@@ -2,7 +2,7 @@
 // of families. Each endpoint is `client/request.ts`,
 // `server/response.ts` and `client/execute.ts`, and is reached by
 // importing it. What is here so far is the vocabulary the families
-// share — the list filters every grant reaches by, the provider
+// share — the list filters, the provider
 // identity, the create request's pieces, the template types — each
 // at its own family's path; the endpoints themselves come family by
 // family.
@@ -18,7 +18,6 @@ export * as logs from "./logs/index.js";
 export * as postgres from "./postgres/index.js";
 export * as providers from "./providers/index.js";
 export * as requests from "./requests/index.js";
-export * as roles from "./roles/index.js";
 export * as tools from "./tools/index.js";
 export * from "./cancels.js";
 export * from "./client_request.js";

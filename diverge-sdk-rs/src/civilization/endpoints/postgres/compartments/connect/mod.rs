@@ -4,7 +4,7 @@
 //! A client names a compartment; the civilization dials its database as the
 //! compartment's role and sends on what the database says, as bytes,
 //! until either end closes — or answers that nothing is the one
-//! named, forbidden, or that it failed, and finishes. The connection
+//! named, unauthorized, or that it failed, and finishes. The connection
 //! is the scope: while it is open the client writes what it has to
 //! say on channels, and its close — or the client gone — ends the
 //! session.
@@ -23,10 +23,10 @@
 //!    request named the compartment. Its other parameters are passed
 //!    on to the database.
 //! 3. **The civilization answers `AuthenticationOk` itself**, with no
-//!    password asked: the grant is what admitted the client. It then
-//!    sends what the database said at its own handshake — every
-//!    `ParameterStatus`, the `BackendKeyData`, `ReadyForQuery` — and
-//!    from there relays every message either way, whole and unread.
+//!    password asked: the caller's authorizer is what admitted the
+//!    client. It then sends what the database said at its own handshake —
+//!    every `ParameterStatus`, the `BackendKeyData`, `ReadyForQuery` —
+//!    and from there relays every message either way, whole and unread.
 //! 4. **A failure before the relay is Postgres's own `ErrorResponse`**,
 //!    in the bytes, and then the finish: a database that cannot be
 //!    dialled, a role or a database that cannot be made.
@@ -40,14 +40,14 @@
 //!
 //! In order:
 //!
-//! 1. `Forbidden` with no `connect` grant at all.
-//! 2. A compartment on record is reached as it is — one whose agent,
-//!    tool or template is gone among them, for as long as it is on
-//!    record. `Forbidden` where the grants do not reach it.
+//! 1. `Unauthorized`, `UnauthorizedWithMessage` or
+//!    `UnauthorizedWithError`, where the caller's
+//!    authorizer did not authorize it.
+//! 2. A compartment on record is reached as it is — one whose agent, tool
+//!    or template is gone among them, for as long as it is on record.
 //! 3. A compartment not on record is made by this connection, as
-//!    [`create`](super::create) makes one: `NotFound` where what it
-//!    would be of is not there, `Forbidden` where the grants do not
-//!    reach what it would be.
+//!    [`create`](super::create) makes one: `NotFound` where what it would
+//!    be of is not there.
 //! 4. Else the connection, until either end closes. While it is open
 //!    it is listed among the database's open connections, by who
 //!    opened it, and a [`delete`](super::delete) of the compartment

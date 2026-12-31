@@ -3,7 +3,7 @@
 use bytes::Bytes;
 use rmcp::model::{ErrorData, ListToolsResult};
 
-use super::Answered;
+use super::{Answered, Refused};
 use crate::wire::decode::Decode as _;
 use crate::shared::mcp;
 
@@ -16,10 +16,11 @@ impl Answered for McpListTools {
     type Error = mcp::FrameError;
     type Refusal = ErrorData;
 
-    fn decode(payload: Bytes) -> Result<Result<ListToolsResult, ErrorData>, mcp::FrameError> {
+    fn decode(payload: Bytes) -> Result<Result<ListToolsResult, Refused<ErrorData>>, mcp::FrameError> {
         Ok(match mcp::list_tools::response::Frame::decode(&payload)? {
             mcp::list_tools::response::Frame::Result(result) => Ok(result),
-            mcp::list_tools::response::Frame::Error(error) => Err(error),
+            mcp::list_tools::response::Frame::Error(error) => Err(Refused::With(error)),
+            mcp::list_tools::response::Frame::TooLarge => Err(Refused::TooLarge),
         })
     }
 }

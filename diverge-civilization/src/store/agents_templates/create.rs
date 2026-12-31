@@ -30,7 +30,10 @@ pub enum Created {
 }
 
 /// Insert the template, or revive a deleted row of the same id with
-/// its tags cleared; a live row is left as it is.
+/// its tags cleared, and with it the rows of the tools it lists; a live
+/// row is left as it is, and so are its tools. That each tool template is
+/// there, under its lock, and none is listed twice, is the caller's to
+/// have checked.
 pub async fn create(conn: &mut PgConnection, new: &New) -> Result<Created, Error> {
     let revived = sqlx::query(
         "INSERT INTO diverge.agents_templates (id, template, creator) VALUES ($1, $2, $3) \
@@ -42,5 +45,16 @@ pub async fn create(conn: &mut PgConnection, new: &New) -> Result<Created, Error
     .bind(Json(&new.creator))
     .fetch_optional(&mut *conn)
     .await?;
-    Ok(if revived.is_some() { Created::Created } else { Created::Exists })
+    if revived.is_none() {
+        return Ok(Created::Exists);
+    }
+    sqlx::query(
+        "INSERT INTO diverge.agents_templates_tools (agents_template, tools_template, place) \
+         SELECT $1, listed.id, listed.place FROM unnest($2::text[]) WITH ORDINALITY AS listed(id, place)",
+    )
+    .bind(&new.id)
+    .bind(&new.template.tools)
+    .execute(&mut *conn)
+    .await?;
+    Ok(Created::Created)
 }

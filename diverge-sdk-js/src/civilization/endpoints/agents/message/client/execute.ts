@@ -16,7 +16,7 @@ export { OpenError } from "../../../../../civilization/client/error.js";
 
 /**
  * Send a request that does not watch and read the civilization's one
- * answer, whichever it is — delivered, forbidden, a failure, or the
+ * answer, whichever it is — delivered, unauthorized, a failure, or the
  * refusal the agent's image's document makes of it — as the response
  * frame, when the request's fate is known. The absence of an answer
  * is a `OneShotError`. A request that watches is `watch`'s: here only

@@ -181,9 +181,9 @@ impl Decode<'_> for Frame {
     fn decode(bytes: &[u8]) -> Result<Self, FrameDecodeError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameDecodeError::Empty)?;
         match *tag {
-            BLOB => postcard::from_bytes(rest).map(Frame::Blob).map_err(FrameDecodeError::Body),
-            PUSHED => postcard::from_bytes(rest).map(Frame::Pushed).map_err(FrameDecodeError::Body),
-            EXISTS => postcard::from_bytes(rest).map(Frame::Exists).map_err(FrameDecodeError::Body),
+            BLOB => crate::wire::decode::postcard(rest).map(Frame::Blob).map_err(FrameDecodeError::Body),
+            PUSHED => crate::wire::decode::postcard(rest).map(Frame::Pushed).map_err(FrameDecodeError::Body),
+            EXISTS => crate::wire::decode::postcard(rest).map(Frame::Exists).map_err(FrameDecodeError::Body),
             INSUFFICIENT_CAPACITY => Ok(Frame::InsufficientCapacity),
             UNAVAILABLE => Ok(Frame::Unavailable),
             PROOF_FAILED => Ok(Frame::ProofFailed),

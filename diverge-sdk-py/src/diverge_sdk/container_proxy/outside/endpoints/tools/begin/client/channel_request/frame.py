@@ -8,6 +8,7 @@ from typing import Annotated
 from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Strict
+from diverge_sdk.shared.containers.authorizer.request import request as authorizer_request
 from diverge_sdk.shared.containers.civilization.request import civilization as civilization_request
 from diverge_sdk.shared.containers.postgres.request import postgres as postgres_request
 from diverge_sdk.shared.mcp import session as mcp_session
@@ -30,7 +31,7 @@ __all__ = [
     "McpReadResource",
     "McpNotifications",
     "McpCloseSession",
-    "McpNotificationsCancel",
+    "McpNotificationsCancel", "Authorizer",
     "CANCELS",
     "encode",
     "decode",
@@ -134,6 +135,16 @@ class McpNotificationsCancel(Strict):
     mcp_notifications_cancel: U32
 
 
+class Authorizer(Strict):
+    """Whether the program authorizes a request put to the civilization. Tag
+    `11`. Asked of the program on `POST /authorizer`, and answered once, by
+    an `authorizer.response.Frame`, then the finish; however long that
+    takes. It marks the container neither active nor inactive. See
+    `shared.containers.authorizer`."""
+
+    authorizer: authorizer_request.Request
+
+
 Frame = (
     Postgres
     | Civilization
@@ -144,6 +155,7 @@ Frame = (
     | McpNotifications
     | McpCloseSession
     | McpNotificationsCancel
+    | Authorizer
 )
 """What the server asks the proxy for once a tool container has begun. A
 payload leads with one byte saying which, and the rest is that variant's
@@ -162,10 +174,12 @@ own bytes.
 | `8` | unused |
 | `9` | `McpCloseSession` |
 | `10` | `McpNotificationsCancel` |
+| `11` | `Authorizer` |
 
 The first two tags are the same in both begin scopes (the second unused
 in each) so a reader of one is a reader of both; what follows is this
-family's own exchange, and then the close of a caller's MCP session.
+family's own exchange, the close of a caller's MCP session,
+and how a tool that is an authorizer is asked.
 All of them reach INTO the container: the last hop of what a caller
 opened on the provider."""
 
@@ -180,6 +194,7 @@ _MCP_READ_RESOURCE = 6
 _MCP_NOTIFICATIONS = 7
 _MCP_CLOSE_SESSION = 9
 _MCP_NOTIFICATIONS_CANCEL = 10
+_AUTHORIZER = 11
 
 CANCELS: wire_cancel.Cancels = wire_cancel.NONE.with_channels(((_MCP_NOTIFICATIONS, _MCP_NOTIFICATIONS_CANCEL),))
 """What the request says of cancels: its scope has none (a tool's begin
@@ -204,6 +219,8 @@ def encode(frame: Frame) -> bytes:
         return tagged(_MCP_READ_RESOURCE, mcp_session.encode(frame.mcp_read_resource, mcp_session.READ_RESOURCE))
     if isinstance(frame, McpNotifications):
         return tagged(_MCP_NOTIFICATIONS, mcp_session.encode(frame.mcp_notifications, mcp_session.NOTIFICATIONS))
+    if isinstance(frame, Authorizer):
+        return tagged(_AUTHORIZER, authorizer_request.encode(frame.authorizer))
     if isinstance(frame, McpCloseSession):
         return tagged(_MCP_CLOSE_SESSION, mcp_session.encode(frame.mcp_close_session, mcp_session.CLOSE_SESSION))
     return wire_cancel.channel_cancel(_MCP_NOTIFICATIONS_CANCEL, frame.mcp_notifications_cancel)
@@ -230,6 +247,8 @@ def decode(data: bytes) -> Frame:
         return McpNotifications(mcp_notifications=mcp_session.decode(rest, mcp_session.NOTIFICATIONS))
     if tag == _MCP_CLOSE_SESSION:
         return McpCloseSession(mcp_close_session=mcp_session.decode(rest, mcp_session.CLOSE_SESSION))
+    if tag == _AUTHORIZER:
+        return Authorizer(authorizer=authorizer_request.decode(rest))
     if tag == _MCP_NOTIFICATIONS_CANCEL:
         channel = wire_cancel.channel_of(data)
         if channel is None:

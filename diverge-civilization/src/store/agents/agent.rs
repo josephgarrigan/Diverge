@@ -8,7 +8,6 @@ use diverge_sdk::civilization::endpoints::agents::list::server::response::Listin
 use diverge_sdk::civilization::endpoints::agents::list::server::response;
 use diverge_sdk::civilization::agent_log::{self as logs, Identity};
 use diverge_sdk::civilization::key;
-use diverge_sdk::shared::permission::Grant;
 
 use crate::store::AgentId;
 
@@ -23,10 +22,6 @@ pub struct Agent {
     pub index: u64,
     /// The name, if the agent has one.
     pub name: Option<String>,
-    /// What its container declared it may ask of the civilization, at its
-    /// registration when it last started; empty for one that declared
-    /// none, or has never started.
-    pub permissions: Vec<Grant>,
     /// The provider it last ran on, if it ever ran.
     pub last_provider: Option<Identity>,
     /// When its container last came up or went down.
@@ -39,12 +34,12 @@ pub struct Agent {
     pub created: DateTime<Utc>,
     /// Who made it.
     pub creator: Creator,
-    /// The tool templates its last registration declared, by
-    /// id, each once, in the order first declared: read with the row
-    /// from its holds, never stored on it.
-    pub dependencies: Vec<String>,
-    /// The tools its record lists, each by its template's id, and
-    /// where it is: read with the row from its holds, likewise.
+    /// The tool templates its own template lists, by id, in that order:
+    /// the tools it has for as long as it is. Read with the row from the
+    /// template's, never stored on it.
+    pub given: Vec<String>,
+    /// The tools attached to it, each by its template's id: every one it
+    /// has but those `given`. Read with the row from its holds, likewise.
     pub tools: BTreeMap<String, Listing>,
 }
 
@@ -69,7 +64,7 @@ impl Agent {
     }
 
     /// The agent as a list reports it, given whether a loop runs in it
-    /// now, whether its container is up, and how long its log is.
+    /// now, whether its container is up, and its log's last number.
     pub fn report(&self, active: bool, deployed: bool, logs_index: u64) -> response::Agent {
         response::Agent {
             name: self.name.clone(),
@@ -84,8 +79,6 @@ impl Agent {
             provider: self.last_provider.clone().map(|identity| logs::Provider { identity }),
             logs_index,
             tools: self.tools.clone(),
-            dependencies: self.dependencies.clone(),
-            permissions: self.permissions.clone(),
             tags: self.tags.clone(),
         }
     }

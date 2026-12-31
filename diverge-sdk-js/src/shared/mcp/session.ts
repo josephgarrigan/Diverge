@@ -25,7 +25,7 @@
 // 3. Only the exchanges toward a tool container carry a session.
 // 4. A session ends when its caller's side closes it (`close_session`).
 
-import { DecodeError, jsonOf, text } from "../../wire/decode.js";
+import { DecodeError, valueOf, text } from "../../wire/decode.js";
 import { json, utf8 } from "../../wire/encode.js";
 import { Caller } from "./attestation/caller.js";
 import * as call_tool from "./call_tool/request/request.js";
@@ -97,7 +97,7 @@ export function encode<R>(sessioned: Sessioned<R>, carried: Carried<R>): Uint8Ar
  * list reads as no params.
  */
 export function decode<R>(bytes: Uint8Array, carried: Carried<R>): Sessioned<R> {
-  const envelope = jsonOf(bytes);
+  const envelope = valueOf(bytes);
   if (typeof envelope !== "object" || envelope === null || Array.isArray(envelope)) {
     throw new DecodeError("body");
   }

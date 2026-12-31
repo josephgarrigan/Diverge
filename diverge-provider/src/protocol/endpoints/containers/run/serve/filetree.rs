@@ -37,6 +37,10 @@ pub(crate) async fn filetree<F: Family>(run: Arc<Run>, channel: u32) {
             // The proxy's connection ending is the container stopped: the
             // run over, and the tree's end, not its failure.
             Some(Err(tree::ExecuteStreamError::Closed)) | None => break,
+            Some(Err(tree::ExecuteStreamError::TooLarge)) => {
+                run.respond(channel, F::filetree_too_large()).await;
+                break;
+            }
             Some(Err(error)) => {
                 run.respond(channel, F::filetree_error(&proxy_error(error))).await;
                 break;

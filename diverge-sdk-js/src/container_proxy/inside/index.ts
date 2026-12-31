@@ -17,8 +17,8 @@
 // program whose MCP client is not this package's, an agent container's
 // alone, since a tool container makes no tool call outward — the
 // civilization, the whole of its protocol over one WebSocket at `/civilization`,
-// either kind of container's, served under the permissions its program
-// declared — Postgres, the caller's database on the container's
+// either kind of container's, each request put to its template's
+// authorizer — Postgres, the caller's database on the container's
 // loopback, whose methods are the address and the URL the program's
 // driver dials, one URL for each of the container's three scopes — and,
 // an agent container's alone, a run of the program's own, asked for by
@@ -32,8 +32,7 @@
 // its own HTTP server, on the loopback at the port `port()` names, and
 // the proxy dials it, forwarding what the provider's server asks:
 // `/register` on either kind of container — `register` is its body,
-// the arguments, the template id and the image, and its answer, the
-// dependencies the program declares and the permissions it holds —
+// the arguments, the template id and the image —
 // and, for an agent container, the loop's `/run` and `/enqueue` that
 // `agent` states; for a tool container, the MCP server at `/mcp` that
 // `tool` states. Each surface is stated there, once, and nothing here

@@ -32,7 +32,7 @@
 //!    frame's connection: what the frame sends goes to the program, what
 //!    the program sends comes back, until either side ends.
 //! 5. A request the civilization refuses is a plain page saying why: not
-//!    found (`404`), forbidden (`403`), no frontend (`404`), or the
+//!    found (`404`), unauthorized (`403`), no frontend (`404`), or the
 //!    failure (`502`).
 //! 6. `frontend_close` ends the frontend: the server stops taking
 //!    requests and every request and pipe still open is ended, which
@@ -170,7 +170,7 @@ enum Said {
     Head(Answered),
     Body(Bytes),
     NotFound,
-    Forbidden,
+    Unauthorized,
     NoFrontend,
     Error(String),
 }
@@ -215,13 +215,15 @@ async fn send(app: &AppHandle, target: &Target, relay: &Option<Relay>, head: Hea
     match target {
         Target::Tool(tool) => {
             use tools::frontend::{client::execute, client::request, server::response::Frame};
-            let request = request::Frame { tool: tool.clone(), head, relay: relay.clone() };
+            let request = request::Frame { tool: tool.clone(), head, justification: None, relay: relay.clone() };
             let (stream, writer) = execute::execute(&handle, &request).await.map_err(|error| error.to_string())?;
             let said = stream.map(|item| match item {
                 Ok(Frame::Head(head)) => Said::Head(head),
                 Ok(Frame::Body(bytes)) => Said::Body(bytes),
                 Ok(Frame::NotFound) => Said::NotFound,
-                Ok(Frame::Forbidden) => Said::Forbidden,
+                Ok(Frame::Unauthorized) => Said::Unauthorized,
+                Ok(Frame::UnauthorizedWithError(error)) => Said::Error(format!("the account's authorizer gave no answer: {}", error.0)),
+                Ok(Frame::UnauthorizedWithMessage(message)) => Said::Error(format!("not authorized: {message}")),
                 Ok(Frame::NoFrontend) => Said::NoFrontend,
                 Ok(Frame::Error(error)) => Said::Error(error.0.to_string()),
                 Err(error) => Said::Error(error.to_string()),
@@ -298,7 +300,7 @@ async fn forward(State(served): State<Arc<Served>>, mut request: Request) -> Res
         Some(Said::Head(head)) => head,
         // Rule 5.
         Some(Said::NotFound) => return page(StatusCode::NOT_FOUND, "the tool was not found, or is not running"),
-        Some(Said::Forbidden) => return page(StatusCode::FORBIDDEN, "this account may not open the tool's frontend"),
+        Some(Said::Unauthorized) => return page(StatusCode::FORBIDDEN, "this account is not authorized to open the tool's frontend"),
         Some(Said::NoFrontend) => return page(StatusCode::NOT_FOUND, "the tool's image declares no frontend"),
         Some(Said::Error(why)) => return page(StatusCode::BAD_GATEWAY, &why),
         Some(Said::Body(_)) | None => return page(StatusCode::BAD_GATEWAY, "the tool's frontend did not answer"),

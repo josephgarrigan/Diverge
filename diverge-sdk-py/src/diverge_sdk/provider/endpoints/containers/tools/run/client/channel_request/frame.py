@@ -9,6 +9,7 @@ from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared.containers.api import request as api_request
+from diverge_sdk.shared.containers.authorizer.request import request as authorizer_request
 from diverge_sdk.shared.containers.civilization.request import civilization as civilization_request
 from diverge_sdk.shared.containers.exec.request import request as exec_request
 from diverge_sdk.shared.containers.frontend import request as frontend_request
@@ -24,7 +25,7 @@ from diverge_sdk.shared.mcp.list_resources.request import request as list_resour
 from diverge_sdk.shared.mcp.list_tools.request import request as list_tools
 from diverge_sdk.shared.mcp.read_resource.request import request as read_resource
 from diverge_sdk.wire import cancel as wire_cancel
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = [
@@ -49,6 +50,7 @@ __all__ = [
     "Frontend",
     "McpCloseSession",
     "Api",
+    "Authorizer",
     "FiletreeCancel",
     "ReadCancel",
     "ExecCancel",
@@ -313,6 +315,16 @@ class TransferCancel(Strict):
     transfer_cancel: U32
 
 
+class Authorizer(Strict):
+    """Whether the program authorizes a request put to the civilization. Tag
+    `35`. Asked of the program on `POST /authorizer`, and answered once, by
+    an `authorizer.response.Frame`, then the finish; however long that
+    takes. It marks the container neither active nor inactive. See
+    `shared.containers.authorizer`."""
+
+    authorizer: authorizer_request.Request
+
+
 Frame = (
     Literal["cancel", "filetree"]
     | Read
@@ -343,6 +355,7 @@ Frame = (
     | McpNotificationsCancel
     | WriteCancel
     | TransferCancel
+    | Authorizer
     | Literal["memory_usage", "disk_usage"]
 )
 """What a caller asks a provider for while a tool container runs.
@@ -387,6 +400,7 @@ variant's own bytes.
 | `32` | `TransferCancel` |
 | `33` | `"memory_usage"`: no body; how much memory the container is using, answered with exactly one `shared.containers.usage.response.Frame` (the count in bytes, `unsupported` where the provider does not hold `memory_usage` out, or its error) and the finish. It has no cancel: it is one answer, and soon |
 | `34` | `"disk_usage"`: no body; how much of its own disk the container is using, what it has written to its own writable layer; answered as `memory_usage` is |
+| `35` | `Authorizer` |
 
 The first seven tags are the same in every container scope (the seventh unused
 in each, where an image's document was once asked for and is now read on the
@@ -433,6 +447,7 @@ _WRITE_CANCEL = 31
 _TRANSFER_CANCEL = 32
 _MEMORY_USAGE = 33
 _DISK_USAGE = 34
+_AUTHORIZER = 35
 
 CANCELS: wire_cancel.Cancels = wire_cancel.scope(_CANCEL).with_channels(
     (
@@ -498,6 +513,8 @@ def encode(frame: Frame) -> bytes:
         return tagged(_FRONTEND, json(frame.frontend))
     if isinstance(frame, McpCloseSession):
         return tagged(_MCP_CLOSE_SESSION, mcp_session.encode(frame.mcp_close_session, mcp_session.CLOSE_SESSION))
+    if isinstance(frame, Authorizer):
+        return tagged(_AUTHORIZER, authorizer_request.encode(frame.authorizer))
     if isinstance(frame, Api):
         return tagged(_API, json(frame.api))
     if isinstance(frame, FiletreeCancel):
@@ -570,19 +587,19 @@ def _decode(tag: int, rest: bytes, data: bytes) -> Frame:
     if tag == _TERMINAL_OPEN:
         return TerminalOpen(terminal_open=terminal_open_request.decode(rest))
     if tag == _TERMINAL_ATTACH:
-        return TerminalAttach(terminal_attach=parse(terminal_session.Id, rest))
+        return TerminalAttach(terminal_attach=value_of(terminal_session.Id, rest))
     if tag == _TERMINAL_STDIN:
         return TerminalStdin(terminal_stdin=terminal_session.decode_stdin(rest))
     if tag == _TERMINAL_RESIZE:
-        return TerminalResize(terminal_resize=parse(terminal_session.Resize, rest))
+        return TerminalResize(terminal_resize=value_of(terminal_session.Resize, rest))
     if tag == _TERMINAL_CLOSE:
-        return TerminalClose(terminal_close=parse(terminal_session.Id, rest))
+        return TerminalClose(terminal_close=value_of(terminal_session.Id, rest))
     if tag == _FRONTEND:
-        return Frontend(frontend=parse(frontend_request.Request, rest))
+        return Frontend(frontend=value_of(frontend_request.Request, rest))
     if tag == _MCP_CLOSE_SESSION:
         return McpCloseSession(mcp_close_session=mcp_session.decode(rest, mcp_session.CLOSE_SESSION))
     if tag == _API:
-        return Api(api=parse(api_request.Request, rest))
+        return Api(api=value_of(api_request.Request, rest))
     if tag == _FILETREE_CANCEL:
         return FiletreeCancel(filetree_cancel=_cancelled(data))
     if tag == _READ_CANCEL:
@@ -605,4 +622,6 @@ def _decode(tag: int, rest: bytes, data: bytes) -> Frame:
         return "memory_usage"
     if tag == _DISK_USAGE:
         return "disk_usage"
+    if tag == _AUTHORIZER:
+        return Authorizer(authorizer=authorizer_request.decode(rest))
     raise DecodeError("unexpected_tag", tag)

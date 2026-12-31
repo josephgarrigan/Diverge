@@ -2,7 +2,7 @@
 //! failure.
 //!
 //! [`Frame`] is what a response frame holds — one [`Provider`],
-//! forbidden, or a failure. [`Provider`] is what one is.
+//! unauthorized, or a failure. [`Provider`] is what one is.
 
 mod frame;
 mod provider;

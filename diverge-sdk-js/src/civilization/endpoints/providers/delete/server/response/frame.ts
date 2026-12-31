@@ -14,8 +14,12 @@ export const Frame = z.union([
   z.literal("enabled"),
   /** A tool template's `expose` names the provider; nothing changed. Tag `3`. */
   z.literal("in_use"),
-  /** The account the request is served for holds no grant allowing it; nothing changed. Tag `4`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `4`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `6`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `7`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure; nothing changed. See `shared.error.Error` for why it says so little. Tag `5`. */
   z.strictObject({ error: Error }),
 ]);
@@ -34,9 +38,13 @@ export function decode(bytes: Uint8Array): Frame {
     case 3:
       return "in_use";
     case 4:
-      return "forbidden";
+      return "unauthorized";
     case 5:
       return { error: Error.parse(jsonOf(rest)) };
+    case 6:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case 7:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

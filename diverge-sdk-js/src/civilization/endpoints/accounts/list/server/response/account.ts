@@ -4,23 +4,24 @@ import { z } from "zod";
 import { UtcDateTime } from "../../../../../time.js";
 import { Creator } from "../../../../../../civilization/creator/creator.js";
 import { Identity } from "../../../../../../shared/identity.js";
+import { Authorizer } from "../../../../../authorizer/authorizer.js";
 import type { Keyed } from "../../../../../../shared/listing/keyed.js";
 import { skipEmpty, skipFalse } from "../../../../../../wire/encode.js";
 
 /**
- * One account: its identity, what it is for, the roles it holds,
+ * One account: its identity, what it is for, its authorizer,
  * whether a client is connected as it now, its tags, when it was
  * created and by whom, and whether the civilization's configuration names it
- * an administrator, which holds every grant there is, whatever its
- * roles. A list sends them oldest created first.
+ * an administrator, every request of which is authorized, whatever its
+ * authorizer. A list sends them oldest created first.
  */
 export const Account = z.object({
   /** The identity the account is: the `(issuer, subject)` a client's token establishes. */
   identity: Identity,
   /** What the account is for, as its create or edit said. Absent, none. */
   description: z.string().optional(),
-  /** The roles it holds, by name, sorted bytewise. Absent when empty. */
-  roles: skipEmpty(z.array(z.string())),
+  /** What authorizes every request it puts to the civilization: see `authorizer`. Of an administrator, what will once it is one no more. */
+  authorizer: Authorizer,
   /** Whether a client is connected as it now. */
   connected: z.boolean(),
   /** When that last changed; absent for one never connected as. */

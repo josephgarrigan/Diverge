@@ -15,17 +15,30 @@ use crate::wire::encode::{Encode, Writer};
 ///
 /// A payload leads with one byte saying which — `0` for
 /// [`Bytes`](Self::Bytes), `1` for [`NotFound`](Self::NotFound), `2`
-/// for [`Forbidden`](Self::Forbidden), `3` for [`Error`](Self::Error).
+/// for [`Unauthorized`](Self::Unauthorized), `3` for [`Error`](Self::Error).
 /// The rules:
 ///
 /// 1. `Bytes` comes zero or more times, in the order the database
 ///    said them, and the finish follows the last: the session over,
 ///    by either end. Where they are cut means nothing.
-/// 2. `NotFound`, `Forbidden` and `Error` each come alone, with
+/// 2. `NotFound`, `Unauthorized` and `Error` each come alone, with
 ///    nothing before them, and the finish follows: no connection was
 ///    made.
 /// 3. What fails once the connection is admitted is in the bytes, as
 ///    Postgres's own `ErrorResponse`: see [`connect`](super::super::super).
+///
+/// # Unauthorized
+///
+/// [`Unauthorized`](Self::Unauthorized), tag `2`,
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), tag `5`
+/// and then the message, and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError), tag `4`
+/// and then the error, are answers every endpoint has: the authorizer
+/// of whoever the request is served for refused it, saying more or not,
+/// or gave no answer,
+/// and nothing was done. Each comes alone, with nothing before it,
+/// then the finish. Nothing is retried. See
+/// [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
@@ -48,16 +61,27 @@ pub enum Frame {
     /// What the compartment would be of is not there, and it is on no
     /// record. Tag `1`.
     NotFound,
-    /// The account the request is served for holds no grant allowing
-    /// it. Tag `2`.
-    Forbidden,
+    /// The authorizer refused the request. Tag `2`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `4`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `5`.
+    UnauthorizedWithMessage(String),
     /// A failure before anything was dialled. Tag `3`.
     Error(Error),
 }
 
 const BYTES: u8 = 0;
 const NOT_FOUND: u8 = 1;
-const FORBIDDEN: u8 = 2;
+const UNAUTHORIZED: u8 = 2;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 4;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 5;
 const ERROR: u8 = 3;
 
 impl Encode for Frame {
@@ -77,9 +101,17 @@ impl Encode for Frame {
                 out.extend_from_slice(&[NOT_FOUND]);
                 Ok(())
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -96,7 +128,9 @@ pub fn decode(bytes: &Bytes, payload: &[u8]) -> Result<Frame, FrameError> {
     Ok(match *tag {
         BYTES => Frame::Bytes(bytes.slice_ref(rest)),
         NOT_FOUND => Frame::NotFound,
-        FORBIDDEN => Frame::Forbidden,
+        UNAUTHORIZED => Frame::Unauthorized,
+        UNAUTHORIZED_WITH_ERROR => Frame::UnauthorizedWithError(Error::decode(rest).map_err(FrameError::Body)?),
+        UNAUTHORIZED_WITH_MESSAGE => Frame::UnauthorizedWithMessage(serde_json::from_slice(rest).map_err(FrameError::Body)?),
         ERROR => Frame::Error(Error::decode(rest).map_err(FrameError::Body)?),
         tag => return Err(FrameError::UnknownTag(tag)),
     })

@@ -17,12 +17,11 @@ use super::Outcome;
 #[derive(Debug)]
 pub struct State {
     /// What the supervisor's first start is deployed by: the
-    /// attachment, the registration or the boot that kept the tool.
+    /// create, the attach, the naming or the boot that kept the tool.
     /// Every start after it is a restart.
     pub first: Cause,
-    /// The supervisor's last start, `None` before its first: what a
-    /// registration that declared the eager tool waits on for it to be
-    /// up or to have failed. The supervisor holds the sender, so the
+    /// The supervisor's last start, `None` before its first: what
+    /// a use of the tool waits on for it to be up or to have failed. The supervisor holds the sender, so the
     /// word ends with it — the eager tool kept no more, or its row
     /// gone.
     pub started: watch::Receiver<Option<Outcome>>,

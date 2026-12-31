@@ -15,10 +15,14 @@ pub fn body<Q: DeserializeOwned>(text: Option<&str>) -> Result<Q, Error> {
 
 /// `text` decoded as `T`, the failure naming the path to the member
 /// that was wrong: what [`body`] is made of, for the other JSON a leaf
-/// takes.
+/// takes. `text` is the one value and nothing after it.
 pub fn json<T: DeserializeOwned>(
     text: &str,
 ) -> Result<T, serde_path_to_error::Error<serde_json::Error>> {
     let mut deserializer = serde_json::Deserializer::from_str(text);
-    serde_path_to_error::deserialize(&mut deserializer)
+    let value = serde_path_to_error::deserialize(&mut deserializer)?;
+    // One value, and nothing after it: a second would be dropped with
+    // no word said.
+    deserializer.end().map_err(|error| serde_path_to_error::Error::new(serde_path_to_error::Track::new().path(), error))?;
+    Ok(value)
 }

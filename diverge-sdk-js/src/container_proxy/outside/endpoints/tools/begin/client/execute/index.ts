@@ -6,7 +6,7 @@
 // opens on the scope, to relay; the `Events`, which are the main
 // stream after `begun` — the proxy's word whenever the container goes
 // active and inactive, and how its end is heard and told apart from
-// the connection dying; and what the program declared, a
+// the connection dying; and what the program is, a
 // `Registered`.
 
 export * from "./error.js";

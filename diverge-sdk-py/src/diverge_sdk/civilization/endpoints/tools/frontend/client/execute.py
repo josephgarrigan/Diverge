@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from diverge_sdk import CHUNK_SIZE
 from diverge_sdk.civilization.client import one_shot, stream
 from diverge_sdk.civilization.client.error import OpenError
 from diverge_sdk.wire.client.handle import Handle
@@ -35,7 +36,9 @@ class Frontend:
         """Send a piece of the body; resolves once the civilization has taken
         it. The next is sent once this resolves, which keeps them in
         order."""
-        await self._send(channel_request.Body(body=data), True)
+        # Pieces of the size of one, in order.
+        for at in range(0, len(data), CHUNK_SIZE):
+            await self._send(channel_request.Body(body=data[at : at + CHUNK_SIZE]), True)
 
     async def end(self) -> None:
         """End the body; resolves once the civilization has taken it."""

@@ -4,7 +4,7 @@ use bytes::Bytes;
 
 use crate::wire::decode::Decode as _;
 use crate::provider::endpoints::containers::agents::run::server::channel_response;
-use crate::provider::endpoints::containers::client::Answered;
+use crate::provider::endpoints::containers::client::{Answered, Refused};
 use crate::shared::error::Error;
 
 /// The file is at the destination in the other container, once; or
@@ -17,10 +17,10 @@ impl Answered for Transfer {
     type Error = channel_response::transfer::FrameError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<(), Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<(), Refused<Error>>, Self::Error> {
         Ok(match channel_response::transfer::Frame::decode(&payload)? {
             channel_response::transfer::Frame::Transferred(_) => Ok(()),
-            channel_response::transfer::Frame::Error(error) => Err(error),
+            channel_response::transfer::Frame::Error(error) => Err(Refused::With(error)),
         })
     }
 }

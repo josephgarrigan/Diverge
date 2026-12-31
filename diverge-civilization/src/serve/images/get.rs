@@ -4,17 +4,15 @@ use chrono::{DateTime, Utc};
 use diverge_sdk::civilization::endpoints::images::get::client::request;
 use diverge_sdk::civilization::endpoints::images::get::server::response::Frame;
 use diverge_sdk::civilization::endpoints::images::list::server::response::Image;
-use diverge_sdk::civilization::grant::images::Action;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
 use crate::civilization::Civilization;
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::store;
 
 /// Answer the get and finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Civilization) {
-    let answer = match serve(frame, who, civilization).await {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Civilization) {
+    let answer = match serve(frame, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
     };
@@ -24,46 +22,29 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 
 /// The rules:
 ///
-/// 1. `Forbidden` with no `get` grant over images at all.
-/// 2. `NotFound` for a provider the civilization keeps no record of;
-///    `Forbidden` for one no `get` grant reaches, by its identity or
-///    its tags.
-/// 3. **Read from what the civilization holds**, as a list is: the mirror of
+/// 1. `NotFound` for a provider the civilization keeps no record of.
+/// 2. **Read from what the civilization holds**, as a list is: the mirror of
 ///    its Store on the provider, once its listing is whole, which is
 ///    waited for. `Error` where there is no
 ///    mirror — the provider is not connected now, or keeps no Store —
 ///    or the listing failed, in its words. The provider is not
 ///    asked.
-/// 4. `NotFound` where the listing holds no image of the digest; else
+/// 3. `NotFound` where the listing holds no image of the digest; else
 ///    the image as a list reports it.
-async fn serve(frame: request::Frame, who: Who, civilization: &Civilization) -> Result<Frame, store::Error> {
-    let standing = {
-        let mut conn = civilization.store.acquire().await?;
-        Standing::of(&mut conn, who).await?
-    };
+async fn serve(frame: request::Frame, civilization: &Civilization) -> Result<Frame, store::Error> {
     // Rule 1.
-    let Some(standing) = standing else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::images::holds(&standing, Action::Get) {
-        return Ok(Frame::Forbidden);
-    }
-    // Rule 2.
     let records = civilization.providers.all();
     let Some(record) = records.iter().find(|record| record.identity == frame.provider) else {
         return Ok(Frame::NotFound);
     };
-    if !judge::images::over(&standing, Action::Get, record) {
-        return Ok(Frame::Forbidden);
-    }
-    // Rule 3.
+    // Rule 2.
     let Some(mirror) = civilization.live.store(&record.identity).await else {
         return Ok(Frame::Error(reply::failure(&"the provider is not connected now, or keeps no Store")));
     };
     if let Err(fail) = mirror.listed().await {
         return Ok(Frame::Error(fail.error()));
     }
-    // Rule 4.
+    // Rule 3.
     let Some(image) = mirror.images().await.into_iter().find(|image| image.digest == frame.digest) else {
         return Ok(Frame::NotFound);
     };

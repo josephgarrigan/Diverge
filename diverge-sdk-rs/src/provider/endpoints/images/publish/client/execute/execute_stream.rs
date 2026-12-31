@@ -121,7 +121,7 @@ impl fmt::Display for ExecuteStreamError {
             ExecuteStreamError::Unauthorized => f.write_str("the registry did not take the credential"),
             ExecuteStreamError::Denied => f.write_str("the credential may not write to the repository"),
             ExecuteStreamError::Unsupported => f.write_str("the provider has no Store"),
-            ExecuteStreamError::Refused(_) => f.write_str("the provider ended the image publish with an error"),
+            ExecuteStreamError::Refused(error) => write!(f, "the provider ended the image publish: {error}"),
         }
     }
 }

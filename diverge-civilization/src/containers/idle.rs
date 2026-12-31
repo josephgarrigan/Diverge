@@ -170,14 +170,13 @@ pub async fn idle(civilization: Arc<Civilization>, run: Arc<AgentRun>) {
 /// and since its last use. The holds, each of every kind of tool but
 /// where it says otherwise:
 ///
-/// 1. **An agent the tool is served to is in setup past its
-///    registration, has a message on its way, or is active** — any
-///    of the three, as [`Holding`](super::Holding) states. Served
-///    means declared by the agent's latest registration, or listed
-///    on the agent's record. An agent that is deployed and
+/// 1. **An agent the tool is served to is in setup, has a
+///    message on its way, or is active** — any of the three, as
+///    [`Holding`](super::Holding) states. Served means of the agent's
+///    template, or attached to the agent. An agent that is deployed and
 ///    is none of the three holds nothing. The tool is deployed with
 ///    it: an agent's start deploys every tool it is served once its
-///    registration is over, and a message for an agent that was up
+///    container is up, and a message for an agent that was up
 ///    already brings back, before it is delivered, any that had gone
 ///    down — see [`deploy::served`](super::deploy::served).
 /// 2. **An MCP exchange in flight into it**: a tool call, a resource

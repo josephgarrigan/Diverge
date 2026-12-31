@@ -86,7 +86,7 @@ impl<'a> Decode<'a> for Frame<'a> {
         match *tag {
             BODY => read::response::Frame::decode(rest)
                 .map(Frame::Body)
-                .map_err(|error| match error {}),
+                .map_err(FrameError::TooLarge),
             ERROR => {
                 Error::decode(rest).map(Frame::Error).map_err(FrameError::Error)
             }
@@ -107,6 +107,8 @@ pub enum FrameError {
     UnknownTag(u8),
     /// The error did not parse.
     Error(serde_json::Error),
+    /// The content is over [`CHUNK_SIZE`](crate::CHUNK_SIZE).
+    TooLarge(crate::wire::decode::TooLarge),
 }
 
 impl fmt::Display for FrameError {
@@ -119,6 +121,7 @@ impl fmt::Display for FrameError {
             FrameError::Error(error) => {
                 write!(f, "read error did not parse: {error}")
             }
+            FrameError::TooLarge(error) => write!(f, "content is not read: {error}"),
         }
     }
 }
@@ -126,6 +129,7 @@ impl fmt::Display for FrameError {
 impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            FrameError::TooLarge(error) => Some(error),
             FrameError::Error(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }

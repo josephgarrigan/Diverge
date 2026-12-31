@@ -17,13 +17,17 @@ __all__ = ["Frame", "TAG", "encode", "decode"]
 class Frame(Model):
     """Answer one request made of the caller, by its id."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     id: RequestId
     """Which request, by its id: as a list, or its creator, names it."""
     response: ContentBlocks
     """The answer: its content, in order, as a chat message's is. The
     civilization reads none of it, and the creator is sent it as it is."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 15

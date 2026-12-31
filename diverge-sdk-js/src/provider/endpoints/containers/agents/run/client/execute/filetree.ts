@@ -9,6 +9,9 @@ import type { Error as Refusal } from "../../../../../../../shared/error.js";
 /** A snapshot, then every change, until the watch ends; an `error` is the tree that could not be watched, or is no longer. */
 export const Filetree: Answered<tree.Frame, Refusal> = (payload) => {
   const frame = filetree.decode(payload);
+  if (frame === "too_large") {
+    return "too_large";
+  }
   return "filetree" in frame ? { item: frame.filetree } : { refusal: frame.error };
 };
 

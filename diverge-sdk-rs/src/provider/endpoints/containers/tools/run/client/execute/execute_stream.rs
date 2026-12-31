@@ -72,7 +72,7 @@ impl ExecuteStream {
 
 /// One main-stream frame as the run's response frame: the two words
 /// are items, the provider's error is the end, and the id or the
-/// refusal — forbidden after the first response — is read past.
+/// refusal — unauthorized after the first response — is read past.
 fn decode(payload: &[u8]) -> Result<Decoded<Event>, response::FrameError> {
     Ok(match response::Frame::decode(payload)? {
         response::Frame::Active => Decoded::Item(Event::Active),
@@ -80,7 +80,8 @@ fn decode(payload: &[u8]) -> Result<Decoded<Event>, response::FrameError> {
         response::Frame::Error(error) => Decoded::Error(error),
         response::Frame::Id(_)
         | response::Frame::Unsupported
-        | response::Frame::ProofFailed => Decoded::Skip,
+        | response::Frame::ProofFailed
+        | response::Frame::TooLarge => Decoded::Skip,
     })
 }
 

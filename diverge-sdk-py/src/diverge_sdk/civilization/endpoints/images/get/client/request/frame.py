@@ -17,12 +17,16 @@ class Frame(Model):
     """Ask the civilization for one image in its Store on a provider, by the
     provider and the digest: the two that name it, as `list` answers them."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     provider: Identity
     """The provider whose Store of the civilization's is read: see `Identity`."""
     digest: str
     """The image's manifest digest, `<algorithm>:<hex>`."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 162

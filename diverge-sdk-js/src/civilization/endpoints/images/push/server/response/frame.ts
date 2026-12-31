@@ -17,7 +17,7 @@ import { Pushed } from "./pushed.js";
  * platforms held, in the order they happen; then exactly one of the
  * others; then the finish.
  *
- * 1. Judged first: `forbidden` and `not_found` come with nothing
+ * 1. Judged first: `unauthorized` and `not_found` come with nothing
  *    before them, since nothing was asked of the provider.
  * 2. Then the provider's own answers, relayed: `{ pushed }`,
  *    `{ exists }`, and the five refusals, after each of which nothing
@@ -42,8 +42,12 @@ export const Frame = z.union([
   z.literal("malformed"),
   /** The provider has no Store, and nothing moved. Tag `7`. */
   z.literal("unsupported"),
-  /** The caller's grants do not allow it: no `push` over images reaching the provider. Tag `8`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `8`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `13`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `14`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** The provider is none the civilization keeps a record of. Tag `9`. */
   z.literal("not_found"),
   /** A failure, in the civilization's words or the provider's. Tag `10`. */
@@ -63,7 +67,9 @@ const UNAVAILABLE = 4;
 const PROOF_FAILED = 5;
 const MALFORMED = 6;
 const UNSUPPORTED = 7;
-const FORBIDDEN = 8;
+const UNAUTHORIZED = 8;
+const UNAUTHORIZED_WITH_ERROR = 13;
+const UNAUTHORIZED_WITH_MESSAGE = 14;
 const NOT_FOUND = 9;
 const ERROR = 10;
 const PLATFORM_NOT_FOUND = 11;
@@ -93,8 +99,12 @@ export function decode(bytes: Uint8Array): Frame {
       return "malformed";
     case UNSUPPORTED:
       return "unsupported";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case NOT_FOUND:
       return "not_found";
     case ERROR:

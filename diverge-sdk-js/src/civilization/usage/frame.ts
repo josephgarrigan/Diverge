@@ -24,8 +24,12 @@ export const Frame = z.union([
   z.literal("unsupported"),
   /** Nothing of the caller's is the one named. Tag `3`. */
   z.literal("not_found"),
-  /** The account the request is served for holds no grant allowing it. Tag `4`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing was asked. Tag `4`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through. The error says why. Tag `6`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `7`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure: the provider's, or the civilization's where it could not ask. Tag `5`. */
   z.strictObject({ error: Error }),
 ]);
@@ -35,8 +39,10 @@ const USAGE = 0;
 const NOT_DEPLOYED = 1;
 const UNSUPPORTED = 2;
 const NOT_FOUND = 3;
-const FORBIDDEN = 4;
+const UNAUTHORIZED = 4;
 const ERROR = 5;
+const UNAUTHORIZED_WITH_ERROR = 6;
+const UNAUTHORIZED_WITH_MESSAGE = 7;
 
 /**
  * A frame out of its payload: the tag byte, then the variant's own
@@ -54,8 +60,12 @@ export function decode(bytes: Uint8Array): Frame {
       return "unsupported";
     case NOT_FOUND:
       return "not_found";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:

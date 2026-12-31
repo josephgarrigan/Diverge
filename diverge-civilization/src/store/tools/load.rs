@@ -104,16 +104,6 @@ pub async fn of_agent(conn: &mut PgConnection, agent: AgentId) -> Result<Vec<Too
     rows.iter().map(row::tool).collect()
 }
 
-/// The template of every tool no agent has, each once: what a reaping
-/// at the civilization's start looks at.
-pub async fn unheld_templates(conn: &mut PgConnection) -> Result<Vec<String>, Error> {
-    Ok(sqlx::query_scalar(
-        "SELECT DISTINCT t.template FROM diverge.tools t WHERE NOT EXISTS (SELECT 1 FROM diverge.tools_holds h WHERE h.tool = t.id)",
-    )
-        .fetch_all(&mut *conn)
-        .await?)
-}
-
 /// The template of every tool the agent has or owns, each once: what
 /// its delete locks before
 /// it removes anything.
@@ -126,11 +116,11 @@ pub async fn templates_of_agent(conn: &mut PgConnection, agent: AgentId) -> Resu
     .await?)
 }
 
-/// The tool of the template the agent's record lists; `None` where it
-/// lists none.
-pub async fn listed(conn: &mut PgConnection, agent: AgentId, template: &str) -> Result<Option<ToolId>, Error> {
+/// The tool of the template the agent has, by its own template or
+/// attached; `None` where it has none.
+pub async fn had(conn: &mut PgConnection, agent: AgentId, template: &str) -> Result<Option<ToolId>, Error> {
     let id: Option<i64> = sqlx::query_scalar(
-        "SELECT t.id FROM diverge.tools t JOIN diverge.tools_holds h ON h.tool = t.id WHERE h.agent = $1 AND h.listed AND t.template = $2",
+        "SELECT t.id FROM diverge.tools t JOIN diverge.tools_holds h ON h.tool = t.id WHERE h.agent = $1 AND t.template = $2",
     )
     .bind(agent.0)
     .bind(template)

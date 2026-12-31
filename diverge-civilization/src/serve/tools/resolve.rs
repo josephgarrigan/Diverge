@@ -15,7 +15,7 @@ use crate::store::{self, tools};
 /// for a template that is none or an owner it has no tool under.
 /// With `lock`, the row is locked for the transaction. Nothing is
 /// started here: a request that needs the container up deploys it
-/// after it is judged, by
+/// after it is found, by
 /// [`open_tool`](crate::serve::files::open_tool).
 pub async fn resolve(
     conn: &mut PgConnection,

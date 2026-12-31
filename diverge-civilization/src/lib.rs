@@ -2,34 +2,26 @@
 //!
 //! A civilization is what a client of the civilization protocol —
 //! [`diverge_sdk::civilization`] — asks for agents, tools, providers,
-//! accounts, roles and the database. The SDK
+//! accounts and the database. The SDK
 //! defines every request and every answer, and the frame-level
 //! server, [`diverge_sdk::wire::server`], that reads scopes off a
-//! socket; what it does not hold is the civilization itself — the judgment
-//! of who is asking, the records of what exists, and the doing — and
+//! socket; what it does not hold is the civilization itself — who
+//! is asking and whether it is authorized, the records of what exists, and the doing — and
 //! this crate is where that goes. `ARCHITECTURE_1.md` in `reports/`
 //! is the whole of it in one page; this is what of it exists.
 //!
 //! # What serves today
 //!
-//! Every request of the wire: the fourteen over accounts and roles,
-//! the four over the providers and the remote civilizations the
-//! configuration names, the twelve over the two template families,
-//! the twelve over agents — their messages, and the files of their
-//! containers — the fourteen over tools, attachments
-//! and their containers' files, the one that reads
-//! an agent's or a tool's log, and the two over the database —
-//! are served as the wire states them, and every connection is
-//! judged. A file or a
+//! Every request of the wire: each is put to its caller's authorizer
+//! first, [`authorizers`], and then served as the wire states it. A file or a
 //! directory moves between containers on
 //! the civilization's own connections, [`transfers`]. An agent's container runs on
 //! a provider from its first message and stops after `idle_seconds`
 //! unused — active being a loop running or a call in flight, and
 //! nothing else; a tool's runs while a container of the civilization's uses
-//! it, and not a moment longer; an agent's declared dependencies are deployed the moment
-//! its container asks, tools of its own for its container's life;
+//! it, and not a moment longer;
 //! the provider's asks on a run — the container's `/civilization`
-//! connections, its tool calls, its dependencies — are
+//! connections, its tool calls — are
 //! answered by [`containers`]; its database
 //! connections each reach one of its three compartments — its own,
 //! its template's or its image's, as the connection names — the
@@ -58,7 +50,7 @@
 //! the civilization runs on — its own, started beside it, or a remote one,
 //! as its `civilization.yaml` says, [`config`] — in a schema of the civilization's,
 //! [`store`]; who a
-//! connection is and what each request may do is [`judge`]; what is
+//! connection is is [`judge`]; what is
 //! live and shared is [`civilization`]; the local Postgres is [`postgres`];
 //! the connections to providers are [`providers`]; what every file
 //! movement is made of is [`content`]; every agent's
@@ -76,7 +68,7 @@
 //! admits no provider: by default the civilization accepts no connection at
 //! all. The first accounts are its administrators: every identity
 //! `civilization.yaml`'s `admins` names is made an account at the start, if
-//! it is none, and holds every grant while it is named, as
+//! it is none, and everything it asks is authorized while it is named, as
 //! [`store::accounts::sync_admins`] states.
 //!
 //! # The directory
@@ -88,6 +80,7 @@
 //! more here, and one that runs its own keeps that under
 //! `<root>/civilization/postgres/`, the local cluster's own directory.
 
+pub mod authorizers;
 pub mod commands;
 pub mod config;
 pub mod containers;

@@ -5,11 +5,13 @@ use diverge_sdk::shared::mcp::prefix::fold;
 use rmcp::model::{ClientConfig, ClientResult, ServerNotification, ServerRequest};
 use rmcp::service::{NotificationContext, RequestContext, ServiceExt as _};
 use rmcp::model::ProtocolVersion;
+use diverge_sdk::container_proxy::inside::transport;
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::{ClientLifecycleMode, serve_client_with_lifecycle};
 use rmcp::{ErrorData, RoleClient, Service};
 
 use super::{url, version};
+use crate::program::Failed;
 
 /// The server's `serverInfo.name`, as it answers a `server/discover` on
 /// 2026-07-28, or else one `initialize`.
@@ -31,10 +33,10 @@ use super::{url, version};
 ///    nothing else to merge it under.
 /// 4. **It is told as the server said it.** Unfolded: whoever merges
 ///    the list folds it.
-pub async fn name() -> Result<String, Error> {
+pub async fn name() -> Result<String, Failed> {
     let modern = serve_client_with_lifecycle(
         Asker,
-        StreamableHttpClientTransport::from_uri(url()),
+        StreamableHttpClientTransport::from_config(transport(url())),
         ClientLifecycleMode::Discover { preferred_versions: vec![ProtocolVersion::V_2026_07_28] },
     )
     .await
@@ -48,7 +50,7 @@ pub async fn name() -> Result<String, Error> {
         Some(name) => Some(name),
         None => {
             let client = Asker
-                .serve(StreamableHttpClientTransport::from_uri(url()))
+                .serve(StreamableHttpClientTransport::from_config(transport(url())))
                 .await
                 .map_err(|error| refusal(format!("the server did not answer `initialize`: {error}")))?;
             let name = client
@@ -68,11 +70,11 @@ pub async fn name() -> Result<String, Error> {
 }
 
 /// Why the name could not be had, as the begin's `Error`.
-fn refusal(reason: String) -> Error {
-    Error(serde_json::json!({
+fn refusal(reason: String) -> Failed {
+    Failed::Error(Error(serde_json::json!({
         "kind": "program",
         "error": reason,
-    }))
+    })))
 }
 
 /// The asker's own side: it introduces nobody, answers the server's

@@ -39,6 +39,12 @@ class Frame(Strict):
        connection's source address: that connection is closed then. Every
        other change is the record's alone."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     identity: Identity
     """The provider, by the identity its token establishes."""
     ips: Nullable[list[Ip]] = MISSING
@@ -47,8 +53,6 @@ class Frame(Strict):
     record's is kept: see `shared.nullable`."""
     description: str | None = Field(default=None, exclude_if=is_none)
     """The description — the operator's note — in place of the record's."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 137

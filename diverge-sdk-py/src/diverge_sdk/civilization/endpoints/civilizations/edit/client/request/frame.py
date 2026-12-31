@@ -29,6 +29,12 @@ class Frame(Strict):
     `max` of the civilization's `connections` leaves no room for another
     beside it."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     id: CivilizationId
     """The record, by its ID."""
     description: str | None = Field(default=None, exclude_if=is_none)
@@ -36,8 +42,6 @@ class Frame(Strict):
     address: str | None = Field(default=None, exclude_if=is_none)
     """The address, in place of the record's: `host:port`, or a URL with
     a scheme of its own. Not checked here."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 131

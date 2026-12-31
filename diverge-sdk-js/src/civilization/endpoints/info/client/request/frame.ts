@@ -6,10 +6,12 @@ import { Relay } from "../../../../../shared/relay.js";
 
 /**
  * Ask the civilization what it is. Carries nothing of its own, as the
- * provider's info does; only the `relay` every civilization request carries,
- * to ask another civilization instead.
+ * provider's info does; only what every civilization request carries: a
+ * `justification`, and the `relay` that asks another civilization instead.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
 });

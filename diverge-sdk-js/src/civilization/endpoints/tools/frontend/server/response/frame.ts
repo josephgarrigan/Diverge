@@ -9,10 +9,10 @@ import { Head } from "../../../../../../shared/containers/frontend/output/head.j
 /**
  * A frontend request's answer, as JSON writes it: the response's head;
  * a piece of its body, its bytes in standard base64; or nothing is the
- * one named, forbidden, no frontend, or a failure. What the stream
+ * one named, unauthorized, no frontend, or a failure. What the stream
  * yields is the `Item`, the same frame with the bytes. A stream:
  * exactly one `head`, then any number of `body`, then the finish; or
- * exactly one `not_found`, `forbidden`, `no_frontend` or `error`, then
+ * exactly one `not_found`, `unauthorized`, `no_frontend` or `error`, then
  * the finish; an `error` also ends a body broken off.
  */
 export const Frame = z.union([
@@ -22,8 +22,12 @@ export const Frame = z.union([
   z.strictObject({ body: z.base64() }),
   /** Nothing is the one named. Tag `2`. */
   z.literal("not_found"),
-  /** The requester holds no `frontend` grant reaching it. Tag `3`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `3`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `6`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `7`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** The tool's image declares no frontend. Tag `4`. */
   z.literal("no_frontend"),
   /** No answer, or the civilization failed. Tag `5`. */
@@ -36,14 +40,18 @@ export type Item =
   | { readonly head: Head }
   | { readonly body: Uint8Array }
   | "not_found"
-  | "forbidden"
+  | "unauthorized"
+  | { readonly unauthorized_with_error: Error }
+  | { readonly unauthorized_with_message: string }
   | "no_frontend"
   | { readonly error: Error };
 
 const HEAD = 0;
 const BODY = 1;
 const NOT_FOUND = 2;
-const FORBIDDEN = 3;
+const UNAUTHORIZED = 3;
+const UNAUTHORIZED_WITH_ERROR = 6;
+const UNAUTHORIZED_WITH_MESSAGE = 7;
 const NO_FRONTEND = 4;
 const ERROR = 5;
 
@@ -61,8 +69,12 @@ export function decode(bytes: Uint8Array): Item {
       return { body: rest };
     case NOT_FOUND:
       return "not_found";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case NO_FRONTEND:
       return "no_frontend";
     case ERROR:

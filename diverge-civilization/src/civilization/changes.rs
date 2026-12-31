@@ -13,8 +13,6 @@ pub const CHANGES_BEHIND: usize = 256;
 pub enum Kind {
     /// Accounts: the records, and which have a client connected.
     Accounts,
-    /// Roles: the records.
-    Roles,
     /// Providers: their records, which are connected, and where the
     /// civilization stands with each.
     Providers,

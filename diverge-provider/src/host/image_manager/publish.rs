@@ -12,6 +12,7 @@ use super::{Attempt, Error, Store};
 use crate::host::container_deployer::name_ok;
 use crate::host::image_registry::{Digest, verified};
 use crate::host::registry_client::{Refused, RegistryClient, Writer};
+use crate::protocol::image_manager::Gone;
 use crate::protocol::progress::Publishing;
 use diverge_sdk::provider::endpoints::images::publish::client::request::Credential;
 use diverge_sdk::provider::endpoints::images::publish::server::response::{Blob, Published};
@@ -64,6 +65,9 @@ struct Job {
 /// 7. The reference is added to the caller's record of the image,
 ///    unless it is there already, and the publish is `Published`.
 /// 8. The attempt leaves, whatever the end.
+/// 9. **`gone` stops it** where it is: nothing more is sent, what the
+///    registry already took it keeps, and no reference is added. Once
+///    the last manifest is there the publish is done, and says so.
 pub fn publish(
     store: Arc<Store>,
     registries: Arc<RegistryClient>,
@@ -72,6 +76,7 @@ pub fn publish(
     reference: &Reference,
     tags: &[String],
     credential: Option<&Credential>,
+    gone: Gone,
 ) -> Publish {
     let job = Job {
         store,
@@ -84,7 +89,7 @@ pub fn publish(
     };
     let (sender, receiver) = mpsc::channel(1);
     tokio::spawn(async move {
-        match job.run(&sender).await {
+        match job.run(&sender, gone).await {
             Ok(end) => {
                 let _ = sender.send(Ok(end)).await;
             }
@@ -107,7 +112,7 @@ pub fn tag_ok(tag: &str) -> bool {
 
 impl Job {
     /// The whole publish; what it returns is its end.
-    async fn run(&self, sender: &Sender<Result<Publishing, Error>>) -> Result<Publishing, Error> {
+    async fn run(&self, sender: &Sender<Result<Publishing, Error>>, gone: Gone) -> Result<Publishing, Error> {
         // Rules 1 to 3.
         let Some(digest) = Digest::parse(&self.digest) else {
             return Ok(Publishing::NotFound);
@@ -126,10 +131,15 @@ impl Job {
         }
         // Rules 4 to 8.
         let attempt = self.store.enter().await;
-        let outcome = self.send(&digest, attempt, sender).await;
+        let outcome = tokio::select! {
+            outcome = self.send(&digest, attempt, sender) => Some(outcome),
+            // Rule 9.
+            () = gone => None,
+        };
         self.store.leave(attempt).await;
         match outcome {
-            Ok(()) => {
+            None => Err(Error::Stopped),
+            Some(Ok(())) => {
                 let reference = self.reference.clone();
                 self.store
                     .amend(&self.client_identity, &digest, |record| {
@@ -140,9 +150,9 @@ impl Job {
                     .await?;
                 Ok(Publishing::Published(Published { digest: digest.to_string() }))
             }
-            Err(Refused::Unauthorized) => Ok(Publishing::Unauthorized),
-            Err(Refused::Denied) => Ok(Publishing::Denied),
-            Err(Refused::Other(error)) => Err(Error::Registry(error)),
+            Some(Err(Refused::Unauthorized)) => Ok(Publishing::Unauthorized),
+            Some(Err(Refused::Denied)) => Ok(Publishing::Denied),
+            Some(Err(Refused::Other(error))) => Err(Error::Registry(error)),
         }
     }
 

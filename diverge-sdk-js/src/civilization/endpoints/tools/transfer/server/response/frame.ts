@@ -6,7 +6,7 @@ import { Error } from "../../../../../../shared/error.js";
 
 /**
  * A transfer's answer: it landed, no tool is the one named or nothing is at the
- * path, no agent or tool is the destination's, forbidden, or a failure. Exactly
+ * path, no agent or tool is the destination's, unauthorized, or a failure. Exactly
  * one per scope, before the finish; a file is at the destination whole or as it
  * was, never the half between, and files that landed before a failure stay.
  */
@@ -17,8 +17,12 @@ export const Frame = z.union([
   z.literal("not_found"),
   /** The destination names an agent or a tool that is none; nothing landed. Tag `2`. */
   z.literal("no_destination"),
-  /** The account the request is served for holds no grant allowing it; nothing changed. Tag `4`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `4`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `3`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `6`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure. See `shared.error.Error` for why it says so little. Tag `5`. */
   z.strictObject({ error: Error }),
 ]);
@@ -27,7 +31,9 @@ export type Frame = z.infer<typeof Frame>;
 const TRANSFERRED = 0;
 const NOT_FOUND = 1;
 const NO_DESTINATION = 2;
-const FORBIDDEN = 4;
+const UNAUTHORIZED = 4;
+const UNAUTHORIZED_WITH_ERROR = 3;
+const UNAUTHORIZED_WITH_MESSAGE = 6;
 const ERROR = 5;
 
 /**
@@ -45,8 +51,12 @@ export function decode(bytes: Uint8Array): Frame {
       return "not_found";
     case NO_DESTINATION:
       return "no_destination";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:

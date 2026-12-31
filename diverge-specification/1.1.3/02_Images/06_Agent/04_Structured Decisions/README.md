@@ -142,7 +142,12 @@ member `key` and the member `decisions`.
 - **`key`.** A string: the `key` of the decision the chunk answers,
   as the decision carried it. The member is what ties the answers to
   their decision. A chunk with no `key`, or with a `key` that no
-  decision taken and not yet answered carried, answers no decision.
+  decision the loop has taken and not yet answered carried, answers no
+  decision.
+- **In the loop of the decision.** The program answers a decision in
+  the loop that took it, and never in a later loop. A caller may treat
+  the answers of a later loop as the answers to no decision, whatever
+  their `key` is.
 - **`decisions`.** One JSON object, with exactly one member for each
   question of the decision. The name of each member is the `id` of a
   question. The value of each member is the answer to that question,

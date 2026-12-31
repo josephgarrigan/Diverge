@@ -7,7 +7,6 @@
 // | interface        | answers |
 // |------------------|---------|
 // | `OciStore`       | whether the caller holds an image, under what name, its manifests and blobs, and the proof that it holds it |
-// | `Registrar`      | the container's registration: its dependencies run, the permissions it holds |
 // | `PostgresDialer` | the container's database connections |
 // | `Civilization`         | the frames of the container's civilization connection |
 // | `McpServer`      | the container's tool calls outward |
@@ -20,4 +19,3 @@ export * from "./civilization.js";
 export * from "./mcp_server.js";
 export * from "./oci_store.js";
 export * from "./postgres_dialer.js";
-export * from "./registrar.js";

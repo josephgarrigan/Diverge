@@ -5,7 +5,7 @@ use std::convert::Infallible;
 
 use bytes::Bytes;
 
-use super::Answered;
+use super::{Answered, Refused};
 use crate::wire::decode::Decode as _;
 use crate::shared::containers::civilization;
 
@@ -20,7 +20,7 @@ impl Answered for Civilization {
     type Error = civilization::client::FrameError;
     type Refusal = Infallible;
 
-    fn decode(payload: Bytes) -> Result<Result<civilization::client::Owned, Infallible>, civilization::client::FrameError> {
+    fn decode(payload: Bytes) -> Result<Result<civilization::client::Owned, Refused<Infallible>>, civilization::client::FrameError> {
         let frame = civilization::client::Frame::decode(&payload)?;
         Ok(Ok(civilization::client::Owned::from(frame)))
     }

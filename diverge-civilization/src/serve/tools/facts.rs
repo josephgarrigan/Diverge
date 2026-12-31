@@ -2,27 +2,24 @@
 //! runs, loaded.
 
 use diverge_sdk::civilization::agent_log::Provider;
-use diverge_sdk::civilization::endpoints::tools::list::server::response::{Attached, Listed, Run};
-use diverge_sdk::civilization::grant::tools::Over;
+use diverge_sdk::civilization::endpoints::tools::list::server::response::{Listed, Run};
 use diverge_sdk::civilization::key;
 use sqlx::PgConnection;
 
 use crate::containers::ToolRun;
 use crate::civilization::Civilization;
 use crate::judge::filter::tools::Facts;
-use crate::judge::{self, Standing};
 use crate::store::tools::Tool;
 use crate::store::{self, ToolId, agents, tools};
 
 /// What a row does not carry: whose the tool is, as the wire names
-/// it, the agents attached to it, and its run.
+/// it, the agents that have it, and its run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Loaded {
     /// Whose it is.
     pub owner: key::Owner,
-    /// The agents attached, in order, each with when it last declared
-    /// the template.
-    pub attached: Vec<Attached>,
+    /// The agents that have it, in the order they came to.
+    pub agents: Vec<key::Agent>,
     /// Its run, while its container is up.
     pub run: Option<Run>,
     /// Whether it is working now: a call or a read in flight.
@@ -30,12 +27,12 @@ pub struct Loaded {
 }
 
 impl Loaded {
-    /// The facts a grant and a filter judge the tool by.
+    /// The facts a filter judges the tool by.
     pub fn facts<'a>(&'a self, tool: &'a Tool) -> Facts<'a> {
         Facts {
             tool,
             owner: &self.owner,
-            attached: &self.attached,
+            agents: &self.agents,
             deployed: self.run.is_some(),
         }
     }
@@ -43,7 +40,7 @@ impl Loaded {
     /// The tool as a list reports it, its template's arguments with it
     /// where `arguments` says so.
     pub fn report(self, tool: &Tool, arguments: bool) -> Listed {
-        tool.report(self.owner, self.attached, self.active, self.run, arguments)
+        tool.report(self.owner, self.agents, self.active, self.run, arguments)
     }
 }
 
@@ -57,7 +54,7 @@ pub fn run_of(run: &ToolRun) -> Run {
     }
 }
 
-/// The tool's owner, attachments and run, loaded now. `None` for a
+/// The tool's owner, the agents that have it and its run, loaded now. `None` for a
 /// per-agent tool whose agent is gone, which is a row on its way out.
 pub async fn load(conn: &mut PgConnection, civilization: &Civilization, tool: &Tool) -> Result<Option<Loaded>, store::Error> {
     let owner_agent = match tool.owner_agent {
@@ -67,34 +64,19 @@ pub async fn load(conn: &mut PgConnection, civilization: &Civilization, tool: &T
     let Some(owner) = tool.owner(owner_agent.as_ref()) else {
         return Ok(None);
     };
-    let attached = attached_to(conn, tool.id).await?;
+    let agents = had_by(conn, tool.id).await?;
     let run = civilization.live.tool_run(tool.id).await.map(|run| run_of(&run));
     let active = civilization.live.is_busy(tool.id).await;
-    Ok(Some(Loaded { owner, attached, run, active }))
+    Ok(Some(Loaded { owner, agents, run, active }))
 }
 
-/// Whether the standing may do `action` to the tool: its owner, its
-/// attachments and its run loaded here. A tool whose owner agent is
-/// gone is reached by nothing.
-pub async fn reaches(conn: &mut PgConnection, civilization: &Civilization, standing: &Standing, action: Over, tool: &Tool) -> Result<bool, store::Error> {
-    Ok(match load(conn, civilization, tool).await? {
-        Some(loaded) => judge::tools::over(standing, action, &loaded.facts(tool)),
-        None => false,
-    })
-}
-
-/// The agents that have the tool, in the order they came to, each
-/// with how: declared, listed, or both.
-pub async fn attached_to(conn: &mut PgConnection, tool: ToolId) -> Result<Vec<Attached>, store::Error> {
-    let mut attached = Vec::new();
+/// The agents that have the tool, in the order they came to.
+pub async fn had_by(conn: &mut PgConnection, tool: ToolId) -> Result<Vec<key::Agent>, store::Error> {
+    let mut had = Vec::new();
     for hold in tools::holds::of_tool(conn, tool).await? {
         if let Some(agent) = agents::by_id(conn, hold.agent, false).await? {
-            attached.push(Attached {
-                agent: agent.key(),
-                declared: hold.declared,
-                listed: hold.listed,
-            });
+            had.push(agent.key());
         }
     }
-    Ok(attached)
+    Ok(had)
 }

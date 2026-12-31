@@ -17,15 +17,45 @@ def _response(request: ClientRequest) -> Any:
     return importlib.import_module(_BY_KIND[request.kind].module + ".server.response")
 
 
-def forbidden(request: ClientRequest) -> bytes | None:
-    """The request's own `forbidden` answer, encoded; `None` for an
+def unauthorized(request: ClientRequest) -> bytes | None:
+    """The request's own `unauthorized` answer, encoded; `None` for an
     invalid request, or a frame that cannot be written. The Rust's
-    `ClientRequest::forbidden`."""
+    `ClientRequest::unauthorized`."""
     if request.kind == "invalid":
         return None
     response = _response(request)
     try:
-        encoded: bytes = response.encode("forbidden")
+        encoded: bytes = response.encode("unauthorized")
+    except Exception:  # noqa: BLE001 - a frame that cannot be written is none
+        return None
+    return encoded
+
+
+def unauthorized_with_error(request: ClientRequest, error: shared_error.Error) -> bytes | None:
+    """The request's own `unauthorized_with_error` answer, encoded,
+    carrying `error`, why the authorizer gave no answer; `None` for an
+    invalid request, or a frame that cannot be written. The Rust's
+    `ClientRequest::unauthorized_with_error`."""
+    if request.kind == "invalid":
+        return None
+    response = _response(request)
+    try:
+        encoded: bytes = response.encode(response.UnauthorizedWithError(unauthorized_with_error=error))
+    except Exception:  # noqa: BLE001 - a frame that cannot be written is none
+        return None
+    return encoded
+
+
+def unauthorized_with_message(request: ClientRequest, message: str) -> bytes | None:
+    """The request's own `unauthorized_with_message` answer, encoded,
+    carrying `message`, what the authorizer said with its refusal; `None`
+    for an invalid request, or a frame that cannot be written. The Rust's
+    `ClientRequest::unauthorized_with_message`."""
+    if request.kind == "invalid":
+        return None
+    response = _response(request)
+    try:
+        encoded: bytes = response.encode(response.UnauthorizedWithMessage(unauthorized_with_message=message))
     except Exception:  # noqa: BLE001 - a frame that cannot be written is none
         return None
     return encoded

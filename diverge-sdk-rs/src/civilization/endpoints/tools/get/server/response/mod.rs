@@ -1,4 +1,4 @@
-//! The get response: the tool, no such tool, forbidden, or a
+//! The get response: the tool, no such tool, unauthorized, or a
 //! failure.
 //!
 //! [`Frame`] is what a response frame holds. The tool comes back as

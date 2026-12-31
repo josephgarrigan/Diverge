@@ -6,6 +6,8 @@ from typing import Annotated, Generic, TypeVar
 
 from pydantic import BaseModel, Field
 
+from diverge_sdk._model import is_empty
+from diverge_sdk.civilization.authorizer.authorizer import Authorizer
 from diverge_sdk.civilization.endpoints.agents.create.client.request.image import Image
 from diverge_sdk.shared.error import JsonValue
 
@@ -22,7 +24,8 @@ class Template(Flat, Generic[TypeT]):
     """Everything an agent is made from that is the same for
     every one made from it, and that the image does not say for itself:
     what it is for, the image, what it is given beyond what the image
-    needs, and the arguments. What is not here is what differs
+    needs, the arguments, and the tools it has for as long as it is.
+    What is not here is what differs
     one to the next (the name) and what the
     image says of itself in its document: the memory and the disk it
     needs.
@@ -32,8 +35,8 @@ class Template(Flat, Generic[TypeT]):
     `TypeT` is what the family says of itself, flat among the members:
     `agents.templates.AgentType`, which is `"type":"agent"` and nothing
     beside it, so an agent template is `{"type":"agent",...}`. A tool
-    template is not this shape: it is a
-    `shared.containers.dependencies.Template`, which carries no `type`,
+    template is not this shape: it is a `Template` of its own
+    (`civilization.endpoints.tools.templates`), which carries no `type`,
     so the two hash apart however alike the rest.
 
     # The image's kind is the template's
@@ -68,6 +71,28 @@ class Template(Flat, Generic[TypeT]):
     arguments: JsonValue
     """What the image is told once, as the image defines it, for the
     container's life: handed to the container and not read here."""
+    authorizer: Authorizer
+    """What authorizes every request a container of this template puts to
+    the civilization: see `authorizer`. Required, and part of the id: it
+    never changes."""
+    tools: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
+    """The tools every agent of this template has, by the ids of their tool
+    templates, in the order the agent is served them. Part of the id, the
+    order included. The rules:
+
+    1. **Each is a tool template the civilization has**, or the template
+       is not made: the create answers `tool_template_not_found`. One
+       listed twice is the create's error. Nothing else is asked of them
+       here.
+    2. **An agent has them from its create**, which finds or makes each,
+       and is refused where one may not be made.
+    3. **None is ever taken from an agent**: a `detach` of one is
+       refused, and so is an `attach`. What an agent has beside these is
+       attached.
+    4. **A tool template listed here is not deleted** while this template
+       is.
+
+    Absent when empty."""
 
     def hashed(self) -> Template[TypeT]:
         """The template as its id hashes it: the same, with the image's

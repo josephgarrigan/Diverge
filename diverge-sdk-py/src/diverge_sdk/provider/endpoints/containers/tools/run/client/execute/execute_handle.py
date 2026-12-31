@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from mcp_types import (
     CallToolRequestParams,
     CallToolResult,
@@ -13,6 +15,8 @@ from mcp_types import (
 )
 
 from diverge_sdk.shared.containers.api import request as api_request
+from diverge_sdk.shared.containers.authorizer.request import request as authorizer_request
+from diverge_sdk.shared.containers.authorizer.response import answer as authorizer_answer
 from diverge_sdk.shared.containers.exec.request import request as exec_request
 from diverge_sdk.shared.containers.frontend import output as frontend_output
 from diverge_sdk.shared.containers.frontend import request as frontend_request
@@ -32,6 +36,7 @@ from mcp_types import ErrorData
 
 from .....client.answered import (
     ApiOutput,
+    Authorizer,
     FrontendOutput,
     McpCallTool,
     McpCloseSession,
@@ -58,7 +63,7 @@ from .write_path import WritePath
 
 __all__ = ["ExecuteHandle", "McpNotificationsStream"]
 
-McpNotificationsStream = ChannelStream[Notification, ErrorData]
+McpNotificationsStream = ChannelStream[Notification | Literal["too_large"], ErrorData]
 """The servers' notifications, for as long as the channel lives."""
 
 
@@ -259,6 +264,12 @@ class ExecuteHandle:
         `session`'s MCP session."""
         frame = channel_request.McpListResources(mcp_list_resources=Sessioned(session=session, request=params))
         return await self._scoped.unary(_asking(frame), McpListResources)
+
+    async def authorize(self, request: authorizer_request.Request) -> authorizer_answer.Answer:
+        """Ask the program whether a request is authorized. Returns once it
+        has answered, however long that takes; why it gave no answer is the
+        `refused` `UnaryError`."""
+        return await self._scoped.unary(_asking(channel_request.Authorizer(authorizer=request)), Authorizer)
 
     async def call_tool(self, session: Caller, params: CallToolRequestParams) -> CallToolResult:
         """`tools/call` against the server inside the container, on

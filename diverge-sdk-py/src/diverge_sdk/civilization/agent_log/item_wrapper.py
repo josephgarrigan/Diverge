@@ -27,8 +27,8 @@ class ItemWrapper(Flat):
 
     logs_index: Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)]
     """The item's index: counts up by one per item of the agent's log,
-    from `1`, and never repeats. What the request's `logs_index_from` and
-    `logs_index_to` span."""
+    from `1`, and never repeats, whatever of the log was deleted. What
+    the request's `logs_index_from` and `logs_index_to` span."""
     created: UtcDateTime
     """When the civilization kept the item. On the wire an RFC 3339 timestamp
     in UTC, `2026-09-21T15:04:05.123456Z`. What the request's

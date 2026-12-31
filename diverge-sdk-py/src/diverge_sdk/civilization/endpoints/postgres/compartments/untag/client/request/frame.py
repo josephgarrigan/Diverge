@@ -17,13 +17,17 @@ class Frame(Model):
     """Ask the civilization to take tags off a compartment. A tag the compartment
     did not hold is off it still, and is not a failure."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     compartment: Compartment
     """Which compartment: see `Compartment`. An agent is named by its name or
     by its template and index."""
     tags: list[str]
     """The tags, one by one. Empty changes nothing and is not a failure."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 171

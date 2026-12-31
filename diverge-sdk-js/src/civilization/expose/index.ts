@@ -3,7 +3,7 @@
 // A tool template names what of a tool made from it is to be reached
 // at a public URL, as a list of `Expose`. An exposure lasts as long as
 // its tool is there to expose, its container running or not: while an
-// agent has the tool, declared or listed. The civilization keeps each
+// agent has the tool, by its template or attached. The civilization keeps each
 // one open on a provider that offers `expose`, and answers every request by sending
 // it to the tool's door, as a frontend request or an API request of
 // its own clients. What each came to is an `Exposure`, which a get

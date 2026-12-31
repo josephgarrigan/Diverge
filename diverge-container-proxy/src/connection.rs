@@ -23,7 +23,7 @@ pub async fn accept(State(proxy): State<Arc<Proxy>>, upgrade: WebSocketUpgrade) 
     if !proxy.claim_connection().await {
         return StatusCode::CONFLICT.into_response();
     }
-    upgrade
+    diverge_sdk::wire::connection::sized(upgrade)
         .on_upgrade(move |socket| connection(socket, proxy))
         .into_response()
 }

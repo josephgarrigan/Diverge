@@ -23,11 +23,9 @@ import { ExecuteHandle } from "./execute_handle.js";
  * refusal is `refused`, the container's server's own words; a finish
  * first is `unanswered`; a chunk or a loop's word first is a proxy
  * out of order, `misrouted`. What comes back is the handle, the asks
- * the proxy will open, the conversation, and what the container's
- * program declared — the dependencies and the permissions, which the
- * server has the caller register before it sends the run's id.
+ * the proxy will open and the conversation.
  */
-export async function execute(handle: Handle, frame: request.Frame): Promise<[ExecuteHandle, Asks<Ask>, Chunks, response.Registered]> {
+export async function execute(handle: Handle, frame: request.Frame): Promise<[ExecuteHandle, Asks<Ask>, Chunks]> {
   const opened = await open(handle, () => request.encode(frame));
   if ("failure" in opened) {
     throw new ExecuteError(opened.failure, opened.cause);
@@ -47,11 +45,14 @@ export async function execute(handle: Handle, frame: request.Frame): Promise<[Ex
     scope.responseReceiver.letGo();
     throw new ExecuteError("response", cause);
   }
-  if (typeof begun === "object" && "begun" in begun) {
-    return [new ExecuteHandle(handle, scope.scope), new Asks(scope.requestReceiver, decodeAsk), new Chunks(scope.responseReceiver), begun.begun];
+  if (begun === "begun") {
+    return [new ExecuteHandle(handle, scope.scope), new Asks(scope.requestReceiver, decodeAsk), new Chunks(scope.responseReceiver)];
   }
   scope.requestReceiver.letGo();
   scope.responseReceiver.letGo();
+  if (begun === "too_large") {
+    throw new ExecuteError("too_large");
+  }
   if (typeof begun === "object" && "error" in begun) {
     throw new ExecuteError("refused", undefined, begun.error);
   }

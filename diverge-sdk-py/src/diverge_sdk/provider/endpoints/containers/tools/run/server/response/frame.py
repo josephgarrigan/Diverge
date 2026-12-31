@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, over, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 from .id import Id
@@ -47,16 +47,16 @@ class ErrorVariant(Strict):
 Frame = (
     IdVariant
     | ErrorVariant
-    | Literal["active", "inactive", "unsupported", "proof_failed"]
+    | Literal["active", "inactive", "unsupported", "proof_failed", "too_large"]
 )
 """A run's answer: the container's id, then the proxy's word whenever
 the container goes active and inactive, for as long as the scope lives,
  a refusal, or a failure.
 
 A payload leads with one byte saying which (`0` id, `6` error, `7` active, `8`
-inactive, `9` unsupported, `10` proof_failed; `1` through `5` are unused) and
-the rest is that variant's own JSON, or nothing: the four bare words carry
-nothing after the byte.
+inactive, `9` unsupported, `10` proof failed, `11` too large; `1` through `5`
+are unused) and the rest is that variant's own JSON, or nothing: the five bare
+words carry nothing after the byte.
 
 - `"active"` (tag `7`): an exchange is in flight where none was. The
   proxy's word that the container is serving until the matching
@@ -97,7 +97,12 @@ answered the proxy's one `server/discover` or, failing that, its one
 `initialize`, since the name is read from that answer, and it says no
 more: a provider knows when a CONTAINER has started, and not
 what the thing inside it does after. The channels find out, one exchange
-at a time."""
+at a time.
+
+`"too_large"` (tag `11`, nothing after it): what the program registered
+with, or the error it gave, is over `MAX_VALUE_SIZE`, and the run failed:
+the finish follows. One sent over the limit all the same is read as this.
+"""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 
@@ -115,7 +120,9 @@ the whole frame."""
 _UNSUPPORTED = 9
 _PROOF_FAILED = 10
 
-_BARE = {"active": ACTIVE, "inactive": INACTIVE, "unsupported": _UNSUPPORTED, "proof_failed": _PROOF_FAILED}
+_TOO_LARGE = 11
+
+_BARE = {"active": ACTIVE, "inactive": INACTIVE, "unsupported": _UNSUPPORTED, "proof_failed": _PROOF_FAILED, "too_large": _TOO_LARGE}
 
 
 def encode(frame: Frame) -> bytes:
@@ -130,11 +137,13 @@ def encode(frame: Frame) -> bytes:
 
 def decode(data: bytes) -> Frame:
     """The frame out of its payload, each variant parsed by its model: an
-    empty one, a tag that is none of the eleven, or a body that does not
+    empty one, a tag that is none of its variants', or a body that does not
     parse is the `DecodeError`."""
     tag, rest = split_tag(data)
+    if over(rest):
+        return "too_large"
     if tag == _ID:
-        return IdVariant(id=parse(Id, rest))
+        return IdVariant(id=value_of(Id, rest))
     if tag == _ERROR:
         return ErrorVariant(error=shared_error.decode(rest))
     if tag == ACTIVE:
@@ -145,4 +154,6 @@ def decode(data: bytes) -> Frame:
         return "unsupported"
     if tag == _PROOF_FAILED:
         return "proof_failed"
+    if tag == _TOO_LARGE:
+        return "too_large"
     raise DecodeError("unexpected_tag", tag)

@@ -16,7 +16,7 @@ Diverge Viewer: the one Tauri desktop app, empty up-front. It was `diverge-world
   it; the board tells it the nodes (`OUTLINE`) and the open one (`SELECTED`) through the registry, and it tells the
   board its bounds (`OUTLINER`). Text panels are HTML over the canvas too: clicking an
   agent opens its bottom sheet (`src/sheet/`), the agent's log held by `sheet/history.ts` — its last 25 entries asked
-  first and followed live (`logs` with `last`, `watch` and the kinds drawn for nothing excluded), the 25 before asked
+  first and followed live (`logs list` with `last`, `watch` and the kinds drawn for nothing excluded), the 25 before asked
   each time it is scrolled to its top (`last` with `logs_index_to`), one load at a time, the whole held log drawn again
   by a fresh fold when a batch arrives — and folded
   into messages (`sheet/fold.ts`): assistant chunks join into one message (text contiguous, an image breaking it), each
@@ -27,9 +27,9 @@ Diverge Viewer: the one Tauri desktop app, empty up-front. It was `diverge-world
   (`sheet/outbox.ts`, by route and agent, outliving every sheet); it stays greyed, delivered or not,
   until the log shows an account's user part matching it (first text block, else first block), which takes it out; a
   refusal leaves it red until clicked. A listed tool
-  opens its own log the same way (folded by `sheet/tool_fold.ts`); both are read through the one root `logs` endpoint,
+  opens its own log the same way (folded by `sheet/tool_fold.ts`); both are read through the one `logs list` endpoint,
   each entity carrying its `Subject`. A tool's sheet also holds the commands its container put to the civilization, and
-  clicking an account opens its command log — every request it put to the civilization, marked allowed or refused:
+  clicking an account opens its command log — every request it put to the civilization, marked authorized or refused, over the authorizer it was put to:
   every call and read the civilization routed into it, a card each with its answer, joined per caller, and each
   notification under the caller whose MCP session it came on (the proxy opens one session per caller). Clicking another
   agent or tool swaps the sheet to it; clicking it again, or ✕, closes it. The sheet has tabs, `logs`, `template` (an agent's or a tool's, as JSON: `sheet/template.ts`) and

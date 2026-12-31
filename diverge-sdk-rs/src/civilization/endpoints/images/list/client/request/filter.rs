@@ -8,9 +8,7 @@ use crate::civilization::agent_log::Identity;
 /// The filter over the images in the civilization's Stores: every member
 /// optional, and every one given a condition an image passes or does
 /// not. In a [list request](super::Frame) it is flattened into the
-/// request and narrows what the civilization sends. It is not what an images
-/// grant reaches by: a grant reaches providers, see
-/// [`grant::images`](crate::civilization::grant::images). A filter with no
+/// request and narrows what the civilization sends. A filter with no
 /// member given passes every image.
 ///
 /// # Any one of

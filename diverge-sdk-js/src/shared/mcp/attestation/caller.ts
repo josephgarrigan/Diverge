@@ -25,7 +25,8 @@ import { Tool } from "./tool.js";
  *    tool as the civilization attests one, and the scope's id.
  * 4. The public: whoever sent an HTTP request to a public URL the
  *    tool is exposed at. Nothing is known of it but the id of the one
- *    request, and the civilization judged no grant for it: what the public
+ *    request, and no authorizer was asked about
+ *    it: what the public
  *    may do is the tool's program's to decide. It comes by a frontend
  *    request or an API request only.
  *

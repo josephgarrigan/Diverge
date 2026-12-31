@@ -1,5 +1,5 @@
 //! The create response: the agent made, and what names it; its name in
-//! use; forbidden; or a failure.
+//! use; unauthorized; or a failure.
 
 mod created;
 mod frame;

@@ -39,8 +39,8 @@
 //! the name is put in the civilization's state however it is found. It is
 //! removed, by [`remove`], with
 //! what it is of — an agent's or a tool's own at the agent's or the
-//! tool's delete, a template's at the template's — or, for a
-//! dependency template's and for an image's, by a delete of its own,
+//! tool's delete, a template's at the template's — or, for an
+//! image's, by a delete of its own,
 //! see [`postgres_compartments`](crate::serve::postgres::compartments):
 //! its record in the remover's transaction, its database and its role
 //! once that is committed, by [`drop_pending`], which the civilization's

@@ -17,7 +17,7 @@ pub enum StartError {
     /// The agent is not on record any more.
     NoAgent,
     /// The tool is not on record any more: its row is gone,
-    /// its agent is, or its agent's program no longer declares it.
+    /// or its agent is.
     Gone,
     /// No provider to run on.
     Provider(NoProvider),

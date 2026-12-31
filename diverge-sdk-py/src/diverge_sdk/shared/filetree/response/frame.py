@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Strict
-from diverge_sdk.wire.decode import DecodeError
+from diverge_sdk.wire.decode import DecodeError, value
 from diverge_sdk.wire.postcard import PostcardError, Reader, Writer
 
 from .node import Node, read_node, write_node
@@ -113,7 +113,7 @@ def encode(frame: Snapshot | Inserted | Modified | Removed) -> bytes:
 def decode(data: bytes) -> Snapshot | Inserted | Modified | Removed:
     """A frame out of its postcard bytes, the whole payload consumed. Bytes
     that are not one are the `body` `DecodeError`."""
-    reader = Reader(data)
+    reader = Reader(value(data))
     try:
         index = reader.varint()
         frame: Snapshot | Inserted | Modified | Removed

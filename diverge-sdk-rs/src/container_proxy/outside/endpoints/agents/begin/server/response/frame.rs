@@ -2,8 +2,7 @@
 
 use std::fmt;
 
-use super::Registered;
-use crate::wire::decode::Decode;
+use crate::wire::decode::{Decode, over};
 use crate::wire::encode::{Encode, Writer};
 use crate::provider::endpoints::containers::agents::run::server::response::AgenticLoopChunk;
 use crate::shared::error::Error;
@@ -17,14 +16,14 @@ use crate::shared::error::Error;
 /// [`Begun`](Self::Begun), `1` for [`Error`](Self::Error), `2` for
 /// [`Chunk`](Self::Chunk), `3` for [`Active`](Self::Active), `4` for
 /// [`Inactive`](Self::Inactive) — and the rest is that variant's own
-/// JSON, or nothing: the two bare words carry nothing after the
-/// byte.
+/// JSON, or nothing: a begun and the two bare words carry nothing
+/// after the byte.
 ///
 /// # Begun, then the conversation
 ///
 /// | the scope | means |
 /// |-----------|-------|
-/// | a begun, then quiet, and stays open | the container holds its arguments, what its program declared is known, and no loop has run |
+/// | a begun, then quiet, and stays open | the container holds its arguments, and no loop has run |
 /// | a begun, an active, then chunks, and stays open | a loop is running, and the agent is speaking |
 /// | …an active, chunks, an inactive, and stays open | that loop ran and ended; the agent is quiet until the next message |
 /// | an error, then a finish | it has not begun — this connection had already begun, or the arguments were refused |
@@ -63,18 +62,12 @@ use crate::shared::error::Error;
 /// channels may be opened.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
-    /// The connection has begun, the container holds its arguments
-    /// for its life, and this is what its program declared. Tag `0`.
+    /// The connection has begun, and the container holds its
+    /// arguments for its life. Tag `0`, and nothing after it.
     ///
     /// Arrives once, when the container's server has taken the
-    /// arguments and answered its registration — as JSON, a
-    /// [`Registered`]: the dependencies, a list, empty for a program
-    /// that needs none, and the permissions it holds, a list, empty
-    /// for a program that asks the civilization nothing; see
-    /// [`registration`](crate::shared::containers::registration) for
-    /// what the provider does with both. A channel on this scope is
-    /// opened only after it.
-    Begun(Registered),
+    /// arguments. A channel on this scope is opened only after it.
+    Begun,
     /// A failure. Tag `1`.
     ///
     /// A second begin on a connection that had one, or arguments the
@@ -109,6 +102,14 @@ pub enum Frame {
     /// starts the next loop. Sent by the proxy, never relayed from
     /// the program.
     Inactive,
+    /// What the program produced is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE), and is not sent. In the
+    /// place of the first frame, it is the error the registration was
+    /// refused with, and the last frame before the finish. After it, it is
+    /// one chunk, and the conversation goes on. Tag `5`.
+    ///
+    /// One sent over the limit all the same is read as this.
+    TooLarge,
 }
 
 /// Tag for [`Frame::Begun`].
@@ -129,6 +130,9 @@ pub const ACTIVE: u8 = 3;
 /// byte that is the whole frame.
 pub const INACTIVE: u8 = 4;
 
+/// Tag for [`Frame::TooLarge`].
+pub const TOO_LARGE: u8 = 5;
+
 /// A tag, and that variant's own JSON — or the tag alone.
 impl Encode for Frame {
     /// The ordinary JSON failure.
@@ -141,9 +145,13 @@ impl Encode for Frame {
         out: &mut Writer<'_>,
     ) -> Result<(), serde_json::Error> {
         match self {
-            Frame::Begun(registered) => {
+            Frame::TooLarge => {
+                out.extend_from_slice(&[TOO_LARGE]);
+                Ok(())
+            }
+            Frame::Begun => {
                 out.extend_from_slice(&[BEGUN]);
-                serde_json::to_writer(out, registered)
+                Ok(())
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -166,18 +174,22 @@ impl Encode for Frame {
 }
 
 impl Decode<'_> for Frame {
-    /// Five ways to fail, and three of them are JSON.
+    /// Four ways to fail, and two of them are JSON.
     type Error = FrameError;
 
     // Spelled out for the same reason as `encode` above.
     fn decode(bytes: &[u8]) -> Result<Self, FrameError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
+        if over(rest) {
+            return Ok(Frame::TooLarge);
+        }
         match *tag {
-            BEGUN => serde_json::from_slice(rest).map(Frame::Begun).map_err(FrameError::Begun),
+            TOO_LARGE => Ok(Frame::TooLarge),
+            BEGUN => Ok(Frame::Begun),
             ERROR => {
                 Error::decode(rest).map(Frame::Error).map_err(FrameError::Error)
             }
-            CHUNK => serde_json::from_slice(rest)
+            CHUNK => crate::wire::decode::json(rest)
                 .map(Frame::Chunk)
                 .map_err(FrameError::Chunk),
             ACTIVE => Ok(Frame::Active),
@@ -199,8 +211,6 @@ pub enum FrameError {
     /// a variant says so, rather than reading somebody else's bytes as
     /// its own.
     UnknownTag(u8),
-    /// What the program declared did not parse.
-    Begun(serde_json::Error),
     /// The error did not parse.
     Error(serde_json::Error),
     /// The chunk did not parse.
@@ -216,9 +226,6 @@ impl fmt::Display for FrameError {
             FrameError::UnknownTag(tag) => {
                 write!(f, "unknown agents begin response frame tag {tag}")
             }
-            FrameError::Begun(error) => {
-                write!(f, "agents begin registration did not parse: {error}")
-            }
             FrameError::Error(error) => {
                 write!(f, "agents begin error did not parse: {error}")
             }
@@ -232,8 +239,7 @@ impl fmt::Display for FrameError {
 impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            FrameError::Begun(error)
-            | FrameError::Error(error)
+            FrameError::Error(error)
             | FrameError::Chunk(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }

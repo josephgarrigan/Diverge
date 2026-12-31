@@ -84,9 +84,11 @@
 
 mod frame_error;
 mod meta;
+mod too_large;
 
 pub use frame_error::*;
 pub use meta::*;
+pub use too_large::*;
 
 pub mod attestation;
 pub mod call_tool;

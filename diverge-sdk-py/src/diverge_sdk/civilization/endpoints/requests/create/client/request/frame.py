@@ -20,6 +20,12 @@ class Frame(Model):
     `create` for what the civilization does with it and what the request is
     judged by."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     request: ContentBlocks
     """The request: its content, in order, as a chat message's is. The civilization
     reads none of it, and every party it is made of lists it as it is."""
@@ -31,8 +37,6 @@ class Frame(Model):
     it: there is no default, and a request without it is not read."""
     to: To
     """Whom it is made of: see `To`."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 166

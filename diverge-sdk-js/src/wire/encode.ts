@@ -7,6 +7,7 @@
 // postcard has its own module.
 
 import type { z } from "zod";
+import { MAX_VALUE_SIZE } from "../limits.js";
 
 /** An encoder: a value to the payload bytes that carry it. */
 export type Encode<T> = (value: T) => Uint8Array;
@@ -88,6 +89,20 @@ export function skipFalse<S extends z.ZodType>(schema: S) {
  */
 export function json<S extends z.ZodType>(schema: S, value: z.input<S>): Uint8Array {
   return ENCODER.encode(JSON.stringify(written(schema, value)));
+}
+
+/**
+ * How many bytes `value` is as JSON: what is to be kept under
+ * `MAX_VALUE_SIZE` is measured as it is written, which may be longer
+ * than what it was read from.
+ */
+export function jsonSize<S extends z.ZodType>(schema: S, value: z.input<S>): number {
+  return json(schema, value).length;
+}
+
+/** Whether `value` is, as JSON, no more than one value may be. */
+export function jsonFits<S extends z.ZodType>(schema: S, value: z.input<S>): boolean {
+  return jsonSize(schema, value) <= MAX_VALUE_SIZE;
 }
 
 /**

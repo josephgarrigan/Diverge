@@ -12,18 +12,23 @@ use crate::wire::encode::{Encode, Writer};
 /// answered — the template's hash — compared as the civilization compares
 /// ids and not read. A template any tool is made
 /// from is not deleted, and the civilization says so with a variant of its
-/// own, because a caller acts on it differently from a failure: no
-/// request deletes a tool, so the caller asks again once no agent
-/// declares the template or lists it and no connect is open on a tool
-/// of it.
+/// own, because a caller acts on it differently from a failure: it
+/// deletes every tool of the template, each with a
+/// [`tools::delete`](crate::civilization::endpoints::tools::delete), and
+/// asks again.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
-    /// The template's id, as its create answered it.
-    pub id: String,
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
     /// Served by another civilization: see [`Relay`]. Absent, served here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relay: Option<Relay>,
+    /// The template's id, as its create answered it.
+    pub id: String,
 }
 
 /// This frame's tag among the scope-opening requests.

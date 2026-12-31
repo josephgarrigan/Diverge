@@ -7,7 +7,7 @@ import * as request from "../request/index.js";
 import * as response from "../../server/response/index.js";
 
 /** Why an images read did not hand back a handle. */
-export type ReadErrorKind = "send" | "request" | "closed" | "frame" | "unanswered" | "misrouted" | "response" | "not_found" | "forbidden" | "civilization";
+export type ReadErrorKind = "send" | "request" | "closed" | "frame" | "unanswered" | "misrouted" | "response" | "not_found" | "unauthorized" | "unauthorized_with_error" | "unauthorized_with_message" | "civilization";
 
 /** What a held scope says after its first held: the provider scope's own type, which only a civilization's scope has more than the end of. */
 import type * as source from "../../../../../../provider/endpoints/images/read/client/execute/execute_handle.js";
@@ -16,9 +16,9 @@ export type More = source.More;
 /**
  * A read scope that did not come to be held: the machinery failing as
  * a one-answer exchange's can, or the civilization's answer that is not
- * `held` — no source it asked can supply the image, forbidden, or the
- * civilization's failure, whose value is the `cause`. The last three are
- * what the civilization said; the rest, the absence of an answer.
+ * `held` — no source it asked can supply the image, unauthorized, no
+ * answer from the authorizer, unauthorized with its message, or the
+ * civilization's failure, the last three's value the `cause`. The last five are what the civilization said; the rest, the absence of an answer.
  */
 export class ReadError extends Error {
   /** Which. */
@@ -85,6 +85,12 @@ export async function execute(handle: Handle, frame: request.Frame): Promise<Exe
   }
   if ("held" in answer) {
     return new ExecuteHandle(handle, scope, answer.held.platforms);
+  }
+  if ("unauthorized_with_error" in answer) {
+    throw new ReadError("unauthorized_with_error", answer.unauthorized_with_error);
+  }
+  if ("unauthorized_with_message" in answer) {
+    throw new ReadError("unauthorized_with_message", answer.unauthorized_with_message);
   }
   throw new ReadError("civilization", answer.error);
 }

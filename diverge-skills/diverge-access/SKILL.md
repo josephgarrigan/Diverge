@@ -1,19 +1,19 @@
 ---
 name: diverge-access
-description: Who may do what on a Diverge civilization. Covers accounts (an (issuer, subject) identity the civilization admits), the civilization's administrators, roles and grants (every grant kind, every action, the make / over / tagging shapes, the attach grant that gives agents tools, `within`, `{"self":true}` and tags), creators, requests (a question put to accounts and tools, and the one answer it gets), the civilization's own identities, and how to diagnose a `forbidden` answer or a connection the civilization closes. Load it before running any `diverge run accounts …`, `diverge run roles …`, `diverge run requests …` or `diverge run identities …` command, when creating an account or a role for a person, an agent host or another civilization, when writing or narrowing a grant, when tagging records so grants can reach them, when disconnecting an account, when asking an account or a tool a question and waiting for its answer, when listing and answering the questions asked of this account, or whenever a Diverge request answers `forbidden`.
+description: Who may do what on a Diverge civilization. Covers accounts (an (issuer, subject) identity the civilization admits), the civilization's administrators, authorizers (what every account, agent template and tool template names to decide its requests — `"admin"`, `"none"`, or a tool that answers yes or no to each one), choosing, naming, changing and holding one, tags, creators, requests (a question put to accounts, agents and tools, and the one answer it gets), the civilization's own identities, and how to diagnose an `unauthorized`, `unauthorized_with_error` or `authorizer_not_found` answer or a connection the civilization closes. Load it before running any `diverge run accounts …`, `diverge run requests …` or `diverge run identities …` command, when creating an account for a person, an agent host or another civilization, when choosing the `authorizer` of an account or a template, when deciding what an agent or a tool may ask of the civilization, when disconnecting an account, when asking an account or a tool a question and waiting for its answer, when listing and answering the questions asked of this account, or whenever a Diverge request answers `unauthorized`.
 ---
 
-# Diverge access: accounts, roles, grants
+# Diverge access: accounts and authorizers
 
-A Diverge civilization serves every request for exactly one requester, and decides it by that requester's grants.
-A requester is an **account** (an identity the civilization admits, holding roles), an **administrator** (an
-identity among the civilization's `admins`, holding every grant), or a tool's container (holding the grants its program
-declared). A **role** is a named list of **grants**; an account may do what any grant of any role it holds
-allows. Nothing denies: the union is the whole rule.
+A Diverge civilization serves every request for exactly one requester: an **account** (an identity the
+civilization admits), an agent's container, or a tool's container. Every account, every agent template and every
+tool template names exactly one **authorizer**, and the civilization asks it about each request before serving it.
+The answer is yes or no.
 
 All commands here are `diverge run <family> <request> '<JSON body>'`. Each prints one compact JSON line per
 answer. Run `<command> request-schema` or `<command> response-schema` for exact shapes (they dial nothing).
-Every body may also carry `relay` (see the `diverge-civilizations` skill).
+Every body may also carry `justification`, a string that says why you are running the command, and `relay` (see the
+`diverge-civilizations` skill).
 
 ## The model in six rules
 
@@ -21,253 +21,197 @@ Every body may also carry `relay` (see the `diverge-civilizations` skill).
    It is what a client's access token establishes in the handshake, once the client has proven it holds
    the key that token is bound to. The civilization keeps no list of
    trusted issuers: an identity from any issuer connects once a record (account, provider) names it.
-2. **An account is one identity the civilization admits**, with a description, roles and tags. One account per
+2. **An account is one identity the civilization admits**, with a description, an authorizer and tags. One account per
    identity; the identity is the account's name and never changes. An identity that is no account
    and no provider is refused in the handshake: the connection closes with no frame.
-3. **An administrator is an account that holds every grant.** Which accounts are administrators is the
-   civilization's `admins` setting (`diverge civilization admins get`), read once at its start (see `diverge-config`
-   to change it): every identity named there is one, and is made an account if it is none. So a fresh
-   civilization's first accounts are its administrators, and they make the others.
-   - Its roles are kept and say nothing while it is an administrator. They may be edited all the same.
+3. **An administrator is an account that is always authorized**, whatever authorizer it names. Which accounts are
+   administrators is the civilization's `admins` setting (`diverge civilization admins get`), read once at its start
+   (see `diverge-config` to change it): every identity named there is one, and is made an account, with the authorizer
+   `"none"`, if it is none. So a fresh civilization's first accounts are its administrators, and they make the others.
    - It cannot be deleted (`"administrator"`), and `accounts create` of its identity answers `"exists"`.
-   - **Taken out of `admins`, it stays an account** after the next start, with the roles, tags and log it has.
-     With no roles it may do nothing. To keep it from connecting at all, delete it then.
+   - **Taken out of `admins`, it stays an account** after the next start, with the authorizer it names. An
+     account the civilization made from `admins` names `"none"`, so it may do nothing from then on, unless its
+     authorizer was edited.
 4. **Admin status is local to one civilization.** Being an administrator of civilization A gives nothing on civilization B.
-   A request relayed to B is served as whatever account the presented identity is **on B**. B knows nothing of who it was relayed for, and judges that account
-   alone.
-5. **A role holds grants; an account holds roles.** A role holds no roles. An account with no role may do
-   nothing (it can still connect, and `info` needs no grant). A role's edit takes effect at each holder's
-   next request.
-6. **Every request is judged fresh**: the account's roles are read inside the request, so a role edited or
-   an account's roles changed applies at once. Editing or deleting an account also closes its connections.
-   A request that stays open is judged once, as it opens.
+   A request relayed to B is served as whatever account the presented identity is **on B**. B knows nothing of who it
+   was relayed for, and asks that account's authorizer alone.
+5. **A container is judged by its template.** What an agent or a tool may ask of the civilization is decided by the
+   `authorizer` of the template it was made from. Its image has no say in it.
+6. **Every request is asked about fresh**, once, before it is relayed or served, `info` included. What passes inside a
+   request already open (terminal input, the calls within an `agents connect`) is not asked about again, and nor
+   is a request to a public URL a tool is exposed at.
 
-## Grants: the four shapes
+## Authorizers
 
-A grant is one JSON object with one member, named for the kind: `{"agents": …}`. The value takes one of
-these shapes, told apart by form. A value that is none of them does not decode (the request fails to
-parse; it is not `forbidden`).
+An `authorizer` is one of four values:
 
-| Shape | Form | Meaning |
-|---|---|---|
-| **Make** | `{"agents":["create"]}` | A bare array of the kind's making actions. Holding it is the whole test. |
-| **Over** | `{"agents":{"actions":["get","message"],"within":"any"}}` | Actions on things that exist, and how far they reach. |
-| **Tagging** | `{"agents":{"actions":["tag","untag"],"within":"any","tags":["crew"]}}` | `tag`/`untag`, how far, and which tags (`"any"` or a list). |
-| **Attach** | `{"tools_templates":{"actions":["attach","detach"],"within":"any","agents":"any"}}` | For `tools_templates` only: giving agents tools and taking them. Two reaches, the templates (`within`) and the agents (`agents`), and one grant must reach both. |
-| **The one thing** | `{"events":["list"]}` | For `postgres` and `events`: a bare array; nothing to narrow. |
-| **Through a provider** | `{"images":{"actions":["push","list"],"within":{"identities":[…]}}}` | For `providers` and `images`: `within` is `"any"` or a provider reach, by identity, by the provider record's tags, or both. `images` has no bare-array form. |
+| Form | Is |
+|---|---|
+| `"admin"` | Everything is authorized, and nothing is asked |
+| `"none"` | Nothing is authorized, and nothing is asked: every request is answered `"unauthorized"`, `info` included |
+| `{"template":"<tool template id>"}` | The one tool of a template whose image's `scope` is `template`. It is made if there is none |
+| `{"template":"<tool template id>","agent":{"template":"<agent template id>","index":3}}` | The tool of that template which that one agent owns, where the image's `scope` is `instance`. It must exist already. The agent is never named by name |
 
-Mixing shapes is malformed: `tag` among `actions` without `tags`, or `create` inside an Over object, does
-not decode. Write a making grant and an over grant as two separate grants.
+It is **required** in three places: `accounts create`, `agents templates create` and `tools templates create`.
 
-### `within`
+### What an authorizer decides
 
-**One grant reaches all, exactly the records it names, or by tags. Never two of them.**
+- **Yes or no, to the whole request.** The tool is told who asks, the request's path (`agents/message`, `logs/list`) and
+  its whole body. An authorized request does all of what it says: a `list` shows everything its own filter matches,
+  `images read` looks everywhere, `requests create` reaches everyone it addresses. Nothing is left out of an answer
+  because of who asked. An authorizer that finds a list's filter too wide refuses the request.
+- **It is started for it.** An authorizer that is not running is deployed, held up while it is asked, and stopped when
+  idle, as any tool (`diverge-tools`). Its log's `deployed` says `"cause":"authorizer"`. The questions themselves
+  are not in its log.
+- **There is no time limit.** A request waits as long as its authorizer takes. Bound a command with `--timeout`.
+- **Messages keep their order.** Messages from the same sender to the same agent are delivered in order, so a later
+  one waits while the authorizer decides on an earlier one.
+- **It sees credentials.** The body it is given is whole, a template's `arguments` included. Name only an image you
+  would trust with them.
 
-| Reach | `within` | Reaches |
-|---|---|---|
-| All | `"any"` | every record of the kind |
-| Specific records | the kind's naming member, e.g. `{"ids":[…]}`, `{"names":[…]}` | exactly those records |
-| Tags | `{"all_tags":[…]}`, `{"any_tags":[…]}` or both | records carrying every one of `all_tags` and any one of `any_tags` |
+### Choosing one
 
-- **Naming records and tags in one grant is refused**, and so is naming records by two different members. The
-  role create or edit, or the tool's registration, fails to decode.
-- **"These records, or anything tagged so" is two grants.** Grants only add: a request is allowed when any one
-  grant allows it, and no grant takes away what another gives.
-- **`{"self":true}` over accounts** names one record: the account that holds the grant. It is what a role
-  gives every account over itself, for any accounts action (`get`, `list`, `edit`, `delete`, `logs`,
-  `disconnect`, `request`, `tag`, `untag`), so one role serves every account that holds it:
-  `{"accounts":{"actions":["get","list","logs","disconnect"],"within":{"self":true}}}` lets each holder read
-  its own record and its own command log, and close its own connections.
-  It counts as naming records, so it never stands beside tags or `identities`.
-- **In a role's grant, the other filter members narrow.** `creators`, `templates`, `active`, `deployed`, dates
-  and the rest may stand beside either form, or alone, and all of them must hold. "Tagged `crew` and made from
-  template X" is one grant: `{"all_tags":["crew"],"templates":["<id>"]}`.
+- **`"admin"` for whatever you trust with everything.** It is the right one for your own accounts. An agent or a tool whose template says `"admin"` may do anything on the civilization, to every
+  record of it: choose it for an image only when you mean that.
+- **`"none"` for whatever asks the civilization for nothing**, which is most tools and many agents. It limits only
+  the requests its program puts to the civilization: the agent still runs, is messaged, and uses its tools and its
+  database.
+- **Otherwise a tool whose image is an authorizer**: one whose `DIVERGE.md` says `"authorizer": true`
+  (`diverge run images read --info`, skill `diverge-images`). What it allows is the image's own to say and is set by
+  its `arguments`, so a different policy is usually a different tool template. To write one, see
+  `diverge-development`.
+- **The authorizer's own template names one too.** It governs what the authorizer itself may ask of the civilization.
+  For an image that asks nothing, name `"none"`.
 
-```json
-{"agents":{"actions":["get","list","message","logs"],"within":{"all_tags":["crew"]}}}
-{"agents":{"actions":["message"],"within":{"agents":[{"template":"<agent template id>","index":3}]}}}
-{"agents":{"actions":["delete"],"within":{"creators":[{"type":"client","identity":{"issuer":"https://identity.diverge.network","subject":"ronald.alice"}}]}}}
-{"roles":{"actions":["get","grant"],"within":{"names":["operator"]}}}
-```
+**What amounts to giving everything away.** An authorizer that allows one of these allows, in effect, whatever the
+requester then makes of it:
 
-Which member names records differs per kind; the table and the narrowing members per kind are in
-[references/grants.md](references/grants.md). For `providers` and `images`, `within` is
-`"any"`, `{"identities":[…]}`, or tags, and nothing narrows.
+| Request | Because |
+|---|---|
+| `accounts/create`, `accounts/edit` | the `authorizer` in the body may be `"admin"` |
+| `agents/templates/create`, `tools/templates/create` | the same |
+| `agents/exec`, `agents/terminal`, `tools/exec`, `tools/terminal`, uploads and transfers | whoever is inside a container may ask what that container may |
+| `postgres/compartments/connect` | full read and write of a compartment, an authorizer's own included |
+| `identities/login`, `identities/delete` | the civilization's own identities |
+| anything with a `relay` in its body | it is served elsewhere, as this civilization's account there |
 
-### The kinds
+An authorizer reads the body, so it can allow such a request for some bodies only.
 
-`agents`, `agents_templates`, `tools`, `tools_templates`, `providers`, `civilizations`,
-`accounts`, `roles`,
-`postgres`, `postgres_compartments`, `events`, `images`, `identities`. There is no separate `logs`, `frontend`, `api`, `exec` or `terminal`
-kind: those are *actions* inside the kinds that have them (`logs` over agents, tools and accounts;
-`exec` over agents and tools; `frontend` and `api` over tools only; a terminal is judged as `exec`; `usage`
-over agents and tools, for `memory-usage` and `disk-usage`).
+**`logs/accounts/delete` removes the record of what accounts did.** Whoever may ask it can erase their own command
+log or anyone's, though the delete itself is always left in the log of the account that asked. Its `accounts` names
+exactly whose logs would go; `logs_index_to` and `created_to` say how far, and with neither, all of each goes.
+`logs/tools/delete` does the same to the record of who called which tools, its `tools` naming them, and
+`logs/agents/delete` to agents' whole conversations, its `agents` naming them.
 
-There is one kind for tools, `tools`, and one for tool templates, `tools_templates`. Nothing makes, edits
-or deletes a tool by a request, so `tools` has no `create`, `edit` or `delete`. A role that lists a kind or
-an action that does not exist does not decode.
+**An agent is given tools by three requests, not one.** An authorizer that limits which tools agents get must look at
+all of them:
 
-### The attach grant: giving agents tools
+| Request | What to look at in the body |
+|---|---|
+| `agents/attach` | `template`: the tool template |
+| `agents/templates/create` | `tools`: every tool template each agent of the template will have |
+| `agents/create` | `template`: the agent template, which brings its `tools` with it |
 
-Changing which tools an agent's record lists (`agents attach`, `agents detach`) is judged by one
-grant of its own shape, over `tools_templates`:
+Each names templates by id alone. Allow the ids you know, rather than refuse the ones you do not want.
 
-```json
-{"tools_templates":{"actions":["attach","detach"],"within":<which tool templates>,"agents":<which agents>}}
-```
+### Naming one
 
-- `attach` allows `agents attach`, `detach` allows `agents detach`.
-- **One grant must reach both the template and the agent.** A grant reaching the template and another
-  reaching the agent allow nothing together.
-- It is the whole permission: no grant over the agent itself is needed.
-- `agents detach` takes a list: every template in it must be reached, or the whole request is `forbidden`.
+It is checked where it is named. `accounts create`, `accounts edit` and both `templates create` answer:
 
-```json
-{"tools_templates":{"actions":["attach","detach"],"within":{"ids":["<tool template id>"]},"agents":"any"}}
-{"tools_templates":{"actions":["attach","detach"],"within":"any","agents":{"names":["echo"]}}}
-{"tools_templates":{"actions":["attach","detach"],"within":{"all_tags":["approved"]},"agents":{"all_tags":["crew"]}}}
-```
+- `"authorizer_not_found"`: there is no such tool template, or, for an agent's own tool, no such tool. Nothing was
+  made or changed.
+- `{"error":…}`: the image is not a tool's, its `DIVERGE.md` does not say `"authorizer": true`, its `scope` is not the
+  one the form is for, or the tool is not there yet and cannot be made, for a reason `agents attach` would also
+  give (`diverge-tools`).
 
-The first is one template on any agent; the second any template on one agent; the third tag to tag.
-More in [references/grants.md](references/grants.md).
+Nothing else is checked. A tool that cannot be started now is accepted, and requests are answered
+`unauthorized_with_error` until it can.
 
-**Every action of every kind, and which command needs it, is in
-[references/grants.md](references/grants.md).** Read it before writing a role.
+An agent template cannot list a tool template whose authorizer is a tool of one of that template's own agents: each id
+would have to contain the other. Attach such a tool to the agent once it exists.
 
-### Requests that need more than one grant
+### Changing one
 
-A request naming several things is allowed only when every one is:
+- **An account's**: `accounts edit`, replacing `/authorizer`. It closes the account's connections, so the new one
+  applies at once.
+- **A template's never changes.** It is part of the template and of its id: a different authorizer is a different
+  template, and so other agents and tools.
 
-- `accounts create` / `accounts edit` naming roles: `create` (or `edit`) over accounts **and** `grant` over
-  each role named. An edit that changes the roles needs `grant` over every role in the resulting list, the
-  ones kept included; an edit that leaves the roles as they were needs none.
-- Seeing a template's arguments (`"arguments": true` on `agents templates get|list`,
-  `tools templates get|list`, `tools get|list`): the `get` or `list` grant **and**
-  `arguments` over the same template or tool. Arguments carry credentials, so give `arguments` narrowly.
-- A transfer: `transfer` over the source **and** `upload` over where it lands.
-- Any request with `relay`: `relay` over the civilizations record that is the first ID, on this civilization; the
-  request itself is then judged on the remote civilization, as the account the record names.
+### A named tool is held
 
-### Lists
+While an account or a template names a tool, the tool is held as if an agent had it: an `eager` one is kept running,
+what it exposes stays open, and it cannot be deleted.
 
-A `list` is judged record by record: it sends what the account's `list` grants reach (then narrowed by the
-request's own filter) and nothing else. It is `forbidden` only when no grant holds `list` over the kind at
-all. A caller whose grants reach nothing gets `"listed"` with no items, not `forbidden`.
-
-One exception: a list whose body says `"arguments": true` is `forbidden` unless `arguments` grants reach
-**every** template the list would show. Kept open with `--watch`, it does not show a later template outside
-that reach. With `"arguments": false` the list is judged as any other and no item carries `arguments`.
+- `tools delete` answers `in_use`, naming the `accounts`, `agent_templates` and `tool_templates` that name it beside the
+  `agents` that have it.
+- `agents delete` answers `in_use` with the same three lists while a tool the agent owns is named, with one exception:
+  **a tool template that only this agent uses is deleted with the agent**, and so are its tools and their data, instead
+  of refusing the delete. Only this agent uses it when every tool made from it (at least one) is owned by the agent, or
+  is shared (`scope: "template"`) and had by no other agent, and no agent template lists it. It is all or nothing: if anything else names such a tool,
+  nothing is deleted.
+- If `agents delete` lists a tool template that other agents use, take its tool from them (`agents detach`, or delete an
+  agent whose template lists it). If an agent template lists it, delete that agent template first. If it lists one no
+  agent uses, delete that template's tools and then the template.
+- To let it go: delete the template, delete the account, or edit the account to name another.
 
 ## Tags, and what a creator is
 
 - **Tags** are plain strings on a record, put on with the family's `tag` request and taken off with `untag`.
-  They exist so grants (and list filters) can reach groups of records without naming them. Agents, both
-  kinds of template, tools, providers, remote civilization records, accounts,
-  roles and the civilization's identities all carry tags.
-- A tagging grant limits *which* tags: `{"roles":{"actions":["tag"],"within":"any","tags":["team-a"]}}`
-  lets the holder put only `team-a` on roles. Putting several tags in one request needs one grant that
-  covers all of them.
-- Being able to tag is being able to move a record into another grant's reach. Hand out tagging grants
-  with a narrow `tags` list.
+  List filters reach groups of records by them, `requests create` addresses by them, and an authorizer may go by
+  them. Agents, both kinds of template, tools, providers, remote civilization records, accounts, Postgres
+  compartments and the civilization's identities all carry tags.
 - **A creator** is who made a record, carried on every list item as `creator`:
-  `{"type":"client","identity":{…}}` for an account (or administrator) over an endpoint,
+  `{"type":"client","identity":{…}}` for an account over an endpoint,
   `{"type":"agent","template":…,"index":…,"name":…}` for an agent, or
-  `{"type":"tool","template":…,"owner":…}` for a tool that made it through the civilization. Only the direct maker is carried. Records are not owned: an account sees and
-  acts on exactly what its grants reach, whoever made it. To give an account "its own things only", use
-  `within: {"creators":[{"type":"client","identity":<that account>}]}`.
-
-## Roles
-
-```bash
-# Create. `grants` may be empty (a role that allows nothing).
-diverge run roles create '{"name":"operator","description":"runs the crew agents","grants":[
-  {"agents":["create"]},
-  {"agents":{"actions":["get","list","message","logs","rename","delete"],"within":{"all_tags":["crew"]}}},
-  {"agents":{"actions":["tag","untag"],"within":"any","tags":["crew"]}},
-  {"agents_templates":{"actions":["get","list"],"within":"any"}},
-  {"events":["list"]},
-  {"providers":{"actions":["read"],"within":"any"}}]}'
-# -> "created" | "exists" | "forbidden" | {"error":…}
-
-diverge run roles get  '{"name":"operator"}'          # -> {"found":{name, description, grants, accounts, tags, created, creator}}
-diverge run roles list                                 # -> {"added":{…}} per role, then "listed"
-diverge run roles list '{"accounts":[{"issuer":"https://identity.diverge.network","subject":"ronald.alice"}]}'   # roles alice holds
-diverge run roles tag   '{"name":"operator","tags":["team-a"]}'    # -> "tagged"
-diverge run roles untag '{"name":"operator","tags":["team-a"]}'    # -> "untagged"
-diverge run roles delete '{"name":"operator"}'         # -> "deleted" | "not_found" | "in_use" | "forbidden"
-```
-
-`roles edit` takes a JSON Patch (RFC 6902) applied to the document `{"description":…,"grants":[…]}`, whole
-or not at all. The name is not editable (a new name is a new role).
-
-```bash
-# Append one grant
-diverge run roles edit '{"name":"operator","patch":[
-  {"op":"add","path":"/grants/-","value":{"tools":{"actions":["get","list"],"within":"any"}}}]}'
-# Replace all grants
-diverge run roles edit '{"name":"operator","patch":[{"op":"replace","path":"/grants","value":[{"events":["list"]}]}]}'
-# Remove the third grant, only if it is what you think it is
-diverge run roles edit '{"name":"operator","patch":[
-  {"op":"test","path":"/grants/2","value":{"agents":{"actions":["tag","untag"],"within":"any","tags":["crew"]}}},
-  {"op":"remove","path":"/grants/2"}]}'
-# -> "edited" | "not_found" | "forbidden" | {"error":…} (a patch that does not apply, or a result that is not a role)
-```
-
-Rules: `roles delete` answers `in_use` while any account holds the role (take it off the accounts first).
-The civilization stores grants exactly as given and checks nothing beyond decoding them, so a grant naming a tag
-or a name nothing has is accepted and simply reaches nothing. List filter members for roles: `names`,
-`accounts`, `creators`, `all_tags`, `any_tags`, `created_from`, `created_to`, plus `count`. `roles list`
-takes `--watch`.
+  `{"type":"tool","template":…,"owner":…}` for a tool that made it through the civilization. Only the direct maker is
+  carried. Records are not owned: having made one gives no right to it.
 
 ## Accounts
 
 ```bash
-# Create: the identity is admitted from now on. `roles` may be empty.
+# Create: the identity is admitted from now on.
 diverge run accounts create '{"identity":{"issuer":"https://identity.diverge.network","subject":"ronald.alice"},
-  "description":"crew operator","roles":["operator"]}'
-# -> "created" | "exists" | "no_role" | "forbidden" | {"error":…}
+  "description":"crew operator","authorizer":{"template":"<tool template id>"}}'
+# -> "created" | "exists" | "authorizer_not_found" | "unauthorized" | {"error":…}
 
 diverge run accounts get '{"account":{"issuer":"https://identity.diverge.network","subject":"ronald.alice"}}'
-# -> {"found":{"identity":{…},"description":…,"roles":[…],"connected":false,"last_connected":…,"tags":[…],
+# -> {"found":{"identity":{…},"description":…,"authorizer":{…},"connected":false,"last_connected":…,"tags":[…],
 #              "created":…,"creator":{…}}}   (an administrator also carries "admin":true)
 #    `creator` is absent for an account the civilization made itself, from `admins`
 
-diverge run accounts list                                  # every account the grants reach, oldest first
-diverge run accounts list '{"roles":["operator"],"connected":true}'
+diverge run accounts list                                  # every account, oldest first
+diverge run accounts list '{"connected":true,"all_tags":["crew"]}'
 
-# Edit: a JSON Patch over {"description":…,"roles":[…]}. The identity is not editable.
+# Edit: a JSON Patch over {"description":…,"authorizer":…}. The identity is not editable.
 diverge run accounts edit '{"account":{"issuer":"https://identity.diverge.network","subject":"ronald.alice"},
-  "patch":[{"op":"add","path":"/roles/-","value":"auditor"}]}'
-# -> "edited" | "not_found" | "no_role" | "forbidden" | {"error":…}
+  "patch":[{"op":"replace","path":"/authorizer","value":"admin"}]}'
+# -> "edited" | "not_found" | "authorizer_not_found" | "unauthorized" | {"error":…}
 
 diverge run accounts tag   '{"account":{"issuer":"…","subject":"ronald.alice"},"tags":["team-a"]}'   # -> "tagged"
 diverge run accounts untag '{"account":{"issuer":"…","subject":"ronald.alice"},"tags":["team-a"]}'   # -> "untagged"
 
 diverge run accounts disconnect '{"account":{"issuer":"…","subject":"ronald.alice"}}'   # -> {"disconnected":2}
-diverge run accounts delete     '{"account":{"issuer":"…","subject":"ronald.alice"}}'   # -> "deleted" | "administrator" | "not_found" | "forbidden"
+diverge run accounts delete     '{"account":{"issuer":"…","subject":"ronald.alice"}}'   # -> "deleted" | "administrator" | "not_found" | "unauthorized"
 ```
 
 What to know:
 
 - **Creating an account does not create the identity.** The subject must exist at its issuer and sign in
   there to get a token (`diverge-config`: `diverge identities login`).
-  The issuer string must match the token's `iss` exactly. The civilization needs no entry for that
-  issuer of the civilization's own identity, and need not be signed in there: the account record alone admits the identity.
+  The issuer string must match the token's `iss` exactly. The account record alone admits the identity.
 - To use the new account from the CLI, add it to that civilization's accounts
   (`diverge cli civilizations <INDEX> accounts add …`, skill `diverge-config`) and pass `--account <name>`.
-- `no_role` (a role the civilization does not have) is answered before `forbidden` (no `grant` over a role named).
 - **`accounts edit` closes every connection the account holds**, so it reconnects as it now stands;
   `accounts delete` closes them too. What a deleted account created stays, keeping its creator.
 - **`accounts disconnect`** closes every connection made as the account (a client's, and every one
   another civilization dialled as it), answers the count (`0` if none) without waiting, and
-  changes nothing else: the account may reconnect at once. An account may disconnect itself. Use it to force a reconnect or to cut a session off; to keep
-  someone out, delete the account or take its roles away.
+  changes nothing else: the account may reconnect at once. Use it to force a reconnect or to cut a session off; to
+  keep someone out, delete the account.
 - **Administrators** are listed among the rest, with `"admin":true`, and every request here works on one as on
-  any account, but `accounts delete`, which answers `"administrator"`. A grant's `within` reaches one as it
-  reaches any account.
-- List filter members for accounts: `identities`, `self`, `roles`, `connected`, `creators`, `all_tags`,
-  `any_tags`, `created_from`, `created_to`, plus `count`. `accounts list` takes `--watch` (an account's
+  any account, but `accounts delete`, which answers `"administrator"`. An administrator's authorizer may be edited; it
+  counts only once the account is one no more.
+- List filter members for accounts: `identities`, `self` (`true`: only the account asking), `connected`, `creators`,
+  `all_tags`, `any_tags`, `created_from`, `created_to`, plus `count`. `accounts list` takes `--watch` (an account's
   `connected` flipping arrives as `changed`).
 
 ## Requests (`diverge run requests …`)
@@ -318,23 +262,16 @@ diverge run requests respond '{"id":"7c0e…","response":[{"type":"text","text":
   dropping) takes the request back: it is removed from every list. The civilization keeps no request past that,
   and none across a restart, and sets no time limit: `create` waits until somebody answers. Use
   `--timeout` to bound the wait.
-- **Judged as you list.** Whether a request is made of you is judged each time the list is read, with
-  the creator's grants as they were at the create: gaining a tag it addresses adds it to your list, and
-  losing one removes it.
-- **Who may be asked.** Listing and answering need no grant. Creating needs the `request` action, which exists in
-  three kinds, each with its own `within` and its own tags: `accounts`, `agents`, `tools`. The members of
-  `to.only` are `accounts`, `account_tags`, `agents`, `agent_tags`, `tools` (each
+- **Addressed as you list.** Whether a request is made of you is judged each time the list is read: gaining a
+  tag it addresses adds it to your list, and losing one removes it.
+- **Who is asked.** The members of `to.only` are `accounts`, `account_tags`, `agents`, `agent_tags`, `tools` (each
   `{"template":…,"owner":…}`) and `tool_tags`. A tag in `account_tags` names accounts only; an agent or a tool carrying the same
-  tag is not addressed by it.
-  - A request goes to **everything it names that you may ask**, and silently skips the rest: an account,
-    agent or tool the grant for its kind does not reach, the unreached members of a tag, a name that names
-    nothing. `"to":"all"` is the same with nothing narrowed.
-  - It is refused only when it would go to nobody: `"no_recipient"` when no existing account, agent or tool is
-    both named and reachable (also `{"only":{}}`, and `"all"` with nothing reachable).
+  tag is not addressed by it. The request goes to everything addressed that exists, and `"to":"all"` to every
+  account, agent and tool there is.
+  - `"no_recipient"`: nothing that exists is addressed (also `{"only":{}}`).
   - Recipients that exist but are not listing do not refuse it: the request is created and waits.
-  - No `request` grant of any of the three kinds: `"forbidden"`.
-- **Containers.** An agent and a tool can each list, answer and create, as itself, with the grants its image
-  declares.
+- **Containers.** An agent and a tool can each list, answer and create, as itself, when its template's authorizer
+  allows the command.
 - An administrator is addressed like any account: by its identity in `accounts`, or by a tag it carries.
 - `from` and `to` name a party as a creator is named: `{"type":"client","identity":{…}}` for an account,
   `{"type":"agent","template":…,"index":…,"name":…}` for an agent,
@@ -370,7 +307,7 @@ diverge run identities delete '{"identity":{"issuer":"…","subject":"ronald.old
 # itself and waits; the account whose username is ronald must be signed in under the CLI's root first.
 diverge run identities login --issuer https://identity.diverge.network --subject ronald.civilization-a --client-id diverge
 # -> {"signed_in":{"issuer":…,"subject":…}}
-# -> or, refused: "held" | "forbidden" | {"error":…}, or an error naming the account to sign in
+# -> or, refused: "held" | "unauthorized" | {"error":…}, or an error naming the account to sign in
 
 # At any other issuer the command prints the code and ends; the wait goes on in the background.
 diverge run identities login --issuer https://auth.example.com --subject alice --client-id my-client
@@ -404,89 +341,53 @@ diverge run identities list
   `false`, one that is only on the host is `"missing"` as well, if it has tags or a record names it.
 - Signing an identity in does not make the civilization present it: which identity the civilization presents
   stays the civilization's `identity` setting.
-- Grants: `{"identities":["login"]}` for an identity the civilization does not have yet;
-  `{"identities":{"actions":["get","list","login","delete"],"within":…}}` for those it has (filter members `issuers`,
-  `subjects`, `all_tags`, `any_tags`); the tagging shape for `tag`/`untag`.
 - This is not `diverge identities login` (no `run`), which signs in on the host the CLI runs on and for the programs there. See
   `diverge-config`.
 
-## Worked example: a narrow account for one team
-
-```bash
-ISS=https://identity.diverge.network
-# 1. As an administrator: a role that reaches only what carries the tag "team-a".
-diverge run roles create '{"name":"team-a","grants":[
-  {"agents":["create"]},
-  {"agents":{"actions":["get","list","message","logs","filetree"],"within":{"all_tags":["team-a"]}}},
-  {"agents":{"actions":["get","list","rename","delete"],"within":{"creators":[{"type":"client","identity":{"issuer":"'$ISS'","subject":"ronald.alice"}}]}}},
-  {"agents":{"actions":["tag"],"within":{"creators":[{"type":"client","identity":{"issuer":"'$ISS'","subject":"ronald.alice"}}]},"tags":["team-a"]}},
-  {"agents_templates":{"actions":["get","list"],"within":"any"}},
-  {"accounts":{"actions":["logs"],"within":{"identities":[{"issuer":"'$ISS'","subject":"ronald.alice"}]}}}]}'
-# 2. The account.
-diverge run accounts create '{"identity":{"issuer":"'$ISS'","subject":"ronald.alice"},"roles":["team-a"]}'
-# 3. Tag the existing agents the team should see.
-diverge run agents tag '{"agent":{"name":"echo"},"tags":["team-a"]}'
-# 4. Check as alice (after adding her to the civilization's accounts: diverge cli civilizations <INDEX> accounts add …).
-diverge run --account alice agents list
-```
-
 ## Diagnosing a refusal
-
-There are three different failures. Tell them apart first.
 
 | What you see | What it is |
 |---|---|
-| The command fails before any answer: the civilization "closed the connection with no answer" / rejected | **Not admitted.** The identity is no account and no administrator of this civilization, or its issuer is not in the civilization's `identities`, or the token could not be had (not signed in on this root). Fix: `accounts create` (as an administrator), check the identity of the CLI account you dialled as (`diverge cli civilizations <INDEX> accounts get`), `diverge identities list`. |
-| The answer is `"forbidden"` | **Admitted, not allowed.** No grant of the account allows this action over everything the request names. |
-| The answer is `"not_found"`, `"no_role"`, `"in_use"`, `{"error":…}` | The request was allowed and came to something else. Not an access problem. |
+| The command fails before any answer: the civilization "closed the connection with no answer" / rejected | **Not admitted.** The identity is no account of this civilization, or the token could not be had (not signed in on this root). Fix: `accounts create` (as an administrator), check the identity of the CLI account you dialled as (`diverge cli civilizations <INDEX> accounts get`), `diverge identities list`. |
+| `"unauthorized"` | **Admitted, and refused.** The requester's authorizer said no, or is `"none"`. Nothing was done. Do not retry: the answer is a decision. |
+| `{"unauthorized_with_message":"…"}` | **Admitted, and refused, with a word on it.** The authorizer said no and says more, often what you may do instead. Nothing was done. Do not repeat the same request: read the message, and make the request it allows, or add the `justification` it asks for. |
+| `{"unauthorized_with_error":…}` | **Admitted, and nobody answered.** The authorizer could not be started, failed, or answered with something that is no answer, an answer over 64 MiB included. The error says which. Nothing was done. |
+| `"authorizer_not_found"` | The request was allowed. The `authorizer` in its body names no tool. |
+| `"not_found"`, `"in_use"`, `{"error":…}` | The request was allowed and came to something else. Not an access problem. |
 
-For `"forbidden"`, work through this list:
+Work through this list:
 
-1. **Who was I?** The CLI dials as that civilization's default account (`diverge cli civilizations <INDEX> default get`) unless `--account` says
-   otherwise. `diverge run accounts get '{"account":{…}}'` shows the account's `roles` and whether `admin`.
-2. **What do the roles grant?** `diverge run roles list '{"accounts":[<identity>]}' --jq '.added | {name, grants}'`.
-3. **Is the action held at all?** Look the command up in [references/grants.md](references/grants.md): the
-   kind and the action it needs. A making action (`create`, `add`, `insert`, `login`) needs the bare-array
-   grant; an Over grant listing `create` does not exist.
-4. **Does `within` reach the record?** Get the record as an administrator and test the filter by hand:
-   every member given must pass (tags, names, creators, `active`, …). A `within` with a tag the record does
-   not carry reaches nothing. `forbidden` is also what a record that exists but is out of reach answers;
-   with no grant of the action at all, `forbidden` comes before the record is even looked up.
-5. **Does the request name a second thing?** See "Requests that need more than one grant": roles named in
-   an account, a template's `arguments` asked for, a transfer's destination, the first `relay` ID.
-6. **Tagging:** the grant's `tags` must cover every tag in the request, or be `"any"`.
-7. **Relayed?** With `relay`, `forbidden` can come from this civilization (no `relay` grant reaching the record)
-   or from the remote, which judges the request as the account the record names, by *its* roles there. If
-   that account is an administrator there, it is allowed everything there.
-8. **Is the requester a container?** A tool's container and an agent's container each hold only what
-   their image's program declared at registration, and are no account. No request is closed to a
-   container as such: `frontend` and `api` are judged for it as for an account. See
-   "Grants a container's image declares" in the grants reference.
-9. **Read the command log.** The civilization keeps every request a requester put, with whether it was let
-   through. As an administrator (or with `logs` over accounts):
+1. **Who was I?** The CLI dials as that civilization's default account (`diverge cli civilizations <INDEX> default get`)
+   unless `--account` says otherwise. `diverge run accounts get '{"account":{…}}'` shows the account's `authorizer` and
+   whether it is `admin`. For a container, it is the `authorizer` of its template (`agents templates get`,
+   `tools templates get`).
+2. **Read the command log.** Every request is kept with the authorizer asked and what came of it:
 
    ```bash
-   diverge run logs '{"of":{"type":"account","issuer":"https://identity.diverge.network","subject":"ronald.alice"}}' \
-     --jq '.item.account | select(.allowed == false) | {logs_index, created, path, request}'
+   diverge run logs list '{"of":{"type":"account","issuer":"https://identity.diverge.network","subject":"ronald.alice"}}' \
+     --jq '.item.account | select(.authorized == false) | {logs_index, created, path, request, authorizer, authorizer_error, authorizer_message}'
    ```
 
-   `allowed:false` is exactly a `forbidden`; `path` is the request (`agents/message`), `request` its body.
-   An administrator's log is read the same way.
-   See `diverge-logs`.
+   `authorizer_error` is there only when no answer came, the requester leaving before the answer included.
+   `authorizer_message` is there only when the authorizer said something with its refusal. A container's own requests are `command` entries in its own
+   log. See `diverge-logs`.
+3. **For `unauthorized` and `unauthorized_with_message`**, read the message, where there is one, then what the authorizer allows: its image's `DIVERGE.md`, and its template's `arguments`.
+   Every body may carry `justification`: why you are running the command. An authorizer may weigh it, or refuse without
+   one. Where the message asks for a reason, or for a better one, send the request again with the true reason in
+   `justification`. Never make one up.
+4. **For `unauthorized_with_error`**, look at the authorizer as at any tool that will not start: its log
+   (`diverge run logs list '{"of":{"type":"tool",…}}'`), and its `exposures`, since a tool with a closed exposure is not
+   started (`diverge-tools`).
+5. **Relayed?** With `relay`, the refusal can come from this civilization, whose authorizer is asked about the whole
+   request, `relay` included, or from the remote, which asks the authorizer of the account the record names.
 
-Fixes, in order of preference: tag the record so an existing grant reaches it; add a narrowly scoped grant
-to the role with `roles edit`; add a role to the account with `accounts edit` (this disconnects it).
-Changes apply at the next request; nothing needs restarting.
+**An administrator is never locked out**, so a broken authorizer is always repaired as one.
 
 ## Not verified
 
-- The whole access model is read from the SDK and civilization source and from the CLI's schemas. The read-only
-  requests (`accounts list|get`, `roles list`, `identities list`, `logs`) were run against a live civilization as
-  an administrator; no account, role or tag was created, edited or deleted while writing this, and no
-  request was run as a non-administrator account.
+- The whole access model is read from the SDK and civilization source and from the CLI's schemas. No authorizer
+  has been asked about a request on a live civilization.
 - The exact error text of an unadmitted connection is the CLI's own and may differ by version.
-- The SDK's module documentation mentions an `assign` action over accounts; no such action exists in the
-  grant types on this branch, so it is not listed.
 
 ## When this task is done
 

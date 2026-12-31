@@ -17,7 +17,7 @@ pub enum Said {
     Head,
     /// A piece of the response's body.
     Body(Bytes),
-    /// Not found, forbidden, no frontend, or an error.
+    /// Not found, unauthorized, no frontend, or an error.
     Refused,
 }
 
@@ -33,10 +33,11 @@ const READ: usize = diverge_sdk::CHUNK_SIZE;
 ///    piece once the last is taken; its stdin ending is `End`.
 /// 2. The response's head is one JSON line on stderr; the body goes to
 ///    stdout as it comes, raw. An answer that is no response — not
-///    found, forbidden, no frontend, an error — is its JSON line on
+///    found, unauthorized, no frontend, an error — is its JSON line on
 ///    stderr.
 /// 3. This command exits `0` when the answer was a response that ended
-///    whole, and `1` otherwise.
+///    whole, and `1` otherwise: an end with no answer at all is the
+///    container stopped before it answered, a failure said as one.
 pub async fn frontend<F, E, S, B, BF, N, NF>(mut answers: S, body: B, end: N, emitter: &mut Emitter, said: fn(&F) -> Said) -> Result<(), Error>
 where
     F: Serialize,
@@ -65,16 +66,18 @@ where
             }
         }
     });
-    let mut code = 1;
+    let mut code = None;
+    let mut answered = false;
     let ended = async {
         while let Some(item) = answers.next().await {
-            let answer = item.map_err(exchange::stream)?;
+            let answer = item.map_err(|error| exchange::broken(error, answered))?;
+            answered = true;
             // Rule 2.
             match said(&answer) {
                 Said::Head => {
                     let line = serde_json::to_string(&answer).unwrap_or_default();
                     emitter.raw_err(format!("{line}\n").as_bytes()).await.map_err(|error| Error::Exchange(error.to_string()))?;
-                    code = 0;
+                    code = Some(0);
                 }
                 Said::Body(bytes) => {
                     emitter.raw_out(&bytes).await.map_err(|error| Error::Exchange(error.to_string()))?;
@@ -83,7 +86,7 @@ where
                 Said::Refused => {
                     let line = serde_json::to_string(&answer).unwrap_or_default();
                     emitter.raw_err(format!("{line}\n").as_bytes()).await.map_err(|error| Error::Exchange(error.to_string()))?;
-                    code = 1;
+                    code = Some(1);
                 }
             }
         }
@@ -92,6 +95,9 @@ where
     .await;
     feeding.abort();
     ended?;
+    let Some(code) = code else {
+        return Err(Error::Exchange("the container stopped before it answered".to_string()));
+    };
     // Rule 3: the streams flushed, and the exit: the process's own,
     // here and now, or the code kept. See [`Emitter::exit`].
     emitter.exit(code).await;

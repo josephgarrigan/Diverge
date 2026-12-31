@@ -1,5 +1,5 @@
 ---
-summary: 'At ws://127.0.0.1:80/civilization the proxy is the civilization to the program of either type: one WebSocket connection, on which every message is one frame of the Frames layer, with no authorization frame and no sealing, served under exactly the permissions the program declared at its registration.'
+summary: 'At ws://127.0.0.1:80/civilization the proxy is the civilization to the program of either type: one WebSocket connection, on which every message is one frame of the Frames layer, with no authorization frame and no sealing, each request of which is put to the authorizer of the template the container was made from.'
 files:
   civilization: diverge-sdk-rs/src/container_proxy/inside/civilization.rs
 ---
@@ -8,7 +8,7 @@ At the URL `ws://127.0.0.1:80/civilization` the proxy accepts WebSocket
 connections from the program. Each connection is a connection to the
 **civilization**: the caller at whose direction the container runs. The
 proxy carries every frame between the two. This section states the
-connection, what governs it, under what authority it is served, and
+connection, what governs it, what decides which requests are served, and
 how it ends.
 
 ## The connection
@@ -51,20 +51,20 @@ how it ends.
 
 ## The authority
 
-- **The permissions declared.** The civilization serves the connection
-  under exactly the [permissions](../../04_Program/03_Permissions/)
-  the program declared in the answer to its registration, and under
-  no other authority.
+- **The template's authorizer.** The civilization puts every request
+  the program makes on the connection to the
+  [authorizer](../../04_Program/03_Authorizers/) of the template the
+  container was made from, before it serves any part of the request.
 - **No credential.** The program presents none, and the proxy asks
   for none.
 - **Who the program is.** The civilization knows which container a
   connection comes from by the container it comes from, and not by
   anything the program states. A program cannot present itself as
   another.
-- **What is refused.** A request an action of which the program does
-  not hold, or that reaches a record its grants do not reach, is
-  refused by the civilization in the form the request's own answer
-  provides. The connection is not ended by it.
+- **What is refused.** A request that the authorizer does not
+  authorize, and a request to which the authorizer gives no answer,
+  are each refused by the civilization in the form the request's own
+  answer provides. The connection is not ended by either.
 
 ## The frames
 
@@ -75,6 +75,11 @@ how it ends.
   shorter than the header of a frame, that states a type the Frames
   layer does not define, or that is a frame of type `0`, ends the
   connection. The proxy sends nothing more on it.
+- **The size of a frame.** A frame the program sends that is more than
+  67108865 bytes after its header, one byte of tag and one value of
+  67108864 bytes, ends the connection. The proxy does not carry it. A
+  frame that carries a piece of content carries at most 65536 bytes of
+  it; the civilization ends the exchange of a longer one.
 - **Nothing is lost at the start.** A frame the program sends the
   moment it has connected is kept by the proxy until the civilization's
   side of the connection is open, and is then carried before any

@@ -1,5 +1,5 @@
 ---
-summary: 'A tool image is an image whose document states the type tool; its program answers the registration and is an MCP server at /mcp that names itself, and, where its document states them, serves a frontend beneath /frontend and an API beneath /api; its document states a mode and a scope, which determine how its containers are kept and shared.'
+summary: 'A tool image is an image whose document states the type tool; its program answers the registration and is an MCP server at /mcp that names itself, and, where its document states them, serves a frontend beneath /frontend and an API beneath /api and answers POST /authorizer; its document states a mode and a scope, which determine how its containers are kept and shared.'
 files:
   tool: diverge-sdk-rs/src/container_proxy/inside/tool/mod.rs
 ---
@@ -14,7 +14,7 @@ across everything its program serves.
 ## What a tool image is
 
 - **The document.** The document states the `type` `tool`, a `mode`
-  and a `scope`, and optionally `frontend` and `api`, as
+  and a `scope`, and optionally `frontend`, `api` and `authorizer`, as
   [The members of a tool's](../02_Document/#the-members-of-a-tools)
   states.
 - **The program.** The program serves what this table states, and
@@ -26,6 +26,7 @@ across everything its program serves.
 | the Model Context Protocol, at `/mcp` | anything | [MCP Server](01_MCP%20Server/) |
 | HTTP requests whose path is beneath `/frontend` | `frontend` as `true` | [Frontend](02_Frontend/) |
 | HTTP requests whose path is beneath `/api` | `api` as `true` | [API](03_API/) |
+| `POST /authorizer` | `authorizer` as `true` | [Authorizer](05_Authorizer/) |
 
 - **The MCP server is required.** Every tool's program is an MCP
   server at `/mcp`. No member of the document makes it optional.
@@ -37,9 +38,9 @@ across everything its program serves.
   as [MCP Server](01_MCP%20Server/#the-name) states. A container of a
   server that does not is a container that does not begin.
 - **One family.** There is exactly one family of tools. A tool is one
-  [tool template](../04_Program/02_Dependencies/#the-tool-template)
-  under one owner, whether an agent's program declared the template
-  or the record of an agent lists it. The program is registered in
+  [tool template](../04_Program/02_Tools/#the-tool-template)
+  under one owner, whether an agent's template lists the tool template
+  or the tool is attached to an agent. The program is registered in
   the same form either way, with the `kind` `tool` and an `owner`,
   and no request of this part tells the program which of the two ways
   an agent has it.
@@ -47,16 +48,20 @@ across everything its program serves.
   frontend only where its document states `frontend` as `true`, and
   an API only where its document states `api` as `true`. Each of the
   two is a **door** of the program.
+- **The authorizer is optional, and stated.** A program answers
+  `POST /authorizer` where its document states `authorizer` as
+  `true`. It is not a door: no caller of the tool reaches it.
 - **No loop.** The proxy sends a tool's program no `POST /run` and no
   `POST /enqueue`. A tool's program says no chunk.
-- **No dependency.** A tool's program has no
-  [dependency](../04_Program/02_Dependencies/).
+- **No tool of its own.** A tool has no tool. No tool template lists
+  one, and none is attached to a tool.
 
 ## What the program may dial
 
 - **The civilization and Postgres.** A tool's program may open connections
-  to the [civilization](../05_Proxy/02_Civilization/), under the
-  [permissions](../04_Program/03_Permissions/) it declared, and to
+  to the [civilization](../05_Proxy/02_Civilization/), each request of
+  which the [authorizer](../04_Program/03_Authorizers/) of its template
+  judges, and to
   [Postgres](../05_Proxy/03_Postgres/).
 - **No tool call outward.** A tool's program calls no tool. The
   [MCP server](../05_Proxy/01_MCP/#to-whom) the proxy offers an
@@ -99,7 +104,8 @@ across everything its program serves.
   server when the container becomes active and when it ceases to be.
   The program reports neither.
 - **What is not an exchange.** A notification is not an exchange. The
-  closing of a session is not an exchange.
+  closing of a session is not an exchange. A question put to an
+  [authorizer](05_Authorizer/) is not an exchange.
 
 The server of a tool's program is stated by `diverge-sdk-rs/src/container_proxy/inside/tool/mod.rs`:
 

@@ -121,3 +121,32 @@ impl fmt::Debug for Writer<'_> {
         f.debug_struct("Writer").field("len", &self.len()).finish()
     }
 }
+
+/// How many bytes `value` is as JSON, written nowhere: what is to be
+/// kept under [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE) is measured as
+/// it is written, which may be longer than what it was read from.
+/// `None` for one that does not serialize.
+pub fn json_size<T: serde::Serialize + ?Sized>(value: &T) -> Option<usize> {
+    let mut size = Size(0);
+    serde_json::to_writer(&mut size, value).ok()?;
+    Some(size.0)
+}
+
+/// Whether `value` is, as JSON, no more than one value may be.
+pub fn json_fits<T: serde::Serialize + ?Sized>(value: &T) -> bool {
+    json_size(value).is_some_and(|size| size <= crate::MAX_VALUE_SIZE)
+}
+
+/// What is written, counted and let go.
+struct Size(usize);
+
+impl io::Write for Size {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0 += buf.len();
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}

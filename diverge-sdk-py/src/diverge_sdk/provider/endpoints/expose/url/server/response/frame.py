@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import TypeAdapter
 
 from diverge_sdk._model import Model, Strict
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = ["Url", "UrlVariant", "Frame", "FRAME", "encode", "decode"]
@@ -58,7 +58,7 @@ def decode(data: bytes) -> Frame:
     """A frame out of its payload: the tag, then the `Url`'s JSON."""
     tag, rest = split_tag(data)
     if tag == URL:
-        return UrlVariant(url=parse(Url, rest))
+        return UrlVariant(url=value_of(Url, rest))
     if tag == UNSUPPORTED:
         return "unsupported"
     raise DecodeError("unexpected_tag", tag)

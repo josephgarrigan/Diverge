@@ -103,7 +103,7 @@ impl Decode<'_> for Frame {
     fn decode(bytes: &[u8]) -> Result<Self, FrameError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
-            INFO => serde_json::from_slice(rest).map(Frame::Info).map_err(FrameError::Info),
+            INFO => crate::wire::decode::json(rest).map(Frame::Info).map_err(FrameError::Info),
             MISSING => Ok(Frame::Missing),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             TOO_LARGE => Ok(Frame::TooLarge),

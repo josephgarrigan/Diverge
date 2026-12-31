@@ -21,7 +21,7 @@ __all__ = ["StreamFailure", "Item", "Refusal", "Read", "Fail", "MainStream"]
 T = TypeVar("T")
 R = TypeVar("R")
 
-StreamFailure = Literal["closed", "frame", "misrouted", "response", "refused"]
+StreamFailure = Literal["closed", "frame", "misrouted", "response", "refused", "too_large"]
 """Why a main stream stopped short of its finish."""
 
 
@@ -39,9 +39,10 @@ class Refusal(Generic[R]):
     refusal: R
 
 
-Read: TypeAlias = Callable[[bytes], Item[T] | Refusal[R] | Literal["misrouted"]]
+Read: TypeAlias = Callable[[bytes], Item[T] | Refusal[R] | Literal["misrouted", "too_large"]]
 """How one response is read: the item it is, the proxy's refusal that
-ends the stream, or a response that cannot be on this stream at all. A
+ends the stream, its word that what comes next is over `MAX_VALUE_SIZE`,
+which ends it too, or a response that cannot be on this stream at all. A
 raise is a response that would not decode."""
 
 Fail: TypeAlias = Callable[[StreamFailure, R | None], Exception]
@@ -59,7 +60,8 @@ class MainStream(Generic[T, R]):
     2. The connection ending with the scope open is `closed`; a frame
        that would not decode, `frame`; a frame that is not a response,
        `misrouted`; a response this stream cannot read, `response`; the
-       proxy's refusal, `refused`, carrying it.
+       proxy's refusal, `refused`, carrying it; its word that what comes
+       next is over the limit, `too_large`.
     3. There is no timeout: a quiet scope is a scope still running.
     4. Leaving an `async for` early, or `close`, lets go of the scope's
        answer, which sends the request's cancel where it has one: what
@@ -102,7 +104,7 @@ class MainStream(Generic[T, R]):
             return read.item
         if isinstance(read, Refusal):
             raise self._end("refused", read.refusal)
-        raise self._end("misrouted")
+        raise self._end(read)
 
     def _end(self, kind: StreamFailure, refusal: R | None = None) -> Exception:
         self.close()

@@ -128,6 +128,9 @@ pub async fn member(conn: &mut PgConnection, owner: &str, member: &str, password
     sqlx::query(sqlx::AssertSqlSafe(format!("GRANT {member} TO {owner} WITH INHERIT TRUE, SET TRUE")))
         .execute(&mut *conn)
         .await?;
+    // One at a time over a database, and the last lock taken: its rights
+    // are one row, which Postgres refuses to have two transactions write.
+    lock_for_transaction(conn, &format!("{owner} connect")).await?;
     sqlx::query(sqlx::AssertSqlSafe(format!("GRANT CONNECT ON DATABASE {owner} TO {member}")))
         .execute(&mut *conn)
         .await?;

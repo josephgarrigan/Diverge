@@ -9,7 +9,7 @@ from pydantic import TypeAdapter
 from diverge_sdk._model import Strict
 from diverge_sdk.shared.base64 import Base64
 from diverge_sdk.wire.cancel import Cancels, scope
-from diverge_sdk.wire.decode import DecodeError, split_tag
+from diverge_sdk.wire.decode import DecodeError, content, split_tag
 from diverge_sdk.wire.encode import tagged
 
 __all__ = ["Input", "INPUT", "Body", "InputError", "CANCELS", "BODY", "END", "CANCEL", "encode", "decode"]
@@ -56,7 +56,7 @@ def decode(data: bytes) -> Body | Literal["end", "cancel"]:
     """The input out of its payload."""
     tag, rest = split_tag(data)
     if tag == BODY:
-        return Body(body=rest)
+        return Body(body=content(rest))
     if tag == END:
         return "end"
     if tag == CANCEL:

@@ -23,14 +23,18 @@ class Frame(Model):
     agent, then the size's own members (`cols`, `rows`) as
     `shared.containers.terminal.open.Open` states them, flattened in."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     agent: reference.Agent
     """Whose container: see `reference.Agent`."""
     cols: _U16
     """Characters across a line."""
     rows: _U16
     """Lines down the screen."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
     @property
     def size(self) -> Open:

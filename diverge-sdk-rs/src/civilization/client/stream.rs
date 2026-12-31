@@ -44,7 +44,7 @@ where
 
 /// What the civilization sends on a streaming scope: zero or more responses,
 /// each decoded to a `T`, then the end — the civilization's finish. An item
-/// that is the civilization's own `Forbidden` or `Error` is a `T` like any
+/// that is the civilization's own `Unauthorized` or `Error` is a `T` like any
 /// other, since the civilization said it; an [`Err`] is this end's, and
 /// terminal. A quiet scope is a scope still running.
 ///

@@ -19,14 +19,7 @@ export * as provider from "./provider/index.js";
 export * as container_proxy from "./container_proxy/index.js";
 export * as postgres_supervisor from "./postgres_supervisor/index.js";
 
-/**
- * The most bytes one frame of content carries, anywhere in this
- * package — a container file read out or written in, a transfer's
- * chunk. The SENDER's rule alone: content larger than this leaves as
- * adjacent frames, and every receiver is chunk-naive — same content,
- * next frame, append — and never measures.
- */
-export const CHUNK_SIZE = 64 * 1024;
+export { CHUNK_SIZE, MAX_MESSAGE_SIZE, MAX_VALUE_SIZE } from "./limits.js";
 
 /**
  * How many frames a sender may have on one stream that its reader's

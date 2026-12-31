@@ -58,6 +58,10 @@ export class Events extends MainStream<Event, Refusal, EventsError> {
       receiver,
       (payload) => {
         const frame = response.decode(payload);
+        // Too large is said in the place of `begun`, never after it.
+        if (frame === "too_large") {
+          return "misrouted";
+        }
         if (typeof frame === "string") {
           return { item: frame };
         }

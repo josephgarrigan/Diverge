@@ -22,7 +22,6 @@
 // end opens back. The reading is all in the first and the writing is
 // all in the second. `channel.Channel` is what a scope gets back when
 // it opens one; `answer` and `answers` read what comes back on it; and
-// `verdict` is the first word on whether a scope was served.
 //
 // The rules of a cancel at this end (`../cancel.ts`, rules 3 to 7):
 // a session asks of every channel request whether it is a cancel
@@ -35,4 +34,3 @@ export * as channel from "./channel.js";
 export * as received from "./received.js";
 export * as scope_handle from "./scope_handle.js";
 export * as session from "./session.js";
-export * as verdict from "./verdict.js";

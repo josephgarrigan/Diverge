@@ -13,7 +13,6 @@ import * as civilization from "./civilization.js";
 import * as mcp from "./mcp.js";
 import * as oci from "./oci.js";
 import * as postgres from "./postgres.js";
-import { registration } from "./registration.js";
 import { finish } from "./send.js";
 import { write } from "./write.js";
 
@@ -45,8 +44,6 @@ function dispatch(handle: Handle, scope: number, channel: number, ask: Ask, imag
       return oci.has(handle, scope, channel, ask.image, answerers.oci);
     case "oci_prove":
       return oci.prove(handle, scope, channel, image, ask.request, answerers.oci);
-    case "registration":
-      return registration(handle, scope, channel, ask.id, ask.dependencies, ask.permissions, answerers.registrar);
     case "write":
       return write(handle, scope, channel, ask.write_id, writes, encoders);
     case "postgres":

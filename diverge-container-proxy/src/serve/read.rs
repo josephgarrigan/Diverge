@@ -17,7 +17,8 @@ use crate::paths;
 ///
 /// 1. The path must name a file ([`paths::absolute`]), else `Error`.
 /// 2. The file is opened as the OS opens it, a symlink followed, and
-///    must then be a regular file — a directory above all is never
+///    without waiting: a named pipe with no writer would otherwise
+///    hold the open for good. It must then be a regular file — a directory above all is never
 ///    read, per the shared read's doctrine. An open that fails, or
 ///    anything else, is `Error`, with the reason.
 /// 3. The bytes go out as bodies, [`CHUNK_SIZE`] at most per frame,
@@ -36,7 +37,7 @@ pub async fn read(scope: ScopeHandle, frame: request::Frame) {
         return;
     };
 
-    let mut file = match tokio::fs::File::open(&path).await {
+    let mut file = match tokio::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(&path).await {
         Ok(file) => file,
         Err(reason) => {
             error(&scope, "open", &reason.to_string()).await;

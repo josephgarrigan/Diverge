@@ -54,13 +54,31 @@ impl Client {
                     // rmcp's own default beside the loopback: no idle
                     // connection kept. The proxy redirects nothing.
                     loopback().pool_max_idle_per_host(0).redirect(reqwest::redirect::Policy::none()).build().expect("a client of the loopback is built"),
-                    StreamableHttpClientTransportConfig::with_uri(crate::container_proxy::inside::mcp_url()),
+                    transport(crate::container_proxy::inside::mcp_url()),
                 ))
                 .await
                 .map_err(Error::McpConnect)
             })
             .await
     }
+}
+
+/// The MCP transport to `uri` on the container's loopback, with none of
+/// rmcp's own bounds:
+///
+/// - An answer of any size is read. What is over
+///   [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE) is refused where the
+///   protocol says so, as the error of that one exchange; rmcp's bound,
+///   16 MiB, is under it, and ends the whole session.
+/// - Any number of requests wait for their answers at once. rmcp sends
+///   16 at a time to a server that answers in plain JSON, and holds the
+///   rest back until one is answered.
+pub fn transport(uri: String) -> StreamableHttpClientTransportConfig {
+    let mut config = StreamableHttpClientTransportConfig::with_uri(uri);
+    config.max_sse_event_size = usize::MAX;
+    config.max_json_response_size = usize::MAX;
+    config.max_concurrent_requests = usize::MAX;
+    config
 }
 
 /// A client of the container's loopback: plain HTTP to the proxy

@@ -211,6 +211,7 @@ impl Handle {
         &self,
         payload: &[u8],
     ) -> Result<Scope, SendError> {
+        sendable(payload)?;
         self.0.lock().await.send_request(payload).await
     }
 
@@ -265,6 +266,7 @@ impl Handle {
         scope: u32,
         payload: &[u8],
     ) -> Result<Channel, SendError> {
+        sendable(payload)?;
         // The room is waited for unlocked: one stream waiting must not
         // take the connection from every other.
         let (asked, cancel) = self.0.lock().await.asked(scope, payload)?;
@@ -1011,6 +1013,20 @@ pub enum SendError {
     /// still writing an answer into a scope that ended should stop
     /// writing it, and can carry on doing everything else.
     Scope,
+    /// The request is over [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE).
+    ///
+    /// Nothing was sent, and nothing about the connection or the scope is
+    /// wrong: the far end would have refused it, and is spared the bytes.
+    TooLarge,
+}
+
+/// Whether a request's payload may go out: its tag, and then at most one
+/// value of [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE).
+fn sendable(payload: &[u8]) -> Result<(), SendError> {
+    match payload.get(1..) {
+        Some(value) if crate::wire::decode::over(value) => Err(SendError::TooLarge),
+        _ => Ok(()),
+    }
 }
 
 impl SendError {
@@ -1034,6 +1050,7 @@ impl fmt::Display for SendError {
                 f.write_str("the reading half is gone, so nothing was sent")
             }
             SendError::Scope => f.write_str("that scope is not open"),
+            SendError::TooLarge => write!(f, "the request is over {} bytes, so nothing was sent", crate::MAX_VALUE_SIZE),
         }
     }
 }
@@ -1042,7 +1059,7 @@ impl std::error::Error for SendError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             SendError::Connection(error) => Some(error),
-            SendError::Router | SendError::Scope => None,
+            SendError::Router | SendError::Scope | SendError::TooLarge => None,
         }
     }
 }

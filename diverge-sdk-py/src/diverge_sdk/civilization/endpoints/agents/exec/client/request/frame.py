@@ -19,6 +19,12 @@ class Frame(Model):
     agent, then the command's own members (`argv`, `cwd`, `env`) as
     `shared.containers.exec.request.Request` states them, flattened in."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     agent: reference.Agent
     """Whose container: see `reference.Agent`."""
     argv: list[str]
@@ -32,8 +38,6 @@ class Frame(Model):
     env: dict[str, str] = Field(default_factory=dict[str, str], exclude_if=is_empty)
     """Variables set for it, over the container's own environment, in
     their order; absent, none."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
     @property
     def command(self) -> exec_request.Request:

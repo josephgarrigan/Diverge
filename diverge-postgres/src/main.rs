@@ -17,5 +17,9 @@ fn main() -> Result<(), serve::Error> {
         .enable_all()
         .build()
         .map_err(serve::Error::Runtime)?;
-    runtime.block_on(serve::run(arguments.root, arguments.max_connections))
+    let outcome = runtime.block_on(serve::run(arguments.root, arguments.max_connections));
+    // Not waited on: a read of stdin is a thread's, which nothing ends
+    // but a line, and none comes to a program that ends by itself.
+    runtime.shutdown_background();
+    outcome
 }

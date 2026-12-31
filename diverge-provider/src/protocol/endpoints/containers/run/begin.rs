@@ -6,8 +6,6 @@ use diverge_sdk::container_proxy::outside::client::{Ask, Asks};
 use diverge_sdk::container_proxy::outside::endpoints::tools::begin::client::execute::{Events, ExecuteHandle as ToolsBegin};
 use diverge_sdk::provider::endpoints::containers::client::answered::{Civilization, Postgres};
 use diverge_sdk::provider::endpoints::containers::client::{ChannelStream, OpenError};
-use diverge_sdk::shared::containers::dependencies::Template;
-use diverge_sdk::shared::permission::Grant;
 
 /// The begin scope on a container's proxy connection: the place the
 /// proxy's asks ride, and the family's own exchanges.
@@ -74,8 +72,7 @@ impl Begin {
 }
 
 /// What a begin hands the machinery: the scope, the asks the proxy
-/// will open on it, what the container declared at registration, and
-/// what rides the begin's main stream — for an agent container the
+/// will open on it, and what rides the begin's main stream — for an agent container the
 /// conversation, for a tool container its activity.
 #[derive(Debug)]
 pub(crate) struct Begun {
@@ -91,14 +88,6 @@ pub(crate) struct Begun {
     /// `Active` and `Inactive`, and the begin's end; [`None`] for an
     /// agent container, whose chunks end at the same finish.
     pub activity: Option<Events>,
-    /// The dependencies an agent container declared at registration,
-    /// off its `Begun`: what the caller is asked to deploy, when any.
-    /// A tool container's is empty: it declares nothing.
-    pub dependencies: Vec<Template>,
-    /// The grants a container declared at registration, off its
-    /// `Begun`: what the caller holds it to, an agent container or a
-    /// tool container.
-    pub permissions: Vec<Grant>,
     /// The name a tool container's MCP server gives itself, off its
     /// `Begun`: what the run's id carries to the caller, as the proxy
     /// said it. [`None`] for an agent container, which serves none.

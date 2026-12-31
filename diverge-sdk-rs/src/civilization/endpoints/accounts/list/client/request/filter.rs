@@ -25,16 +25,10 @@ pub struct Filter {
     /// Any one of these identities.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub identities: Vec<Identity>,
-    /// `true`: only the account the request is served for. As a
-    /// grant's `within`, the account that holds the grant — so a role
-    /// may allow each account what it does to itself, and nothing over
-    /// any other. Absent, `false`,
-    /// and every account.
+    /// `true`: only the account the request is served for. Absent,
+    /// `false`, and every account.
     #[serde(rename = "self", default, skip_serializing_if = "std::ops::Not::not")]
     pub own: bool,
-    /// Holding any one of these roles, by name.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub roles: Vec<String>,
     /// Whether a client is connected as it now: `true`, or none,
     /// `false`; absent, either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -60,12 +54,4 @@ pub struct Filter {
     /// The latest `created` to list, inclusive; absent, no latest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_to: Option<DateTime<Utc>>,
-}
-
-/// As a grant's `within`: `identities` and `self` name records, and
-/// `all_tags` and `any_tags` are the tags. Every other member narrows.
-impl crate::shared::permission::Only for Filter {
-    fn mixed(&self) -> Option<&'static str> {
-        crate::shared::permission::mixed(&[!self.identities.is_empty(), self.own], !self.all_tags.is_empty() || !self.any_tags.is_empty())
-    }
 }

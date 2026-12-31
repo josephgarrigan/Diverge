@@ -1,14 +1,13 @@
 ---
-summary: 'Tag 0: the client begins its work on an agent container, once, first, and hands over the arguments, the template id and the image the container runs; the server answers Begun, carrying the dependencies the container declared, once the container holds them and, for the life of the connection, every loop of the agent on the scope — Active, every chunk the agent says, and Inactive; every channel of the container’s life rides this scope.'
+summary: 'Tag 0: the client begins its work on an agent container, once, first, and hands over the arguments, the template id and the image the container runs; the server answers Begun once the container holds them and, for the life of the connection, every loop of the agent on the scope — Active, every chunk the agent says, and Inactive; every channel of the container’s life rides this scope.'
 ---
 
 The client opens the scope with a request whose payload is the tag
 byte `0` followed by the request as JSON: the arguments, the id of
 the template the container is made from, and the image the container
 runs, which the client supplies. The server answers with
-exactly one `Begun` response, carrying the dependencies the
-container's program declared, once the
-container holds its arguments, and after it sends every loop of the
+exactly one `Begun` response once the container holds its arguments,
+and after it sends every loop of the
 agent's conversation as responses, for as long as the connection
 lives; the server ends the scope by the response finish when the
 server ends. This section states what the server does. It
@@ -36,10 +35,9 @@ states nothing about the client beyond the order
    container that refuses them is answered by exactly one response,
    the error in the container's own words, and the finish; the
    connection has not begun.
-3. **The server answers `Begun`.** Exactly once, and before any chunk,
-   carrying what the container's program answered its registration
-   with: the tool templates it declared as its dependencies and the
-   permissions it declared. The server reads none of them.
+3. **The server answers `Begun`.** Exactly once, and before any chunk.
+   The response carries nothing of the program's: the server does not
+   read the body with which the program accepted its registration.
 4. **The server relays the conversation.** A loop starts on a message
    the client sends on an [enqueue](03_Client%20Channels/02_Enqueue/)
    channel, or on the program's own

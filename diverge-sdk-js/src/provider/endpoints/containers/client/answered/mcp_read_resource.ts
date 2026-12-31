@@ -9,5 +9,8 @@ import * as frame from "../../../../../shared/mcp/read_resource/response/frame.j
 /** The resource's contents, once; or the server's MCP error. */
 export const McpReadResource: Answered<z.infer<typeof ReadResourceResultSchema>, ErrorData> = (payload) => {
   const answer = frame.decode(payload);
+  if (answer === "too_large") {
+    return "too_large";
+  }
   return "result" in answer ? { item: answer.result } : { refusal: answer.error };
 };

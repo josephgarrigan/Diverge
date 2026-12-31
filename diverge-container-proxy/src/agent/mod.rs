@@ -52,9 +52,11 @@
 
 mod driver;
 mod enqueue;
+mod events;
 mod queue;
 mod run;
 
 pub use driver::*;
 pub use enqueue::*;
+pub use events::*;
 pub use queue::*;

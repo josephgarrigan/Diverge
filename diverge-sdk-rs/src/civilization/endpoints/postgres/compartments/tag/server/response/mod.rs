@@ -1,4 +1,4 @@
-//! The tag response: done, no such compartment, forbidden, or a
+//! The tag response: done, no such compartment, unauthorized, or a
 //! failure.
 
 mod frame;

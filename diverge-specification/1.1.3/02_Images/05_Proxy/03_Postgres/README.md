@@ -84,10 +84,10 @@ container.
   does not exist: the driver receives exactly one ErrorResponse whose
   SQLSTATE is `3D000`, and the connection closes after it.
 - **The life of each.** The compartment of the scope `instance` of a
-  tool is deleted with the tool: when nothing has the tool any more,
-  and when the agent that owns it is deleted, as
-  [Dependencies](../../04_Program/02_Dependencies/#what-a-registration-does)
-  states. The compartment of the scope `template` of a tool template
+  tool is deleted with the tool, and by nothing else. A tool that no
+  agent has keeps its compartment. The deletion of a tool is stated by
+  [Tools](../../04_Program/02_Tools/#the-life-of-a-tool).
+  The compartment of the scope `template` of a tool template
   is deleted with the template, and by nothing else.
 - **One connection, one compartment.** A connection reaches exactly
   one of the three compartments. The program may hold any number of

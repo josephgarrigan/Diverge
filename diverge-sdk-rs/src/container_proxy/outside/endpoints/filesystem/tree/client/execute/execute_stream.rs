@@ -60,6 +60,7 @@ impl Stream for ExecuteStream {
         match response::Frame::decode(payload) {
             Ok(response::Frame::Filetree(frame)) => Poll::Ready(Some(Ok(frame))),
             Ok(response::Frame::Error(error)) => self.end(ExecuteStreamError::Refused(error)),
+            Ok(response::Frame::TooLarge) => self.end(ExecuteStreamError::TooLarge),
             Err(error) => self.end(ExecuteStreamError::Response(error)),
         }
     }
@@ -78,6 +79,9 @@ pub enum ExecuteStreamError {
     Response(response::FrameError),
     /// The tree could not be watched, or is no longer; the proxy's own words.
     Refused(Error),
+    /// The tree, or one change of it, is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE).
+    TooLarge,
 }
 
 impl fmt::Display for ExecuteStreamError {
@@ -87,7 +91,8 @@ impl fmt::Display for ExecuteStreamError {
             ExecuteStreamError::Frame(error) => write!(f, "frame did not decode: {error}"),
             ExecuteStreamError::Misrouted => f.write_str("a frame that cannot be on a main stream arrived"),
             ExecuteStreamError::Response(error) => write!(f, "{error}"),
-            ExecuteStreamError::Refused(_) => f.write_str("the proxy ended the scope with an error"),
+            ExecuteStreamError::Refused(error) => write!(f, "the proxy ended the scope: {error}"),
+            ExecuteStreamError::TooLarge => write!(f, "the filetree is over {} bytes", crate::MAX_VALUE_SIZE),
         }
     }
 }
@@ -97,7 +102,7 @@ impl std::error::Error for ExecuteStreamError {
         match self {
             ExecuteStreamError::Frame(error) => Some(error),
             ExecuteStreamError::Response(error) => Some(error),
-            ExecuteStreamError::Closed | ExecuteStreamError::Misrouted | ExecuteStreamError::Refused(_) => None,
+            ExecuteStreamError::Closed | ExecuteStreamError::Misrouted | ExecuteStreamError::Refused(_) | ExecuteStreamError::TooLarge => None,
         }
     }
 }

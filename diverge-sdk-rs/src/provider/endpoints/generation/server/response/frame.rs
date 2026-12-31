@@ -79,7 +79,7 @@ impl Decode<'_> for Frame {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
             CURRENT => Ok(Frame::Current),
-            STALE => serde_json::from_slice(rest).map(Frame::Stale).map_err(FrameError::Stale),
+            STALE => crate::wire::decode::json(rest).map(Frame::Stale).map_err(FrameError::Stale),
             tag => Err(FrameError::UnknownTag(tag)),
         }
     }

@@ -1,5 +1,7 @@
 //! Making one image of the platforms of several a caller holds.
 
+use std::collections::HashMap;
+
 use diverge_sdk::shared::Identity;
 use sha2::{Digest as _, Sha256};
 
@@ -88,10 +90,15 @@ pub async fn merge(store: &Store, client_identity: &Identity, parts: &[Part]) ->
     if store.owned(client_identity, &digest).await?.is_some() {
         return Ok(Merging::Exists(digest.to_string()));
     }
-    if !store.make_room(index.len() as u64).await? {
-        return Ok(Merging::InsufficientCapacity);
-    }
     let attempt = store.enter().await;
+    let wanted = HashMap::from([(digest.to_string(), index.len() as u64)]);
+    match store.make_room(attempt, &wanted).await {
+        Ok(true) => {}
+        unmade => {
+            store.leave(attempt).await;
+            return unmade.map(|_| Merging::InsufficientCapacity);
+        }
+    }
     let written = store.write_bytes(attempt, &digest, &index).await;
     let outcome = match written {
         Ok(true) => own(store, client_identity, &digest).await,

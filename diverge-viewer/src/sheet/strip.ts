@@ -28,8 +28,8 @@ function words(outcome: Outcome, direction: "down" | "up"): string | null {
       return null;
     case "not_found":
       return "not found";
-    case "forbidden":
-      return "this account may not";
+    case "unauthorized":
+      return "this account is not authorized to";
     case "exists":
       return `already there: ${outcome.path}`;
     case "failed":

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Generic, TypeAlias, TypeVar
+from typing import Generic, Literal, TypeAlias, TypeVar
 
 __all__ = ["Answered", "Item", "Refusal"]
 
@@ -32,7 +32,7 @@ class Refusal(Generic[R]):
     """The refusal."""
 
 
-Answered: TypeAlias = Callable[[bytes], "Item[T] | Refusal[R]"]
+Answered: TypeAlias = Callable[[bytes], "Item[T] | Refusal[R] | Literal['too_large']"]
 """How one kind of client-opened channel is read: what a frame on it
 decodes to, and what ends it.
 
@@ -42,4 +42,5 @@ can be written once and read every channel. It takes the whole payload
 (the bytes after the frame header) and answers the `Item`, or the
 provider's `Refusal` (which ends the channel from this end's point of
 view); a payload that would not parse raises (its `DecodeError`), the
-Rust's outer `Err`."""
+Rust's outer `Err`. `"too_large"` is the refusal that what there was to
+answer with is over `MAX_VALUE_SIZE`, the same whatever the exchange."""

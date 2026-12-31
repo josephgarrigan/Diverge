@@ -1,5 +1,5 @@
 //! The attach response: attached, no such agent, no such template,
-//! forbidden, or a failure.
+//! unauthorized, or a failure.
 
 mod frame;
 

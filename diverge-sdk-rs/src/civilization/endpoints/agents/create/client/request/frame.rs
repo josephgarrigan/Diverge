@@ -14,11 +14,10 @@ use crate::civilization::create::Inner;
 /// [`template`](Inner::template), named by its id; what is this
 /// agent's own is here: the name
 /// the agent is held under from then on. Where it runs is the
-/// civilization's to choose, at each start. The tools its program
-/// declares are deployed by the civilization when its container starts, and
-/// the tools its record lists are given it by an
-/// [`attach`](crate::civilization::endpoints::agents::attach):
-/// nothing of either is named here. What a caller may not choose is not here at
+/// civilization's to choose, at each start. Its template lists the
+/// tools it always has, and an
+/// [`attach`](crate::civilization::endpoints::agents::attach) gives it
+/// more: no tool is named here. What a caller may not choose is not here at
 /// all rather than here and ignored: the container's name, its ports,
 /// its entrypoint and its environment are the provider's, because they
 /// are how the provider reaches the container and how the container
@@ -40,6 +39,14 @@ use crate::civilization::create::Inner;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 pub struct Frame {
+    /// The justification for running this command: why it is being run, in
+    /// the caller's words. Mostly for the caller's authorizer to read: see
+    /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    /// Served by another civilization: see [`Relay`]. Absent, served here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<Relay>,
     /// The template: see [`Inner`].
     /// Flattened, so its members are this object's own. No account:
     /// an agent container holds none.
@@ -51,9 +58,6 @@ pub struct Frame {
     /// agent has none, and is reached once and for all only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// Served by another civilization: see [`Relay`]. Absent, served here.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay: Option<Relay>,
 }
 
 /// This frame's tag among the scope-opening requests.

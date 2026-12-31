@@ -20,7 +20,7 @@ from diverge_sdk.wire.client.handle import Handle
 from .. import ask as asks
 from ..encoders import Encoders
 from ..writes import Writes
-from . import civilization, mcp, oci, postgres, registration, write
+from . import civilization, mcp, oci, postgres, write
 from .send import Stop, finish
 
 __all__ = ["answer", "answer_oci"]
@@ -63,10 +63,6 @@ async def _dispatch(
         return await oci.has(handle, scope, channel, ask.image, answerers.oci)
     if isinstance(ask, asks.OciProve):
         return await oci.prove(handle, scope, channel, image, ask.request, answerers.oci)
-    if isinstance(ask, asks.Registration):
-        return await registration.registration(
-            handle, scope, channel, ask.id, ask.dependencies, ask.permissions, answerers.registrar
-        )
     if isinstance(ask, asks.Write):
         return await write.write(handle, scope, channel, ask.write_id, writes, encoders)
     if isinstance(ask, asks.Postgres):

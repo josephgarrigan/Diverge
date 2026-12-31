@@ -14,12 +14,14 @@ import { Part } from "../../../publish/client/request/part.js";
  * provider merge them.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The provider the image is made on, and whose Store of the civilization's it goes into. */
   provider: Identity,
   /** The images, and the platforms taken of each: one or more. A platform two of them take is `platform_repeated`. One image that takes every platform it has is itself, and nothing is merged. */
   images: z.array(Part).min(1),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

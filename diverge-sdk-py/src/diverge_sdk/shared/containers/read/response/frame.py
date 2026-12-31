@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from diverge_sdk.wire.decode import content
+
 from typing import TypeAlias
 
 __all__ = ["Frame", "encode", "decode"]
@@ -30,4 +32,4 @@ def encode(frame: bytes) -> bytes:
 
 def decode(data: bytes) -> bytes:
     """The bytes, as they are."""
-    return data
+    return content(data)

@@ -75,6 +75,11 @@ pub async fn spawn(root: &Path, max_connections: u32) -> Result<(Local, String),
 }
 
 impl Local {
+    /// Waits for the program to end. Cancel-safe.
+    pub async fn ended(&mut self) {
+        let _ = self.child.wait().await;
+    }
+
     /// Stop the cluster: the shutdown line on the program's stdin,
     /// then the wait for the program to end, and a kill when it has
     /// not after a generous while. Nothing of this can be reported to

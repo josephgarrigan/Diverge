@@ -1,12 +1,13 @@
 //! The order an agent takes what it is asked in: the order the civilization
 //! received the requests.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use diverge_sdk::civilization::reference;
 use tokio::sync::{Mutex, RwLock, RwLockReadGuard, RwLockWriteGuard, watch};
 
+use crate::commands::Commander;
 use crate::store::agents::Agent;
 use crate::store::AgentId;
 
@@ -65,10 +66,22 @@ pub enum Target {
 /// admitted, by stamp.
 #[derive(Debug)]
 struct Queue {
-    stamps: BTreeSet<u64>,
-    /// Told whenever a stamp enters or leaves: what a request that is
-    /// not at the head waits on.
+    /// Each with the party that made the request.
+    stamps: BTreeMap<u64, Commander>,
+    /// Told whenever a stamp enters or leaves.
     moved: watch::Sender<u64>,
+}
+
+/// A request whose agent is not yet known.
+#[derive(Debug)]
+struct Unresolved {
+    /// How it wrote its agent.
+    written: Written,
+    /// The party that made it.
+    party: Commander,
+    /// Whether a tool is being asked, or was, whether it is authorized:
+    /// rule 9 of [`Arrivals`].
+    asked: bool,
 }
 
 /// What the one lock protects.
@@ -76,9 +89,8 @@ struct Queue {
 struct State {
     /// The stamp the last request was given.
     last: u64,
-    /// The requests read whose agent is not yet known, each with what
-    /// it wrote.
-    unresolved: BTreeMap<u64, Written>,
+    /// The requests read whose agent is not yet known.
+    unresolved: BTreeMap<u64, Unresolved>,
     /// The requests whose target is known, by target. A target with
     /// none has no entry.
     queues: HashMap<Target, Queue>,
@@ -97,13 +109,13 @@ struct State {
 ///    lookups run, and no request's lookups wait on another's.
 /// 3. **Resolved.** Once its agent is known a request moves to that
 ///    agent's queue: [`Arrival::resolved`].
-/// 4. **Its turn** — [`Arrival::turn`] — comes when both hold: its is
-///    the lowest stamp in its target's queue; and no lower stamp is
-///    still unresolved that wrote one of the two ways this agent is
-///    named. A request that wrote another agent's name can never be
-///    this agent's, so it is never waited on: one agent's requests
-///    wait on nothing of another's.
-/// 5. **Admitted at the head, then gone.** What has its turn is
+/// 4. **Its turn** — [`Arrival::turn`] — comes when both hold: nothing
+///    holds it, a lower stamp that is still unresolved and wrote one of
+///    the two ways this agent is named; and every lower stamp in its
+///    target's queue is itself held. A request that wrote another
+///    agent's name can never be this agent's, so it is never waited on:
+///    one agent's requests wait on nothing of another's.
+/// 5. **Admitted in its turn, then gone.** What has its turn is
 ///    admitted while it is still in the queue, and leaves after —
 ///    [`Arrival::leave`] — so the next is admitted after it.
 /// 6. **Leaving is always possible, and is done before anything is
@@ -122,11 +134,15 @@ struct State {
 ///    was given only after a later request had been looked up is the
 ///    one case with no order: nothing ties that name to the agent when
 ///    the later one is judged.
+/// 9. **An authorizer holds its own caller alone.** A tool takes as long
+///    as it takes to say whether a request is authorized. From when it is
+///    asked — [`Arrival::asked`] — the request holds only what the same
+///    party sent after it, and every other party's requests go on.
 #[derive(Debug)]
 pub struct Arrivals {
     state: Mutex<State>,
-    /// Told whenever an unresolved request leaves or resolves: what
-    /// the head of a queue waits on.
+    /// Told whenever an unresolved request leaves, resolves, or comes to
+    /// hold less: rule 9.
     settled: watch::Sender<u64>,
     /// Rule 8.
     names: RwLock<()>,
@@ -156,23 +172,24 @@ enum Place {
 pub struct Arrival {
     arrivals: Arc<Arrivals>,
     stamp: u64,
+    party: Commander,
     place: Place,
-    /// The head's signal: rule 4.
+    /// What it may be held by has changed: rule 4.
     settled: watch::Receiver<u64>,
     /// Where the drop's leave is run: rule 6.
     runtime: tokio::runtime::Handle,
 }
 
 impl Arrivals {
-    /// Rule 1, for a request that named an agent of this civilization's:
-    /// stamped, and kept with what it wrote.
-    pub async fn unresolved(self: &Arc<Self>, written: Written) -> Arrival {
+    /// Rule 1, for a request of `party`'s that named an agent of this
+    /// civilization's: stamped, and kept with what it wrote.
+    pub async fn unresolved(self: &Arc<Self>, written: Written, party: Commander) -> Arrival {
         let settled = self.settled.subscribe();
         let mut state = self.state.lock().await;
         state.last += 1;
         let stamp = state.last;
-        state.unresolved.insert(stamp, written);
-        Arrival { arrivals: Arc::clone(self), stamp, place: Place::Unresolved, settled, runtime: tokio::runtime::Handle::current() }
+        state.unresolved.insert(stamp, Unresolved { written, party, asked: false });
+        Arrival { arrivals: Arc::clone(self), stamp, party, place: Place::Unresolved, settled, runtime: tokio::runtime::Handle::current() }
     }
 
     /// Rule 8, a request's side: held while its agent's row is read
@@ -205,11 +222,19 @@ impl Arrivals {
 }
 
 impl State {
-    /// `stamp` into `target`'s queue, made where it is not there: the
-    /// queue's signal, heard from here on.
-    fn enter(&mut self, target: &Target, stamp: u64) -> watch::Receiver<u64> {
-        let queue = self.queues.entry(target.clone()).or_insert_with(|| Queue { stamps: BTreeSet::new(), moved: watch::channel(0).0 });
-        queue.stamps.insert(stamp);
+    /// Whether the request `stamp` of `party`'s, for the agent
+    /// `spellings` names, is held by one before it: rules 4 and 9.
+    fn held(&self, stamp: u64, party: Commander, spellings: &Spellings) -> bool {
+        self.unresolved
+            .range(..stamp)
+            .any(|(_, before)| spellings.named_by(&before.written) && (!before.asked || before.party == party))
+    }
+
+    /// `stamp` of `party`'s into `target`'s queue, made where it is not
+    /// there: the queue's signal, heard from here on.
+    fn enter(&mut self, target: &Target, stamp: u64, party: Commander) -> watch::Receiver<u64> {
+        let queue = self.queues.entry(target.clone()).or_insert_with(|| Queue { stamps: BTreeMap::new(), moved: watch::channel(0).0 });
+        queue.stamps.insert(stamp, party);
         let moved = queue.moved.subscribe();
         queue.moved.send_modify(|told| *told += 1);
         moved
@@ -231,6 +256,16 @@ impl State {
 }
 
 impl Arrival {
+    /// Rule 9: a tool is asked whether the request is authorized, from
+    /// now. Nothing for one that is not unresolved.
+    pub async fn asked(&mut self) {
+        let mut state = self.arrivals.state.lock().await;
+        if let Some(unresolved) = state.unresolved.get_mut(&self.stamp) {
+            unresolved.asked = true;
+            self.arrivals.settled.send_modify(|told| *told += 1);
+        }
+    }
+
     /// Rule 3: the request's agent is known, and it moves to that
     /// agent's queue. Nothing for one that is not unresolved.
     pub async fn resolved(&mut self, target: Target) {
@@ -239,7 +274,7 @@ impl Arrival {
         }
         let mut state = self.arrivals.state.lock().await;
         state.unresolved.remove(&self.stamp);
-        let moved = state.enter(&target, self.stamp);
+        let moved = state.enter(&target, self.stamp, self.party);
         self.arrivals.settled.send_modify(|told| *told += 1);
         drop(state);
         self.place = Place::Queued(target, moved);
@@ -253,36 +288,27 @@ impl Arrival {
             let Place::Queued(target, moved) = &mut self.place else {
                 return;
             };
-            let head = {
+            {
                 let state = self.arrivals.state.lock().await;
                 let Some(queue) = state.queues.get(target) else {
                     return;
                 };
-                let head = queue.stamps.first() == Some(&self.stamp);
-                let held = state.unresolved.range(..self.stamp).any(|(_, written)| spellings.named_by(written));
-                if head && !held {
+                if !state.held(self.stamp, self.party, spellings) && queue.stamps.range(..self.stamp).all(|(stamp, party)| state.held(*stamp, *party, spellings)) {
                     return;
                 }
-                head
-            };
-            // The head waits for an unresolved request to settle, and
-            // for a lower stamp that resolves into its own queue; any
-            // other waits for its queue alone.
-            if head {
-                tokio::select! {
-                    told = self.settled.changed() => {
-                        if told.is_err() {
-                            return;
-                        }
-                    }
-                    told = moved.changed() => {
-                        if told.is_err() {
-                            return;
-                        }
+            }
+            // What is unresolved holds less, or its queue moved.
+            tokio::select! {
+                told = self.settled.changed() => {
+                    if told.is_err() {
+                        return;
                     }
                 }
-            } else if moved.changed().await.is_err() {
-                return;
+                told = moved.changed() => {
+                    if told.is_err() {
+                        return;
+                    }
+                }
             }
         }
     }

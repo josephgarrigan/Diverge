@@ -70,7 +70,7 @@ type Said = { waiting: boolean; text: string; failure: string | null };
 function words(status: Status | undefined): Said | null {
   if (status === undefined) return null;
   if (status.kind === "waiting") return { waiting: true, text: "Waiting for the civilization", failure: status.reason };
-  return status.forbidden.length === 0 ? null : { waiting: false, text: `Not allowed to list: ${status.forbidden.join(", ")}`, failure: null };
+  return status.unauthorized.length === 0 ? null : { waiting: false, text: `Not authorized to list: ${status.unauthorized.join(", ")}`, failure: null };
 }
 
 /** A button with its classes, its label for those who cannot see its glyph, and what it marks for focus to come back to. */

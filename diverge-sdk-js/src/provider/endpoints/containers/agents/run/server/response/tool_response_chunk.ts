@@ -12,7 +12,8 @@ export type ToolResponseChunkType = z.infer<typeof ToolResponseChunkType>;
  * The result of one tool call.
  *
  * Arrives whole, unlike the assistant chunks: a tool either returned or
- * it did not, so there is nothing to stream in pieces.
+ * it did not, so there is nothing to stream in pieces. It is said in the
+ * run its call was made in, and in no later one.
  *
  * The result is MCP's own `CallToolResult`, flattened, so what an MCP
  * server returned passes through verbatim — content blocks, structured

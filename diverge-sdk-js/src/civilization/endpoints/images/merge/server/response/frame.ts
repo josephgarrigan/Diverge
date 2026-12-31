@@ -15,7 +15,7 @@ import { Merged } from "../../../publish/server/response/merged.js";
  *    provider; `{ added }` per group of platforms that landed there.
  * 2. Then exactly one of the others, and the finish. `{ merged }` is
  *    the one that ends it well.
- * 3. `forbidden`, `not_found`, `unsupported` and `platform_repeated`
+ * 3. `unauthorized`, `not_found`, `unsupported` and `platform_repeated`
  *    may come with nothing before them: nothing was asked of the
  *    provider.
  * 4. An answer that ends the merge badly takes back nothing told
@@ -29,8 +29,12 @@ export const Frame = z.union([
   z.strictObject({ added: Added }),
   /** The images are one image in the civilization's Store on the provider: the merge's end. Tag `2`. */
   z.strictObject({ merged: Merged }),
-  /** The caller's grants do not allow it: no `merge` over images reaching the provider. Tag `3`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `3`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `13`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `14`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** The provider named is none the civilization keeps a record of. Tag `4`. */
   z.literal("not_found"),
   /** The provider named keeps no Store. Tag `5`. */
@@ -53,7 +57,7 @@ export const Frame = z.union([
 export type Frame = z.infer<typeof Frame>;
 
 const BARE = {
-  3: "forbidden",
+  3: "unauthorized",
   4: "not_found",
   5: "unsupported",
   6: "unavailable",
@@ -80,6 +84,10 @@ export function decode(bytes: Uint8Array): Frame {
       return { merged: Merged.parse(jsonOf(rest)) };
     case 12:
       return { error: Error.parse(jsonOf(rest)) };
+    case 13:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case 14:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     default: {
       const bare = (BARE as Record<number, (typeof BARE)[keyof typeof BARE]>)[tag];
       if (bare === undefined) {

@@ -1,7 +1,7 @@
 // The read scope, held: the channels a caller opens on it.
 
 import { z } from "zod";
-import { jsonOf, splitTag } from "../../../../../../wire/decode.js";
+import { valueOf, splitTag } from "../../../../../../wire/decode.js";
 import { decodeServerFrame } from "../../../../../../wire/frame/server.js";
 import type { Handle, Scope } from "../../../../../../wire/client/index.js";
 import { ChannelStream } from "../../../../containers/client/channel_stream.js";
@@ -88,7 +88,7 @@ export class ExecuteHandle {
       try {
         const [tag, rest] = splitTag(envelope.payload);
         if (tag === HELD) {
-          return { held: z.array(z.string()).parse(jsonOf(rest)) };
+          return { held: z.array(z.string()).parse(valueOf(rest)) };
         }
         if (tag === SETTLED) {
           return "settled";

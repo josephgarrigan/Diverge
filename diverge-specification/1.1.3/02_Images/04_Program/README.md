@@ -11,9 +11,10 @@ and the program answers each. This section states where the server
 listens, what the proxy sends it, the form of a refusal, and what
 becomes of a program that does not listen.
 [Registration](01_Registration/) defines the one request every
-program answers. [Dependencies](02_Dependencies/) and
-[Permissions](03_Permissions/) define the two things a registration
-declares.
+program answers. [Tools](02_Tools/) and [Authorizers](03_Authorizers/)
+define what a tool is made from and how an agent comes to have one,
+and what decides which requests of the civilization a program is
+served.
 
 ## The address
 
@@ -58,6 +59,7 @@ declares.
 | the Model Context Protocol, at `/mcp` | a tool image | [MCP Server](../07_Tool/01_MCP%20Server/) |
 | any HTTP request whose path is beneath `/frontend` | a tool image whose document states `frontend` | [Frontend](../07_Tool/02_Frontend/) |
 | any HTTP request whose path is beneath `/api` | a tool image whose document states `api` | [API](../07_Tool/03_API/) |
+| `POST /authorizer` | a tool image whose document states `authorizer` | [Authorizer](../07_Tool/05_Authorizer/) |
 
 - **The first is the registration.** The proxy sends `POST /register`
   before any other request of this table, exactly once, and sends no
@@ -65,7 +67,8 @@ declares.
   a `2xx`.
 - **No other request.** The proxy sends the program no request that
   this table does not state. The proxy sends an agent's program no
-  request at `/mcp`, beneath `/frontend` or beneath `/api`. The proxy
+  request at `/mcp`, beneath `/frontend` or beneath `/api`, and no
+  `POST /authorizer`. The proxy
   sends a tool's program no `POST /run` and no `POST /enqueue`.
 - **Other routes are the program's own.** The program may serve any
   further path. The proxy sends no request to one.
@@ -90,6 +93,36 @@ declares.
   this part, each exactly as stated: `{"kind":"registered"}`,
   `{"kind":"unregistered"}` and `{"kind":"closed"}`. The page of the
   request that answers each states when.
+
+## The size of what the program produces
+
+The proxy sends the provider's server no value of more than 67108864
+bytes. The rules of this section hold for everything the program
+answers and everything it sends.
+
+- **Measured as it is carried.** A value is measured as the JSON that
+  the proxy sends. That JSON may be longer than the bytes the program
+  wrote.
+- **Never a part.** The proxy sends no part of a value that is too
+  large, and does not divide it. The caller is told that the value was
+  too large, and nothing of what it was.
+- **Streams of bytes have no such limit.** The body of a
+  [frontend](../07_Tool/02_Frontend/) answer and of an
+  [API](../07_Tool/03_API/) answer is carried in pieces, and may be of
+  any length.
+
+What becomes of the exchange is as follows.
+
+| What is too large | What becomes of it |
+|-------------------|--------------------|
+| the body of a refusal | the refusal stands, and its reason is not carried |
+| the name a tool's MCP server gives itself | the container does not begin |
+| one chunk of a [run](../06_Agent/01_Run/) | the chunk is not carried, and the loop goes on |
+| the answer to `tools/list`, `tools/call`, `resources/list` or `resources/read` | the exchange is answered as too large |
+| one MCP notification | the notification is not carried, and those after it are |
+| the answer to `POST /authorizer` | it is no answer |
+| the parameters of an exchange an agent's program sends at [`/mcp`](../05_Proxy/01_MCP/) | the exchange is not relayed, and is answered as failed |
+| a frame the program sends on [`/civilization`](../05_Proxy/02_Civilization/) | the connection ends |
 
 ## A program that does not listen
 

@@ -160,7 +160,9 @@ impl Session {
                     continue;
                 }
                 Some(Ok(Frame::NotFound)) => "the civilization has no such compartment".to_string(),
-                Some(Ok(Frame::Forbidden)) => "this account may not connect to this compartment".to_string(),
+                Some(Ok(Frame::Unauthorized)) => "this account is not authorized to connect to this compartment".to_string(),
+                Some(Ok(Frame::UnauthorizedWithError(error))) => format!("this account's authorizer gave no answer: {}", error.0),
+                Some(Ok(Frame::UnauthorizedWithMessage(message))) => format!("not authorized: {message}"),
                 Some(Ok(Frame::Error(error))) => format!("the civilization could not connect: {}", error.0),
                 Some(Err(error)) => format!("the connection failed: {error}"),
                 None => "the connection ended".to_string(),
@@ -326,7 +328,7 @@ pub struct Opened {
 
 /// Rule 1: a connection, logged in and held to the timeout.
 async fn open(handle: &Handle, compartment: Compartment, relay: Option<Relay>) -> Result<Session, String> {
-    let (answers, connection) = execute::execute(handle, &request::Frame { compartment, relay }).await.map_err(|error| error.to_string())?;
+    let (answers, connection) = execute::execute(handle, &request::Frame { compartment, justification: None, relay }).await.map_err(|error| error.to_string())?;
     let mut session = Session { answers, connection, buffer: BytesMut::new(), gone: None };
     let mut buffer = BytesMut::new();
     frontend::startup_message([("client_encoding", "UTF8"), ("application_name", "diverge-viewer")], &mut buffer).map_err(|error| error.to_string())?;

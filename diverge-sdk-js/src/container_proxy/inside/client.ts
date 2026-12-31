@@ -109,8 +109,8 @@ export class Client {
 
   /**
    * Dial the civilization through the proxy, and hold the connection: a
-   * `Handle` of the civilization protocol's own wire, served under the
-   * permissions the program declared in its `register` answer. See
+   * `Handle` of the civilization protocol's own wire, served as the
+   * container's own, each request put to its template's authorizer. See
    * `dialCivilization`. A program may dial more than once; each connection is
    * its own, with scopes of its own.
    */

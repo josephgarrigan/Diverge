@@ -24,6 +24,15 @@ use crate::civilization::reference;
 pub enum Frame {
     /// One file.
     File {
+        /// The justification for running this command: why it is being run, in
+        /// the caller's words. Mostly for the caller's authorizer to read: see
+        /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        justification: Option<String>,
+        /// Served by another civilization, as one of the accounts this civilization
+        /// holds on it: see [`Relay`]. Absent, served here.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        relay: Option<Relay>,
         /// The tool: see [`reference::Tool`].
         tool: reference::Tool,
         /// The file's destination, as components from the container's
@@ -31,13 +40,18 @@ pub enum Frame {
         /// holding no `/` and no NUL. Replaced whole, every parent
         /// made.
         path: Vec<String>,
+    },
+    /// One directory of files.
+    Directory {
+        /// The justification for running this command: why it is being run, in
+        /// the caller's words. Mostly for the caller's authorizer to read: see
+        /// [`authorizer`](crate::civilization::authorizer). Absent, none given.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        justification: Option<String>,
         /// Served by another civilization, as one of the accounts this civilization
         /// holds on it: see [`Relay`]. Absent, served here.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         relay: Option<Relay>,
-    },
-    /// One directory of files.
-    Directory {
         /// The tool: see [`reference::Tool`].
         tool: reference::Tool,
         /// The directory's destination, as components from the
@@ -46,10 +60,6 @@ pub enum Frame {
         path: Vec<String>,
         /// The paths of its files, from the directory's root.
         files: Vec<String>,
-        /// Served by another civilization, as one of the accounts this civilization
-        /// holds on it: see [`Relay`]. Absent, served here.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        relay: Option<Relay>,
     },
 }
 

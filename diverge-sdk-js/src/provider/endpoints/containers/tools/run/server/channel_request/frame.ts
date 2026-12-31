@@ -1,7 +1,7 @@
 // What a server's channel request frame carries for a tool container
 // run.
 
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../../wire/decode.js";
 import { tagged } from "../../../../../../../wire/encode.js";
 import * as civilization from "../../../../../../../shared/containers/civilization/request/civilization.js";
 import * as blob from "../../../../../../../shared/containers/oci/blob/request/request.js";
@@ -9,7 +9,6 @@ import * as has from "../../../../../../../shared/containers/oci/has/request/req
 import * as manifest from "../../../../../../../shared/containers/oci/manifest/request/request.js";
 import * as prove from "../../../../../../../shared/containers/oci/prove/request/request.js";
 import * as connect from "../../../../../../../shared/containers/postgres/request/connect.js";
-import * as registration from "../../../../../../../shared/containers/registration/request/request.js";
 import * as write_bytes from "../../../../../../../shared/containers/write_bytes/request/request.js";
 
 /**
@@ -25,14 +24,12 @@ import * as write_bytes from "../../../../../../../shared/containers/write_bytes
  * | `3` | `write`: the content of a write the caller started, by its id |
  * | `4` | `postgres`: a database connection the container opened, by the id the provider minted and the scope the container's driver dialled, which the caller takes from here |
  * | `5` | `civilization`: a civilization connection the container's program opened |
- * | `6`–`14` | unused |
- * | `15` | `registration`: the container's registration, its permissions to hold |
+ * | `6`–`15` | unused |
  * | `16` | `oci_prove`: the proof that the caller holds the image |
  *
- * Eight. Six are the provider's own asks and the rest are the
+ * Seven. Five are the provider's own asks and the rest are the
  * CONTAINER's, relayed. No tool call outward: a tool container makes
- * none; and no dependencies in the registration, which a tool
- * container never declares.
+ * none.
  */
 export type Frame =
   | { readonly oci_manifest: manifest.Request }
@@ -41,7 +38,6 @@ export type Frame =
   | { readonly write: write_bytes.Request }
   | { readonly postgres: connect.Connect }
   | { readonly civilization: civilization.Civilization }
-  | { readonly registration: registration.Request }
   | { readonly oci_prove: prove.Request };
 
 const OCI_MANIFEST = 0;
@@ -50,10 +46,9 @@ const OCI_HAS = 2;
 const WRITE = 3;
 const POSTGRES = 4;
 const CIVILIZATION = 5;
-const REGISTRATION = 15;
 const OCI_PROVE = 16;
 
-/** One byte of tag, then the ask's own bytes: JSON for the OCI asks and the registration, the fixed layouts of the rest. */
+/** One byte of tag, then the ask's own bytes: JSON for the OCI asks, the fixed layouts of the rest. */
 export function encode(frame: Frame): Uint8Array {
   if ("oci_manifest" in frame) return tagged(OCI_MANIFEST, manifest.encode(frame.oci_manifest));
   if ("oci_blob" in frame) return tagged(OCI_BLOB, blob.encode(frame.oci_blob));
@@ -61,7 +56,6 @@ export function encode(frame: Frame): Uint8Array {
   if ("write" in frame) return tagged(WRITE, write_bytes.encode(frame.write));
   if ("postgres" in frame) return tagged(POSTGRES, connect.encodeConnect(frame.postgres));
   if ("civilization" in frame) return tagged(CIVILIZATION, civilization.encode(frame.civilization));
-  if ("registration" in frame) return tagged(REGISTRATION, registration.encode(frame.registration));
   return tagged(OCI_PROVE, prove.encode(frame.oci_prove));
 }
 
@@ -79,9 +73,9 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case OCI_MANIFEST:
-      return { oci_manifest: body(() => manifest.Request.parse(jsonOf(rest))) };
+      return { oci_manifest: body(() => manifest.Request.parse(valueOf(rest))) };
     case OCI_BLOB:
-      return { oci_blob: body(() => blob.Request.parse(jsonOf(rest))) };
+      return { oci_blob: body(() => blob.Request.parse(valueOf(rest))) };
     case OCI_HAS:
       return { oci_has: body(() => has.decode(rest)) };
     case WRITE:
@@ -90,10 +84,8 @@ export function decode(bytes: Uint8Array): Frame {
       return { postgres: body(() => connect.decodeConnect(rest)) };
     case CIVILIZATION:
       return { civilization: body(() => civilization.decode(rest)) };
-    case REGISTRATION:
-      return { registration: body(() => registration.decode(rest)) };
     case OCI_PROVE:
-      return { oci_prove: body(() => prove.Request.parse(jsonOf(rest))) };
+      return { oci_prove: body(() => prove.Request.parse(valueOf(rest))) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

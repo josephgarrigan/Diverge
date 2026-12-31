@@ -15,9 +15,10 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
-    /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another civilization
-    /// serve it. Absent, the flags alone.
+    /// What the request carries, as a JSON object: see [`request::Frame`];
+    /// among its members, `justification` says why the command is being
+    /// run, and `relay` has another civilization serve it. Absent, the
+    /// flags alone.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// The issuer, exactly as its discovery document names it: in place
@@ -67,7 +68,7 @@ pub struct Arguments {
 ///    line, as it comes, up to and with `pending` — the user code and
 ///    where it is approved. There the waiter leaves, the command ends,
 ///    and nothing after is printed. No browser is opened. A login
-///    refused before it has a code — `held`, `forbidden`, `error` — is
+///    refused before it has a code — `held`, `unauthorized`, `error` — is
 ///    printed, and the command ends with it.
 /// 4. **Waited to the end, apart.** The waiter reads the answers to the
 ///    civilization's finish, holding the connection the login lives on: a

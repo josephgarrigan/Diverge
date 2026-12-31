@@ -17,11 +17,11 @@ const ALPHABET: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn
 /// The most digits a `u64` takes in base62: `u64::MAX` is eleven.
 const DIGITS: usize = 11;
 
-/// A remote civilization's record, by the hash of what it reaches and as whom:
-/// the one way every relay, every key, reference
-/// and attestation, and every list filter and grant names a record. On
-/// the wire a base62 string — `0-9A-Za-z`, the shortest form, one to
-/// eleven characters. The rules of [`CivilizationId::of`]:
+/// A remote civilization's record, by the hash of what it reaches and as
+/// whom: the one way every relay, every key, reference and attestation,
+/// and every list filter names a record. On the wire a base62 string —
+/// `0-9A-Za-z`, the shortest form, one to eleven characters. The rules of
+/// [`CivilizationId::of`]:
 ///
 /// 1. **What it covers.** `civilization` and `identity`, and nothing else: no
 ///    address, no description, no tags, no creator, no time.

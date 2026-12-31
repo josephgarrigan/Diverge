@@ -3,6 +3,7 @@
 
 use diverge_sdk::shared::Identity;
 use std::future::Future;
+use std::pin::Pin;
 
 use futures_util::Stream;
 
@@ -14,6 +15,10 @@ use diverge_sdk::provider::endpoints::images::merge::client::request::Part;
 use diverge_sdk::provider::endpoints::images::publish::client::request::Credential;
 use diverge_sdk::shared::containers::request::Image as Wanted;
 use diverge_sdk::shared::containers::request::Reference;
+
+/// Ends once whoever asked is gone, or cancelled: what stops a
+/// [`publish`](ImageManager::publish).
+pub type Gone = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The Store: one per caller, of the images it owns, each by its
 /// manifest digest alone.
@@ -110,7 +115,8 @@ pub trait ImageManager: Send + Sync {
     type Publish: Stream<Item = Result<Publishing, Self::Error>> + Send + 'static;
 
     /// Send the caller's image under `digest` to the repository
-    /// `reference` names, with `tags`, writing as `credential`. The
+    /// `reference` names, with `tags`, writing as `credential`, until
+    /// `gone`, which stops it where it is. The
     /// order and the answers are the endpoint's — see
     /// [`publish`](diverge_sdk::provider::endpoints::images::publish).
     fn publish(
@@ -120,6 +126,7 @@ pub trait ImageManager: Send + Sync {
         reference: &Reference,
         tags: &[String],
         credential: Option<&Credential>,
+        gone: Gone,
     ) -> impl Future<Output = Self::Publish> + Send;
 
     /// Give up the caller's ownership of the image under `digest`, or,

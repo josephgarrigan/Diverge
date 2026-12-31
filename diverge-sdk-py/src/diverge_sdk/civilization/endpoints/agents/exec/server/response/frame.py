@@ -20,13 +20,13 @@ __all__ = [
     "Stderr",
     "Exited",
     "Signaled",
-    "ErrorVariant",
+    "UnauthorizedWithError", "UnauthorizedWithMessage", "ErrorVariant",
     "STDOUT",
     "STDERR",
     "EXITED",
     "SIGNALED",
     "NOT_FOUND",
-    "FORBIDDEN",
+    "UNAUTHORIZED", "UNAUTHORIZED_WITH_ERROR", "UNAUTHORIZED_WITH_MESSAGE",
     "ERROR",
     "encode",
     "decode",
@@ -63,6 +63,20 @@ class Signaled(Strict):
     signaled: _I32
 
 
+class UnauthorizedWithError(Strict):
+    """The authorizer gave no answer, so the request was not let
+    through; nothing changed. The error says why. Tag `7`."""
+
+    unauthorized_with_error: shared_error.Error
+
+
+class UnauthorizedWithMessage(Strict):
+    """The authorizer refused the request, and says more; nothing
+    changed. Its message, as it wrote it. Tag `8`."""
+
+    unauthorized_with_message: str
+
+
 class ErrorVariant(Strict):
     """Tag `6`: the command never ran, or the civilization failed: the
     container's words, or its own."""
@@ -70,16 +84,25 @@ class ErrorVariant(Strict):
     error: shared_error.Error
 
 
-Frame = Stdout | Stderr | Exited | Signaled | Literal["not_found", "forbidden"] | ErrorVariant
+Frame = Stdout | Stderr | Exited | Signaled | Literal["not_found", "unauthorized"] | UnauthorizedWithError | UnauthorizedWithMessage | ErrorVariant
 """One answer: a frame of the command's stream, as
-`shared.containers.exec` states it (any number of `stdout` and `stderr`,
-then exactly one `exited` or `signaled`) or exactly one `not_found`
-(tag `4`: nothing is an agent by that reference), `forbidden` (tag `5`:
-the account holds no `exec` grant reaching it) or `error`, and the
-finish. A payload is one byte of tag, then the bytes as they are for
-stdout and stderr, JSON for an exit, a signal or an error, nothing for a
-bare answer. As JSON, the bytes of stdout and stderr are standard
-base64."""
+`exec` states it - any number of
+`Stdout` and `Stderr`, then exactly one `Exited` or `Signaled` - or
+exactly one `NotFound`, `Unauthorized` or `Error`, and the finish. As
+JSON, the bytes of stdout and stderr are standard base64.
+
+# Unauthorized
+
+`Unauthorized`, tag `5`,
+`UnauthorizedWithMessage`, tag `8`
+and then the message, and
+`UnauthorizedWithError`, tag `7`
+and then the error, are answers every endpoint has: the authorizer
+of whoever the request is served for refused it, saying more or not,
+or gave no answer,
+and nothing was done. Each comes alone, with nothing before it,
+then the finish. Nothing is retried. See
+`authorizer`."""
 
 FRAME: TypeAdapter[Frame] = TypeAdapter(Frame)
 
@@ -88,7 +111,9 @@ STDERR = 1
 EXITED = 2
 SIGNALED = 3
 NOT_FOUND = 4
-FORBIDDEN = 5
+UNAUTHORIZED = 5
+UNAUTHORIZED_WITH_ERROR = 7
+UNAUTHORIZED_WITH_MESSAGE = 8
 ERROR = 6
 
 
@@ -116,9 +141,13 @@ def encode(frame: Frame) -> bytes:
         return tagged(EXITED, json(frame.exited))
     if isinstance(frame, Signaled):
         return tagged(SIGNALED, json(frame.signaled))
+    if isinstance(frame, UnauthorizedWithError):
+        return tagged(UNAUTHORIZED_WITH_ERROR, shared_error.encode(frame.unauthorized_with_error))
+    if isinstance(frame, UnauthorizedWithMessage):
+        return tagged(UNAUTHORIZED_WITH_MESSAGE, json(frame.unauthorized_with_message))
     if isinstance(frame, ErrorVariant):
         return tagged(ERROR, shared_error.encode(frame.error))
-    return tagged(NOT_FOUND if frame == "not_found" else FORBIDDEN)
+    return tagged(NOT_FOUND if frame == "not_found" else UNAUTHORIZED)
 
 
 def decode(data: bytes) -> Frame:
@@ -135,8 +164,12 @@ def decode(data: bytes) -> Frame:
         return Signaled(signaled=parse(_STRICT_I32, rest))
     if tag == NOT_FOUND:
         return "not_found"
-    if tag == FORBIDDEN:
-        return "forbidden"
+    if tag == UNAUTHORIZED:
+        return "unauthorized"
+    if tag == UNAUTHORIZED_WITH_ERROR:
+        return UnauthorizedWithError(unauthorized_with_error=shared_error.decode(rest))
+    if tag == UNAUTHORIZED_WITH_MESSAGE:
+        return UnauthorizedWithMessage(unauthorized_with_message=parse(str, rest))
     if tag == ERROR:
         return ErrorVariant(error=shared_error.decode(rest))
     raise DecodeError("unexpected_tag", tag)

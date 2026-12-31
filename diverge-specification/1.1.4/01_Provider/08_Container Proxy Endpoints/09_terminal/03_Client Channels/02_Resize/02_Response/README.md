@@ -1,0 +1,9 @@
+---
+summary: 'The server sends no channel response; the channel response finish is the answer.'
+---
+
+The server sends no channel response on the channel. It sends the
+channel response finish once the size is set.
+
+- **Nothing before the finish.** The channel response finish is the
+  whole of the answer, and states that the channel was served.

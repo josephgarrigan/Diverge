@@ -3,7 +3,8 @@
 //! A tool container's program is an HTTP server on the container's
 //! loopback, at [`port()`](crate::container_proxy::inside::port), and the proxy beside it is
 //! its only caller. This module is that server's contract — the
-//! call every container answers, and the MCP server beside it —
+//! call every container answers, the MCP server beside it, and the
+//! question an authorizer answers —
 //! stated once, for the program that answers them and the proxy that
 //! makes them. What the arguments may be is not among them: that is
 //! the image's `/.diverge/DIVERGE.md`, which the proxy reads from the container and
@@ -11,13 +12,13 @@
 //!
 //! | the proxy calls | with | the program answers |
 //! |-----------------|------|---------------------|
-//! | `POST /register` | the [`register::request::Request`](crate::container_proxy::inside::register::request::Request) JSON | `2xx` with the [`register::response::Response`](crate::container_proxy::inside::register::response::Response) JSON, the permissions the program holds — its dependencies ignored — the arguments, the template id and the image held for the container's life; or a non-`2xx` |
+//! | `POST /register` | the [`register::request::Request`](crate::container_proxy::inside::register::request::Request) JSON | `2xx`, its body not read, the arguments, the template id and the image held for the container's life; or a non-`2xx` |
 //! | `/mcp` | MCP over Streamable HTTP | the server itself: every exchange the caller opens on the provider, made by the proxy |
+//! | `POST /authorizer` | the [`authorizer::request::Request`](crate::shared::containers::authorizer::request::Request) JSON | `2xx` with the [`authorizer::response::Answer`](crate::shared::containers::authorizer::response::Answer) JSON. Called only of a program whose image's document says `authorizer` |
 //!
 //! # Registration comes first, and once
 //!
-//! The arguments are fixed for the container's life, and so are the
-//! permissions the program declares. The proxy registers
+//! The arguments are fixed for the container's life. The proxy registers
 //! them exactly once, before it dials the MCP server; the program
 //! refuses any second `/register`, whatever it carries
 //! (`{"kind":"registered"}`, `409`). What the program makes

@@ -40,6 +40,8 @@ pub enum FrameError {
     },
     /// A media type that is not UTF-8.
     MediaTypeUtf8,
+    /// The manifest is over [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE).
+    TooLarge(crate::wire::decode::TooLarge),
 }
 
 impl fmt::Display for FrameError {
@@ -61,6 +63,7 @@ impl fmt::Display for FrameError {
             FrameError::MediaTypeUtf8 => {
                 f.write_str("manifest media type is not utf-8")
             }
+            FrameError::TooLarge(error) => write!(f, "manifest is not read: {error}"),
         }
     }
 }

@@ -118,7 +118,7 @@ function subline(subject: Subject): string {
  *    last chosen from then on. The sheet says which board it is of
  *    (`data-board`), so a link in what it draws is read against that
  *    board's civilization.
- * 4. The logs tab holds the log (`History`, over the root `logs`
+ * 4. The logs tab holds the log (`History`, over the `logs list`
  *    read): its last entries first, every new one as it is kept, and
  *    the ones before a batch at a time as it is scrolled to its top,
  *    one load at a time — drawn by

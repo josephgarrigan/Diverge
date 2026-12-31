@@ -19,21 +19,20 @@ impl Client {
     /// What comes back is a [`Handle`] of the civilization protocol's own
     /// wire, on which every endpoint's `client::execute` under
     /// [`civilization::endpoints`](crate::civilization::endpoints) runs as it
-    /// would for any client: the program mints scopes and channels,
-    /// the civilization answers, and the proxy carries every frame between
-    /// them. No credential is presented and none is asked for — the
-    /// connection is served under the permissions the container's program
-    /// declared in its [`register`](crate::container_proxy::inside::register) answer,
-    /// and the proxy is the trust boundary — so the first frame on the socket is the
-    /// first request. The router that reads the socket runs on a task
-    /// of its own until the socket closes; the handle outlives nothing
-    /// but it. Either kind of container dials it: an agent
-    /// container's program and a tool container's alike.
+    /// would for any client: the program mints scopes and channels, the
+    /// civilization answers, and the proxy carries every frame between them.
+    /// No credential is presented and none is asked for — the connection is
+    /// the container's own, its template's authorizer asked of every request,
+    /// and the proxy is the trust boundary — so the first frame on the socket
+    /// is the first request. The router that reads the socket runs on a task
+    /// of its own until the socket closes; the handle outlives nothing but
+    /// it. Either kind of container dials it: an agent container's program
+    /// and a tool container's alike.
     ///
     /// A program may dial more than once; each connection is its own,
     /// with scopes of its own.
     pub async fn civilization(&self) -> Result<Handle, Error> {
-        let (socket, _) = tokio_tungstenite::connect_async(civilization_url())
+        let (socket, _) = tokio_tungstenite::connect_async_with_config(civilization_url(), Some(crate::wire::connection::config()), true)
             .await
             .map_err(Error::CivilizationDial)?;
         let (handle, router) = Handle::open(Connection::Outgoing(socket), crate::civilization::endpoints::cancels);

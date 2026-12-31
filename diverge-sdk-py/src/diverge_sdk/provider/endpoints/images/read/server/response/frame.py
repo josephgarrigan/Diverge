@@ -9,7 +9,7 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 from .... import _codec
@@ -80,7 +80,7 @@ def decode(data: bytes) -> Frame:
     `unexpected_tag`."""
     tag, rest = split_tag(data)
     if tag == HELD:
-        return Held(held=HeldPlatforms(platforms=parse(_PLATFORMS, rest)))
+        return Held(held=HeldPlatforms(platforms=value_of(_PLATFORMS, rest)))
     if tag == NOT_FOUND:
         return "not_found"
     if tag == UNSUPPORTED:

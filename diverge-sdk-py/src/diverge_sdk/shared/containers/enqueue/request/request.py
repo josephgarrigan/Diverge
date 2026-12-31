@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, TypeAdapter
 
 from diverge_sdk._model import Model
-from diverge_sdk.wire.decode import parse
+from diverge_sdk.wire.decode import value_of
 from diverge_sdk.wire.encode import json
 
 from ..._content import ContentBlocks
@@ -102,4 +102,4 @@ def encode(request: ChatRequest | StructuredDecisionsRequest) -> bytes:
 
 def decode(data: bytes) -> ChatRequest | StructuredDecisionsRequest:
     """The request out of its JSON."""
-    return parse(REQUEST, data)
+    return value_of(REQUEST, data)

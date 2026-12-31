@@ -1,7 +1,7 @@
 //! Which of a log's items a read lets through.
 
 use chrono::{DateTime, Utc};
-use diverge_sdk::civilization::endpoints::logs::client::request::{Exclude, Include, ItemType, Types};
+use diverge_sdk::civilization::endpoints::logs::list::client::request::{Exclude, Include, ItemType, Types};
 
 /// Which items are let through, by their kind and by when they were
 /// kept: every member that is there must hold. The span of numbers is

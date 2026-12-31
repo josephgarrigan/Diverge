@@ -35,8 +35,9 @@ from .. import channel_request
 
 __all__ = ["ExecuteHandle", "End", "McpNotificationsStream"]
 
-McpNotificationsStream = ChannelStream[Notification, ErrorData]
-"""The agent's tools' notifications, for as long as the channel lives."""
+McpNotificationsStream = ChannelStream[Notification | Literal["too_large"], ErrorData]
+"""The agent's tools' notifications, for as long as the channel lives;
+`"too_large"` is one over `MAX_VALUE_SIZE`, which was not sent."""
 
 End = Literal["finished", "closed"]
 """How a connect ended: `"finished"`, the finish came, the disconnect

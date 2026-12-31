@@ -9,6 +9,7 @@ use diverge_sdk::civilization::agent_log::Identity;
 use diverge_sdk::provider::endpoints::containers::agents::run::client::execute::ExecuteHandle as AgentHandle;
 use diverge_sdk::provider::endpoints::containers::tools::run::client::execute::{ExecuteHandle as ToolContainerHandle, McpNotificationsStream};
 use diverge_sdk::provider::endpoints::containers::client::{UnaryError, WaitError};
+use diverge_sdk::shared::containers::authorizer;
 use diverge_sdk::shared::mcp::attest;
 use diverge_sdk::shared::mcp::attestation;
 use bytes::Bytes;
@@ -72,18 +73,17 @@ pub struct AgentRun {
     pub scopes: Arc<Inflight>,
     /// When it was last used; what the idle clock runs from.
     pub touched: watch::Sender<Instant>,
-    /// The tools it is served: attached ones and its dependencies.
+    /// The tools it is served: its template's, and those attached to it.
     pub served: Arc<Mutex<Served>>,
     /// The hold it has on every tool it is served, while it is in
-    /// setup past its registration, has a message on its way or is
-    /// active, and its setup's count: made with the start, and shared
-    /// with its answerer, since the hold begins at the registration,
-    /// before the run is made — see [`Holding`].
+    /// setup, has a message on its way or is active, and its setup's
+    /// count: made with the start, since the hold begins before the run
+    /// is made — see [`Holding`].
     pub holding: Arc<Holding>,
     /// The setup's count of a start made for a message, from the
     /// start's end until the agent's outbox pump has entered `pending`
     /// for the message, which takes it: so the tools the setup
-    /// deployed are held from the registration to the loop with no
+    /// deployed are held from the setup to the loop with no
     /// moment between. `None` for a start made for anything else,
     /// whose setup's count is dropped at the start's end.
     pub arrival: Mutex<Option<Guard>>,
@@ -109,7 +109,7 @@ pub struct AgentRun {
     pub index: Mutex<u64>,
     /// The ids the log gives structured decisions and their responses,
     /// as far as this run has read them: `None` until the first is
-    /// written, when they are read back from the log. See
+    /// written, when the highest is read from the log. See
     /// [`Decisions`].
     pub decisions: Mutex<Option<Decisions>>,
     /// The tasks that are the run's: the pump and the idle clock.
@@ -119,7 +119,7 @@ pub struct AgentRun {
     pub epoch: u64,
     /// Its log, live, taken when it started: every lifecycle item of
     /// the run is kept through this one.
-    pub log: Arc<RunLog>,
+    pub log: Arc<RunLog<AgentId>>,
     /// How the run is ending, once whoever ends it first has said: what
     /// its `undeployed` carries. See [`End`].
     pub ending: Mutex<Option<End>>,
@@ -225,16 +225,41 @@ impl Message {
 /// its log: what the rules of
 /// [`UserStructuredDecisions`](diverge_sdk::civilization::agent_log::UserStructuredDecisions)
 /// need to give the next one its id.
+///
+/// Its `stretch` is which stretch of the run's work an item is kept in,
+/// as [`note_within`](super::lifecycle::note_within) says it, or `None`
+/// where the run is deployed no more. A decision is open only in its own:
+/// asked in one and answered in another, it is not answered, and one
+/// asked in none is open to nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Decisions {
-    /// The highest id any decision or response in the log has, or
-    /// `None` where none has one.
-    pub highest: Option<u64>,
-    /// Every decision no response has taken, its id by its key.
-    pub open: HashMap<String, u64>,
+    /// The highest id any decision or response in the log has or,
+    /// deleted, had, or `None` where none ever was.
+    highest: Option<u64>,
+    /// The stretch the open decisions were asked in.
+    stretch: Option<u64>,
+    /// Every decision of the stretch no response has taken, its id by
+    /// its key.
+    open: HashMap<String, u64>,
 }
 
 impl Decisions {
+    /// The numbering of a run that has asked nothing yet, in a log whose
+    /// highest id is or was `highest`. None is open: what an earlier run
+    /// was asked was asked in a stretch that is over.
+    pub fn new(highest: Option<u64>) -> Self {
+        Decisions { highest, ..Decisions::default() }
+    }
+
+    /// The open decisions are `stretch`'s from here: those of any other
+    /// are open no more.
+    fn within(&mut self, stretch: Option<u64>) {
+        if stretch.is_none() || self.stretch != stretch {
+            self.open.clear();
+            self.stretch = stretch;
+        }
+    }
+
     /// One more than the highest id, `0` where there is none: taken,
     /// and now the highest.
     fn fresh(&mut self) -> u64 {
@@ -245,7 +270,8 @@ impl Decisions {
 
     /// Rule 1: the id of a decision under `key`, open under it — over
     /// an earlier one there, which no response takes after.
-    pub fn decision(&mut self, key: &str) -> u64 {
+    pub fn decision(&mut self, stretch: Option<u64>, key: &str) -> u64 {
+        self.within(stretch);
         let id = self.fresh();
         self.open.insert(key.to_string(), id);
         id
@@ -253,32 +279,12 @@ impl Decisions {
 
     /// Rules 2 and 3: the id of a response that carries `key` — the
     /// open decision's under it, taken, or a fresh one.
-    pub fn response(&mut self, key: Option<&str>) -> u64 {
+    pub fn response(&mut self, stretch: Option<u64>, key: Option<&str>) -> u64 {
+        self.within(stretch);
         match key.and_then(|key| self.open.remove(key)) {
             Some(id) => id,
             None => self.fresh(),
         }
-    }
-
-    /// A decision the log already holds, of the id `id` under `key`,
-    /// read back as [`decision`](Self::decision) kept it.
-    pub fn kept_decision(&mut self, id: u64, key: &str) {
-        self.seen(id);
-        self.open.insert(key.to_string(), id);
-    }
-
-    /// A response the log already holds, of the id `id`, carrying
-    /// `key`, read back as [`response`](Self::response) kept it.
-    pub fn kept_response(&mut self, id: u64, key: Option<&str>) {
-        self.seen(id);
-        if let Some(key) = key {
-            self.open.remove(key);
-        }
-    }
-
-    /// `id` the highest, where it is higher.
-    fn seen(&mut self, id: u64) {
-        self.highest = Some(self.highest.map_or(id, |highest| highest.max(id)));
     }
 }
 
@@ -309,7 +315,7 @@ impl AgentRun {
     }
 
     /// Whether the agent holds the tools it is served now: it is in
-    /// setup past its registration, a message is on its way into it,
+    /// setup, a message is on its way into it,
     /// or it is active — rule 1 of [`Holding`]. Exactly those three.
     pub fn holds_tools(&self) -> bool {
         self.holding.setup.is_busy() || self.pending.is_busy() || self.is_active()
@@ -393,6 +399,11 @@ impl AgentRun {
 pub struct ToolHandle(pub ToolContainerHandle);
 
 impl ToolHandle {
+    /// Whether the program, an authorizer, authorizes a request.
+    pub async fn authorize(&self, request: authorizer::request::Request) -> Result<authorizer::response::Answer, String> {
+        self.0.authorize(request).await.map_err(|error| error.to_string())
+    }
+
     /// The tool's MCP tools, on `session`'s MCP session.
     pub async fn list_tools(&self, session: &attestation::Caller, params: Option<PaginatedRequestParams>) -> Result<ListToolsResult, AskError> {
         self.0.list_tools(session, params).await.map_err(AskError::of)
@@ -492,7 +503,10 @@ impl ToolHandle {
     }
 
     /// One HTTP request through `door` to the program — its frontend
-    /// or its API; as [`Opened::door`](super::Opened::door).
+    /// or its API; as [`Opened::door`](super::Opened::door). The run
+    /// ending under it ends the answer: with nothing said where nothing
+    /// was answered, and as an error after a head, since an answer that
+    /// ends well after one is whole.
     pub async fn door<S>(&self, door: super::Door, head: diverge_sdk::shared::containers::frontend::request::Head, body: S) -> Result<(super::DoorFrames, u32), String>
     where
         S: Stream<Item = Result<Bytes, std::convert::Infallible>> + Send + 'static,
@@ -502,8 +516,18 @@ impl ToolHandle {
             super::Door::Api => self.0.api(head, body).await,
         }
         .map_err(|error| error.to_string())?;
-        let stream = stream.take_while(|frame| std::future::ready(!matches!(frame, Err(diverge_sdk::provider::endpoints::containers::client::ChannelStreamError::Closed))));
-        Ok((Box::pin(stream.map(|frame| frame.map_err(|error| error.to_string()))), write_id))
+        let stream = stream.scan(false, |begun, frame| {
+            std::future::ready(match frame {
+                Err(diverge_sdk::provider::endpoints::containers::client::ChannelStreamError::Closed) if !*begun => None,
+                Err(diverge_sdk::provider::endpoints::containers::client::ChannelStreamError::Closed) => Some(Err("the container stopped before its answer ended".to_string())),
+                Err(error) => Some(Err(error.to_string())),
+                Ok(frame) => {
+                    *begun = true;
+                    Some(Ok(frame))
+                }
+            })
+        });
+        Ok((Box::pin(stream), write_id))
     }
 
     /// Take back the body of a request through a door, asked for or
@@ -577,25 +601,37 @@ impl Ended {
 }
 
 /// Why an ask into a tool got no answer of the tool's.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum AskError {
     /// The run's scope, or the connection under it, ended before the
     /// tool answered: the ask was interrupted, and the run's
     /// `undeployed` says why.
     Interrupted,
+    /// What the tool answered with is over
+    /// [`MAX_VALUE_SIZE`](diverge_sdk::MAX_VALUE_SIZE): said by its
+    /// proxy, or found here.
+    TooLarge,
+    /// The tool's server answered with this MCP error, which is the
+    /// caller's as it is.
+    Refused(rmcp::model::ErrorData),
     /// Anything else, in the civilization's words.
     Other(String),
 }
 
+/// What an [`AskError::TooLarge`] is of.
+const ANSWER: &str = "the tool's answer";
+
 impl AskError {
     /// A unary exchange's failure, told apart: the channel closing or
     /// finishing with no answer is the run going down under it.
-    fn of<A: diverge_sdk::provider::endpoints::containers::client::Answered>(error: UnaryError<A>) -> AskError
+    fn of<A: diverge_sdk::provider::endpoints::containers::client::Answered<Refusal = rmcp::model::ErrorData>>(error: UnaryError<A>) -> AskError
     where
         UnaryError<A>: std::fmt::Display,
     {
         match error {
             UnaryError::Closed | UnaryError::Unanswered => AskError::Interrupted,
+            UnaryError::TooLarge => AskError::TooLarge,
+            UnaryError::Refused(error) => AskError::Refused(error),
             error => AskError::Other(error.to_string()),
         }
     }
@@ -611,6 +647,8 @@ impl AskError {
                 }
                 rmcp::model::ErrorData::internal_error("the tool's run ended before it answered", Some(data))
             }
+            AskError::TooLarge => diverge_sdk::shared::mcp::too_large(ANSWER),
+            AskError::Refused(error) => error.clone(),
             AskError::Other(error) => rmcp::model::ErrorData::internal_error(error.clone(), None),
         }
     }
@@ -620,6 +658,8 @@ impl std::fmt::Display for AskError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AskError::Interrupted => f.write_str("the tool's run ended before it answered"),
+            AskError::TooLarge => f.write_str(&diverge_sdk::shared::mcp::too_large(ANSWER).message),
+            AskError::Refused(error) => f.write_str(&error.message),
             AskError::Other(error) => f.write_str(error),
         }
     }
@@ -697,7 +737,7 @@ pub struct ToolRun {
     pub epoch: u64,
     /// Its log, live, taken when it started: every lifecycle item of
     /// the run is kept through this one.
-    pub log: Arc<RunLog>,
+    pub log: Arc<RunLog<ToolKey>>,
     /// How the run is ending, once whoever ends it first has said: what
     /// its `undeployed` carries. See [`End`].
     pub ending: Mutex<Option<End>>,

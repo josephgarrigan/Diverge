@@ -1,6 +1,6 @@
 [package]
 name = "diverge-civilization"
-version = "1.1.2"
+version = "1.1.3"
 edition = "2024"
 authors = ["Objective Artificial Intelligence, Inc."]
 description = "The Diverge civilization — the server of the civilization protocol: its records in the Postgres it serves, its accounts and roles, and the judgment of every request"
@@ -24,7 +24,7 @@ path = "src/main.rs"
 # By its path in the workspace, and by its version on crates.io, where
 # this crate is published: the version is this crate's own, always,
 # and version.sh keeps it so.
-diverge-sdk = { path = "../diverge-sdk-rs", version = "=1.1.2", features = ["identities"] }
+diverge-sdk = { path = "../diverge-sdk-rs", version = "=1.1.3", features = ["identities"] }
 # The MCP types a container's tool calls carry: what the served
 # tools answer, merged.
 rmcp = { version = "3.16.0", default-features = false }

@@ -8,36 +8,42 @@ use crate::wire::decode::Decode;
 use crate::wire::encode::{Encode, Writer};
 
 /// A detach's answer: every tool is detached, no agent is the one named,
-/// the agent is using some of the tools, or a failure.
+/// the agent's own template lists some of the tools, the agent is using some of the tools, or a failure.
 ///
-/// It is one question and one reply, so there is exactly one of
-/// these per scope, before the finish that ends it. A payload leads
-/// with one byte saying which:
-/// `0` for [`Detached`](Self::Detached),
-/// `1` for [`NotFound`](Self::NotFound),
-/// `2` for [`Active`](Self::Active),
-/// `3` for [`Forbidden`](Self::Forbidden),
-/// `4` for [`Error`](Self::Error).
-/// Only [`Active`](Self::Active) and the error carry anything after it.
+/// It is one question and one reply, so there is exactly one of these per
+/// scope, before the finish that ends it. A payload leads with one byte
+/// saying which: `0` for [`Detached`](Self::Detached), `1` for
+/// [`NotFound`](Self::NotFound), `2` for [`Active`](Self::Active), `7` for
+/// [`InTemplate`](Self::InTemplate), `3` for
+/// [`Unauthorized`](Self::Unauthorized), `5` for
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError), `6` for
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage), `4` for
+/// [`Error`](Self::Error). Only [`Active`](Self::Active),
+/// [`InTemplate`](Self::InTemplate), the message and the errors carry
+/// anything after it.
 ///
 /// # Answers, and one failure
 ///
-/// [`NotFound`](Self::NotFound) and [`Active`](Self::Active) are ANSWERS:
+/// [`InTemplate`](Self::InTemplate) is an ANSWER: a tool of the agent's
+/// template is the agent's for as long as the agent is, and the caller
+/// asks again without it. [`NotFound`](Self::NotFound) and
+/// [`Active`](Self::Active) are ANSWERS too:
 /// the civilization looked, and no agent of the caller's is the one
 /// named, or the agent has a call or a read unanswered in a tool named,
 /// and nothing is retried: the caller waits and asks again.
 /// An [`Error`](Self::Error) is the absence of an answer: the civilization
 /// could not make the change, for whatever reason it knows.
 ///
-/// # Forbidden
+/// # Unauthorized
 ///
-/// [`Forbidden`](Self::Forbidden) is an answer every endpoint has: the
-/// account the request is served for — the connection's — or the tool
-/// the request came from holds no grant allowing
-/// what the request asks over what it names, and nothing changed. Where
-/// the answer is a stream it comes as an error does: exactly one, with
-/// nothing before it, then the finish. Nothing is retried. See
-/// [`grant`](crate::civilization::grant).
+/// [`Unauthorized`](Self::Unauthorized),
+/// [`UnauthorizedWithMessage`](Self::UnauthorizedWithMessage) and
+/// [`UnauthorizedWithError`](Self::UnauthorizedWithError) are answers
+/// every endpoint has: the authorizer of whoever the request is served
+/// for refused it, saying more or not,
+/// or gave no answer, and nothing was done. Each
+/// comes alone, with nothing before it, then the finish. Nothing is
+/// retried. See [`authorizer`](crate::civilization::authorizer).
 ///
 /// # As JSON
 ///
@@ -61,9 +67,22 @@ pub enum Frame {
         /// templates' ids: at least one.
         templates: Vec<String>,
     },
-    /// The account the request is served for holds no grant allowing
-    /// it; nothing changed. Tag `3`.
-    Forbidden,
+    /// The agent's own template lists the tool templates named here, so
+    /// none of those is ever taken; nothing changed. Tag `7`, then
+    /// `{"templates":[…]}`.
+    InTemplate {
+        /// Those of the ones asked for that the agent's template lists,
+        /// by id: at least one.
+        templates: Vec<String>,
+    },
+    /// The authorizer refused the request; nothing changed. Tag `3`.
+    Unauthorized,
+    /// The authorizer gave no answer, so the request was not let
+    /// through; nothing changed. The error says why. Tag `5`.
+    UnauthorizedWithError(Error),
+    /// The authorizer refused the request, and says more; nothing
+    /// changed. Its message, as it wrote it. Tag `6`.
+    UnauthorizedWithMessage(String),
     /// A failure. Tag `4`.
     ///
     /// Every tool is as it was. See
@@ -81,20 +100,29 @@ const NOT_FOUND: u8 = 1;
 /// Tag for [`Frame::Active`].
 const ACTIVE: u8 = 2;
 
-/// Tag for [`Frame::Forbidden`].
-const FORBIDDEN: u8 = 3;
+/// Tag for [`Frame::InTemplate`].
+const IN_TEMPLATE: u8 = 7;
+
+/// Tag for [`Frame::Unauthorized`].
+const UNAUTHORIZED: u8 = 3;
+
+/// Tag for [`Frame::UnauthorizedWithError`].
+const UNAUTHORIZED_WITH_ERROR: u8 = 5;
+
+/// Tag for [`Frame::UnauthorizedWithMessage`].
+const UNAUTHORIZED_WITH_MESSAGE: u8 = 6;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 4;
 
-/// What follows the `Active` tag, as JSON.
+/// What follows the `Active` tag or the `InTemplate` tag, as JSON.
 #[derive(Serialize, serde::Deserialize)]
-struct Using<T> {
+struct Named<T> {
     /// The templates.
     templates: T,
 }
 
-/// A tag, and what the two answers that carry anything carry, as JSON.
+/// A tag, and what the answers that carry anything carry, as JSON.
 impl Encode for Frame {
     /// The ordinary JSON failure. The bare answers cannot fail.
     type Error = serde_json::Error;
@@ -113,11 +141,23 @@ impl Encode for Frame {
             }
             Frame::Active { templates } => {
                 out.extend_from_slice(&[ACTIVE]);
-                serde_json::to_writer(out, &Using { templates })
+                serde_json::to_writer(out, &Named { templates })
             }
-            Frame::Forbidden => {
-                out.extend_from_slice(&[FORBIDDEN]);
+            Frame::InTemplate { templates } => {
+                out.extend_from_slice(&[IN_TEMPLATE]);
+                serde_json::to_writer(out, &Named { templates })
+            }
+            Frame::Unauthorized => {
+                out.extend_from_slice(&[UNAUTHORIZED]);
                 Ok(())
+            }
+            Frame::UnauthorizedWithError(error) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_ERROR]);
+                error.encode(out)
+            }
+            Frame::UnauthorizedWithMessage(message) => {
+                out.extend_from_slice(&[UNAUTHORIZED_WITH_MESSAGE]);
+                serde_json::to_writer(out, message)
             }
             Frame::Error(error) => {
                 out.extend_from_slice(&[ERROR]);
@@ -128,7 +168,7 @@ impl Encode for Frame {
 }
 
 impl Decode<'_> for Frame {
-    /// Three ways to fail, and only one of them is JSON.
+    /// Several ways to fail, and each names what failed.
     type Error = FrameError;
 
     // Spelled out for the same reason as `encode` above.
@@ -137,10 +177,15 @@ impl Decode<'_> for Frame {
         match *tag {
             DETACHED => Ok(Frame::Detached),
             NOT_FOUND => Ok(Frame::NotFound),
-            ACTIVE => serde_json::from_slice::<Using<Vec<String>>>(rest)
-                .map(|using| Frame::Active { templates: using.templates })
+            ACTIVE => serde_json::from_slice::<Named<Vec<String>>>(rest)
+                .map(|named| Frame::Active { templates: named.templates })
                 .map_err(FrameError::Active),
-            FORBIDDEN => Ok(Frame::Forbidden),
+            IN_TEMPLATE => serde_json::from_slice::<Named<Vec<String>>>(rest)
+                .map(|named| Frame::InTemplate { templates: named.templates })
+                .map_err(FrameError::InTemplate),
+            UNAUTHORIZED => Ok(Frame::Unauthorized),
+            UNAUTHORIZED_WITH_ERROR => Error::decode(rest).map(Frame::UnauthorizedWithError).map_err(FrameError::Error),
+            UNAUTHORIZED_WITH_MESSAGE => serde_json::from_slice(rest).map(Frame::UnauthorizedWithMessage).map_err(FrameError::Error),
             ERROR => Error::decode(rest).map(Frame::Error).map_err(FrameError::Error),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -152,11 +197,13 @@ impl Decode<'_> for Frame {
 pub enum FrameError {
     /// No bytes at all, so not even a tag.
     Empty,
-    /// A tag that is none of this frame's five.
+    /// A tag that is none of this frame's eight.
     UnknownTag(u8),
     /// The tools in use did not parse.
     Active(serde_json::Error),
-    /// The error did not parse.
+    /// The tools of the agent's template did not parse.
+    InTemplate(serde_json::Error),
+    /// The error or the message did not parse.
     Error(serde_json::Error),
 }
 
@@ -166,6 +213,7 @@ impl fmt::Display for FrameError {
             FrameError::Empty => f.write_str("agents detach response frame is empty"),
             FrameError::UnknownTag(tag) => write!(f, "unknown agents detach response frame tag {tag}"),
             FrameError::Active(error) => write!(f, "agents detach tools in use did not parse: {error}"),
+            FrameError::InTemplate(error) => write!(f, "agents detach tools of the template did not parse: {error}"),
             FrameError::Error(error) => write!(f, "agents detach error did not parse: {error}"),
         }
     }
@@ -174,7 +222,7 @@ impl fmt::Display for FrameError {
 impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            FrameError::Active(error) | FrameError::Error(error) => Some(error),
+            FrameError::Active(error) | FrameError::InTemplate(error) | FrameError::Error(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }
     }

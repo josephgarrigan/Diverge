@@ -6,13 +6,15 @@ use chrono::Utc;
 use diverge_sdk::civilization::lifecycle::Reason;
 
 use super::lifecycle::{self, End};
-use super::{AgentRun, ToolRun, eager, tool_log};
+use super::{AgentRun, Key, ToolRun, eager, tool_log};
 use crate::civilization::{Civilization, Kind};
 use crate::store::{AgentId, agents};
 
-/// Stop the agent's run, if one is up, as asked: the container is told
+/// The agent's row is gone. Its start, if one is made now, is given up;
+/// and its run, if one is up, stopped as asked: the container is told
 /// to stop, and the pump hears the end.
 pub async fn stop_agent(civilization: &Civilization, id: AgentId) {
+    civilization.live.deleted(Key::Agent(id)).await;
     if let Some(run) = civilization.live.agent_run(id).await {
         run.end_as(End::Expected).await;
         let _ = run.handle.cancel().await;
@@ -84,7 +86,7 @@ async fn down_agent(civilization: &Civilization, run: Arc<AgentRun>) {
     // echoed, and every message not echoed is told so now.
     run.messages.lock().await.clear();
     let end = run.end().await;
-    lifecycle::undeployed(civilization.store.clone(), run.id, Arc::clone(&run.log), run.epoch, end.reason()).await;
+    lifecycle::undeployed(&civilization.logs, &run.log, run.epoch, end.reason()).await;
     run.loop_active.send_replace(false);
     // Whatever the run still counted — a setup, a message on its way —
     // its hold on its tools is over with it.
@@ -139,7 +141,7 @@ async fn down_tool(civilization: &Civilization, run: Arc<ToolRun>) {
     }
     tool_log::end_sessions(&run).await;
     let end = run.end().await;
-    if lifecycle::undeployed(civilization.store.clone(), run.id, Arc::clone(&run.log), run.epoch, end.reason()).await {
+    if lifecycle::undeployed(&civilization.logs, &run.log, run.epoch, end.reason()).await {
         tool_log::working(civilization, run.id, false).await;
     }
     run.ended.send_replace(true);

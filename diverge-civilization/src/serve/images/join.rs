@@ -77,7 +77,7 @@ pub async fn taken(civilization: &Arc<Civilization>, held: &[(Identity, Vec<List
                 digest: digest.to_string(),
                 references: Vec::new(),
             };
-            let source = images::locate(civilization, &image, images::Reach::Full { except: None }, &[], images::Wanted::Any).await?;
+            let source = images::locate(civilization, &image, images::Reach { except: None }, &[], images::Wanted::Any).await?;
             let manifest = images::platforms(&source, digest).await;
             images::let_go(source);
             manifest?

@@ -1,13 +1,14 @@
 """Getting one agent.
 
-One request, one answer. A client names an agent of its own; the civilization
-answers with the agent as a list would report it, that no agent of the
-caller's is the one named, forbidden, or that it failed, and the scope
-finishes. The agent is named by its name, or by its template and its
-index, as `civilization.reference` states.
+One request, one answer. A client names a agent of its own; the
+civilization answers with the agent as a list would report it, that no
+agent of the caller's is the one named, or that it failed, and the
+scope finishes. The agent is named by its name, or by its template
+and its index, as `reference` states.
 
-Split by who SENDS, as everywhere else: the question is in `client`,
-the answer in `server`."""
+Split by who SENDS, as everywhere else. A client asks - so the
+question is in `client` - and the civilization answers, so the answer
+is in `server`. Neither side holds both halves of the exchange."""
 
 from typing import TYPE_CHECKING
 

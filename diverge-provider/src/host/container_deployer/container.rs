@@ -55,6 +55,10 @@ impl container::Container for Container {
         drop(self.caps.lock().await.take());
     }
 
+    async fn exited(&self) -> Option<i64> {
+        podman::exited(&self.name).await
+    }
+
     /// As podman counts it, from outside the container: see
     /// [`podman::memory_usage`].
     async fn memory_usage(&self) -> Result<u64, Error> {

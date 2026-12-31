@@ -9,16 +9,16 @@
 //! the frame-level cores of each half — and defines its own
 //! [`endpoints`] on top, as the [`provider`](crate::provider) defines
 //! its own: agents, the tools they have, the templates both are
-//! made from — an agent's a [`template`], a tool's the template an
-//! agent's program declares — what an agent's create names, a
+//! made from — an agent's a [`template`], a tool's
+//! [another](endpoints::tools::templates) — what an agent's create names, a
 //! [`create`](mod@create), and what an edit carries, a
 //! [`patch`](mod@patch) — the providers
 //! it dials and the credentials of
 //! those that dial it, and the one
 //! [database](endpoints::postgres) it serves into every container, its
 //! own or a remote one. Who may ask for any of it is an
-//! [account](endpoints::accounts), holding [roles](endpoints::roles) of
-//! [grants](mod@grant). Who made each of those is [`creator`], carried
+//! [account](endpoints::accounts), or a container of the civilization's own,
+//! and what each may ask is its [`authorizer`]'s to say. Who made each of those is [`creator`], carried
 //! by every list item; how one list item points at another is [`key`],
 //! and how a request names one of them, by name or once and for all, is
 //! [`reference`](mod@reference). What a download sends, one piece of
@@ -50,13 +50,13 @@ pub const LOCK_FILE: &str = "civilization.lock";
 
 pub mod client;
 pub mod agent_log;
+pub mod authorizer;
 pub mod command_log;
 pub mod create;
 pub mod creator;
 pub mod download;
 pub mod expose;
 pub mod endpoints;
-pub mod grant;
 pub mod key;
 pub mod lifecycle;
 pub mod link;

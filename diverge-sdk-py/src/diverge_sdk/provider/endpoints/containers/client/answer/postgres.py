@@ -28,7 +28,10 @@ async def postgres(
     the connection. Without its half the dialer never hears the
     container, so a half that cannot be built or opened is a dial
     declined."""
-    half = Half(postgres_response.decode)
+    # As it came, whatever its size: a piece over `CHUNK_SIZE` is the
+    # dialer's to refuse, which has the words of the database's own
+    # protocol.
+    half: Half[bytes] = Half(bytes)
     from_database = await dialer.dial(connect.connection_id, connect.scope, half.heard())
     if from_database is None:
         half.open(None)

@@ -11,13 +11,12 @@
 //! What each came to is an [`Exposure`], which a get and a list of the
 //! tool answer. The rules:
 //!
-//! 1. **An exposure lasts as long as its tool is there to expose**,
-//!    its container running or not: while an agent has the tool,
-//!    declared or listed. The civilization holds
-//!    it open for all of
-//!    that time, and asks for it again whenever it is not and may be:
-//!    at its own start, when a provider connects or goes, and when
-//!    the exposure ends by itself.
+//! 1. **An exposure is open for as long as something has its tool**: an
+//!    agent, by its template or attached, or an account or a template that names it
+//!    its authorizer; the tool's container running or not. The civilization
+//!    holds it open for all of that time, and asks for it again whenever it
+//!    is not and may be: at its own start, when a provider connects or
+//!    goes, and when the exposure ends by itself.
 //! 2. **The provider** is the one the entry names, and no other. Of
 //!    an entry that names none it is picked once: one at random among
 //!    the providers that are connected and offer `expose`. The pick is
@@ -38,11 +37,11 @@
 //! 4. **A request wakes the tool.** A request to an exposure is a
 //!    frontend request or an API request: a tool that is down is
 //!    started for it, and held up for as long as the request lasts.
-//! 5. **The caller is the public.** Every such request reaches the
-//!    tool's program with the caller
-//!    [`Public`](crate::shared::mcp::attestation::Caller::Public),
-//!    and no other. What the public may do is the program's to
-//!    decide: the civilization judges no grant for it.
+//! 5. **The caller is the public.** Every such request reaches the tool's
+//!    program with the caller
+//!    [`Public`](crate::shared::mcp::attestation::Caller::Public), and no
+//!    other. What the public may do is the program's to decide: no
+//!    authorizer is asked about it.
 //! 6. **An exposure that is not open is shown closed**, its reason in
 //!    its [`Exposure`]: a provider that does not offer `expose`, or
 //!    none connected, or one that refuses the path. What follows of
@@ -53,18 +52,13 @@
 //!    same: both name the same one, or either names none. A list with
 //!    two alike is the error of whatever names it.
 //! 8. **No two at one place, in all the civilization.** Rule 7's test holds
-//!    across every exposure there is by rule 1: every tool's that is
-//!    there. An agent's registration that would put a tool at a place
-//!    another has is refused, whole, and so is an attach of
-//!    such a tool. A tool nothing has
-//!    holds no place: one registration that leaves a
-//!    tool and declares another at its place is taken, the first
-//!    ended before the second is opened.
+//!    across every exposure of every tool there is, whether anything has the
+//!    tool or not. A tool that would be at a place another has is not made,
+//!    and what would have made it is refused, whole: an attach, an agent's
+//!    create, or the naming of an authorizer. A tool has its places
+//!    from its making until its delete, so deleting it is what frees them.
 //! 9. **A tool that is not exposed has failed.** A tool is open in
 //!    all of it where every exposure of its is open.
-//!    - An agent's registration that declares a tool with
-//!      an exposure that does not open is refused, as one whose tool
-//!      does not start is.
 //!    - An attach of a tool with an exposure that does not open
 //!      is refused: the agent is not given it.
 //!    - A tool's container is started only so. One that is not is not
@@ -74,6 +68,12 @@
 //!    - A tool that is running when an exposure of its closes is not
 //!      stopped, and the agents that use it go on: it is the next
 //!      start, and the next deployment, that fail.
+//! 10. **Only a door the image has.** An entry's door is one the
+//!    document of the template's image states: its `frontend`, or its
+//!    `api`. A tool whose template exposes a door its image does not
+//!    state is not made, and what would have made it is refused, as in
+//!    rule 8. Its template is made all the same, as
+//!    the doors are the image's to state.
 
 mod door;
 mod expose;

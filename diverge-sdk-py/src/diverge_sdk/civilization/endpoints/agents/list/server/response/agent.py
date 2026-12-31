@@ -10,7 +10,6 @@ from diverge_sdk.civilization._time import UtcDateTime
 from diverge_sdk._model import Model, by_key, is_empty, is_none
 from diverge_sdk.civilization.agent_log import Provider
 from diverge_sdk.civilization.creator import Creator
-from diverge_sdk.shared.permission.grant import Grant
 
 from .listing import Listing
 
@@ -64,25 +63,15 @@ class Agent(Model):
     """The provider it is deployed on, or was last; absent for an agent
     never deployed. See `Provider`."""
     logs_index: Annotated[int, Field(ge=0, le=0xFFFF_FFFF_FFFF_FFFF)]
-    """The `logs_index` of its latest log item: how long its log is, and
-    where a read that wants only what comes next starts. `0` for an
-    empty log."""
+    """The `logs_index` of its latest log item, deleted since or not: a
+    read that wants only what comes next starts one past it. `0` for an
+    agent whose log never held one."""
     tools: Annotated[dict[str, Listing], AfterValidator(by_key)] = Field(default_factory=dict[str, Listing], exclude_if=is_empty)
-    """The tools its record lists, each keyed by the id of its tool
+    """The tools attached to it, each keyed by the id of its tool
     template, its value `{}`: what an `attach` gave it and no `detach`
-    took. See `Listing`. Absent when empty. The `tools` list reports the same from the other
-    side."""
-    dependencies: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
-    """The tool templates its LAST registration declared, by id, in the
-    order it first declared them, each once: the tools it has as
-    dependencies now, as `tools` lists them from the other side. A
-    registration replaces them whole. A template here may be among
-    `tools` as well: the agent has that tool once. Absent when empty: an
-    agent that never registered, or declared nothing."""
-    permissions: list[Grant] = Field(default_factory=list[Grant], exclude_if=is_empty)
-    """What its container declared it may ask of the civilization, at its
-    registration when it last started: see `Grant`. Declared anew at
-    every start, so it changes as the image does. Absent when empty."""
+    took. See `Listing`. The tools of its template are not here: that
+    lists them. Absent when empty. The `tools` list reports every tool
+    the agent has, either way, from the other side."""
     tags: list[str] = Field(default_factory=list[str], exclude_if=is_empty)
     """Its tags, sorted bytewise: what `tag` put on it and `untag` has
     not taken off. Absent when empty."""

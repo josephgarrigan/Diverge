@@ -8,7 +8,7 @@
 //! — to the destination on its own connections, and answers once that
 //! it landed, that no agent is the one named or nothing is at the path,
 //! that the destination names an agent or a tool
-//! that is none, forbidden, or that it failed, and the scope finishes. The bytes never reach the client.
+//! that is none, unauthorized, or that it failed, and the scope finishes. The bytes never reach the client.
 //! What lands where is the destination's to say. An agent's container that is not running is
 //! started for the operation — with every tool the agent is served, any one of which failing to deploy fails the start and the request with it —
 //! and held up until it finishes, when its idle time begins; one the

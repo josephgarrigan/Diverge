@@ -1,5 +1,7 @@
 // A piece of the file being read.
 
+import { content } from "../../../../wire/decode.js";
+
 /**
  * A piece of the file: bytes and nothing else — no tag, because a read
  * channel carries one kind of traffic from the first byte to the last.
@@ -19,5 +21,5 @@ export function encode(frame: Frame): Uint8Array {
 
 /** The bytes, as they are. */
 export function decode(bytes: Uint8Array): Frame {
-  return bytes;
+  return content(bytes);
 }

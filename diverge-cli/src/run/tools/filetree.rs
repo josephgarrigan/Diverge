@@ -1,4 +1,4 @@
-//! `diverge run tools filetree`: watching a dependency
+//! `diverge run tools filetree`: watching a
 //! tool's container's filesystem, whole, as
 //! [`filetree`](diverge_sdk::civilization::endpoints::tools::filetree)
 //! states it.
@@ -14,9 +14,9 @@ use crate::run::{Below, Emitter, Error, Target, body, request_schema, response_s
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
 #[command(subcommand_negates_reqs = true, args_conflicts_with_subcommands = true)]
 pub struct Arguments {
-    /// What the request carries, as a JSON object: see
-    /// [`request::Frame`]; `relay` among its members has another civilization
-    /// serve it. Absent, `{}`.
+    /// What the request carries, as a JSON object: see [`request::Frame`];
+    /// among its members, `justification` says why the command is being
+    /// run, and `relay` has another civilization serve it. Absent, `{}`.
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// Keep the tree open: after its snapshot, every change printed as

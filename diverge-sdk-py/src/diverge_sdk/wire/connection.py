@@ -23,6 +23,7 @@ from collections.abc import AsyncIterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol
 
+from diverge_sdk import MAX_MESSAGE_SIZE
 from .credit import Receiver
 from .seal import Broken, Seal
 
@@ -270,7 +271,7 @@ class Connection:
                 ping_interval=None,
                 ping_timeout=None,
                 close_timeout=None,
-                max_size=None,
+                max_size=MAX_MESSAGE_SIZE,
                 max_queue=None,
             )
         except Exception as cause:

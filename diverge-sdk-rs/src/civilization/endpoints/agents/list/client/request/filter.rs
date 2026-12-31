@@ -24,10 +24,10 @@ use super::Active;
 pub struct Filter {
     /// Exactly these agents, each by what names it once and for all:
     /// the template it was made from and its index. See
-    /// [`Key`](crate::shared::permission::agents::Key). Absent when
+    /// [`exact`](crate::civilization::key::exact::Agent). Absent when
     /// empty, and then any agent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub agents: Vec<crate::shared::permission::agents::Key>,
+    pub agents: Vec<crate::civilization::key::exact::Agent>,
     /// Any one of these names, as a create gave them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub names: Vec<String>,
@@ -50,9 +50,8 @@ pub struct Filter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deployed: Option<bool>,
     /// Having a tool of any one of these tool templates, by id: an
-    /// agent whose LAST registration declared one of them, as its
-    /// `dependencies` say, or whose record lists one, as its `tools`
-    /// say. Absent when empty, and
+    /// agent whose template lists one of them, or whose record does, as
+    /// its `tools` say. Absent when empty, and
     /// then whatever tools it has, or none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tool_templates: Vec<String>,
@@ -72,12 +71,4 @@ pub struct Filter {
     /// The latest `created` to list, inclusive; absent, no latest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_to: Option<DateTime<Utc>>,
-}
-
-/// As a grant's `within`: `agents` and `names` name records, and
-/// `all_tags` and `any_tags` are the tags. Every other member narrows.
-impl crate::shared::permission::Only for Filter {
-    fn mixed(&self) -> Option<&'static str> {
-        crate::shared::permission::mixed(&[!self.agents.is_empty(), !self.names.is_empty()], !self.all_tags.is_empty() || !self.any_tags.is_empty())
-    }
 }

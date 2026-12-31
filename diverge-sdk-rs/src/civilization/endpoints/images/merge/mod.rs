@@ -12,7 +12,7 @@
 //!
 //! 1. **Judged by the provider.** The caller holds `merge` over
 //!    images reaching the provider named, or the answer is
-//!    `Forbidden`. `NotFound` for a provider the civilization keeps no
+//!    `Unauthorized`. `NotFound` for a provider the civilization keeps no
 //!    record of; `Unsupported` for one that keeps no Store.
 //! 2. **The platforms of each image** are those its entry names, or,
 //!    where it names none, every platform the image's manifest names.

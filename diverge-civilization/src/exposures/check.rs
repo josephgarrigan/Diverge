@@ -57,40 +57,35 @@ pub async fn check(conn: &mut PgConnection, entries: &[Expose]) -> Result<Option
     Ok(None)
 }
 
-/// Why what `conn`'s transaction wrote may not stand beside the
-/// exposures there are, in a sentence, or `None` where it may:
+/// Why the tool `made`, which `conn`'s transaction made, may not stand
+/// beside the tools there are, in a sentence, or `None` where it may:
 /// rule 8 of [`expose`](diverge_sdk::civilization::expose). The rules:
 ///
 /// 1. **One at a time.** A lock of the transaction's is taken first,
-///    and held until it ends: of two changes that would conflict, the
+///    and held until it ends: of two tools made that would conflict, the
 ///    second waits for the first, and then reads what it wrote.
-/// 2. **Among what is exposed.** Every entry of every tool on
-///    record, as [`entries`] reads them on `conn`: a tool the
-///    transaction made is counted, and one it removed is not.
-///    A tool nothing has is removed, and holds no place, so an agent
-///    whose registration leaves one tool and declares another at the
-///    same place is not refused.
+/// 2. **Among every tool on record.** Every entry of every tool there
+///    is, as [`entries`] reads them on `conn`, whether anything has the
+///    tool or not: a path is its tool's from the tool's making until its
+///    delete.
 /// 3. **Alike.** Two entries are at the same place where their paths
 ///    are the same and their providers may be: both name the same
 ///    one, or either names none — an entry naming none is opened on
 ///    any. A path left unnamed is a hash of the tool and the door,
 ///    and is no other tool's.
-/// 4. **Only what changed is judged.** A pair neither of whose tools
-///    is among `changed` is not this transaction's to refuse.
-pub async fn conflicts(conn: &mut PgConnection, changed: &[ToolKey]) -> Result<Option<String>, store::Error> {
+pub async fn conflicts(conn: &mut PgConnection, made: ToolKey) -> Result<Option<String>, store::Error> {
     // Rule 1.
     sqlx::query("SELECT pg_advisory_xact_lock($1)").bind(LOCK).execute(&mut *conn).await?;
     // Rule 2.
     let all = entries(conn).await?;
     for (index, one) in all.iter().enumerate() {
         for other in &all[index + 1..] {
-            // Rule 4.
-            if !changed.contains(&one.tool) && !changed.contains(&other.tool) {
+            if one.tool != made && other.tool != made {
                 continue;
             }
             // Rule 3.
             if one.path == other.path && (one.named.is_none() || other.named.is_none() || one.named == other.named) {
-                return Ok(Some(format!("the path `{}` is exposed already, on the same provider or on any: no two exposures of the civilization's are at one place", one.path)));
+                return Ok(Some(format!("the path `{}` is another tool's, on the same provider or on any: a tool has its paths until it is deleted", one.path)));
             }
         }
     }

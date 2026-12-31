@@ -53,6 +53,9 @@ pub(crate) async fn postgres<P: PostgresDialer>(
         while let Some(bytes) = own.response_receiver.recv().await {
             match frame::server::ServerFrame::decode(&bytes) {
                 Ok(frame::server::ServerFrame::ChannelResponse { payload, .. }) => {
+                    // As it came, whatever its size: a piece over
+                    // `CHUNK_SIZE` is the dialer's to refuse, which
+                    // has the words of the database's own protocol.
                     if from_container.send(bytes.slice_ref(payload)).await.is_err() {
                         break;
                     }

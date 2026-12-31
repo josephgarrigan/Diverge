@@ -2,9 +2,9 @@
 //! container.
 
 use diverge_sdk::civilization::endpoints::agents::create::client::request::Image as TemplateImage;
+use diverge_sdk::civilization::endpoints::tools::templates::Template as ToolTemplate;
 use diverge_sdk::civilization::key;
 use diverge_sdk::civilization::template::Template;
-use diverge_sdk::shared::containers::dependencies;
 use diverge_sdk::shared::containers::request;
 
 /// The container to run: the template's image and arguments, the
@@ -27,7 +27,7 @@ pub fn container<T>(template_id: &str, index: u64, template: &Template<T>, (memo
 /// The container a tool is: its template's image and
 /// arguments, the `limits`, with the template's id and the tool's
 /// `owner`, which the container is told at its registration.
-pub fn tool_container(template_id: &str, owner: key::Owner, template: &dependencies::Template, (memory, disk): (u64, u64)) -> request::Container {
+pub fn tool_container(template_id: &str, owner: key::Owner, template: &ToolTemplate, (memory, disk): (u64, u64)) -> request::Container {
     request::Container {
         image: template.image.clone(),
         template: template_id.to_string(),

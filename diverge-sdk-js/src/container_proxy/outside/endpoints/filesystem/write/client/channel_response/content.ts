@@ -1,7 +1,7 @@
 // What a client's channel response frame carries on a content channel.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { content, DecodeError, splitTag, valueOf } from "../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../wire/encode.js";
 import { Error } from "../../../../../../../shared/error.js";
 
@@ -44,9 +44,9 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case BODY:
-      return { body: rest };
+      return { body: content(rest) };
     case ERROR: {
-      const parsed = Error.safeParse(jsonOf(rest));
+      const parsed = Error.safeParse(valueOf(rest));
       if (!parsed.success) {
         throw new DecodeError("body", undefined, parsed.error);
       }

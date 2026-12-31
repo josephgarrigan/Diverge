@@ -2,18 +2,16 @@
 
 use diverge_sdk::civilization::endpoints::identities::tag::client::request;
 use diverge_sdk::civilization::endpoints::identities::tag::server::response::Frame;
-use diverge_sdk::civilization::grant::Tagging;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
 use super::held;
 use crate::civilization::Civilization;
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::store::{self, identities, tags};
 
 /// Answer the tag and finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Civilization) {
-    let answer = match serve(frame, who, civilization).await {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Civilization) {
+    let answer = match serve(frame, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
     };
@@ -21,20 +19,12 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
     scope.send_response_finish().await;
 }
 
-/// `Forbidden` with no `tag` grant at all; `NotFound` for an identity
-/// the civilization does not have; `Error` for files that could not be read;
-/// `Forbidden` for an identity the grants do not reach, or a tag the
-/// grant does not cover; else the tags on the identity — the civilization's,
-/// kept by its issuer and subject — a tag held already held still, and an
-/// empty list changing nothing.
-async fn serve(frame: request::Frame, who: Who, civilization: &Civilization) -> Result<Frame, store::Error> {
+/// `NotFound` for an identity the civilization does not have; `Error` for
+/// files that could not be read; else the tags on the identity — the
+/// civilization's, kept by its issuer and subject — a tag held already
+/// held still, and an empty list changing nothing.
+async fn serve(frame: request::Frame, civilization: &Civilization) -> Result<Frame, store::Error> {
     let mut tx = civilization.store.begin().await?;
-    let Some(standing) = Standing::of(&mut tx, who).await? else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::identities::holds_tagging(&standing, Tagging::Tag) {
-        return Ok(Frame::Forbidden);
-    }
     identities::lock(&mut tx, &frame.identity).await?;
     let found = match held(&mut tx, civilization).await? {
         Ok(identities) => identities
@@ -45,9 +35,6 @@ async fn serve(frame: request::Frame, who: Who, civilization: &Civilization) -> 
     let Some(identity) = found else {
         return Ok(Frame::NotFound);
     };
-    if !judge::identities::tagging(&standing, Tagging::Tag, &identity, &frame.tags) {
-        return Ok(Frame::Forbidden);
-    }
     identities::set_tags(&mut tx, &frame.identity, &tags::with(&identity.tags, &frame.tags)).await?;
     tx.commit().await?;
     Ok(Frame::Tagged)

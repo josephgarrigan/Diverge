@@ -221,8 +221,15 @@ async fn put(conn: &mut PgConnection, record: &Record, key: &Key) -> Result<(), 
 }
 
 /// Have every other request that locks the identity wait for this
-/// transaction's end: its row and its tags' row, whichever there are.
+/// transaction's end: one with no row yet, of its own or of its tags, as
+/// one with either; and each row there is, for whoever writes it with no
+/// such lock.
 pub async fn lock(conn: &mut PgConnection, identity: &Identity) -> Result<(), store::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended(jsonb_build_array('identity', $1::text, $2::text)::text, 0))")
+        .bind(&identity.issuer)
+        .bind(&identity.subject)
+        .execute(&mut *conn)
+        .await?;
     for query in [
         "SELECT 1 FROM diverge.identities WHERE issuer = $1 AND subject = $2 FOR UPDATE",
         "SELECT 1 FROM diverge.identity_tags WHERE issuer = $1 AND subject = $2 FOR UPDATE",

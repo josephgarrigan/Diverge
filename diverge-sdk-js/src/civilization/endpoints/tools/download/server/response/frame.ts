@@ -7,11 +7,11 @@ import * as download from "../../../../../../civilization/download/chunk.js";
 
 /**
  * A download's answer, as JSON writes it: one chunk by its path and
- * its size, nothing is the one named, forbidden, or a failure. What
+ * its size, nothing is the one named, unauthorized, or a failure. What
  * the stream yields is the `Item`, the same frame with the chunk's
  * bytes; this is its printed form, and the schema it is checked
  * against. A download is a stream: zero or more chunks then the
- * finish; or exactly one `not_found` or `forbidden`, then the
+ * finish; or exactly one `not_found` or `unauthorized`, then the
  * finish; or chunks and then exactly one `error`, then the finish.
  * A directory with no file in it is a scope that finishes with no
  * response before it. A zero-byte file is one chunk, never nothing.
@@ -21,8 +21,12 @@ export const Frame = z.union([
   z.strictObject({ chunk: download.ChunkJson }),
   /** No tool is the one named, or nothing is at the path; nothing was sent. Tag `1`. */
   z.literal("not_found"),
-  /** The account the request is served for holds no grant allowing it; nothing was sent. Tag `2`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `2`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `4`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `5`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure. See `shared.error.Error` for why it says so little. Tag `3`. */
   z.strictObject({ error: Error }),
 ]);
@@ -33,11 +37,13 @@ export type Frame = z.infer<typeof Frame>;
  * with its chunk's bytes — the path, and the piece to append to the
  * pieces of the same file before it — or one of the answers.
  */
-export type Item = { readonly chunk: download.Chunk } | "not_found" | "forbidden" | { readonly error: Error };
+export type Item = { readonly chunk: download.Chunk } | "not_found" | "unauthorized" | { readonly unauthorized_with_error: Error } | { readonly unauthorized_with_message: string } | { readonly error: Error };
 
 const CHUNK = 0;
 const NOT_FOUND = 1;
-const FORBIDDEN = 2;
+const UNAUTHORIZED = 2;
+const UNAUTHORIZED_WITH_ERROR = 4;
+const UNAUTHORIZED_WITH_MESSAGE = 5;
 const ERROR = 3;
 
 /**
@@ -53,8 +59,12 @@ export function decode(bytes: Uint8Array): Item {
       return { chunk: download.decode(rest) };
     case NOT_FOUND:
       return "not_found";
-    case FORBIDDEN:
-      return "forbidden";
+    case UNAUTHORIZED:
+      return "unauthorized";
+    case UNAUTHORIZED_WITH_ERROR:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case UNAUTHORIZED_WITH_MESSAGE:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     case ERROR:
       return { error: Error.parse(jsonOf(rest)) };
     default:

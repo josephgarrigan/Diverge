@@ -7,11 +7,12 @@ use std::sync::Arc;
 
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 
-use crate::containers::{self, images};
+use crate::containers::{self, deploy, eager, images};
 use crate::civilization::{Civilization, Kind};
-use crate::judge::{self, Standing, Who};
+use crate::judge::Who;
 use crate::serve::reply;
-use crate::store::{self, agents, agents_templates};
+use crate::store::{self, agents, agents_templates, tools, tools_templates};
+use futures_util::future;
 
 /// Answer the create and finish the scope.
 pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) {
@@ -23,7 +24,7 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
     scope.send_response_finish().await;
 }
 
-/// `Forbidden` without the `create` grant; the error for a template that
+/// The error for a template that
 /// is not there; `InUse` for a name another agent has; else the agent
 /// made, answered with its name, its template and its index, the index
 /// the next for its template,
@@ -37,31 +38,46 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 /// made, and before the transaction that makes it begins, so nothing
 /// of the store is held while a provider or a civilization is waited for:
 ///
-/// 1. The grant and the template are read first, on a connection
-///    given back at once; a caller without the grant, or a template
-///    that is not there, is answered then, and nothing is asked.
+/// 1. The template is read first, on a connection given back at once;
+///    one that is not there is answered then, and nothing is asked.
 /// 2. The image's document is found as [`images::document`] finds it —
 ///    the record, else whoever holds the image, the document then
 ///    left on record. An image with none is the `image` error.
 /// 3. A document that is a tool's is the `image` error too: an agent
 ///    is made of an agent's image. An agent's document says at least
 ///    one of `chat` and `structured_decisions`, by its own rules.
-/// 4. Then the create, as stated above, its checks made again in its
-///    own transaction.
+/// 4. The document of every tool template the template lists is found the
+///    same way, all at once. One that has none, or an agent's, is the
+///    error.
+/// 5. Then the create, as stated above, its checks made again in its
+///    own transaction, and in the same one **the tools of its template**:
+///    each found or made, `who` its maker, as every tool is — see
+///    [`made`](deploy::made) — and the agent's from then on, in the order
+///    the template lists them. One that may not be made is the error,
+///    and nothing is made, the agent neither. The lock of every tool
+///    template is taken before anything is written, and the template's
+///    row after them, so neither is deleted under this.
+/// 6. Committed, what those tools expose is opened, and each eager one is
+///    kept from now. One that is not opened, or does not start, is not
+///    this create's to refuse: it fails the agent's start. A civilization
+///    that stops here does both as it starts.
+///
+/// Every error of a tool names its template by id.
 async fn serve(frame: request::Frame, who: Who, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
     // Rule 1.
-    let image = {
+    let (image, listed) = {
         let mut conn = civilization.store.acquire().await?;
-        let Some(standing) = Standing::of(&mut conn, who.clone()).await? else {
-            return Ok(Frame::Forbidden);
-        };
-        if !judge::agents::create(&standing) {
-            return Ok(Frame::Forbidden);
-        }
         let Some(template) = agents_templates::by_id(&mut conn, &frame.inner.template, false).await? else {
             return Ok(Frame::Error(reply::failure(&"the agent template named is none the civilization has")));
         };
-        containers::image(&template.template.image)
+        let mut listed = Vec::with_capacity(template.template.tools.len());
+        for id in &template.template.tools {
+            let Some(record) = tools_templates::by_id(&mut conn, id, false).await? else {
+                return Ok(unmade(id, "it is not there"));
+            };
+            listed.push(record);
+        }
+        (containers::image(&template.template.image), listed)
     };
     // Rule 2 and 3.
     let document = match images::document(civilization, &image).await? {
@@ -73,15 +89,24 @@ async fn serve(frame: request::Frame, who: Who, civilization: &Arc<Civilization>
             document
         }
     };
-    let mut tx = civilization.store.begin().await?;
-    let Some(standing) = Standing::of(&mut tx, who).await? else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::agents::create(&standing) {
-        return Ok(Frame::Forbidden);
+    // Rule 4.
+    let read = future::join_all(listed.iter().map(|record| images::document(civilization, &record.template.image))).await;
+    let mut documents = Vec::with_capacity(listed.len());
+    for (record, read) in listed.iter().zip(read) {
+        match read?.and_then(deploy::of_tool) {
+            Ok(document) => documents.push(document),
+            Err(why) => return Ok(unmade(&record.id, &why)),
+        }
     }
+    // Rule 5.
+    let mut tx = civilization.store.begin().await?;
+    let Some(creator) = who.creator(&mut tx).await? else {
+        return Ok(Frame::Unauthorized);
+    };
     let inner = frame.inner;
-    let Some(template) = agents_templates::by_id(&mut tx, &inner.template, false).await? else {
+    let locked: Vec<String> = listed.iter().map(|record| record.id.clone()).collect();
+    tools::lock_all(&mut tx, &locked).await?;
+    let Some(template) = agents_templates::by_id(&mut tx, &inner.template, true).await? else {
         return Ok(Frame::Error(reply::failure(&"the agent template named is none the civilization has")));
     };
     // What the image needs and what the template adds is a limit.
@@ -91,15 +116,39 @@ async fn serve(frame: request::Frame, who: Who, civilization: &Arc<Civilization>
     let new = agents::New {
         template: inner.template,
         name: frame.name,
-        creator: standing.creator.clone(),
+        creator,
     };
     let (id, index) = match agents::create(&mut tx, &new).await? {
         agents::Created::Created(id, index) => (id, index),
         agents::Created::Exists => return Ok(Frame::InUse),
     };
+    let mut made = Vec::with_capacity(listed.len());
+    for (record, document) in listed.iter().zip(&documents) {
+        match deploy::made(&mut tx, &record.id, &record.template, document, Some(id), &new.creator).await? {
+            Ok((tool, _)) => {
+                tools::holds::add(&mut tx, tool.id, id).await?;
+                made.push(tool);
+            }
+            Err(why) => return Ok(unmade(&record.id, &why)),
+        }
+    }
     tx.commit().await?;
     civilization.live.changed(Kind::Agents);
+    // Rule 6.
+    if !made.is_empty() {
+        let keys: Vec<_> = made.iter().map(|tool| tool.id).collect();
+        crate::exposures::sync(civilization, Some(&keys)).await;
+        for tool in made.iter().filter(|tool| tool.is_eager()) {
+            eager::held(civilization, tool.id, Cause::Attachment).await;
+        }
+        civilization.live.changed(Kind::Tools);
+    }
     // An eager agent is kept from its making: its supervisor starts it.
-    containers::eager::keep_agent(civilization, id, Cause::Create).await;
+    eager::keep_agent(civilization, id, Cause::Create).await;
     Ok(Frame::Created(Created { name: new.name, template: new.template, index }))
+}
+
+/// The error for a tool of the agent's template that may not be made.
+fn unmade(tool_template: &str, why: &str) -> Frame {
+    Frame::Error(reply::failure(&format!("the tool template {tool_template}, which the agent template lists: {why}")))
 }

@@ -7,7 +7,7 @@ from pydantic import Field
 
 from diverge_sdk._model import Model
 from diverge_sdk.shared.containers.frontend.request import Head
-from diverge_sdk.wire.decode import parse
+from diverge_sdk.wire.decode import value_of
 from diverge_sdk.wire.encode import json
 
 __all__ = ["Frame", "encode", "decode"]
@@ -56,4 +56,4 @@ def encode(frame: Frame) -> bytes:
 
 def decode(data: bytes) -> Frame:
     """The frame out of its JSON."""
-    return parse(Frame, data)
+    return value_of(Frame, data)

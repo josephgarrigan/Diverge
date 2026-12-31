@@ -8,13 +8,15 @@ import { Filter } from "./filter.js";
 /**
  * Ask the civilization for the identities signed in on its host, narrowed.
  * Everything is optional, and a request with none of it — `{}` on the
- * wire — is every identity the grants reach. The members but `relay`
- * are the filter, flattened in.
+ * wire — is every identity on the host. The members but
+ * `justification` and `relay` are the filter, flattened in.
  */
 export const Frame = z.object({
-  ...Filter.shape,
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+  ...Filter.shape,
 });
 export type Frame = z.infer<typeof Frame>;
 

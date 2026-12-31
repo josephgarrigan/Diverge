@@ -2,6 +2,7 @@
 
 import { civilization, shared } from "@diverge/sdk";
 import { handle, type Route, relayed } from "../lib/wire";
+import { refused, unanswered } from "../lib/words";
 import type { Files } from "../world/model";
 import type { Following } from "./log";
 
@@ -27,7 +28,7 @@ function open(files: Files, route: Route) {
  *    `changed` is told the root and the paths the frame named
  *    (`inserted` and `modified`; a `snapshot` or a `removed` names
  *    none).
- * 2. `not_found`, `forbidden`, an error, a
+ * 2. `not_found`, `unauthorized`, `unauthorized_with_error`, `unauthorized_with_message`, an error, a
  *    watch that ends and a connection that fails each end the read,
  *    said once to `ended` in words, with whether it failed: a refusal,
  *    a read the civilization could not make, or
@@ -58,7 +59,9 @@ export function readTree(files: Files, route: Route, changed: (root: Root, touch
         if (stopped) return;
         // Rule 2.
         if (frame === "not_found") return ended("not found", false);
-        if (frame === "forbidden") return ended("this account may not read the files", true);
+        if (frame === "unauthorized") return ended("this account is not authorized to read the files", true);
+        if ("unauthorized_with_error" in frame) return ended(unanswered(frame), true);
+        if ("unauthorized_with_message" in frame) return ended(refused(frame), true);
         if ("error" in frame) return ended("the civilization could not read the files", true);
         const f = frame.filetree;
         root.update(f);

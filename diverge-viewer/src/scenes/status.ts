@@ -14,9 +14,9 @@ export type Counts = Record<Kind, number> & Record<EdgeType, number>;
 /**
  * Where the world stands: waiting for the civilization — with why the last
  * try failed, if one did — or drawn, with what it holds and the lists
- * the account may not read.
+ * the account is not authorized to read.
  */
-export type Status = { kind: "waiting"; reason: string | null } | { kind: "drawn"; counts: Counts; forbidden: string[] };
+export type Status = { kind: "waiting"; reason: string | null } | { kind: "drawn"; counts: Counts; unauthorized: string[] };
 
 /** The registry key of the `Lines`: which types of line the board shows, set by the outliner. */
 export const LINES = "lines";

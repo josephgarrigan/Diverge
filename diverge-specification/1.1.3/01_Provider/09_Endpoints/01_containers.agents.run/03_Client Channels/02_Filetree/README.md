@@ -14,6 +14,9 @@ container.
 - **What the tree leaves out.** `/proc`, `/sys` and `/dev`, and
   nothing else. The tree the client receives contains none of the
   three and reports no change under one.
+- **What has a node.** A directory, a regular file and a symbolic link.
+  A named pipe, a socket and a device have no node, and no change to
+  one is reported.
 - **Every channel is whole.** Each filetree channel is its own tree
   scope on the proxy, beginning with a snapshot. Two filetree
   channels are two scopes.

@@ -11,8 +11,12 @@ export const Frame = z.union([
   z.strictObject({ added: CivilizationId }),
   /** A record of this ID — the same remote, as the same account — is kept already; nothing changed, its address among it. Tag `1`. */
   z.strictObject({ exists: CivilizationId }),
-  /** The account the request is served for holds no grant allowing it; nothing changed. Tag `2`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `2`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `4`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `5`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** A failure; nothing changed. See `shared.error.Error` for why it says so little. Tag `3`. */
   z.strictObject({ error: Error }),
 ]);
@@ -27,9 +31,13 @@ export function decode(bytes: Uint8Array): Frame {
     case 1:
       return { exists: CivilizationId.parse(jsonOf(rest)) };
     case 2:
-      return "forbidden";
+      return "unauthorized";
     case 3:
       return { error: Error.parse(jsonOf(rest)) };
+    case 4:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case 5:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

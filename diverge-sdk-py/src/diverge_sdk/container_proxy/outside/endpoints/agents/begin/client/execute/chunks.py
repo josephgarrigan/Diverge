@@ -10,18 +10,19 @@ from diverge_sdk.wire.credit import Receiver
 
 from ...server.response import frame as response
 
-Event = response.Chunk | Literal["active", "inactive"]
+Event = response.Chunk | Literal["active", "inactive", "too_large"]
 """One thing the conversation says: a chunk of the agent's, within a
 loop; `"active"`, a loop began (the agent's server took the message and
 is working, and every chunk until the matching `"inactive"` is this
 loop's); or `"inactive"`, a loop ended, however it ended, and the agent
-is quiet until the next message. The run scope's `Event`, which this
+is quiet until the next message; or `"too_large"`, one chunk over
+`MAX_VALUE_SIZE`, which was not sent, and the conversation goes on. The run scope's `Event`, which this
 form is in JSON: the begin's own frame, less the two that come once and
 first."""
 
 __all__ = ["Chunks", "ChunksError", "ChunksErrorKind"]
 
-ChunksErrorKind = Literal["closed", "frame", "misrouted", "response", "refused"]
+ChunksErrorKind = Literal["closed", "frame", "misrouted", "response", "refused", "too_large"]
 """Why the stream stopped short of the proxy's finish."""
 
 _MESSAGES: dict[ChunksErrorKind, str] = {
@@ -30,6 +31,7 @@ _MESSAGES: dict[ChunksErrorKind, str] = {
     "misrouted": "a frame that cannot follow begun arrived on the main stream",
     "response": "a response that is not this scope's arrived",
     "refused": "the proxy ended the begin scope with an error",
+    "too_large": "what there was to send is over the limit",
 }
 
 
@@ -54,12 +56,12 @@ class ChunksError(Exception):
 
 def _read(payload: bytes) -> Item[Event] | Refusal[shared_error.Error] | Literal["misrouted"]:
     frame = response.decode(payload)
-    if isinstance(frame, (response.Chunk, str)):
-        return Item(frame)
     if isinstance(frame, response.ErrorVariant):
         return Refusal(frame.error)
-    # `Begun` comes once, and it came before this stream existed.
-    return "misrouted"
+    if frame == "begun":
+        # It comes once, and it came before this stream existed.
+        return "misrouted"
+    return Item(frame)
 
 
 def _fail(kind: StreamFailure, refusal: shared_error.Error | None) -> Exception:

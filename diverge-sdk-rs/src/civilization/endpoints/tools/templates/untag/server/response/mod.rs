@@ -1,4 +1,4 @@
-//! The untag response: the tags off, no such template, forbidden, or a
+//! The untag response: the tags off, no such template, unauthorized, or a
 //! failure.
 
 mod frame;

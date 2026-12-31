@@ -20,7 +20,7 @@ ended by the civilization's finish."""
 
 async def execute(handle: Handle, frame: request.Frame) -> response.Frame:
     """Send a request that does not watch and hand back the civilization's one
-    answer, whenever its fate is known: delivered, forbidden, the
+    answer, whenever its fate is known: delivered, unauthorized, the
     civilization's error, or the refusal the agent's image's document makes of
     it. See `response.Frame`, and `civilization.client.one_shot` for the
     exchange. A request that watches is `watch`'s: here only its first

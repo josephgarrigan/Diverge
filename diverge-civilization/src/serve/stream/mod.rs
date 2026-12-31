@@ -1,8 +1,7 @@
 //! A list kept open: what every record list shares once it is a
 //! stream.
 //!
-//! A [`Source`] is the list as the handler would send it now — judged,
-//! filtered, in the store's order; [`listing`] subscribes to the word
+//! A [`Source`] is the list as the handler would send it now — filtered, in the store's order; [`listing`] subscribes to the word
 //! that the kind changed, reads the source, sends every item as added
 //! and the word that the listing is whole, and from then on reads the
 //! source again at every word and sends the [`diff`] — each

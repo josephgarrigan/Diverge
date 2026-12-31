@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import TypeAdapter
 
 from diverge_sdk._model import Model, Strict
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 from ...generation import Generation
@@ -68,5 +68,5 @@ def decode(data: bytes) -> Frame:
     if tag == CURRENT:
         return "current"
     if tag == STALE:
-        return StaleVariant(stale=parse(Stale, rest))
+        return StaleVariant(stale=value_of(Stale, rest))
     raise DecodeError("unexpected_tag", tag)

@@ -57,7 +57,7 @@ pub async fn info(civilization: &Arc<Civilization>, image: &Image) -> Result<Rea
         return Ok(Read::Info(found));
     }
     // Rule 2.
-    let Some(source) = locate(civilization, image, Reach::Full { except: None }, &[], Wanted::Any).await else {
+    let Some(source) = locate(civilization, image, Reach { except: None }, &[], Wanted::Any).await else {
         return Ok(Read::NoSource);
     };
     let read = asked(source.scope.info_frame().await);

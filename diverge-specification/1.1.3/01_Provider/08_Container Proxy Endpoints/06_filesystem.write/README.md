@@ -23,10 +23,10 @@ the scope by the response finish.
    contains `/` or NUL, is answered by exactly one error response and
    the finish.
 2. **The server makes a temporary file.** Beside the destination, new,
-   named `.<name>.diverge-write-<n>` where `<name>` is the
-   destination's last component and `<n>` a number no other temporary
-   of the server has. A parent that is missing or is not a directory is
-   answered by exactly one error response and the finish.
+   named `.diverge-write-<n>` where `<n>` is a number no other temporary
+   of the server has. Every missing parent of the destination is made
+   first. A parent that is not a directory, and a parent that cannot be
+   made, are answered by exactly one error response and the finish.
 3. **The server opens the content channel.** Exactly one, after the
    temporary exists and before anything is written.
 4. **The server writes the content.** Every body the client sends on
@@ -35,7 +35,8 @@ the scope by the response finish.
    answered by exactly one error response and the finish. The
    destination is untouched.
 5. **The server puts the file in place.** After the channel finishes,
-   the temporary is renamed over the destination; a regular file at
+   the server waits for every write to the temporary to be done. The
+   temporary is renamed over the destination; a regular file at
    the destination lends the new file its permissions, and a symbolic
    link at the destination is replaced, not written through. A rename
    that fails discards the temporary and is answered by exactly one

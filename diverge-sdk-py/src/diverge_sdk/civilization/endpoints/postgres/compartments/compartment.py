@@ -100,17 +100,17 @@ class ImageVariant(Strict):
 
 Compartment = Annotated[Instance | TemplateVariant | ImageVariant, Field(union_mode="left_to_right")]
 """One compartment: what a container's connection reaches on the
-listener of its scope, `instance`, `template` or `image`. Externally
-tagged on the wire, snake case, the member naming which of
-the three it is:
+listener of its scope, `instance`, `template` or `image`.
+Externally tagged on the wire, snake case, the member naming which
+of the three it is:
 
 - `{"instance":{"agent":{...}}}` or
-  `{"instance":{"tool":{"template":...,"owner":{"agent":{...}}}}}`: one
-  container's own, see `Container`.
+  `{"instance":{"tool":{"template":...,"owner":{"agent":{...}}}}}`:
+  one container's own, see `Container`.
 - `{"template":{"kind":...,"template":...}}`: every container's made
   from one template, the template by id.
-- `{"image":{"digest":...}}`: every container's of one image, the image
-  by digest.
+- `{"image":{"digest":...}}`: every container's of one image, the
+  image by digest.
 
 # Whose each is
 
@@ -121,10 +121,8 @@ the three it is:
 | a tool whose owner is `template` | none: the connection is refused | its tool template | its image |
 
 A request names an agent either way, by name or by template and index;
-the civilization answers the form that always names, template and index. A
-filter and a grant match the answered form alone. Each variant's
-`scope()` says which of a container's three scopes it is, and its
-`name()` is its name in Postgres."""
+the civilization answers the form that always names, template and
+index. A filter matches the answered form alone."""
 
 COMPARTMENT: TypeAdapter[Instance | TemplateVariant | ImageVariant] = TypeAdapter(Compartment)
 

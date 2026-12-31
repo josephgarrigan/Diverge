@@ -18,17 +18,19 @@ class Frame(Model):
     the template by id and whose it is. The request states whether the
     template's arguments are to be shown."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     tool: reference.Tool
     """The tool: its template and its owner."""
     arguments: bool
     """Whether the answer carries the template's arguments. Required,
     `True` or `False`, and never supposed. `True`, the template in the
-    answer has its `arguments`, and the caller holds the `arguments` action
-    over the tool beside the `get`: one who does not is answered
-    `forbidden`. `False`, the template in the answer has none, and nothing
-    beyond the `get` is asked."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
+    answer has its `arguments`; `False`, it has none. Either is
+    judged by the `get` alone."""
 
 
 TAG = 90

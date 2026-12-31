@@ -26,8 +26,9 @@ static TEMPORARIES: Mutex<u64> = Mutex::const_new(0);
 /// The destination is never written directly: a half-written file
 /// that looks finished is the outcome the wire names as the worse
 /// one. The content goes to a temporary beside the destination —
-/// `.<name>.diverge-write-<n>` — and one rename moves it into place
-/// at the end, so the destination is either what it was or the whole
+/// `.diverge-write-<n>`, short whatever the destination's name is, so
+/// every name the filesystem takes can be written — and one rename
+/// moves it into place at the end, so the destination is either what it was or the whole
 /// new file. A symlink there is replaced, not written through; a
 /// regular file there lends the new one its permissions.
 ///
@@ -45,7 +46,9 @@ static TEMPORARIES: Mutex<u64> = Mutex::const_new(0);
 ///    that is the `Error`. The channel closing without a finish is
 ///    the connection gone: the temporary is discarded, and nothing is
 ///    answered.
-/// 4. The handle is dropped, the destination's permissions copied
+/// 4. The file is flushed, which waits for the last write and is where
+///    its failure is told: one that failed discards the temporary and
+///    is the `Error`. The handle is dropped, the destination's permissions copied
 ///    if it is a regular file, and the temporary renamed over the
 ///    destination — atomic on one filesystem, and the parent is the
 ///    same directory by construction. A rename that fails (the
@@ -122,6 +125,14 @@ pub async fn write(scope: ScopeHandle, frame: request::Frame) {
         }
     }
 
+    // Rule 4: a write is handed to a thread and answered before it is
+    // done, so the last one's outcome is had here or never.
+    if let Err(reason) = file.flush().await {
+        drop(file);
+        discard(&temporary).await;
+        error(&scope, "write", &reason.to_string()).await;
+        return;
+    }
     drop(file);
     if let Ok(meta) = fs::metadata(&destination).await
         && meta.is_file()
@@ -143,8 +154,8 @@ pub async fn write(scope: ScopeHandle, frame: request::Frame) {
     }
 }
 
-/// The temporary's path: beside `destination`, named after it, with
-/// a number no other temporary of this run has.
+/// The temporary's path: beside `destination`, with a number no other
+/// temporary of this run has.
 async fn temporary(destination: &Path) -> PathBuf {
     let n = {
         let mut temporaries = TEMPORARIES.lock().await;
@@ -152,12 +163,8 @@ async fn temporary(destination: &Path) -> PathBuf {
         *temporaries += 1;
         n
     };
-    // `paths::absolute` guarantees a final component.
-    let name = destination
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    destination.with_file_name(format!(".{name}.diverge-write-{n}"))
+    // `paths::absolute` guarantees a final component to replace.
+    destination.with_file_name(format!(".diverge-write-{n}"))
 }
 
 /// A temporary not yet renamed into place: removed when this is

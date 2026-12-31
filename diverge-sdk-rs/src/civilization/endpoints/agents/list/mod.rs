@@ -10,9 +10,9 @@
 //! one channel it opens on the scope. Each is what the agent is called,
 //! what template it was made from and its number among the agents ever
 //! made from it, who made it, whether it is active now, when its
-//! activity last changed and where it ran, how long its log is, which
-//! tools its record lists and its program declares, and its tags. The
-//! log's length is as of
+//! activity last changed and where it ran, its log's last number, which
+//! tools are attached to it, and its tags. The
+//! log's last number is as of
 //! the agent's last change of state — a run starting or ending, a loop
 //! beginning or ending — and not of its last line: a line appended
 //! changes nothing here, and a caller that wants the log as it grows

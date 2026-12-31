@@ -1,11 +1,10 @@
 """Performing a begin on an agent container, rather than describing it.
 
-`execute` opens the scope, waits for `Begun`, and hands back four
+`execute` opens the scope, waits for `Begun`, and hands back three
 things: an `ExecuteHandle`, through which the server opens the family's
 own channels and answers the proxy's; the `outside.client.Asks` the
-proxy opens on the scope, to relay; the `Chunks`, the agent's
-conversation off the main stream; and what the program declared, a
-`Registered`.
+proxy opens on the scope, to relay; and the `Chunks`, the agent's
+conversation off the main stream.
 
 Its own files are flattened into it, so everything is named through
 this module and not through the file it lives in."""

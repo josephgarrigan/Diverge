@@ -55,7 +55,9 @@ class Body:
             try:
                 piece = frontend_input.decode(frame.payload)
             except Exception:
-                continue
+                # A piece missing is no body: it ends here, and no `end`
+                # precedes that.
+                break
             # A provider sends no cancel, and a frame that is none of the
             # three is not read as one of them.
             if piece == "end":

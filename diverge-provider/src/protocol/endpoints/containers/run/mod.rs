@@ -13,10 +13,7 @@
 //!   serve the caller's manifests and blobs; the deploy, with the
 //!   caller's help at hand and the source the deployer's; the one
 //!   connection to the proxy, and on it the family's `begin` —
-//!   carrying the arguments, the template, which record of it the container is and the image, answered with what the container
-//!   declared: its dependencies and its permissions — and then
-//!   the container registered with the caller —
-//!   those dependencies deployed, those permissions held. Nothing the caller
+//!   carrying the arguments, the template, which record of it the container is and the image — and then the id minted. Nothing the caller
 //!   opens is read until all of it is done and the id is out.
 //! - `relay`, the proxy's asks — the channels it opens on `begin`,
 //!   and off the begin's main

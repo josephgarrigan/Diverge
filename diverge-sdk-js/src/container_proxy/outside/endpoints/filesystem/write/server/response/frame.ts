@@ -1,7 +1,7 @@
 // What a server's response frame carries for a write.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../../wire/decode.js";
 import { json, tagged } from "../../../../../../../wire/encode.js";
 import { Error } from "../../../../../../../shared/error.js";
 
@@ -45,7 +45,7 @@ export function decode(bytes: Uint8Array): Frame {
     case WRITTEN:
       return "written";
     case ERROR: {
-      const parsed = Error.safeParse(jsonOf(rest));
+      const parsed = Error.safeParse(valueOf(rest));
       if (!parsed.success) {
         throw new DecodeError("body", undefined, parsed.error);
       }

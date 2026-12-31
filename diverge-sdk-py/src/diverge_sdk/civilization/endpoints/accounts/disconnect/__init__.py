@@ -1,11 +1,11 @@
 """Disconnecting an account. One request, one answer. A client names an
 account and
 the civilization closes every connection a client has as it, answering how
-many it closed, or that no account is the one named, forbidden, or
+many it closed, or that no account is the one named, unauthorized, or
 that it failed, and the scope finishes. The rules:
 
-1. **Every connection** made as it is closed, whoever dialled it: a
-   client's, and another civilization's that reaches this one as it.
+1. **Every connection** made as it is closed, whoever dialled it:
+   a client's, and another civilization's that reaches this one as it.
 2. **At once.** Each connection's session ends as when its socket
    drops: every scope it held is ended, and what they were doing stops
    as it would then.

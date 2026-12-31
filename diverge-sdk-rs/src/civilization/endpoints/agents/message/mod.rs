@@ -21,8 +21,8 @@
 //! The rules:
 //!
 //! 1. **A message deploys the agent** if its container is down, and
-//!    with it every tool the agent is served: the tools its program
-//!    declares and the tools its record lists, of either scope, lazy
+//!    with it every tool the agent is served: the tools its template
+//!    lists and the tools attached to it, of either scope, lazy
 //!    or eager. All are started together
 //!    and all are waited for.
 //! 2. **A tool that cannot be deployed fails the message.** The
@@ -32,7 +32,7 @@
 //!    back any tool it is served that has gone down since; one that
 //!    cannot be brought back fails the message, and nothing is
 //!    delivered. No loop begins with a tool the agent is served down.
-//! 4. **The agent holds its tools** from its registration, while a
+//! 4. **The agent holds its tools** from its start, while a
 //!    message is on its way into it, and while it is active: a tool
 //!    it is served is not undeployed for want of use meanwhile.
 //! 5. **Active is the loop.** The agent is active while a loop runs
@@ -48,8 +48,6 @@
 //! request on the provider's wire under a key of its own minting, and
 //! nothing takes one back once sent.
 //!
-//! One grant covers both: `message`, over agents.
-//!
 //! # The order
 //!
 //! An agent takes what it is asked in the order the civilization received
@@ -62,7 +60,9 @@
 //!    it, off whatever connection it came on: a client's socket or a
 //!    container's own connection.
 //! 3. **Whoever sent it.** Two senders' requests for one agent are
-//!    taken in the order they arrived, as one sender's are. Two
+//!    taken in the order they arrived, as one sender's are, but for
+//!    one: while a sender's authorizer is asked about a request, that
+//!    sender's later ones wait for it, and nobody else's do. Two
 //!    requests one sender puts on one connection arrive in the order
 //!    it sent them. On two connections they arrive in whichever
 //!    order the network brings them: a sender that needs an order
@@ -71,11 +71,15 @@
 //! 4. **However it is named.** A request naming the agent by its
 //!    name and one naming it by its template and index are one
 //!    agent's, in one order.
-//! 5. **A request refused takes no place.** One that is forbidden,
+//! 5. **A request refused takes no place.** One that is unauthorized,
 //!    names no agent, or is refused for its content holds nothing
 //!    back.
-//! 6. **A relayed request is ordered where it is served**: by the
-//!    civilization it is relayed to, as it arrives there.
+//! 6. **A relayed request keeps its sender's order.** One sender's
+//!    requests for an agent, relayed along one route, are taken in the
+//!    order the first civilization read them, off whatever connections
+//!    they came on, however many civilizations are between. Between two
+//!    senders, or two routes, the order is the one they arrive in where
+//!    the agent is.
 //! 7. **A name that changes hands.** A request written with a name
 //!    the agent was given only after a later request for it had been
 //!    looked up is not ordered against that later one. Template and

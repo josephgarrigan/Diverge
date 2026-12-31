@@ -9,6 +9,7 @@
 // wire's own index.
 
 import { WebSocket, WebSocketServer, type RawData } from "ws";
+import { MAX_MESSAGE_SIZE } from "../../limits.js";
 import type { Protocol } from "../cancel.js";
 import { Connection } from "../connection.js";
 import { accept } from "../handshake/accept.js";
@@ -95,7 +96,7 @@ export function accepted(socket: WebSocket): Connection {
  */
 export function listen(options: ListenOptions): Promise<Listening> {
   return new Promise((resolve, reject) => {
-    const server = new WebSocketServer(options.host === undefined ? { port: options.port } : { host: options.host, port: options.port });
+    const server = new WebSocketServer({ ...(options.host === undefined ? {} : { host: options.host }), port: options.port, maxPayload: MAX_MESSAGE_SIZE });
     server.on("connection", (socket, request) => {
       const address = addressOf(request.socket.remoteAddress);
       const connection = accepted(socket);

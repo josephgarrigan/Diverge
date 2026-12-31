@@ -7,7 +7,6 @@ import { CANCELS as agents_templates_list } from "./agents/templates/list/client
 import { CANCELS as tools_templates_list } from "./tools/templates/list/client/channel_request/frame.js";
 import { CANCELS as providers_list } from "./providers/list/client/channel_request/frame.js";
 import { CANCELS as accounts_list } from "./accounts/list/client/channel_request/frame.js";
-import { CANCELS as roles_list } from "./roles/list/client/channel_request/frame.js";
 import { CANCELS as agents_download } from "./agents/download/client/channel_request/frame.js";
 import { CANCELS as agents_upload } from "./agents/upload/client/channel_request/frame.js";
 import { CANCELS as agents_transfer } from "./agents/transfer/client/channel_request/frame.js";
@@ -20,7 +19,7 @@ import { CANCELS as tools_download } from "./tools/download/client/channel_reque
 import { CANCELS as tools_upload } from "./tools/upload/client/channel_request/frame.js";
 import { CANCELS as tools_transfer } from "./tools/transfer/client/channel_request/frame.js";
 import { CANCELS as events_list } from "./events/list/client/channel_request/frame.js";
-import { CANCELS as logs } from "./logs/client/channel_request/frame.js";
+import { CANCELS as logs_list } from "./logs/list/client/channel_request/frame.js";
 import { CANCELS as agents_exec } from "./agents/exec/client/channel_request/frame.js";
 import { CANCELS as tools_exec } from "./tools/exec/client/channel_request/frame.js";
 import { CANCELS as agents_terminal } from "./agents/terminal/client/channel_request/frame.js";
@@ -63,7 +62,6 @@ export function cancels(payload: Uint8Array): Cancels {
     case 47:
       return accounts_list;
     case 54:
-      return roles_list;
     case 59:
       return agents_download;
     case 60:
@@ -89,7 +87,7 @@ export function cancels(payload: Uint8Array): Cancels {
     case 109:
       return events_list;
     case 114:
-      return logs;
+      return logs_list;
     case 115:
       return agents_exec;
     case 117:

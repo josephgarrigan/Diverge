@@ -9,7 +9,7 @@ use tokio::sync::watch;
 
 use super::{Outcome, State};
 use crate::containers::lifecycle::End;
-use crate::containers::{ToolKey, ToolRun, stop};
+use crate::containers::{ToolKey, ToolRun, revive, stop};
 use crate::civilization::Civilization;
 use crate::store::tools;
 
@@ -30,11 +30,13 @@ pub(crate) const RETRY: Duration = Duration::from_secs(5);
 ///    waits: the run, if one is up, is its idle clock's.
 /// 2. **The first start is the keep's.** It is deployed by what kept
 ///    the tool — the state's `first` — and every start after a run
-///    came up is a [`Cause::Restart`].
+///    came up is a [`Cause::Restart`], which every running agent the
+///    tool is served to is told of, or it would hear the tool's
+///    notifications no more: see [`hear`](revive::hear).
 /// 3. **A start that fails is tried again** after `RETRY`.
 /// 4. **Every start's outcome is said** on `outcomes` — up once the
-///    run is live, or why it failed — which is what a registration
-///    that declared the eager tool waits on.
+///    run is live, or why it failed — which is what a use of
+///    the tool waits on.
 /// 5. **A row that is gone is an eager tool deleted**, and the
 ///    supervisor ends.
 ///
@@ -61,6 +63,8 @@ pub async fn supervise(civilization: Arc<Civilization>, key: ToolKey, state: Arc
             Started::Run(run) => {
                 // Rule 4.
                 outcomes.send_replace(Some(Outcome::Up));
+                // Rule 2.
+                revive::hear(&civilization, key).await;
                 cause = Cause::Restart;
                 let ended = run.handle.wait().await;
                 run.end_as(End::Unexpected(ended.reason())).await;

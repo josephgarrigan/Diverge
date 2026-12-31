@@ -7,7 +7,7 @@ use dashmap::DashMap;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 
-use super::{Error, Origin, Registry, Repositories, Repository, router};
+use super::{Digest, Error, Origin, Registry, Repositories, Repository, router};
 use crate::host::image_manager::Store;
 
 /// The provider's registry: an HTTP server on an ephemeral loopback
@@ -21,6 +21,9 @@ use crate::host::image_manager::Store;
 pub struct ImageRegistry {
     address: SocketAddr,
     repositories: Repositories,
+    /// The tokens revoked, by the digest each was minted for: what the
+    /// next pull of that image is served under.
+    revoked: DashMap<Digest, Vec<String>>,
     server: JoinHandle<()>,
 }
 
@@ -39,6 +42,7 @@ impl ImageRegistry {
         Ok(ImageRegistry {
             address,
             repositories,
+            revoked: DashMap::new(),
             server,
         })
     }
@@ -48,14 +52,21 @@ impl ImageRegistry {
         self.address
     }
 
-    /// A token minted for one pull, served from `origin` until it is
-    /// [revoked](Self::revoke): 16 bytes from the operating system's
+    /// A token minted for one pull of the image under `digest`, served
+    /// from `origin` until it is
+    /// [revoked](Self::revoke): one revoked after an earlier pull of the
+    /// same image, where there is one, or 16 bytes from the operating system's
     /// cryptographic source as 32 lowercase hexadecimal characters
-    /// (see [`image_registry`](super), rule 1). A source that cannot
+    /// (see [`image_registry`](super), rules 1 and 2). A source that cannot
     /// answer is [`Error::Random`]; a token minted twice — which 128
     /// random bits never are — is minted again.
-    pub fn mint(&self, origin: Origin) -> Result<String, Error> {
+    pub fn mint(&self, origin: Origin, digest: &Digest) -> Result<String, Error> {
         let repository = Arc::new(Repository::new(origin));
+        let again = self.revoked.get_mut(digest).and_then(|mut revoked| revoked.pop());
+        if let Some(token) = again {
+            self.repositories.insert(token.clone(), repository);
+            return Ok(token);
+        }
         loop {
             let mut bytes = [0u8; 16];
             getrandom::fill(&mut bytes).map_err(|error| Error::Random(error.to_string()))?;
@@ -67,11 +78,14 @@ impl ImageRegistry {
         }
     }
 
-    /// The token revoked: every path under it is `404` from now on. A
+    /// The token of a pull of the image under `digest` revoked: every
+    /// path under it is `404` until another pull of that image has it. A
     /// response in flight keeps its own handle and finishes. A token
     /// not minted is nothing to do.
-    pub fn revoke(&self, token: &str) {
-        self.repositories.remove(token);
+    pub fn revoke(&self, token: &str, digest: &Digest) {
+        if let Some((token, _)) = self.repositories.remove(token) {
+            self.revoked.entry(digest.clone()).or_default().push(token);
+        }
     }
 }
 

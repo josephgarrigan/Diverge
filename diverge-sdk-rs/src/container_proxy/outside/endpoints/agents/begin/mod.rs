@@ -6,17 +6,13 @@
 //! The scope a begin opens is the CONNECTION's life. It is the server's
 //! first act, once, and it carries the arguments — the image's, a JSON
 //! value, handed over here and never again — the template's id, which
-//! record of that template the container is, and
-//! the image the container runs, which the server supplies, and
-//! nothing else: what it opens is the place channels go, and a
-//! container that holds its arguments. The proxy answers
-//! [`Begun`](server::response::Frame::Begun) on channel `0` once the
-//! container's server has taken them — carrying what the server
-//! declared in return, the dependencies for the provider to have
-//! deployed and the permissions for it to have registered, see
-//! [`Registered`](server::response::Registered) — and
-//! then the agent's conversation there — every chunk, for as long as
-//! the connection lives; the finish is the proxy ending.
+//! record of that template the container is, and the image the container
+//! runs, which the server supplies, and nothing else: what it opens is
+//! the place channels go, and a container that holds its arguments. The
+//! proxy answers [`Begun`](server::response::Frame::Begun) on channel `0`
+//! once the container's server has taken them, and then
+//! the agent's conversation there — every chunk, for as long as the
+//! connection lives; the finish is the proxy ending.
 //!
 //! # Channels go both ways here
 //!

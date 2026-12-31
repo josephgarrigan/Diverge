@@ -125,7 +125,7 @@ impl fmt::Display for ExecuteStreamError {
             ExecuteStreamError::Malformed => f.write_str("the image is not one the provider takes"),
             ExecuteStreamError::Unsupported => f.write_str("the provider has no Store"),
             ExecuteStreamError::PlatformNotFound => f.write_str("a platform named is not in the image"),
-            ExecuteStreamError::Refused(_) => f.write_str("the provider ended the image push with an error"),
+            ExecuteStreamError::Refused(error) => write!(f, "the provider ended the image push: {error}"),
         }
     }
 }

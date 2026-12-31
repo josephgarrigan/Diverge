@@ -19,20 +19,17 @@
 //! after the last hold left it, whatever the tool is — of either mode
 //! and scope; [`Holds`] are what
 //! holds a tool from outside its run, and [`Holding`] an agent's hold
-//! on every tool it is served, while it is in setup past its
-//! registration, has a message on its way or is active;
+//! on every tool it is served, while it is in setup, has a
+//! message on its way or is active;
 //! [`hold`], [`listed`] and [`unlisted`] keep a running agent's served
-//! set in step with what an attach and a detach make its record list; [`reap`] and
-//! [`gone`] remove a tool nothing has any more, and [`sweep`] does at
-//! the civilization's start;
+//! set in step with what an attach and a detach make its record list; [`remove`] and
+//! [`gone`] are a tool's delete;
 //! [`mcp`] is the one tool list an agent sees and the routing of its
-//! calls; [`deploy`] records a container's declared dependencies as
-//! tools under their owners and deploys them then and there
-//! — a lazy tool of the agent's own, and an eager tool, which
-//! [`eager`] keeps for as long as any agent has it — and deploys
+//! calls; [`deploy`] makes a tool, runs one, and deploys
 //! every tool an agent is served, whichever kind, at the agent's
 //! start and before a message is delivered to it, the first that
 //! cannot be deployed failing the start or the message;
+//! [`eager`] keeps an eager tool up for as long as any agent has it;
 //! [`images`] answers a
 //! provider's image asks from the other providers connected. [`Key`]
 //! names a container by its row, [`ToolKey`] a tool; [`AgentRun`] and [`ToolRun`] are what is
@@ -54,6 +51,7 @@ mod activity;
 mod arrivals;
 mod attached;
 mod build;
+mod deleted;
 mod error;
 pub mod capable;
 mod holding;
@@ -65,7 +63,6 @@ mod opened;
 mod provider;
 mod pump;
 mod pump_tool;
-mod reap;
 mod revive;
 mod run;
 mod stamp;
@@ -82,7 +79,6 @@ pub mod images;
 pub mod lifecycle;
 pub mod mcp;
 pub mod message;
-pub mod permissions;
 pub mod eager;
 pub mod tool_log;
 
@@ -90,6 +86,7 @@ pub use activity::*;
 pub use arrivals::*;
 pub use attached::*;
 pub use build::*;
+pub use deleted::*;
 pub use error::*;
 pub use holding::*;
 pub use holds::*;
@@ -100,7 +97,6 @@ pub use opened::*;
 pub use provider::*;
 pub use pump::*;
 pub use pump_tool::*;
-pub use reap::*;
 pub use run::*;
 pub use stamp::*;
 pub use start::*;

@@ -7,11 +7,14 @@ import { CivilizationId } from "../../../id.js";
 import { skipEmpty } from "../../../../../../wire/encode.js";
 
 /**
- * The filter over remote civilizations' records: every member optional, and
- * every one a condition a record passes or does not. In a list request it
- * narrows what the civilization sends; in a grant it is how far the grant
- * reaches. A member that lists candidates matches any one of them; an
- * empty list is absent.
+ * The filter over remote civilizations: every member optional, and every one
+ * given a condition a civilization passes or does not. In a list request it
+ * narrows what the civilization sends. A filter with no member given passes every civilization.
+ *
+ * # Any one of, every one of
+ *
+ * A member that lists candidates matches a civilization that is any one of
+ * them. An empty list is absent, and matches every civilization.
  */
 export const Filter = z.object({
   /** Any one of these IDs. */

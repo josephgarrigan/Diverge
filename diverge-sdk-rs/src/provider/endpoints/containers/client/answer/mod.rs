@@ -13,7 +13,6 @@ mod civilization;
 mod mcp;
 pub(crate) mod oci;
 mod postgres;
-mod registration;
 mod send;
 mod write;
 
@@ -22,25 +21,24 @@ use std::sync::Arc;
 use super::{Ask, Encoders, Writes};
 use crate::wire::client::handle::Handle;
 use crate::provider::client::{
-    Answerers, Civilization, McpServer, OciStore, PostgresDialer, Registrar,
+    Answerers, Civilization, McpServer, OciStore, PostgresDialer,
 };
 use crate::shared::containers::request::Image;
 
 /// Answer `ask` on `channel` of `scope`, whose image — the run's — is
 /// `image`: what a manifest or a blob, asked by digest alone, belongs
 /// to.
-pub(crate) async fn answer<O, T, P, D, M>(
+pub(crate) async fn answer<O, P, D, M>(
     handle: Handle,
     scope: u32,
     channel: u32,
     ask: Ask,
     image: Arc<Image>,
     writes: Arc<Writes>,
-    answerers: Answerers<O, T, P, D, M>,
+    answerers: Answerers<O, P, D, M>,
     encoders: Encoders,
 ) where
     O: OciStore + 'static,
-    T: Registrar + 'static,
     P: PostgresDialer + 'static,
     D: Civilization + 'static,
     M: McpServer + 'static,
@@ -50,9 +48,6 @@ pub(crate) async fn answer<O, T, P, D, M>(
         Ask::OciBlob(digest) => oci::blob(&handle, scope, channel, image, digest, answerers.oci).await,
         Ask::OciHas(image) => oci::has(&handle, scope, channel, image, answerers.oci).await,
         Ask::OciProve(request) => oci::prove(&handle, scope, channel, image, request, answerers.oci).await,
-        Ask::Registration { id, dependencies, permissions } => {
-            registration::registration(&handle, scope, channel, id, dependencies, permissions, answerers.registrar).await
-        }
         Ask::Write(write_id) => write::write(&handle, scope, channel, write_id, writes, encoders).await,
         Ask::Postgres(request) => {
             postgres::postgres(&handle, scope, channel, request, answerers.postgres, encoders).await

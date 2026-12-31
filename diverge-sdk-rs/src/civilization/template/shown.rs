@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::Template;
+use crate::civilization::authorizer::Authorizer;
 use crate::civilization::endpoints::agents::create::client::request::Image;
 
 /// A [`Template`] as an answer carries it: every member of it, the
@@ -13,11 +14,10 @@ use crate::civilization::endpoints::agents::create::client::request::Image;
 /// A template's arguments are what its image is told, and an image
 /// may be told a credential: so whether an answer carries them is
 /// the request's to say — its `arguments` member, `true` or `false`,
-/// required — and the caller's to be allowed, by the `arguments`
-/// action over the template. Asked for and allowed, `arguments` is
-/// the template's own, verbatim; not asked for, the member is absent,
-/// and what is left is not the bytes the id is the hash of. Every
-/// other member is the template's, as it was handed in.
+/// required. Asked for, `arguments` is the template's own, verbatim;
+/// not asked for, the member is absent, and what is left is not the
+/// bytes the id is the hash of. Whoever may see the template may see
+/// them. Every other member is the template's, as it was handed in.
 ///
 /// This is an answer's shape alone. A template handed to a create is
 /// a [`Template`], whose arguments are required.
@@ -41,6 +41,11 @@ pub struct Shown<Type> {
     /// arguments, which has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arguments: Option<Value>,
+    /// The template's [`authorizer`](Template::authorizer).
+    pub authorizer: Authorizer,
+    /// The template's [`tools`](Template::tools). Absent when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<String>,
 }
 
 impl<Type: Clone> Template<Type> {
@@ -53,6 +58,8 @@ impl<Type: Clone> Template<Type> {
             extra_memory: self.extra_memory,
             extra_disk: self.extra_disk,
             arguments: arguments.then(|| self.arguments.clone()),
+            authorizer: self.authorizer.clone(),
+            tools: self.tools.clone(),
         }
     }
 }

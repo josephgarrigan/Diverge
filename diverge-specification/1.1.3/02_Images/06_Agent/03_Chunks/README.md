@@ -52,6 +52,11 @@ fifteen kinds, the order of a stream, and what a chunk carries under
   order, are the arguments of the call, as JSON text.
 - **`id`.** The `id` of a `tool_response` is the `id` of the
   `assistant_tool_call` it answers.
+- **In the loop of the call.** The program sends a `tool_response` in
+  the stream that carried the `assistant_tool_call` it answers, and
+  never in the stream of a later loop. A caller may treat a
+  `tool_response` of a later loop as the answer to no call, whatever
+  its `id` is.
 - **`logprobs`.** A chunk whose `type` is `assistant_reasoning`,
   `assistant_text_content` or `assistant_refusal` may have the member
   `logprobs`, an array.
@@ -129,7 +134,7 @@ fifteen kinds, the order of a stream, and what a chunk carries under
 - **Decisions taken later.** The `user_structured_decisions` chunk of
   a decision a loop takes from its queue is sent at the point in the
   stream at which the loop took it. The answers to a decision follow
-  its `user_structured_decisions` chunk, and the answers to several
+  its `user_structured_decisions` chunk in the same stream, and the answers to several
   decisions may come in any order.
 - **Nothing after the end.** The program sends no chunk after it has
   ended the stream.

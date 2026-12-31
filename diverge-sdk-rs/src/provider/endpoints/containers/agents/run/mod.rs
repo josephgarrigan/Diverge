@@ -4,12 +4,11 @@
 //! the provider's.
 //!
 //! The scope a run opens is the container's LIFE. It carries the image
-//! pull, the container's registration — its dependencies
-//! deployed, its permissions held — on channels the provider opens, then the container's id on
-//! channel `0`, and then the agent's conversation there — every chunk
-//! the agent produces, for as long as the container runs. Holding the scope open is
-//! what keeps the container; the id is what names it to anything
-//! outside, and it is minted in that stream and nowhere else.
+//! pull, on channels the provider opens, then the container's id on channel `0`,
+//! and then the agent's conversation there — every chunk the agent
+//! produces, for as long as the container runs. Holding the scope open is
+//! what keeps the container; the id is what names it to anything outside,
+//! and it is minted in that stream and nowhere else.
 //!
 //! # Channels go both ways here
 //!

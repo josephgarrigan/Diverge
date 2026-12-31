@@ -9,12 +9,14 @@ import { Agent } from "../../../../../../civilization/reference/agent.js";
  * Ask the civilization to take tools off an agent, all of them or none.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The agent: by name, or by template and index. */
   agent: Agent,
   /** The tool templates the tools are made from, by id: at least one, and one written twice is one. None at all is an `error`. */
   templates: z.array(z.string()),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

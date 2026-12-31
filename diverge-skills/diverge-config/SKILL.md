@@ -96,10 +96,10 @@ diverge civilization postgres set remote --url postgres://diverge@db.example.com
 - `filesystem_identities` is whether the civilization uses the identities signed in under this root, besides those
   in its database, which it always uses and prefers. `true` by default. Before setting it to `false`, sign the
   civilization's own `identity` in with `diverge run identities login`: it completes no handshake without it.
-- `admins` are the accounts that hold every grant. At its start the civilization makes an account of each that is
+- `admins` are the accounts that may do everything, whatever authorizer they name. At its start the civilization makes an account of each that is
   none, so a fresh civilization has its administrators and they make the other accounts. One taken out of the list
-  stays an account, with only its roles' grants: to shut it out, delete it (`diverge run accounts delete`) after
-  the next start. `admins add` refuses one already listed.
+  stays an account, with the authorizer it names, which is `"none"` for one the civilization made itself: after
+  the next start it may do nothing, unless its authorizer was edited. `admins add` refuses one already listed.
 - `idle_seconds`: a container unused this long is stopped; the next use starts it again.
 - `postgres set` writes the whole choice and carries nothing over: `set local` without `--max-connections`
   writes 8192, and `set remote` without `--password` writes no password, whatever was set before. `--url` is
@@ -596,8 +596,8 @@ that program. Removing one that a CLI account or the viewer names breaks that ac
 The identities the civilization you dial is signed in with. Each has a `source`: `"postgres"`, kept in its database,
 or `"filesystem"`, signed in under its root and used while `filesystem_identities` is `true`. `"missing"` is one in neither,
 known by its tags or by a remote civilization record that names it. `login` and `delete` work on the database alone. One in both is listed once, as `"postgres"`, and that one is used.
-These are requests to the civilization: they need an account with grants over `identities` (an admin has them), take
-the usual `run` flags and `relay`, and answer `"forbidden"` otherwise.
+These are requests to the civilization: they take
+the usual `run` flags, `justification` and `relay`, and answer `"unauthorized"` where the account's authorizer refuses them (skill `diverge-access`).
 
 ```bash
 diverge run identities list                                   # {"listed":[{"issuer":…,"subject":…,"tags":[…],"source":"postgres"}, …]}
@@ -610,8 +610,7 @@ diverge run identities login --issuer https://identity.diverge.network --subject
 diverge run identities delete '{"identity":{"issuer":"https://identity.diverge.network","subject":"ronald.old"}}'   # "deleted" | "in_use" | "filesystem" | "own" | "not_found"
 ```
 
-- `list` is one snapshot (`{"listed":[…]}`), not a stream; there is no `--watch`. Tags exist only so grants can
-  reach some identities and not others (skill `diverge-access`).
+- `list` is one snapshot (`{"listed":[…]}`), not a stream; there is no `--watch`. Tags are for filtering it.
 - `login` takes `--issuer --subject --client-id [--scope --resource]`, or the same members in a BODY
   (`issuer`, `subject`, `client_id`, `scope`, `resource`). The civilization does the device login itself and keeps the identity in its database.
   What happens next depends on the issuer, exactly as for `diverge identities login` above.
@@ -623,7 +622,7 @@ diverge run identities delete '{"identity":{"issuer":"https://identity.diverge.n
   the CLI keeps the login alive until the code is approved, denied or expires. Check the outcome with
   `diverge run identities list`; it is never printed.
 - Where the login could not begin, either way: `"held"` (another login of that identity is under way; try
-  again), `"forbidden"`, or `{"error":…}` (issuer unreachable, or it has no device authorization endpoint).
+  again), `"unauthorized"`, or `{"error":…}` (issuer unreachable, or it has no device authorization endpoint).
 - An identity signed in this way is the civilization's alone: no other program on its host can use it.
 - `delete`: `"filesystem"` means the identity is only on the civilization's host, where `diverge identities remove`
   removes it; `"own"` means it is the one the civilization is, which is never deleted; `"in_use"` means a
@@ -739,7 +738,7 @@ No server notices a changed setting while it runs, and its settings cannot be ch
 | A CLI setting | The next CLI command. Nothing to restart. |
 | A viewer setting | `diverge viewer stop`, change it, `diverge viewer start`. |
 | `diverge identities login` or `diverge run identities login` of an identity a running program already uses | No restart. |
-| Records in the civilization (providers, accounts, roles, agents, …) | Immediate; those are `diverge run` requests, not settings. |
+| Records in the civilization (providers, accounts, agents, …) | Immediate; those are `diverge run` requests, not settings. |
 
 Before stopping anything, say what it will interrupt and make sure the user asked for it.
 

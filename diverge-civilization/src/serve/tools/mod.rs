@@ -1,5 +1,5 @@
 //! The requests over tools, served: [`list`], [`get`],
-//! [`tag`] and [`untag`] over the rows — one per template and owner —
+//! [`tag`], [`untag`] and [`delete`] over the rows — one per template and owner —
 //! and
 //! [`filetree`], [`download`], [`upload`] and [`transfer`] over one's
 //! container, named by its template and whose it is, and the two
@@ -9,9 +9,8 @@
 //! reference names is [`resolve`]d to the row and its run, if it has
 //! one; a request into a container deploys a tool that is down. What a tool
 //! is attached to and whether it runs — the
-//! [`Facts`](crate::judge::filter::tools::Facts) a grant
-//! and a filter judge by — are [`load`]ed as a [`Loaded`], and whether
-//! the caller's grants [`reaches`] a tool is one test.
+//! [`Facts`](crate::judge::filter::tools::Facts) a filter
+//! tests — are [`load`]ed as a [`Loaded`].
 
 mod door;
 mod facts;
@@ -21,6 +20,7 @@ pub use facts::*;
 pub use resolve::*;
 
 pub mod api;
+pub mod delete;
 pub mod download;
 pub mod exec;
 pub mod filetree;

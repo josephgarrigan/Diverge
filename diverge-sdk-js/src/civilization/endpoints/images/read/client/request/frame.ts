@@ -12,6 +12,10 @@ import { Image } from "../../../../../../shared/containers/request/image.js";
  * on channels for that image's manifests, blobs and proof.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The image: its digest, and the references its bytes may be fetched under. */
   image: Image,
   /**
@@ -28,8 +32,6 @@ export const Frame = z.object({
    * itself told to ignore, and its own. Absent, none.
    */
   ignore: skipEmpty(z.array(Identity)),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

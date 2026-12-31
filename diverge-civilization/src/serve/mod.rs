@@ -18,7 +18,7 @@
 //! every request,
 //! read as a [`ClientRequest`](diverge_sdk::civilization::endpoints::ClientRequest)
 //! and handed by [`dispatch`] to its handler — [`accounts`],
-//! [`roles`], [`providers`], [`agents`], [`tools`],
+//! [`providers`], [`agents`], [`tools`],
 //! [`postgres`] and [`events`] have one per request, every request
 //! of the wire served — or, when the request carries `relay`, by
 //! [`relay`], this civilization as a conduit to another; what the file
@@ -27,7 +27,7 @@
 //! [`providers`](crate::providers) instead, where the civilization is the
 //! caller. A connection carried
 //! inside the process — a container's `/civilization` pair — is served by [`serve_pair`], the
-//! same session and dispatch, for a standing admitted elsewhere.
+//! same session and dispatch, for a [`Who`](crate::judge::Who) known already.
 //! [`reply()`] is how every handler sends a frame and how a store
 //! failure becomes the wire's error. [`Error`] is why the civilization could not start or could
 //! not listen, the one report a failed start gets; the civilization prints
@@ -35,11 +35,12 @@
 //!
 //! # Every handler, the same way
 //!
-//! A handler takes the scope, its decoded request, the [`Who`](crate::judge::Who)
-//! the connection is served for, and the civilization; begins a
-//! transaction; reads the account's [`Standing`](crate::judge::Standing);
-//! judges; loads what the request names; judges again over it; acts;
-//! commits on the answer that says it was done; and sends exactly the
+//! A handler is given a request its caller's authorizer has authorized,
+//! by [`dispatch`]: whether it may be served is no handler's question.
+//! It takes the scope, its decoded request, the
+//! [`Who`](crate::judge::Who) the connection is served for where it needs
+//! them, and the civilization; begins a transaction; loads what the
+//! request names; acts; commits on the answer that says it was done; and sends exactly the
 //! answers the wire states, then the finish. A store failure on any
 //! path is the endpoint's `Error`, and the transaction dropped is the
 //! rollback.
@@ -79,7 +80,6 @@ pub mod postgres;
 pub mod providers;
 pub mod relay;
 pub mod requests;
-pub mod roles;
 pub mod stream;
 pub mod usage;
 pub mod tools;

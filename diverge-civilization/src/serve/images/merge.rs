@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use diverge_sdk::civilization::endpoints::images::merge::client::request;
 use diverge_sdk::civilization::endpoints::images::merge::server::response::{Frame, Merged};
-use diverge_sdk::civilization::grant::images::Action;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use futures_util::future::join_all;
 use tokio::sync::mpsc;
@@ -12,15 +11,14 @@ use tokio::sync::mpsc;
 use super::bring::{self, Failure, Step};
 use super::join::{self, Stopped, Taken};
 use crate::civilization::Civilization;
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::store;
 use crate::images;
 
 /// Answer the merge — what happened as it happened, then how it
 /// ended — and finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) {
-    let answer = match serve(&scope, frame, who, civilization).await {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Arc<Civilization>) {
+    let answer = match serve(&scope, frame, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
     };
@@ -31,38 +29,21 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 /// The answer that ends the merge, everything that happened before it
 /// sent on the scope as it happened. The rules:
 ///
-/// 1. `Forbidden` with no `merge` grant over images at all.
-/// 2. **The provider named**: `NotFound` for one the civilization keeps no
-///    record of; `Forbidden` for one no `merge` grant reaches, by its
-///    identity or its tags; `Error` for one not connected now;
+/// 1. **The provider named**: `NotFound` for one the civilization keeps no
+///    record of; `Error` for one not connected now;
 ///    `Unsupported` for one with no Store.
-/// 3. **The platforms of each image**, by [`join::taken`], every
+/// 2. **The platforms of each image**, by [`join::taken`], every
 ///    image at once: those it names, or every platform its manifest
 ///    names. `Unavailable` for a digest whose manifest no source
 ///    supplies.
-/// 4. `PlatformRepeated` for a platform two images take.
-/// 5. **Brought in and merged**, by [`join::join`]: each blob pulled
+/// 3. `PlatformRepeated` for a platform two images take.
+/// 4. **Brought in and merged**, by [`join::join`]: each blob pulled
 ///    told as `Blob`, each set of platforms that landed as `Added`,
 ///    and its end the answer — `Merged`, or why not.
-async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
-    let standing = {
-        let mut conn = civilization.store.acquire().await?;
-        Standing::of(&mut conn, who).await?
-    };
+async fn serve(scope: &ScopeHandle, frame: request::Frame, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
     // Rule 1.
-    let Some(standing) = standing else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::images::holds(&standing, Action::Merge) {
-        return Ok(Frame::Forbidden);
-    }
-    // Rule 2.
-    let records = civilization.providers.all();
-    let Some(record) = records.iter().find(|record| record.identity == frame.provider) else {
+    if civilization.providers.record(&frame.provider).is_none() {
         return Ok(Frame::NotFound);
-    };
-    if !judge::images::over(&standing, Action::Merge, record) {
-        return Ok(Frame::Forbidden);
     }
     let Some(info) = civilization.live.capabilities(&frame.provider).await else {
         return Ok(Frame::Error(reply::failure(&"the provider is not connected now")));
@@ -70,15 +51,14 @@ async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, civilizatio
     if !info.capabilities.images.store {
         return Ok(Frame::Unsupported);
     }
-    scope.allowed().await;
-    // Rule 3.
+    // Rule 2.
     let held = join::stores(civilization).await;
     let alone = frame.images.len() == 1;
     let resolved = join_all(frame.images.iter().map(|part| join::taken(civilization, &held, &part.digest, part.platforms.as_ref(), alone))).await;
     let Some(parts) = resolved.into_iter().collect::<Option<Vec<Taken>>>() else {
         return Ok(Frame::Unavailable);
     };
-    // Rule 4.
+    // Rule 3.
     if join::repeated(&parts) {
         return Ok(Frame::PlatformRepeated);
     }
@@ -86,7 +66,7 @@ async fn serve(scope: &ScopeHandle, frame: request::Frame, who: Who, civilizatio
         Ok(handle) => handle,
         Err(fail) => return Ok(Frame::Error(fail.error())),
     };
-    // Rule 5.
+    // Rule 4.
     let (steps, said) = mpsc::unbounded_channel();
     // The client's cancel, or its connection gone, is the word: see
     // [`bring::Stop`].

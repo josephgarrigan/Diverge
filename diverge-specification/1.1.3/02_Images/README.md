@@ -83,16 +83,17 @@ in no other way.
 | [Image](01_Image/) | the image as a whole: its type, the directory `/.diverge`, the program, the ports and the paths that are the proxy's, and the life of a container |
 | [Document](02_Document/) | the file `/.diverge/DIVERGE.md`, which every image holds: its form, every member of each type, and its size |
 | [Icons](03_Icons/) | the three icon files an image may hold: their names, their sizes, and what makes each valid |
-| [Program](04_Program/) | the program's HTTP server: its address, its only caller, the form of a refusal, and the registration every program answers, with the dependencies and the permissions a registration declares |
+| [Program](04_Program/) | the program's HTTP server: its address, its only caller, the form of a refusal, and the registration every program answers, what a tool is made from and how an agent comes to have one, and the authorizers that decide which requests of the civilization a program is served |
 | [Proxy](05_Proxy/) | what the proxy offers the program: an MCP server, the civilization, a run of the program's own, and Postgres |
 | [Agent](06_Agent/) | what an agent image is besides: the two requests of the loop, the stream of chunks, the structured decision, what its `mode` determines, and the run it asks for itself |
-| [Tool](07_Tool/) | what a tool image is besides: its MCP server, its frontend, its API, and what its `mode` and its `scope` determine |
+| [Tool](07_Tool/) | what a tool image is besides: its MCP server, its frontend, its API, its answers as an authorizer, and what its `mode` and its `scope` determine |
 
 ## Not defined
 
 - **The civilization protocol.** The frames that cross the connection at
-  [`/civilization`](05_Proxy/02_Civilization/) above the Frames layer, and what
-  an action of a [permission](04_Program/03_Permissions/) permits,
+  [`/civilization`](05_Proxy/02_Civilization/) above the Frames layer,
+  among them the path and the body of every request that an
+  [authorizer](04_Program/03_Authorizers/) is asked about,
   are defined by the `civilization` module of the reference crate,
   [`diverge-sdk`](https://docs.rs/diverge-sdk). This revision of the
   specification does not define them.

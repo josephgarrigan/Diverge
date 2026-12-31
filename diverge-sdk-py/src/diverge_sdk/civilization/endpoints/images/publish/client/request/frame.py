@@ -31,6 +31,12 @@ class Frame(Model):
     image. See `publish` for what the civilization does with it and what the
     request is judged by."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     images: Annotated[list[Part], AfterValidator(_parts)]
     """The images, and the platforms taken of each: one or more. One that
     takes every platform its manifest names is published as it is;
@@ -51,8 +57,6 @@ class Frame(Model):
     provider: Identity | None = Field(default=None, exclude_if=is_none)
     """The provider to do it on: see `Identity`. Absent, the civilization picks
     one. Named, it must be one that could have been picked."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 164

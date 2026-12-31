@@ -17,14 +17,14 @@ an agent.
 
 - **The image.** The `mode` and the `scope` of a tool are those its
   [document](../../02_Document/#the-members-of-a-tools) states. No
-  [tool template](../../04_Program/02_Dependencies/#the-tool-template),
-  no declaration and no request states another.
+  [tool template](../../04_Program/02_Tools/#the-tool-template) and no
+  request states another.
 - **Both are required.** Every tool's document states both.
 - **Read of every tool.** There is exactly one family of tools. The
-  `mode` and the `scope` are read alike of a tool an agent declares
-  and of a tool the record of an agent lists, as
-  [Dependencies](../../04_Program/02_Dependencies/#what-a-registration-does)
-  states the two. No tool is exempt from either.
+  `mode` and the `scope` are read alike of a tool an agent's
+  template lists and of a tool attached to an agent, as
+  [Tools](../../04_Program/02_Tools/#how-an-agent-has-a-tool) states the
+  two. No tool is exempt from either.
 - **A caller reads them.** A caller keeps and shares containers of
   the image by them. This part imposes no requirement on a caller: a
   sentence of this section that states what a caller does states what
@@ -46,6 +46,8 @@ the following holds a tool container.
    API request is in progress on it.
 4. Its own program has a scope open on its connection to the
    [civilization](../../05_Proxy/02_Civilization/).
+5. A question put to it as an [authorizer](../05_Authorizer/) is not
+   answered.
 
 Nothing else holds a container of a `lazy` image. A container of an
 `eager` image is held, besides, as [`eager`](#eager) states.
@@ -54,14 +56,14 @@ Nothing else holds a container of a `lazy` image. A container of an
   when that agent's container starts, and is then held and stopped as
   this section states. A tool that cannot be deployed fails the start
   of the agent's container.
-- **Given to a running agent.** A tool that the record of an agent
-  comes to list while that agent's container runs is deployed before
-  the agent is served it.
-- **No tool without an agent.** A tool exists only while something
-  has it, as
-  [Dependencies](../../04_Program/02_Dependencies/#what-a-registration-does)
-  states. No container of a tool image runs for a tool that does not
-  exist.
+- **Given to a running agent.** A tool that is attached to an
+  agent while that agent's container runs is deployed before the agent
+  is served it.
+- **A tool that nothing has.** The `mode` keeps no container running
+  for a tool that no agent has and that is not
+  [named](../../04_Program/03_Authorizers/#a-named-tool) as an
+  authorizer. Such a tool exists until it is deleted, as
+  [Tools](../../04_Program/02_Tools/#the-life-of-a-tool) states.
 - **Notifications hold nothing.** An agent that listens for the
   notifications of the MCP server holds no container by listening.
   The stream of notifications that the agent listens to ends when the
@@ -90,11 +92,14 @@ Nothing else holds a container of a `lazy` image. A container of an
 
 - **Held by the agents that have it as well.** A container of an
   `eager` image is held, besides, for as long as any agent has the
-  tool, whether or not that agent runs.
+  tool, whether or not that agent runs, and for as long as the tool is
+  [named](../../04_Program/03_Authorizers/#a-named-tool) as an
+  authorizer.
 - **Started without a use.** It is started when an agent first comes
-  to have the tool, and started when the caller itself starts while
-  an agent has the tool. It is started again whenever its container
-  ends while an agent has the tool.
+  to have the tool and when the tool is first named, and started when
+  the caller itself starts while an agent has the tool or the tool is
+  named. It is started again whenever its container ends while an
+  agent has the tool or the tool is named.
 - **No loop's end is its end.** It serves no one agent's loop, and
   the end of a loop does not stop it.
 
@@ -110,8 +115,7 @@ Nothing else holds a container of a `lazy` image. A container of an
   [MCP Server](../01_MCP%20Server/#the-sessions) states.
 - **Being started again.** A program whose container was stopped is
   started again as another container. It answers a
-  [registration](../../04_Program/01_Registration/) again, and
-  declares its permissions again.
+  [registration](../../04_Program/01_Registration/) again.
 - **Nothing in the container outlives it.** What a program keeps in
   the memory or on the filesystem of its container is not carried to
   the next container by anything this part provides. A program that
@@ -143,8 +147,8 @@ of one template.
   template under the same owner is the same tool, joined and not
   deployed again.
 - **Either way of having it.** The `scope` gives the owner alike
-  where an agent declares the template and where the record of an
-  agent lists it.
+  where an agent's template lists the tool template and where the tool
+  is attached to an agent.
 
 ### What the scope determines
 
@@ -154,8 +158,9 @@ of one template.
   whose image states the `scope` `template` has no compartment of the
   scope `instance`.
 - **The life of what it keeps.** A tool whose owner is an agent is
-  deleted when nothing has it, and when that agent is deleted, and
-  its compartment of the scope `instance` is deleted with it. The
+  deleted by a request that names it and by the deletion of that
+  agent, and its compartment of the scope `instance` is deleted with
+  it. A tool that no agent has keeps that compartment. The
   compartment of the scope `template` is deleted with the tool
   template, and by nothing else.
 - **Its callers.** A program of an image whose `scope` is `template`

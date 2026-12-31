@@ -51,6 +51,22 @@ pub struct Error(
     pub serde_json::Value,
 );
 
+impl std::fmt::Display for Error {
+    /// The value, as JSON.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl Error {
+    /// What fails where a value is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE), `what` being that, and
+    /// `kind` whose failure it is.
+    pub fn too_large(kind: &str, what: &str) -> Error {
+        Error(serde_json::json!({ "kind": kind, "error": format!("{what} is over {} bytes", crate::MAX_VALUE_SIZE) }))
+    }
+}
+
 impl Encode for Error {
     /// The ordinary JSON failure.
     type Error = serde_json::Error;
@@ -65,6 +81,6 @@ impl Decode<'_> for Error {
     type Error = serde_json::Error;
 
     fn decode(bytes: &[u8]) -> Result<Self, Self::Error> {
-        serde_json::from_slice(bytes)
+        crate::wire::decode::json(bytes)
     }
 }

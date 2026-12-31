@@ -20,7 +20,8 @@
 //! them said; in both, `mode`, how its agents or its tools are kept
 //! running ([`Mode`]); in a tool's and in no agent's, `scope`, how far a
 //! tool of it is shared ([`Scope`]), `frontend` where the
-//! program serves one and `api` where the program serves one; and no
+//! program serves one, `api` where the program serves one and
+//! `authorizer` where the program answers as one; and no
 //! member besides — and then a markdown body: what the image runs.
 //! The description and the body are the short and the long account of
 //! the image, and both are the image's own: no party keeps another.

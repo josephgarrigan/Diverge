@@ -9,16 +9,17 @@ files:
 ```text
 [0][filetree frame, postcard …]      the snapshot, or one change
 [1][error JSON …]                    last
+[2]                                  last, when a frame is too large
 ```
 
 - **The sequence.** The first channel response is the snapshot the
-  proxy sent, or an error. Zero or more channel responses follow,
-  each one change or a further snapshot, each relayed as the proxy
-  sent it. An error, when the server sends one, is the last channel
-  response. The channel response finish follows the last channel
-  response: the server sends it when the proxy finishes the tree
-  scope. A channel response finish that no channel response precedes
-  states that the proxy did not serve the watch.
+  proxy sent, or an error. Zero or more channel responses follow, each
+  one change or a further snapshot, each relayed as the proxy sent it.
+  An error or the byte `2`, when the server sends one, is the last
+  channel response. The channel response finish follows the last
+  channel response: the server sends it when the proxy finishes the
+  tree scope. A channel response finish that no channel response
+  precedes states that the proxy did not serve the watch.
 - **The filetree frame.** After the byte `0`, the payload is the
   filetree frame the proxy sent, verbatim, running to the end of the
   payload, encoded as the postcard reading of
@@ -95,6 +96,11 @@ files:
 - **The error.** After the byte `1`, exactly one JSON value in the form defined on the [images.list response](../../../../15_images.list/02_Response/) page. The server
   sends it when the proxy sent its error, or when the server could
   not carry the watch.
+- **Too large.** The payload is the byte `2` and nothing else. It
+  stands in the place of a filetree frame of more than 67108864 bytes,
+  a snapshot or one change, no part of which is sent. It is the last
+  channel response, and the channel response finish follows it: the
+  tree without that frame is not the tree of the container.
 
 The channel response is defined by `diverge-sdk-rs/src/provider/endpoints/containers/agents/run/server/channel_response/filetree/frame.rs`:
 

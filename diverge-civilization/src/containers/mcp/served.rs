@@ -36,15 +36,6 @@ impl Kind {
     }
 }
 
-/// How an agent has a tool.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum How {
-    /// Its program declared the tool's template at its registration.
-    Declared,
-    /// Its record lists the tool's template.
-    Listed,
-}
-
 /// One served tool, by its row, whose run — up or not, and a new one
 /// after every end — is the live set's to find. Whatever it is, it is
 /// deployed with the agent — at the agent's start, and again before a
@@ -56,10 +47,6 @@ pub struct Entry {
     pub template: String,
     /// What it is: see [`Kind`].
     pub kind: Kind,
-    /// Whether the agent's last registration declared it.
-    pub declared: bool,
-    /// Whether the agent's record lists it.
-    pub listed: bool,
     /// The agent's tool calls and resource reads into it that are
     /// unanswered: its own program's, and those made as it on a
     /// connect. What refuses its being taken from the agent's record:
@@ -68,15 +55,6 @@ pub struct Entry {
     /// The taking of it from the agent that was last allowed, and is
     /// still undecided while its [`Leaving`] is held: rule 4.
     leaving: Option<watch::Receiver<()>>,
-}
-
-impl Entry {
-    /// What deploys it at the agent's start, by how the agent has it:
-    /// a tool its program declares is the registration's, whether or
-    /// not its record lists it too.
-    pub fn declared_first(&self) -> How {
-        if self.declared { How::Declared } else { How::Listed }
-    }
 }
 
 /// A taking of tools from an agent that is allowed and not yet decided:
@@ -120,9 +98,10 @@ pub async fn decided(mut leaving: watch::Receiver<()>) {
 /// 3. **Naming is the change the listeners hear.** The merged lists
 ///    gain what the tool lists at that moment, and not when it was put
 ///    in the set.
-/// 4. **An agent has a tool one way, the other, or both**, and is
-///    served it once. It leaves the set when neither holds. One the
-///    agent's record lists is taken from it only while the agent has
+/// 4. **An agent is served a tool once**, in the order it came to have
+///    them: its template's first, as the template lists them. One of its
+///    template's never leaves the set. One attached is taken from it only
+///    while the agent has
 ///    no call and no read unanswered in it, and several are taken
 ///    together or not at all: [`leave`](Self::leave) refuses otherwise.
 ///    From a leave that is allowed until its [`Leaving`] is dropped, a
@@ -161,10 +140,9 @@ impl Served {
         }
     }
 
-    /// Serve the tool, not yet named, the agent having it as `how`
-    /// says. One served already keeps its prefix, its place, and the
-    /// other way the agent has it, and is of `kind` from now.
-    pub fn insert(&mut self, key: ToolKey, template: &str, kind: Kind, how: How) {
+    /// Serve the tool, not yet named. One served already keeps its prefix
+    /// and its place, and is of `kind` from now.
+    pub fn insert(&mut self, key: ToolKey, template: &str, kind: Kind) {
         let entry = match self.entries.get_mut(&key) {
             Some(entry) => entry,
             None => {
@@ -172,67 +150,22 @@ impl Served {
                 self.entries.entry(key).or_insert(Entry {
                     template: template.to_string(),
                     kind,
-                    declared: false,
-                    listed: false,
                     calls: Arc::new(Inflight::new()),
                     leaving: None,
                 })
             }
         };
         entry.kind = kind;
-        match how {
-            How::Declared => entry.declared = true,
-            How::Listed => entry.listed = true,
-        }
     }
 
-    /// Put the set in `order`: the tools the agent has, in the order
-    /// it came to have them, which is the order tools of one name take
-    /// their numbers in — rule 2 — whichever of them was put in the
-    /// set first. A served tool `order` does not name keeps its place
-    /// after those it does. A tool named already keeps its name.
-    pub fn arrange(&mut self, order: &[ToolKey]) {
-        let mut arranged: Vec<ToolKey> = order.iter().copied().filter(|key| self.entries.contains_key(key)).collect();
-        arranged.dedup();
-        for key in &self.order {
-            if !arranged.contains(key) {
-                arranged.push(*key);
-            }
-        }
-        self.order = arranged;
-    }
-
-    /// The agent's registration declared the tools in `keep` and no
-    /// others: every other served tool is declared no more, and one
-    /// the agent's record does not list leaves the set. What left.
-    pub fn undeclare_except(&mut self, keep: &[ToolKey]) -> Vec<ToolKey> {
-        let mut left = Vec::new();
-        for key in self.order.clone() {
-            if keep.contains(&key) {
-                continue;
-            }
-            let Some(entry) = self.entries.get_mut(&key) else {
-                continue;
-            };
-            entry.declared = false;
-            if !entry.listed {
-                self.remove(key);
-                left.push(key);
-            }
-        }
-        left
-    }
-
-    /// Rule 4: the agent's record is to list `tools` no more. The ones
+    /// Rule 4: `tools`, each attached, are to be the agent's no more. The ones
     /// the agent has a call or a read unanswered in are the error, and
     /// nothing is changed. Where there are none, the taking is allowed:
     /// from this same instant until what is handed back is dropped, a
     /// call or a read of the agent's in any of them waits. A tool that
-    /// is not served is allowed, and nothing. So is one the agent's
-    /// program declares: the agent is served it after as before, so
-    /// its calls are neither counted nor held back.
+    /// is not served is allowed, and nothing.
     pub fn leave(&mut self, tools: &[ToolKey]) -> Result<Leaving, Vec<ToolKey>> {
-        let taken: Vec<ToolKey> = tools.iter().copied().filter(|key| self.entries.get(key).is_some_and(|entry| !entry.declared)).collect();
+        let taken: Vec<ToolKey> = tools.iter().copied().filter(|key| self.entries.contains_key(key)).collect();
         let using: Vec<ToolKey> = taken.iter().copied().filter(|key| self.entries.get(key).is_some_and(|entry| entry.calls.is_busy())).collect();
         if !using.is_empty() {
             return Err(using);
@@ -247,22 +180,9 @@ impl Served {
     }
 
     /// Rule 4: the taking [`leave`](Self::leave) allowed was made. Each
-    /// of `tools` is listed no more, and leaves the set unless the
-    /// agent's program declares it, when it is served still. Those that
-    /// left.
+    /// of `tools` leaves the set. Those that left.
     pub fn left(&mut self, tools: &[ToolKey]) -> Vec<ToolKey> {
-        let mut left = Vec::with_capacity(tools.len());
-        for key in tools {
-            let Some(entry) = self.entries.get_mut(key) else {
-                continue;
-            };
-            entry.listed = false;
-            if !entry.declared {
-                self.remove(*key);
-                left.push(*key);
-            }
-        }
-        left
+        tools.iter().copied().filter(|key| self.remove(*key).is_some()).collect()
     }
 
     /// Rule 4: one call or read of the agent's begins in the tool,
@@ -320,21 +240,6 @@ impl Served {
     /// them, named or not.
     pub fn keys(&self) -> Vec<ToolKey> {
         self.order.clone()
-    }
-
-    /// Every lazy tool that is the agent's alone, in no order.
-    pub fn own(&self) -> Vec<ToolKey> {
-        self.of(Kind::Own)
-    }
-
-    /// Every eager tool, in no order.
-    pub fn eager(&self) -> Vec<ToolKey> {
-        self.of(Kind::Eager)
-    }
-
-    /// Every served tool of the kind, in no order.
-    fn of(&self, kind: Kind) -> Vec<ToolKey> {
-        self.entries.iter().filter(|(_, entry)| entry.kind == kind).map(|(key, _)| *key).collect()
     }
 
     /// The tool's prefix, once it is named.

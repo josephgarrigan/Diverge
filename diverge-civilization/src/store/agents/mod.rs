@@ -11,8 +11,7 @@
 //! edit gives; [`delete`] removes one, its attachments with it;
 //! [`set_tags`] writes the tags; [`set_deployed`] keeps where and when
 //! its container last came up or went down, [`set_active`] when its
-//! loop last began or ended, [`set_permissions`] what its container
-//! last declared it may ask of the civilization.
+//! loop last began or ended.
 //!
 //! Its own files are flattened into it, so everything is named
 //! through this module and not through the file it lives in.
@@ -24,7 +23,6 @@ mod delete;
 mod edit;
 mod load;
 mod mode;
-mod permissions;
 mod row;
 mod tags;
 
@@ -35,5 +33,4 @@ pub use delete::*;
 pub use edit::*;
 pub use load::*;
 pub use mode::*;
-pub use permissions::*;
 pub use tags::*;

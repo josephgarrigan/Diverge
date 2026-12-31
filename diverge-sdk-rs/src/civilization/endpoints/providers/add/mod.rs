@@ -2,7 +2,7 @@
 //! reached in, whether it is
 //! enabled — kept, and an outgoing one dialled at once when enabled.
 //! One request, one answer: added, a record of that identity already,
-//! forbidden, or a failure — and the scope finishes.
+//! unauthorized, or a failure — and the scope finishes.
 //!
 //! Split by who SENDS, as everywhere else. A client asks — so the
 //! question is in [`client`] — and the civilization answers, so the answer is

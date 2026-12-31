@@ -7,7 +7,7 @@ use diverge_sdk::shared::Identity;
 use diverge_sdk::shared::containers::info::MAX_BYTES;
 use diverge_sdk::shared::containers::request::Image;
 
-use super::deploy::obtain;
+use super::deploy::{LEAST, obtain};
 use super::{ContainerDeployer, Error, name_ok};
 use crate::host::tools::{self, podman};
 use crate::protocol::image_info::ImageInfo;
@@ -31,8 +31,10 @@ const DIR: &str = "/.diverge";
 ///    [`ImageInfo::Unavailable`].
 /// 3. A container is made of it and never started: named
 ///    `diverge-info-<uuid>`, labelled as the provider's so a sweep
-///    finds one left behind, pulling nothing, with `true` as its
-///    command, which is never run.
+///    finds one left behind, while the provider is
+///    [open](super::Shared::open), pulling nothing, with `true` as its
+///    command, which is never run, and storage of [`LEAST`], stated so
+///    that it has no other container's.
 /// 4. `podman cp` copies the file into a directory of its own under the
 ///    deployer's run directory, `info/<container>`, named as the host
 ///    names it: a remote podman writes a copy to its client's
@@ -43,8 +45,9 @@ const DIR: &str = "/.diverge";
 ///    container is [`ImageInfo::Missing`]; any other failure is
 ///    [`Error::Podman`].
 /// 5. The container is removed, whatever the cp answered.
-/// 6. What landed, when it is not a regular file — a directory — is
-///    [`ImageInfo::Missing`]. A regular file longer than
+/// 6. What landed, when it is not a regular file — a directory, or a
+///    link, which would name a file of the host's and is not followed —
+///    is [`ImageInfo::Missing`]. A regular file longer than
 ///    [`MAX_BYTES`] is [`ImageInfo::TooLarge`]: its length is read
 ///    and its bytes are not. Otherwise it is [`ImageInfo::Found`],
 ///    its bytes. The directory is removed after.
@@ -75,7 +78,12 @@ async fn read_from(deployer: &ContainerDeployer, id: &str, file: &str) -> Result
 /// Rules 3 to 6 within the directory `dir`, which the caller made and
 /// removes.
 async fn copy_out(deployer: &ContainerDeployer, id: &str, name: &str, dir: &Path, file: &str) -> Result<ImageInfo, Error> {
-    podman::podman(["create", "--quiet", "--name", name, "--label", &deployer.label, "--pull", "never", id, "true"])
+    let open = deployer.shared.open.read().await;
+    if !*open {
+        return Err(Error::Stopping);
+    }
+    let size = format!("size={LEAST}");
+    podman::podman(["create", "--quiet", "--name", name, "--label", &deployer.label, "--storage-opt", &size, "--pull", "never", id, "true"])
         .await
         .and_then(|finished| finished.require("podman", |status| status.success()))
         .map_err(Error::Podman)?;
@@ -91,7 +99,7 @@ async fn copy_out(deployer: &ContainerDeployer, id: &str, name: &str, dir: &Path
         Err(error) => return Err(Error::Podman(error)),
     }
     let landed = dir.join(file);
-    match tokio::fs::metadata(&landed).await {
+    match tokio::fs::symlink_metadata(&landed).await {
         Ok(metadata) if metadata.is_file() && metadata.len() > MAX_BYTES => Ok(ImageInfo::TooLarge),
         Ok(metadata) if metadata.is_file() => Ok(ImageInfo::Found(tokio::fs::read(&landed).await?)),
         _ => Ok(ImageInfo::Missing),

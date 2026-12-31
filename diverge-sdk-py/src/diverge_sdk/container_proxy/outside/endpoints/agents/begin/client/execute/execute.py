@@ -26,7 +26,7 @@ async def execute(
     template: str,
     which: Index | OwnerVariant,
     image: Image,
-) -> tuple[ExecuteHandle, Asks[Ask], Chunks, response.Registered]:
+) -> tuple[ExecuteHandle, Asks[Ask], Chunks]:
     """Begin the server's work on an agent container: open the scope carrying
     `arguments`, `template`, the id of the template the container is made
     from, `which` record of it the container is, and `image`, the image it
@@ -38,9 +38,7 @@ async def execute(
     `refused`, the container's server's own words; a finish first is
     `unanswered`; a chunk or a loop's word first is a proxy
     out of order, `misrouted`. What comes back is the handle, the asks
-    the proxy will open, the conversation, and what the container's
-    program declared: the dependencies and the permissions, which the
-    server has the caller register before it sends the run's id."""
+    the proxy will open and the conversation."""
     try:
         scope = await _opening.open(handle, lambda: request.encode(request.of(arguments, template, which, image)))
         payload = _opening.answer(await scope.response_receiver.recv())
@@ -50,11 +48,15 @@ async def execute(
         frame = response.decode(payload)
     except Exception as cause:
         raise ExecuteError("response") from cause
+    if frame == "too_large":
+        scope.response_receiver.close()
+        scope.request_receiver.close()
+        raise ExecuteError("too_large")
     if isinstance(frame, response.ErrorVariant):
         scope.response_receiver.close()
         scope.request_receiver.close()
         raise ExecuteError("refused", frame.error)
-    if not isinstance(frame, response.Begun):
+    if frame != "begun":
         # Nothing comes before `Begun`; anything else first is a proxy out
         # of order, which is a frame this end cannot place.
         scope.response_receiver.close()
@@ -64,7 +66,6 @@ async def execute(
         ExecuteHandle(handle, scope.scope),
         Asks(scope.request_receiver, _decode_ask),
         Chunks(scope.response_receiver),
-        frame.begun,
     )
 
 

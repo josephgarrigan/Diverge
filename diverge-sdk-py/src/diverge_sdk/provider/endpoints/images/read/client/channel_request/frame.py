@@ -11,7 +11,7 @@ from diverge_sdk.shared.containers.oci.blob.request import request as blob
 from diverge_sdk.shared.containers.oci.manifest.request import request as manifest
 from diverge_sdk.shared.containers.oci.prove.request import request as prove
 from diverge_sdk.wire import cancel
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import tagged
 
 __all__ = [
@@ -151,11 +151,11 @@ def decode(data: bytes) -> Frame:
     variant, `unexpected_tag`."""
     tag, rest = split_tag(data)
     if tag == OCI_MANIFEST:
-        return OciManifest(oci_manifest=parse(manifest.Request, rest))
+        return OciManifest(oci_manifest=value_of(manifest.Request, rest))
     if tag == OCI_BLOB:
-        return OciBlob(oci_blob=parse(blob.Request, rest))
+        return OciBlob(oci_blob=value_of(blob.Request, rest))
     if tag == OCI_PROVE:
-        return OciProve(oci_prove=parse(prove.Request, rest))
+        return OciProve(oci_prove=value_of(prove.Request, rest))
     if tag == OCI_BLOB_CANCEL:
         channel = cancel.channel_of(data)
         if channel is None:

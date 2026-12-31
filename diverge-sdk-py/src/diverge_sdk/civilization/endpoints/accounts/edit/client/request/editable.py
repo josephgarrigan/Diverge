@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from pydantic import Field
-
 from diverge_sdk._model import Strict
+from diverge_sdk.civilization.authorizer.authorizer import Authorizer
 
 __all__ = ["Editable"]
 
@@ -19,7 +18,7 @@ class Editable(Strict):
 
     description: str | None = None
     """What the account is for, in words. `null`, none."""
-    roles: list[str] = Field(default_factory=list[str])
-    """The roles it holds, by name, each one the civilization has and the
-    caller holds the `grant` grant over. Empty, the account may do
-    nothing."""
+    authorizer: Authorizer
+    """What authorizes every request the account puts to the civilization:
+    see `authorizer`. Required: a patch replaces it, and cannot take it
+    away."""

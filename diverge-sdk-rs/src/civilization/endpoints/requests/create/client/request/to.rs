@@ -11,8 +11,7 @@ use crate::civilization::reference;
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum To {
-    /// Every account, every agent and every tool the caller's
-    /// `request` grants reach, and no other.
+    /// Every account, every agent and every tool.
     All,
     /// The accounts, agents and tools named: see [`Only`].
     Only(Only),
@@ -30,11 +29,9 @@ pub enum To {
 /// 3. **A tag names every record that carries it**, those that come to
 ///    carry it after the create included, for as long as the request
 ///    is pending.
-/// 4. **Narrowed by reach, never refused for it.** What is named and
-///    the caller's `request` grant for its kind does not reach is not
-///    addressed, and neither is a name that names nothing. A request
-///    that addresses nobody at all — every member empty included — is
-///    refused: see [`create`](super::super::super).
+/// 4. **A name that names nothing** addresses nobody, and refuses
+///    nothing. A request that addresses nobody at all — every member
+///    empty included — is refused: see [`create`](super::super::super).
 ///
 /// Every member may be left out, and is then empty.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

@@ -37,7 +37,7 @@
 //!       named by the image's digest otherwise: the config first,
 //!       then each entry of its `layers`, in order — an entry naming
 //!       the same blob as an earlier one is hashed again.
-//! 2a. **The platform, required or forbidden.** `platform` is
+//! 2a. **The platform, required or unauthorized.** `platform` is
 //!    present exactly when the manifest named by the image's digest is
 //!    an index, and then names a manifest that index lists. An ask
 //!    that breaks this names no image: it is answered not held, and

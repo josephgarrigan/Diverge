@@ -87,7 +87,7 @@ impl Decode<'_> for Frame {
         if *tag != TAG {
             return Err(FrameError::UnexpectedTag(*tag));
         }
-        postcard::from_bytes(rest).map_err(FrameError::Body)
+        crate::wire::decode::postcard(rest).map_err(FrameError::Body)
     }
 }
 

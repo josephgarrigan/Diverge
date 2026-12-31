@@ -32,8 +32,8 @@ pub enum Error {
         /// The holder's process id, as it wrote it.
         holder: Option<String>,
     },
-    /// The local Postgres could not be started, or the remote's
-    /// password could not be read.
+    /// The local Postgres could not be started, or ended by itself; or
+    /// the remote's password could not be read.
     Postgres(postgres::Error),
     /// The civilization's identities could not be opened.
     Identities(diverge_sdk::identities::Error),
@@ -62,7 +62,7 @@ impl fmt::Display for Error {
                 Some(holder) => write!(f, "another civilization holds {}: process {holder}", root.display()),
                 None => write!(f, "another civilization holds {}", root.display()),
             },
-            Error::Postgres(error) => write!(f, "the Postgres could not be started or named: {error}"),
+            Error::Postgres(error) => write!(f, "the Postgres: {error}"),
             Error::Identities(error) => write!(f, "the identities could not be opened: {error}"),
             Error::KeySets(error) => write!(f, "the key-set cache could not be made: {error}"),
             Error::Store(error) => write!(f, "the store could not be opened: {error}"),

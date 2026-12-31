@@ -1,4 +1,4 @@
-//! Why a logs read could not be answered.
+//! Why a request over the logs could not be answered.
 
 use std::fmt;
 
@@ -9,7 +9,7 @@ use crate::store;
 pub enum Failure {
     /// The store failed.
     Store(store::Error),
-    /// The log could not be read.
+    /// The log could not be read, or deleted from.
     Logs(logs::Error),
 }
 

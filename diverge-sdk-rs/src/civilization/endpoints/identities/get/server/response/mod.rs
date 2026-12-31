@@ -1,4 +1,4 @@
-//! The get response: the identity, none, forbidden, or a failure.
+//! The get response: the identity, none, unauthorized, or a failure.
 //!
 //! [`Frame`] is what a response frame holds. The identity comes back as
 //! [`Identity`](crate::civilization::endpoints::identities::list::server::response::Identity),

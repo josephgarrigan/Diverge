@@ -13,7 +13,7 @@ use tokio::task::JoinSet;
 use crate::config::Config;
 use crate::host::authenticator::ProviderAuthenticator;
 
-use super::{Base, Error, Provider, dial, listen};
+use super::{Base, Error, Provider, bind, dial, listen};
 
 /// What a provider built on this crate does otherwise than the
 /// provider's own configuration says: nothing, by default.
@@ -37,10 +37,11 @@ const KEY_SETS: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 /// under `<root>/provider/`, until Ctrl-C or, on Unix, SIGTERM — or
 /// until a loopback `POST /stop` on the port, which is the same stop
 /// (see [`stop`](super::stop)). First
-/// the root is locked — one provider per root, the lock file stamped
-/// with this process's id, and a root another provider holds refused
-/// at once, before anything on disk is swept or started, naming the
-/// holder's id where it left one; a lock file a dead provider left is
+/// the root is locked — one provider per root, and a root another
+/// provider holds refused at once, before anything on disk is swept or
+/// started, naming the holder's id where it left one; the lock file is
+/// emptied, and stamped with this process's id only once every port is
+/// bound, so that a start that reads the id knows the provider is up; a lock file a dead provider left is
 /// taken like any other, since the kernel let its lock go with it.
 /// The provider's own identities are opened from the root's
 /// identities, and an issuer's keys are cached for every handshake.
@@ -71,7 +72,8 @@ pub async fn run_with(config: Config, root: PathBuf, options: Options) -> Result
         let holder = file_lock::holder(&lock).await.map_err(Error::Lock)?;
         return Err(Error::Locked { root, holder });
     };
-    held.write(std::process::id().to_string().into_bytes()).await.map_err(Error::Lock)?;
+    // What a provider that is gone left is not this one's word.
+    held.write(Vec::new()).await.map_err(Error::Lock)?;
     let dir = root.join("provider");
     let port = config.port;
     let peers = config.outgoing.clone();
@@ -85,10 +87,13 @@ pub async fn run_with(config: Config, root: PathBuf, options: Options) -> Result
         dials.spawn(dial(Arc::clone(&provider), peer));
     }
     // The provider's port and, on a provider that exposes, the
-    // exposing port: one future, over when both are, and failed as
-    // soon as either is.
+    // exposing port: both bound, and the lock file stamped, before
+    // either is served; then one future, over when both are, and failed
+    // as soon as either is.
     let listening = pin!(async {
-        future::try_join(listen(Arc::clone(&provider), port, provider.stop.subscribe()), provider.expose(provider.stop.subscribe()))
+        let (own, exposing) = future::try_join(bind(port), provider.bind_exposing()).await?;
+        held.write(std::process::id().to_string().into_bytes()).await.map_err(Error::Lock)?;
+        future::try_join(listen(Arc::clone(&provider), own, provider.stop.subscribe()), provider.expose(exposing, provider.stop.subscribe()))
             .await
             .map(|((), ())| ())
     });
@@ -105,7 +110,7 @@ pub async fn run_with(config: Config, root: PathBuf, options: Options) -> Result
         deployer.sweep().await;
         deployer.stop_machine().await;
     }
-    drop(held);
+    // `held` is let go as this returns, after everything declared below it.
     outcome
 }
 

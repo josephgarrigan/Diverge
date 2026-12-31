@@ -16,7 +16,9 @@ from typing import Any, TypeAlias, TypeVar
 
 from pydantic import BaseModel, TypeAdapter
 
-__all__ = ["Encode", "json", "serde_float", "write_value", "tagged", "utf8", "Writer"]
+from diverge_sdk import MAX_VALUE_SIZE
+
+__all__ = ["Encode", "json", "json_fits", "json_size", "serde_float", "write_value", "tagged", "utf8", "Writer"]
 
 T = TypeVar("T")
 
@@ -117,6 +119,18 @@ def json(value: Any, adapter: TypeAdapter[Any] | None = None) -> bytes:
     out: list[str] = []
     write_value(plain, out)
     return "".join(out).encode("utf-8")
+
+
+def json_size(value: Any, adapter: TypeAdapter[Any] | None = None) -> int:
+    """How many bytes `value` is as JSON: what is to be kept under
+    `MAX_VALUE_SIZE` is measured as it is written, which may be longer
+    than what it was read from."""
+    return len(json(value, adapter))
+
+
+def json_fits(value: Any, adapter: TypeAdapter[Any] | None = None) -> bool:
+    """Whether `value` is, as JSON, no more than one value may be."""
+    return json_size(value, adapter) <= MAX_VALUE_SIZE
 
 
 def tagged(tag: int, body: bytes | None = None) -> bytes:

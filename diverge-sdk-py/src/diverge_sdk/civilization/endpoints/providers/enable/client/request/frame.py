@@ -16,10 +16,14 @@ __all__ = ["Frame", "TAG", "encode", "decode"]
 class Frame(Model):
     """Ask the civilization to work with a provider again, by its identity."""
 
-    identity: Identity
-    """The provider, by the identity its token establishes."""
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
     relay: Relay | None = Field(default=None, exclude_if=is_none)
     """Served by another civilization: see `Relay`. Absent, served here."""
+    identity: Identity
+    """The provider, by the identity its token establishes."""
 
 
 TAG = 139

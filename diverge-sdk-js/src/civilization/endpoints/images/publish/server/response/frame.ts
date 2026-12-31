@@ -19,7 +19,7 @@ import { Uploaded } from "./uploaded.js";
  *    took.
  * 2. Then exactly one of the others, and the finish. `{ published }`
  *    is the one that ends it well.
- * 3. `forbidden`, `not_found`, `no_provider`, `registry_unlisted`,
+ * 3. `unauthorized`, `not_found`, `no_provider`, `registry_unlisted`,
  *    `unsupported` and `platform_repeated` may come with nothing
  *    before them: nothing was asked of any provider.
  * 4. An answer that ends the publish badly takes back nothing told
@@ -37,11 +37,15 @@ export const Frame = z.union([
   z.strictObject({ uploaded: Uploaded }),
   /** The registry holds the image. Tag `4`. */
   z.strictObject({ published: Published }),
-  /** The caller's grants do not allow it: no `publish` over images, or none reaching the provider named. Tag `5`. */
-  z.literal("forbidden"),
+  /** The authorizer refused the request; nothing changed. Tag `5`. */
+  z.literal("unauthorized"),
+  /** The authorizer gave no answer, so the request was not let through; nothing changed. The error says why. Tag `19`. */
+  z.strictObject({ unauthorized_with_error: Error }),
+  /** The authorizer refused the request, and says more; nothing changed. Its message, as it wrote it. Tag `20`. */
+  z.strictObject({ unauthorized_with_message: z.string() }),
   /** The provider named is none the civilization keeps a record of. Tag `6`. */
   z.literal("not_found"),
-  /** No provider was named, and none the caller's grant reaches is connected, keeps a Store and uses the registry named. Tag `7`. */
+  /** No provider was named, and none is connected, keeps a Store and uses the registry named. Tag `7`. */
   z.literal("no_provider"),
   /** The provider named does not use the registry named. Tag `8`. */
   z.literal("registry_unlisted"),
@@ -60,7 +64,7 @@ export const Frame = z.union([
   /** A part is not an image the provider takes, or the repository path or a tag is not one. Tag `15`. */
   z.literal("malformed"),
   /** The registry did not take the credential. Tag `16`. */
-  z.literal("unauthorized"),
+  z.literal("registry_unauthorized"),
   /** The credential may not write to the repository. Tag `17`. */
   z.literal("denied"),
   /** A failure, in the civilization's words or the provider's. Tag `18`. */
@@ -69,7 +73,7 @@ export const Frame = z.union([
 export type Frame = z.infer<typeof Frame>;
 
 const BARE = {
-  5: "forbidden",
+  5: "unauthorized",
   6: "not_found",
   7: "no_provider",
   8: "registry_unlisted",
@@ -80,7 +84,7 @@ const BARE = {
   13: "insufficient_capacity",
   14: "proof_failed",
   15: "malformed",
-  16: "unauthorized",
+  16: "registry_unauthorized",
   17: "denied",
 } as const;
 
@@ -104,6 +108,10 @@ export function decode(bytes: Uint8Array): Frame {
       return { published: Published.parse(jsonOf(rest)) };
     case 18:
       return { error: Error.parse(jsonOf(rest)) };
+    case 19:
+      return { unauthorized_with_error: Error.parse(jsonOf(rest)) };
+    case 20:
+      return { unauthorized_with_message: z.string().parse(jsonOf(rest)) };
     default: {
       const bare = (BARE as Record<number, (typeof BARE)[keyof typeof BARE]>)[tag];
       if (bare === undefined) {

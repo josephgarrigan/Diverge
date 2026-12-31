@@ -11,7 +11,7 @@ use super::Item;
 #[derive(schemars::JsonSchema)]
 pub struct ItemWrapper {
     /// The item's index: counts up by one per item, from `1`, and never
-    /// repeats.
+    /// repeats, whatever of the log was deleted.
     pub logs_index: u64,
     /// When the civilization kept the item, an RFC 3339 timestamp in UTC.
     pub created: DateTime<Utc>,

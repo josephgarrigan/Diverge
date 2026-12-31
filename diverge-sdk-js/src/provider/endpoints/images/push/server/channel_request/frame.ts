@@ -1,6 +1,6 @@
 // What a server's channel request frame carries for an image push.
 
-import { DecodeError, jsonOf, splitTag } from "../../../../../../wire/decode.js";
+import { DecodeError, valueOf, splitTag } from "../../../../../../wire/decode.js";
 import { tagged } from "../../../../../../wire/encode.js";
 import * as blob from "../../../../../../shared/containers/oci/blob/request/request.js";
 import * as manifest from "../../../../../../shared/containers/oci/manifest/request/request.js";
@@ -46,11 +46,11 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case OCI_MANIFEST:
-      return { oci_manifest: manifest.Request.parse(jsonOf(rest)) };
+      return { oci_manifest: manifest.Request.parse(valueOf(rest)) };
     case OCI_BLOB:
-      return { oci_blob: blob.Request.parse(jsonOf(rest)) };
+      return { oci_blob: blob.Request.parse(valueOf(rest)) };
     case OCI_PROVE:
-      return { oci_prove: prove.Request.parse(jsonOf(rest)) };
+      return { oci_prove: prove.Request.parse(valueOf(rest)) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

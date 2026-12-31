@@ -12,6 +12,10 @@ import { Relay } from "../../../../../../shared/relay.js";
  * what is deleted is the civilization's own image there.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The provider whose Store of the civilization's the image is deleted from. */
   provider: Identity,
   /** The image's manifest digest, `<algorithm>:<hex>`. */
@@ -25,8 +29,6 @@ export const Frame = z.object({
    * where some stay.
    */
   platforms: skipEmpty(z.array(z.string())),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

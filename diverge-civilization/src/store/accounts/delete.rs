@@ -4,7 +4,7 @@ use sqlx::PgConnection;
 
 use crate::store::{AccountId, Error};
 
-/// Delete the account; its holdings of roles go with it, and so does
+/// Delete the account; what it names its authorizer goes with it, and so does
 /// every event it is an end of — taken here, since an event holds an
 /// account end by its identity, which no reference cascades. Whether
 /// anything holds the account — a client connected as it, a container

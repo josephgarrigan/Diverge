@@ -7,9 +7,8 @@ import { skipEmpty } from "../../../../../../../wire/encode.js";
 
 /**
  * The filter over agent templates: every member optional, and every one given
- * a condition a template passes or does not. In a list request it is
- * flattened into the request and narrows what the civilization sends; in a
- * grant it is read as a test. A filter with no member given passes
+ * a condition a template passes or does not. It is
+ * flattened into the request and narrows what the civilization sends. A filter with no member given passes
  * everything. A member that lists candidates matches any one of them;
  * an empty list is absent, and matches everything.
  */
@@ -20,6 +19,8 @@ export const Filter = z.object({
   creators: skipEmpty(z.array(Creator)),
   /** Whether some agent of the caller's was made from it: `true`, or none, `false`; absent, either. */
   in_use: z.boolean().optional(),
+  /** Listing any one of these tool templates among its `tools`, by id: what a tool template's `delete` answers `in_use` for. Absent when empty, and then whatever tools it lists, or none. */
+  tool_templates: skipEmpty(z.array(z.string())),
   /** Every one of these among the thing's tags. Absent when empty, and then any tags. */
   all_tags: skipEmpty(z.array(z.string())),
   /** Any one of these among the thing's tags; with `all_tags`, both hold. Absent when empty. */

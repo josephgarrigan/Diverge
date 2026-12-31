@@ -91,6 +91,7 @@ class _ToolFrontmatter(Strict):
     scope: Scope
     frontend: bool = Field(default=False, exclude_if=is_false)
     api: bool = Field(default=False, exclude_if=is_false)
+    authorizer: bool = Field(default=False, exclude_if=is_false)
 
 
 def _is_fence(line: str) -> bool:
@@ -231,6 +232,7 @@ def _of(frontmatter: str, body: str, backwards_compatible: bool) -> Agent | Tool
         scope=tool.scope,
         frontend=tool.frontend,
         api=tool.api,
+        authorizer=tool.authorizer,
         body=body,
     )
 

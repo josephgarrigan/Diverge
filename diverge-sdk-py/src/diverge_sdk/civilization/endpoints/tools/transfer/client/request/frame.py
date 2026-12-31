@@ -19,6 +19,12 @@ class Frame(Model):
     container to a destination: see `Destination` for what lands
     where."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     tool: reference.Tool
     """The tool: by its template and whose it is. See
     `reference.Tool`."""
@@ -28,8 +34,6 @@ class Frame(Model):
     `.` or `..`, holding no `/` and no NUL."""
     to: Destination
     """Where it lands: see `Destination`."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 97

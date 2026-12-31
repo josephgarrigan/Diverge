@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from typing import Literal, Protocol
 
+from diverge_sdk import MAX_VALUE_SIZE
+
 from ..credit import Ended
+from ..decode import over
 from .channel import Channel
 from .scope import Scope
 from .traffic import Traffic
 
 __all__ = ["Handle", "SendError", "SendErrorKind"]
 
-SendErrorKind = Literal["connection", "scope"]
+SendErrorKind = Literal["connection", "scope", "too_large"]
 """Why a frame could not be sent."""
 
 
@@ -24,13 +27,20 @@ class SendError(Exception):
     scope a channel was asked on is not open; a scope ends when its
     finish arrives, or when this end sent its cancel, and that can happen
     between reading the last response and asking for a channel, so it is
-    an answer rather than a bug."""
+    an answer rather than a bug. `too_large`: a request carries more than
+    `MAX_VALUE_SIZE`, and nothing was sent."""
 
     kind: SendErrorKind
     """Which."""
 
     def __init__(self, kind: SendErrorKind) -> None:
-        super().__init__("the frame could not be written" if kind == "connection" else "the scope is not open")
+        super().__init__(
+            "the frame could not be written"
+            if kind == "connection"
+            else "the scope is not open"
+            if kind == "scope"
+            else f"the request is over {MAX_VALUE_SIZE} bytes, so nothing was sent"
+        )
         self.kind = kind
 
     @staticmethod
@@ -38,6 +48,13 @@ class SendError(Exception):
         """A window's ending, as a send's: the scope's, or the
         connection's."""
         return SendError("connection" if ended == "connection" else "scope")
+
+    @staticmethod
+    def sendable(payload: bytes) -> None:
+        """Rejects a request that carries more than one value may be,
+        past its tag."""
+        if over(payload[1:]):
+            raise SendError("too_large")
 
 
 class Handle(Protocol):

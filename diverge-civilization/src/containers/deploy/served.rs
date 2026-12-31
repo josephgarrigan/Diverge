@@ -6,41 +6,21 @@ use diverge_sdk::civilization::lifecycle::Cause;
 use futures_util::future;
 use tokio::sync::Mutex;
 
-use super::short;
-use crate::containers::mcp::{How, Served};
+use crate::containers::mcp::Served;
 use crate::containers::{StartError, tools};
 use crate::civilization::Civilization;
 
-/// What deploys a tool an agent is served, by how the agent has it.
-#[derive(Debug, Clone, Copy)]
-pub struct Causes {
-    /// What deploys a tool the agent's record lists and its program
-    /// does not declare.
-    pub attached: Cause,
-    /// What deploys a tool the agent's program declared, whether or
-    /// not its record lists it too.
-    pub declared: Cause,
-}
-
-impl Causes {
-    /// An agent's start: a tool its record lists is deployed because
-    /// the agent was, and one its program declares because the
-    /// registration declared it.
-    pub const SETUP: Causes = Causes { attached: Cause::AgentDeployed, declared: Cause::Registration };
-    /// A message for an agent that was up already: whichever tool it
-    /// is, it is brought back for the loop the message starts.
-    pub const MESSAGE: Causes = Causes { attached: Cause::AgentActive, declared: Cause::AgentActive };
-}
-
-/// Every tool in `served` that is down, deployed: what an agent's
-/// start does once its registration is over, and what a message does
+/// Every tool in `served` that is down, deployed by `cause`: what an
+/// agent's start does once its container is up, and what a message does
 /// before it is delivered to an agent that was up already. The rules:
 ///
-/// 1. **Every kind.** A tool the agent's program declared and one its
-///    record lists — lazy or eager, of either scope. None is left for
+/// 1. **Every kind.** A tool of the agent's template and one attached to
+///    it — lazy or eager, of either scope. None is left for
 ///    its first use.
-/// 2. **Only what is down.** A tool whose run is live is left as it
-///    is, and nothing of it is touched.
+/// 2. **Only what is down.** A tool whose run is live is claimed, which
+///    starts its idle countdown again, and is otherwise left as it is.
+///    One whose countdown ended first is going down, and counts as
+///    down: it is waited out, and deployed again.
 /// 3. **All at once, all waited for.** Every one that is down is
 ///    deployed at the same time, each by the start its kind has — a
 ///    start in a task of its own, one at a time per tool — and every
@@ -67,7 +47,7 @@ impl Causes {
 ///    each served tool with no prefix yet whose run is live is named
 ///    by it, in the order the agent is served them: rule 2 of
 ///    [`Served`].
-pub async fn served(civilization: &Arc<Civilization>, served: &Mutex<Served>, causes: Causes) -> Result<(), (String, String)> {
+pub async fn served(civilization: &Arc<Civilization>, served: &Mutex<Served>, cause: Cause) -> Result<(), (String, String)> {
     // Rule 2: read under the served lock, and acted on after it.
     let mut down = Vec::new();
     {
@@ -76,27 +56,27 @@ pub async fn served(civilization: &Arc<Civilization>, served: &Mutex<Served>, ca
             let Some(entry) = set.entry(key) else {
                 continue;
             };
-            let cause = match entry.declared_first() {
-                How::Declared => causes.declared,
-                How::Listed => causes.attached,
-            };
-            down.push((key, set.prefix(key).unwrap_or_else(|| short(&entry.template)), cause));
+            down.push((key, set.prefix(key).unwrap_or_else(|| short(&entry.template))));
         }
     }
     // Rule 7: before anything is deployed.
-    for (key, name, _) in &down {
+    for (key, name) in &down {
         if let Err(why) = civilization.exposures.green(*key).await {
             return Err((name.clone(), StartError::Exposure(why).to_string()));
         }
     }
     let mut starting = Vec::new();
-    for (key, name, cause) in down {
-        if civilization.live.tool_run(key).await.is_none() {
-            starting.push((key, name, cause));
+    for (key, name) in down {
+        let up = match civilization.live.tool_run(key).await {
+            Some(run) => run.claim().await,
+            None => false,
+        };
+        if !up {
+            starting.push((key, name));
         }
     }
     // Rule 3.
-    let started = future::join_all(starting.into_iter().map(|(key, name, cause)| async move { (name, tools::use_tool(civilization, key, cause).await) })).await;
+    let started = future::join_all(starting.into_iter().map(|(key, name)| async move { (name, tools::use_tool(civilization, key, cause).await) })).await;
     // Rule 8, and what the notifications relay keeps in step with: a
     // served tool's run started.
     {
@@ -118,4 +98,10 @@ pub async fn served(civilization: &Arc<Civilization>, served: &Mutex<Served>, ca
         Some(failed) => Err(failed),
         None => Ok(()),
     }
+}
+
+/// The first eight characters of a template id: what an error names
+/// a tool by that has no name yet, its server never having said one.
+fn short(template_id: &str) -> String {
+    template_id.chars().take(8).collect()
 }

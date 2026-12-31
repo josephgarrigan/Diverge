@@ -1,4 +1,4 @@
-"""The detach response: every tool is detached, no agent is the one named, the
-agent is using some of the tools, forbidden, or a failure."""
+"""The detach response: detached, no such agent, some of the tools in use,
+unauthorized, or a failure."""
 
 from .frame import *  # noqa: F403

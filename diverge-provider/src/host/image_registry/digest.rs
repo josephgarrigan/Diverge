@@ -8,14 +8,14 @@ use sha2::{Digest as _, Sha256, Sha512};
 /// parsed and checked: one of the two algorithms, and lowercase
 /// hexadecimal of that algorithm's length. Anything else is not a
 /// digest, and a request naming it is a `404`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Digest {
     algorithm: Algorithm,
     hex: String,
 }
 
 /// The two algorithms the OCI image specification registers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Algorithm {
     Sha256,
     Sha512,

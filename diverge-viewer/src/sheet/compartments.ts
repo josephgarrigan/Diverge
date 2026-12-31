@@ -2,6 +2,7 @@
 
 import { civilization, shared } from "@diverge/sdk";
 import { handle, type Route, relayed } from "../lib/wire";
+import { unauthorized } from "../lib/words";
 import type { Compartment } from "../world/model";
 
 const list = civilization.endpoints.postgres.compartments.list;
@@ -77,7 +78,7 @@ export class CompartmentWatch {
         let told: shared.listing.Key[] | null = [];
         for await (const frame of stream) {
           if (this.stopped) break;
-          if (frame === "forbidden") {
+          if (unauthorized(frame)) {
             // Rule 3.
             listing.items = [];
             this.tell(listing);

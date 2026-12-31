@@ -21,6 +21,12 @@ class Frame(Model):
     channels for that image's manifests, blobs, proof and DIVERGE.md. See
     `read` for whom the civilization asks."""
 
+    justification: str | None = Field(default=None, exclude_if=is_none)
+    """The justification for running this command: why it is being run, in
+    the caller's words. Mostly for the caller's authorizer to read: see
+    `civilization.authorizer`. Absent, none given."""
+    relay: Relay | None = Field(default=None, exclude_if=is_none)
+    """Served by another civilization: see `Relay`. Absent, served here."""
     image: Image
     """The image: see `Image`. The digest is the image; the references are
     where a provider may fetch it from."""
@@ -34,8 +40,6 @@ class Frame(Model):
     """The remote civilizations the civilization does not ask, by the identities they
     answer as. A civilization asking another sends every identity it was itself
     told to ignore, and its own. Absent, none."""
-    relay: Relay | None = Field(default=None, exclude_if=is_none)
-    """Served by another civilization: see `Relay`. Absent, served here."""
 
 
 TAG = 145

@@ -8,12 +8,14 @@ import { RequestId } from "../../../id.js";
 
 /** Answer one request made of the caller, by its id. */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** Which request, by its id: as a list, or its creator, names it. */
   id: RequestId,
   /** The answer: content blocks, as MCP writes them. The civilization reads none of it, and the creator is sent it as it is. */
   response: z.array(ContentBlockSchema),
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

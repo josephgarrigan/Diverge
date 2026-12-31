@@ -5,7 +5,7 @@ use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::shared::mcp::list_tools::{request, response};
 
 use super::outcome;
-use crate::encode::encoded;
+use crate::encode::fitting;
 use crate::proxy::Proxy;
 use crate::reply::reply;
 
@@ -21,6 +21,6 @@ pub async fn list_tools(proxy: &Proxy, scope: &ScopeHandle, channel: u32, reques
             Err(error) => response::Frame::Error(error),
         },
     };
-    reply(scope, channel, encoded(&frame)).await;
+    reply(scope, channel, fitting(&frame, &response::Frame::TooLarge)).await;
     proxy.activity.leave(scope).await;
 }

@@ -12,7 +12,7 @@ from typing import Any, TypeVar
 
 from pydantic import TypeAdapter
 
-from diverge_sdk.wire.decode import DecodeError, parse, split_tag
+from diverge_sdk.wire.decode import DecodeError, split_tag, value_of
 from diverge_sdk.wire.encode import json, tagged
 
 __all__ = ["encode", "decode"]
@@ -33,4 +33,4 @@ def decode(tag: int, kind: type[T] | TypeAdapter[T], data: bytes) -> T:
     found, rest = split_tag(data)
     if found != tag:
         raise DecodeError("unexpected_tag", found)
-    return parse(kind, rest)
+    return value_of(kind, rest)

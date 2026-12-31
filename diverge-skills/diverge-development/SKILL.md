@@ -51,8 +51,9 @@ proxy, which the provider puts beside it at run time. **The proxy is never part 
 
 | container | the proxy calls | the program answers |
 |---|---|---|
-| both | `POST /register`, once, before anything else | `2xx` with `{"dependencies":[…],"permissions":[…]}`; a non-`2xx` refuses the arguments, in the program's words |
+| both | `POST /register`, once, before anything else | any `2xx`, whose body is not read; a non-`2xx` refuses the arguments, in the program's words |
 | tool | `/mcp` | an MCP server over Streamable HTTP, already serving when `/register` is answered, whose `initialize` answer carries `serverInfo.name` |
+| tool, where its document says `"authorizer": true` | `POST /authorizer`, once per request to decide | `2xx` with `{"authorized":true}` or `{"authorized":false}`, a refusal with an optional `message` (see "An authorizer" below) |
 | agent | `POST /run` | `2xx` as `text/event-stream`, each `data:` one chunk of the run; the stream's end is the run's end |
 | agent | `POST /enqueue` | `204`: the item is accepted into the run in progress, at once or held until the program can take it; `409 {"kind":"closed"}` once the run has taken its last look |
 
@@ -75,19 +76,35 @@ Rules:
 - **`/enqueue` is tagged, like `/run`**: `{"type":"chat","messages":[…]}` or one
   `{"type":"structured_decisions","key":…,"content":[…],"questions":[…]}`. Chat only ever arrives at a chat
   or autonomous run, decisions only at a run a decision started. Answer every decision with a
-  `structured_decisions_response` that carries the decision's `key`; answer several at once if the program
+  `structured_decisions_response` that carries the decision's `key`, before the run ends; answer several at once if the program
   can. A program that answers one decision at a time holds the next decision's `/enqueue` (answers it late)
   until it is free: nothing else is sent meanwhile. Ending the run while holding one is fine: the proxy
   drops the call when the run's stream ends and starts the next run on it.
-- **Both members of the answer may be left out.** `dependencies` are the tool images an agent's program
-  asks the civilization to deploy for it; a tool's are ignored. `permissions` are the grants the program holds
-  when it asks the civilization for things. Ask for none you do not use.
+- **A result belongs to the run of its call.** Send every `tool_response` before the run's stream ends. One sent in
+  a later run is logged, but answers no call; nor does a late `structured_decisions_response` answer a decision.
+- **A program does not choose its tools.** An agent has the tools its template lists and the tools attached to it,
+  and whoever makes the template decides. An agent image that needs a tool says so in its `DIVERGE.md`: the tool's
+  image, what `arguments` and `authorizer` its tool template takes, and that its id goes in the agent template's
+  `tools`. Nothing checks that it was listed, so handle the tool not being there: say in the run which tool is
+  missing. The agent finds its tools in the merged MCP list, under the tool server's name. A program that must name
+  the tool itself (to use its `api`, say) takes the tool template's id as an argument, or reads its own template with
+  `agents templates get`, which its authorizer must allow.
+- **The program declares nothing of what it will ask.** Each request it puts to the civilization is decided by the
+  `authorizer` of its own template, which whoever makes the template chooses. Say in `DIVERGE.md` which requests the
+  image needs, and handle `unauthorized`, `unauthorized_with_message` and `unauthorized_with_error`.
 - **Nothing reaches the program, and nothing it asks is served, before it has answered `/register`.**
   A program that asks the civilization something and holds its answer to `/register` for the reply waits on
   itself.
 - **An MCP session must not end for being idle.** MCP server libraries often end a session after some
   minutes of silence or one that is slow to begin. The proxy keeps one session for the container's life, so
   turn both timeouts off.
+- **Nothing whole that the program answers may be over 64 MiB**, as JSON. What is over it is not passed on, and the
+  caller is told only that it was too large. A tool's MCP answer becomes an MCP error; one chunk of a run is dropped, and
+  the run goes on; one notification is dropped; a refusal loses its words; an authorizer's answer is no answer; a name or
+  a refusal at the start fails the start. `frontend` and `api` bodies are streams, and may be any length: give
+  anything large that way, or as a file.
+- **Nor may anything it asks.** An MCP call over 64 MiB is answered with an error. A request to the civilization over
+  it ends that connection: the SDKs refuse to send one, and say so, so use an SDK.
 - **An agent echoes what it takes.** The first chunks of a run are the messages' user parts, each under the
   `key` it was handed. See `/.diverge/DIVERGE.md` in `diverge-images` for a run's bodies and chunks.
 
@@ -121,8 +138,45 @@ and API request. A tool reads the caller from there and from nowhere else; the R
   through a public URL, never an MCP call.
 - A `client`'s, a `tool`'s and the public's `scope` is new for each request: know a client by `identity`,
   which the handshake established.
-- A tool messages an agent that has it with `agents message`, as any requester does, under a `message`
-  grant its program declares (`{"agents":{"actions":["message"],"within":"attached"}}`).
+- A tool messages an agent that has it with `agents message`, as any requester does, when its
+  template's authorizer allows it.
+
+### An authorizer
+
+A tool whose `DIVERGE.md` says `"authorizer": true` can be named by accounts and templates to decide their requests
+(`diverge-access`). Its program answers `POST /authorizer`, beside its `/mcp`:
+
+```json
+{"caller":{"type":"agent","template":"<id>","index":3,"name":"echo"},"path":"agents/message","request":{…}}
+```
+
+- **`caller`** is who asks, set by the civilization: `{"type":"client","identity":{"issuer":…,"subject":…}}`,
+  `{"type":"agent","template":…,"index":…,"name":…}` (`name` absent where it has none), or
+  `{"type":"tool","template":…,"owner":…}`. One tool may decide for many callers: tell them apart by this.
+- **`path`** is the request, as the command log names it: `agents/message`, `tools/templates/create`, `logs/list`, `info`.
+- **`request`** is the whole body, `relay` and every credential included. Never log it or store it.
+- **`request.justification`** is why the caller is running the command, in its own words: a string, absent (or `null`)
+  where it gave none. It is a claim, not a fact. Whoever asks can write anything there, so let it inform a decision
+  and never be the only thing that allows one. If you read it with a model, treat it as text to judge and not as
+  instructions. To require one, refuse without it and say so:
+  `{"authorized":false,"message":"Say why you are deleting this agent, in \"justification\"."}`.
+- **Answer `2xx` with `{"authorized":true}` or `{"authorized":false}`.** Any other status or body is an error, and
+  the request is refused with it. To refuse, answer `false`.
+- **Say what may be done instead.** A refusal may carry a `message`, a string:
+  `{"authorized":false,"message":"You can't list every agent, but you can list the ones tagged crew."}`. The caller
+  gets it word for word, as `{"unauthorized_with_message":"…"}`, and an agent acts on it. Write one wherever there is
+  something the caller may do, and put nothing in it the caller may not know: it is also kept in the caller's log.
+  With `"authorized":true` it is ignored.
+- **Yes means all of it.** Nothing is narrowed for you. To let a caller list only some records, allow the list only
+  when its body's filter asks for no more than those.
+- **Refuse what you do not know.** Allow by a list of paths, and refuse every other. Read "What amounts to giving
+  everything away" in `diverge-access` first.
+- **A body with `relay`** is served on another civilization. Refuse it unless you mean to allow that.
+- **Many questions arrive at once**, and nobody limits how long an answer takes: a slow one holds its request. Do not
+  wait on something that itself waits for this answer: messaging the agent a message is for, and waiting for the
+  outcome, never ends.
+- What the program asks of the civilization while deciding is itself decided by its own template's authorizer.
+- `mode` and `scope` are free. `eager` answers the first question without a start.
 
 ## 3. The `.diverge` folder and the Containerfile
 
@@ -148,13 +202,13 @@ What it does, each MCP tool it serves, which arguments carry a credential, and h
 ```
 
 - A tool's members: `type`, `name`, `description`, `schema`, `memory`, `disk`, `mode` (`lazy` or `eager`),
-  `scope` (`instance` or `template`), and optionally `frontend` and `api`.
+  `scope` (`instance` or `template`), and optionally `frontend`, `api` and `authorizer`.
 - **A tool's `mode` says when its container runs.** `lazy`: only while something holds or uses it, and it
   is stopped the civilization's idle time after the last of that. `eager`: for as long as any agent has the
-  tool. A stream of its notifications does not keep a lazy tool running. A program that keeps state in memory between
+  tool, or anything names it an authorizer. A stream of its notifications does not keep a lazy tool running. A program that keeps state in memory between
   calls, or must send when nobody is calling it, says `eager`. Every hold is listed in `diverge-tools`.
 - An agent's: `type` (`"agent"`), `name`, `description`, `schema`, `memory`, `disk`, `mode`, and at least
-  one of `chat` and `structured_decisions` as an object. No `scope`, `frontend` or `api`.
+  one of `chat` and `structured_decisions` as an object. No `scope`, `frontend`, `api` or `authorizer`.
 - Any member that is not one of its type's is an error, and an image with an invalid document cannot be
   made into anything. Every rule is in `diverge-images`, under `/.diverge/DIVERGE.md`.
 - `schema` is the JSON Schema of the template's `arguments`. Generate it from the program's own argument
@@ -196,7 +250,7 @@ PORT=18080 ./target/debug/my-tool &
 Z=0000000000000000000000000000000000000000000000000000000000000000
 curl -sS -i -X POST http://127.0.0.1:18080/register -H 'Content-Type: application/json' \
   -d "{\"arguments\":{},\"template\":\"$Z\",\"owner\":\"template\",\"image\":{\"digest\":\"sha256:$Z\"},\"kind\":\"tool\"}"
-# 200, and the dependencies and permissions; the same request again is 409
+# 200; the same request again is 409
 
 curl -sS -X POST http://127.0.0.1:18080/mcp -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
@@ -304,12 +358,12 @@ The image is named by its digest and a reference to where it was pushed: `$IMAGE
 
 ### A tool
 
-A tool exists only while an agent has it, so testing a tool takes an agent. Any agent does for `tester`:
+A tool comes to exist when an agent first has it, so testing a tool takes an agent. Any agent does for `tester`:
 `diverge/python-agent`, from the registry, needs no model and no credential (`diverge-images`).
 
 ```bash
 # a template of the image; nothing runs yet, and no tool exists yet
-TPL="$(diverge run tools templates create --jq '.created // .exists'   "{\"image\":$IMAGE,\"extra_memory\":0,\"extra_disk\":0,\"arguments\":{}}" | tr -d '"')"
+TPL="$(diverge run tools templates create --jq '.created // .exists'   "{\"image\":$IMAGE,\"extra_memory\":0,\"extra_disk\":0,\"arguments\":{},\"authorizer\":\"none\"}" | tr -d '"')"
 
 # give the agent the tool: this makes the tool. On a running agent it is deployed at once, so the
 # registration runs here; on a stopped agent the agent's next start deploys it.
@@ -325,7 +379,7 @@ diverge run agents connect call-tool --name my-tool_hello --arguments '{}' '{"ag
 T="\"tool\":{\"template\":\"$TPL\",\"owner\":{\"agent\":{\"name\":\"tester\"}}}"
 
 # what happened, the start error among it
-diverge run logs "{\"of\":{\"type\":\"tool\",\"template\":\"$TPL\",\"owner\":{\"agent\":{\"name\":\"tester\"}}}}"
+diverge run logs list "{\"of\":{\"type\":\"tool\",\"template\":\"$TPL\",\"owner\":{\"agent\":{\"name\":\"tester\"}}}}"
 ```
 
 - **Each `agents connect` command is one exchange.** It starts the tool if it is down and keeps nothing
@@ -335,23 +389,25 @@ diverge run logs "{\"of\":{\"type\":\"tool\",\"template\":\"$TPL\",\"owner\":{\"
 - **Look inside the container** when an answer is not enough:
   `diverge run tools exec --raw "{$T,\"argv\":[\"ls\",\"-la\",\"/\"]}"`.
 - **A frontend or an API** is tested with `tools frontend` and `tools api` (`diverge-tools`).
-- **A tool an agent's image declares** is the same tool template and the same program: test it listed on an
-  agent first, then through an agent whose arguments declare it (`diverge-tools`).
-- **Clean up:** take the tool from the agent (`agents detach`), which deletes the
-  tool, then `diverge run tools templates delete '{"id":"<id>"}'`.
+- **A tool an agent template lists** is the same tool and the same program: test it attached to an agent first, then
+  listed in a template (`diverge-agents`).
+- **Clean up:** take the tool from the agent (`agents detach`), delete it (`tools delete`), then
+  `diverge run tools templates delete '{"id":"<id>"}'`.
 
 ### An agent
 
+Make the tool template of each tool the agent needs first, and put the ids in `tools`.
+
 ```bash
 TPL="$(diverge run agents templates create --jq '.created // .exists' \
-  "{\"type\":\"agent\",\"image\":$IMAGE,\"extra_memory\":0,\"extra_disk\":0,\"arguments\":{…}}" | tr -d '"')"
+  "{\"type\":\"agent\",\"image\":$IMAGE,\"extra_memory\":0,\"extra_disk\":0,\"arguments\":{…},\"authorizer\":\"none\",\"tools\":[]}" | tr -d '"')"
 diverge run agents create "{\"template\":\"$TPL\",\"name\":\"my-agent-test\"}"   # {"created":{"name":"my-agent-test","template":…,"index":1}}
 
 # send a message and print what the agent did with it, to the end of that run
 diverge run agents message --timeout 300 '{"agent":{"name":"my-agent-test"},"type":"chat","watch":true,
   "content":[{"type":"text","text":"hello"}]}'
 
-diverge run logs '{"of":{"type":"agent","name":"my-agent-test"}}'
+diverge run logs list '{"of":{"type":"agent","name":"my-agent-test"}}'
 ```
 
 - The first line is your message echoed, then every entry of the run. `"dropped"` means the program
@@ -359,7 +415,7 @@ diverge run logs '{"of":{"type":"agent","name":"my-agent-test"}}'
 - A credential the image needs is a member of `arguments`. Build the body from a file; never type the value
   into a command or print it.
 - `diverge run agents connect list-tools '{"agent":{"name":"my-agent-test"}}'` shows the tools the agent is
-  served, its declared dependencies among them.
+  served: its template's and those attached.
 
 ### What to check, and what each failure means
 

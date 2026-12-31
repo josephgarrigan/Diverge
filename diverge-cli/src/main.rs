@@ -35,7 +35,12 @@ fn main() -> Result<(), cli::Error> {
                 .enable_all()
                 .build()
                 .map_err(cli::Error::Runtime)?;
-            runtime.block_on(cli::run(arguments))
+            let outcome = runtime.block_on(cli::run(arguments));
+            // Not waited for: a command that failed while its standard
+            // input was being read has that read still blocked, and a
+            // runtime dropped waits for it, which may never come.
+            runtime.shutdown_background();
+            outcome
         })
         .map_err(cli::Error::Runtime)?;
     match command.join() {

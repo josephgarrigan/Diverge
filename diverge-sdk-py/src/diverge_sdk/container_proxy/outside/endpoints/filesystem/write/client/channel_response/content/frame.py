@@ -7,7 +7,7 @@ from pydantic import TypeAdapter
 
 from diverge_sdk._model import Strict
 from diverge_sdk.shared import error as shared_error
-from diverge_sdk.wire.decode import DecodeError, split_tag
+from diverge_sdk.wire.decode import DecodeError, content, split_tag
 from diverge_sdk.wire.encode import tagged
 
 __all__ = ["Frame", "FRAME", "Body", "ErrorVariant", "encode", "decode"]
@@ -61,7 +61,7 @@ def decode(data: bytes) -> Frame:
     """A frame out of its payload."""
     tag, rest = split_tag(data)
     if tag == _BODY:
-        return Body(body=rest)
+        return Body(body=content(rest))
     if tag == _ERROR:
         return ErrorVariant(error=shared_error.decode(rest))
     raise DecodeError("unexpected_tag", tag)

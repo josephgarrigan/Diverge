@@ -9,6 +9,7 @@ use super::Live;
 use crate::config::Connections;
 use crate::database::Target;
 use crate::judge::CivilizationAuthenticator;
+use crate::logs::Logs;
 use crate::providers::ProviderBook;
 use crate::store::Store;
 
@@ -19,6 +20,8 @@ use crate::store::Store;
 pub struct Civilization {
     /// The records and the logs.
     pub store: Store,
+    /// What every log is written through.
+    pub logs: Logs,
     /// The civilization's side of every handshake: its own tokens, and whom
     /// it admits.
     pub authenticator: Arc<CivilizationAuthenticator>,
@@ -52,6 +55,7 @@ impl Civilization {
     /// `database`, stopped through `stop`, with nothing live yet.
     pub fn new(store: Store, authenticator: Arc<CivilizationAuthenticator>, providers: Arc<ProviderBook>, idle: Duration, connections: Connections, database: Target, stop: watch::Sender<bool>) -> Self {
         Civilization {
+            logs: Logs::new(store.clone()),
             store,
             authenticator,
             providers,

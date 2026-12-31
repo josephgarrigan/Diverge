@@ -3,6 +3,7 @@
 // structured decisions, framed once, one card or row each.
 
 import type { civilization, shared } from "@diverge/sdk";
+import { errorWords } from "../lib/words";
 import { agoElement } from "./ago";
 import { jsonBlock } from "./json";
 import { contentElement } from "./media";
@@ -183,28 +184,32 @@ export class Section {
   }
 }
 
-/** A command a log holds: a request put to the civilization, and whether it let it through. */
-export type Command = { path: string; request: unknown; allowed: boolean };
+/** A command a log holds: a request put to the civilization, the authorizer it was put to, whether that authorized it, why it gave no answer where it gave none, and what it said with a refusal. */
+export type Command = { path: string; request: unknown; authorizer: civilization.authorizer.Authorizer; authorized: boolean; authorizer_error?: unknown; authorizer_message?: string };
 
-/** A command's card: a prompt, its path over its request; grey when let through, red when refused. */
+/** A command's card: a prompt, its path over its request, and beneath it the authorizer, with why it gave no answer where it gave none and what it said with a refusal; grey when authorized, red when not. */
 export function commandCard(command: Command): HTMLElement {
   const card = callCard(command.path);
   card.card.classList.add("command");
   card.args.replaceChildren(jsonBlock(command.request));
-  card.status.replaceChildren(icon("prompt"));
-  card.card.classList.toggle("failed", !command.allowed);
-  card.card.classList.toggle("done", command.allowed);
-  return card.card;
-}
-
-/** An error in a line of words: `kind: error` where it has that shape, else its JSON. */
-export function errorWords(error: unknown): string {
-  if (typeof error === "string") return error;
-  if (error !== null && typeof error === "object") {
-    const { kind, error: inner } = error as { kind?: unknown; error?: unknown };
-    if (typeof kind === "string" && inner !== undefined) return `${kind}: ${typeof inner === "string" ? inner : JSON.stringify(inner)}`;
+  card.response.hidden = false;
+  card.response.replaceChildren(jsonBlock(command.authorizer));
+  if (command.authorizer_error !== undefined) {
+    const why = document.createElement("p");
+    why.className = "note";
+    why.textContent = `gave no answer: ${errorWords(command.authorizer_error)}`;
+    card.response.append(why);
   }
-  return JSON.stringify(error);
+  if (command.authorizer_message !== undefined) {
+    const said = document.createElement("p");
+    said.className = "note";
+    said.textContent = command.authorizer_message;
+    card.response.append(said);
+  }
+  card.status.replaceChildren(icon("prompt"));
+  card.card.classList.toggle("failed", !command.authorized);
+  card.card.classList.toggle("done", command.authorized);
+  return card.card;
 }
 
 /**

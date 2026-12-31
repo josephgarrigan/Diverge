@@ -17,7 +17,8 @@ files:
   channel response precedes states that the server did not serve the
   close.
 - **The error.** The frame defines the byte `1`, followed by an MCP
-  error as JSON. The server sends no such channel response on this
+  error as JSON, and the byte `2`, which stands in the place of an
+  error of more than 67108864 bytes. The server sends neither on this
   channel.
 
 The channel response is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/tools/begin/server/channel_response/mcp_close_session/frame.rs`:

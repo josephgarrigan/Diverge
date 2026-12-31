@@ -1,7 +1,7 @@
 //! Getting one image in a Store of the civilization's. One request, one
 //! answer. A client names a provider and a digest; the civilization answers
 //! with the image as a list would report it, that there is none,
-//! forbidden, or that it failed, and the scope finishes.
+//! unauthorized, or that it failed, and the scope finishes.
 //!
 //! The rules:
 //!

@@ -18,7 +18,7 @@ pub enum Said {
     Exited(i32),
     /// A signal ended it.
     Signaled(i32),
-    /// Not found, forbidden, or an error: no terminal.
+    /// Not found, unauthorized, or an error: no terminal.
     Refused,
 }
 
@@ -40,11 +40,14 @@ const EOF: &[u8] = &[0x04];
 ///    everything before it; the terminal is not closed, so what was
 ///    sent runs to the end.
 /// 3. What the terminal prints goes to this command's stdout as it
-///    comes; an answer that is no output — not found, forbidden, an
+///    comes; an answer that is no output — not found, unauthorized, an
 ///    error — is its JSON line on stderr.
 /// 4. This command exits with the shell's code: its own, `128` and the
 ///    signal for a signal, `1` for anything else. Ending this command
 ///    early closes the terminal, which kills the shell.
+/// 5. A terminal that ends saying neither how the shell ended nor why
+///    it did not start is a container that stopped under it: a
+///    failure.
 pub async fn terminal<F, E, S, W, Fut>(mut answers: S, stdin: W, said: fn(&F) -> Said) -> Result<(), Error>
 where
     F: Serialize,
@@ -71,21 +74,24 @@ where
             }
         }
     });
-    let mut code = 1;
+    let mut code = None;
+    let mut answered = false;
     let mut stdout = tokio::io::stdout();
     let mut stderr = tokio::io::stderr();
     let ended = async {
         while let Some(item) = answers.next().await {
-            let answer = item.map_err(exchange::stream)?;
+            let answer = item.map_err(|error| exchange::broken(error, answered))?;
+            answered = true;
             // Rule 3.
             match said(&answer) {
                 Said::Stdout(bytes) => {
                     stdout.write_all(&bytes).await.map_err(|error| Error::Exchange(error.to_string()))?;
                     stdout.flush().await.map_err(|error| Error::Exchange(error.to_string()))?;
                 }
-                Said::Exited(exited) => code = exited,
-                Said::Signaled(signal) => code = 128 + signal,
+                Said::Exited(exited) => code = Some(exited),
+                Said::Signaled(signal) => code = Some(128 + signal),
                 Said::Refused => {
+                    code = Some(1);
                     let line = serde_json::to_string(&answer).unwrap_or_default();
                     stderr.write_all(format!("{line}\n").as_bytes()).await.map_err(|error| Error::Exchange(error.to_string()))?;
                 }
@@ -96,8 +102,12 @@ where
     .await;
     feeding.abort();
     ended?;
-    // Rule 4.
     let _ = stdout.flush().await;
     let _ = stderr.flush().await;
+    // Rule 5.
+    let Some(code) = code else {
+        return Err(Error::Exchange("the container stopped before the shell in it ended".to_string()));
+    };
+    // Rule 4.
     std::process::exit(code);
 }

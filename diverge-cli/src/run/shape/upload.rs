@@ -51,10 +51,15 @@ pub async fn upload<Q: Upload>(
     let source = move |asked: Option<String>| -> Option<Content> {
         let local = match asked {
             None => from.clone(),
-            Some(path) => path.split('/').fold(from.clone(), |mut local, component| {
-                local.push(component);
-                local
-            }),
+            // A path that would leave `from` is refused as a file that
+            // cannot be read is.
+            Some(path) => match super::download::beneath(&from, path.split('/')) {
+                Ok(local) => local,
+                Err(error) => {
+                    let refused = refusal(&from, &error);
+                    return Some(Box::pin(stream::once(async move { Err(refused) })));
+                }
+            },
         };
         Some(read(local))
     };

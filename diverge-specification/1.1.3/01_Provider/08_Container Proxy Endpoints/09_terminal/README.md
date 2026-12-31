@@ -32,8 +32,9 @@ terminal's input, to set its size, and to cancel it.
 3. **The server sends the output.** One response per read of the
    terminal.
 4. **The server sends the end.** When the shell exits, the server kills
-   every process remaining in its process group, sends what the
-   terminal still holds, and sends exactly one response stating the
+   every process remaining in its session, the shell's own process group
+   and every job's among them, sends what the
+   terminal still holds, at most 256 KiB, and sends exactly one response stating the
    exit code or the signal. The response finish follows it.
 
 ## The rules that hold throughout
@@ -41,6 +42,6 @@ terminal's input, to set its size, and to cancel it.
 - **Input at any time.** The server serves the client's channels
   whatever the main stream is doing. Output the client has not taken
   does not hold input back, and input does not hold output back.
-- **The kill.** The cancel, or the end of the connection, kills the shell's process group with the signal `SIGKILL`.
+- **The kill.** The cancel, or the end of the connection, kills every process of the shell's session with the signal `SIGKILL`.
   The server sends no response after it, and sends the response
   finish.

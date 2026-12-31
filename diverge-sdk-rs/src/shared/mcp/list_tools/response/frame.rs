@@ -4,7 +4,7 @@ use rmcp::ErrorData;
 use rmcp::model::ListToolsResult;
 
 use super::super::super::FrameError;
-use crate::wire::decode::Decode;
+use crate::wire::decode::{Decode, over};
 use crate::wire::encode::{Encode, Writer};
 
 /// The tools, or the reason there are none to report.
@@ -43,6 +43,13 @@ pub enum Frame {
     /// See the type's own documentation for why this is
     /// [`ErrorData`] rather than the error every other endpoint uses.
     Error(ErrorData),
+    /// What there was to answer with, a result or an error, is over
+    /// [`MAX_VALUE_SIZE`](crate::MAX_VALUE_SIZE), and is not sent.
+    /// Whoever reads it answers an MCP error for it: see
+    /// [`too_large`](crate::shared::mcp::too_large). Tag `2`.
+    ///
+    /// One sent over the limit all the same is read as this.
+    TooLarge,
 }
 
 /// Tag for [`Frame::Result`].
@@ -50,6 +57,9 @@ const RESULT: u8 = 0;
 
 /// Tag for [`Frame::Error`].
 const ERROR: u8 = 1;
+
+/// Tag for [`Frame::TooLarge`].
+const TOO_LARGE: u8 = 2;
 
 impl Encode for Frame {
     /// The ordinary JSON failure. Both variants are serialized and the
@@ -68,6 +78,10 @@ impl Encode for Frame {
                 out.extend_from_slice(&[ERROR]);
                 serde_json::to_writer(out, error)
             }
+            Frame::TooLarge => {
+                out.extend_from_slice(&[TOO_LARGE]);
+                Ok(())
+            }
         }
     }
 }
@@ -79,13 +93,17 @@ impl Decode<'_> for Frame {
     // Spelled out for the same reason as `encode` above.
     fn decode(bytes: &[u8]) -> Result<Self, FrameError> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
+        if over(rest) {
+            return Ok(Frame::TooLarge);
+        }
         match *tag {
-            RESULT => serde_json::from_slice(rest)
+            RESULT => crate::wire::decode::json(rest)
                 .map(Frame::Result)
                 .map_err(FrameError::Body),
-            ERROR => serde_json::from_slice(rest)
+            ERROR => crate::wire::decode::json(rest)
                 .map(Frame::Error)
                 .map_err(FrameError::Body),
+            TOO_LARGE => Ok(Frame::TooLarge),
             tag => Err(FrameError::UnknownTag(tag)),
         }
     }

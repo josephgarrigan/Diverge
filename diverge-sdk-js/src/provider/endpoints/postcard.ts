@@ -27,6 +27,7 @@
 // `Number.MAX_SAFE_INTEGER` is the `varint` error, since no size,
 // time or count this wire carries is that large.
 
+import { value } from "../../wire/decode.js";
 import { PostcardError } from "../../wire/postcard.js";
 
 export { PostcardError } from "../../wire/postcard.js";
@@ -294,8 +295,8 @@ export function encode<T>(value: T, write: (writer: Writer, value: T) => void): 
 
 /** `bytes` read whole by `read`: bytes left over are the `trailing` error. */
 export function decode<T>(bytes: Uint8Array, read: (reader: Reader) => T): T {
-  const reader = new Reader(bytes);
-  const value = read(reader);
+  const reader = new Reader(value(bytes));
+  const decoded = read(reader);
   reader.end();
-  return value;
+  return decoded;
 }

@@ -5,7 +5,6 @@ use std::sync::Arc;
 use diverge_sdk::civilization::endpoints::providers::Direction;
 use diverge_sdk::civilization::endpoints::providers::edit::client::request;
 use diverge_sdk::civilization::endpoints::providers::edit::server::response::Frame;
-use diverge_sdk::civilization::grant::providers::Over;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::civilization::lifecycle::Reason;
 
@@ -13,13 +12,12 @@ use crate::containers::lifecycle::End;
 use crate::providers;
 
 use crate::civilization::{Civilization, Kind};
-use crate::judge::{self, Standing, Who};
 use crate::serve::reply;
 use crate::store;
 
 /// Answer the request and finish the scope.
-pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civilization: &Arc<Civilization>) {
-    let answer = match serve(frame, who, civilization).await {
+pub async fn handle(scope: ScopeHandle, frame: request::Frame, civilization: &Arc<Civilization>) {
+    let answer = match serve(frame, civilization).await {
         Ok(answer) => answer,
         Err(error) => Frame::Error(reply::failure(&error)),
     };
@@ -29,9 +27,7 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 
 /// The rules:
 ///
-/// 1. **Judged.** `Forbidden` with no `edit` grant at all; `NotFound`
-///    for an identity no record has; `Forbidden` for a record the
-///    grants do not reach.
+/// 1. **Found.** `NotFound` for an identity no record has.
 /// 2. **Given replaces, absent leaves.** A `description` given is
 ///    written over the record's.
 /// 3. **`ips`.** Given for an incoming record, they replace its `ips`
@@ -49,20 +45,11 @@ pub async fn handle(scope: ScopeHandle, frame: request::Frame, who: Who, civiliz
 /// 6. **A connection, kept.** Every other connection stays, and
 ///    every run on it goes on: nothing on it is the record's to
 ///    change.
-async fn serve(frame: request::Frame, who: Who, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
+async fn serve(frame: request::Frame, civilization: &Arc<Civilization>) -> Result<Frame, store::Error> {
     let mut tx = civilization.store.begin().await?;
-    let Some(standing) = Standing::of(&mut tx, who).await? else {
-        return Ok(Frame::Forbidden);
-    };
-    if !judge::providers::holds(&standing, Over::Edit) {
-        return Ok(Frame::Forbidden);
-    }
     let Some(kept) = store::providers::by_identity(&mut tx, &frame.identity, true).await? else {
         return Ok(Frame::NotFound);
     };
-    if !judge::providers::over(&standing, Over::Edit, &kept) {
-        return Ok(Frame::Forbidden);
-    }
     let mut record = kept;
     // Rule 2.
     if let Some(description) = frame.description {

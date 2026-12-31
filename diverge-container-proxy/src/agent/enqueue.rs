@@ -7,15 +7,14 @@ use diverge_sdk::container_proxy::inside::agent;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::shared::containers::enqueue::request::{Item, Request};
 use diverge_sdk::shared::containers::enqueue::response;
-use diverge_sdk::shared::error::Error;
 use reqwest::StatusCode;
 use reqwest::header::CONTENT_TYPE;
 use tokio::sync::oneshot;
 use tokio::task::AbortHandle;
 
 use super::{Batch, Cmd};
-use crate::encode::encoded;
-use crate::program::status_error;
+use crate::encode::fitting;
+use crate::program::{Failed, status_error};
 use crate::proxy::Proxy;
 use crate::reply::reply;
 
@@ -42,7 +41,7 @@ pub fn enqueue(proxy: Arc<Proxy>, scope: Arc<ScopeHandle>, channel: u32, request
             return;
         }
         let payload = match heard.await {
-            Ok(fate) => encoded(&response::Frame::from(fate)),
+            Ok(fate) => fitting(&response::Frame::from(fate), &response::Frame::TooLarge),
             Err(_) => None,
         };
         reply(&scope, channel, payload).await;
@@ -64,7 +63,7 @@ pub enum Outcome {
     /// Another `4xx`: the agent's server refused the item — content it
     /// will not take — in its own words. Every batch's fate is the
     /// error, and none is sent again.
-    Refused(Error),
+    Refused(Failed),
 }
 
 /// Hand `item` to the run in flight, on a task of its own: `POST

@@ -7,12 +7,9 @@ and its `shared.containers.info.Scope`, one tool per agent or one for all) is no
 member of it. The id is the hash of the template's canonical bytes, so the same
 template made twice is one template.
 
-A template is made two ways, and is the same template either way: a
-caller's `create`, or an agent's program declaring it at its
-registration, which makes it where the civilization has none. Nothing but a
-`delete` removes one, however it was made. `get` answers one by id;
-`list` lists them, narrowed; `delete` removes one no tool is made from,
-and its `template` compartment of the database with it, which nothing
+`create` makes one, and nothing else does. `get` answers one by id;
+`list` lists them, narrowed; `delete` removes one no tool is made from
+and no agent template lists, and its `template` compartment of the database with it, which nothing
 else removes; `tag` and `untag` change a template's tags, which are the
 caller's and not in the template's hash.
 
@@ -24,9 +21,8 @@ from typing import TYPE_CHECKING
 
 from diverge_sdk._lazy import submodules
 
-from diverge_sdk.shared.containers.dependencies.template import Template as Template
-
 from .shown import *  # noqa: F403
+from .template import *  # noqa: F403
 
 if TYPE_CHECKING:
     from . import (

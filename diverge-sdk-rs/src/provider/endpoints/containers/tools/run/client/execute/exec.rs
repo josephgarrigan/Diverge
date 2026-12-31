@@ -2,7 +2,7 @@
 
 use bytes::Bytes;
 
-use crate::provider::endpoints::containers::client::{Answered, ChannelStream};
+use crate::provider::endpoints::containers::client::{Answered, Refused, ChannelStream};
 use crate::provider::endpoints::containers::tools::run::server::channel_response;
 use crate::shared::error::Error;
 use crate::wire::decode::Decode as _;
@@ -18,7 +18,7 @@ impl Answered for Exec {
     type Error = channel_response::exec::FrameError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<Self::Item, Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<Self::Item, Refused<Error>>, Self::Error> {
         Ok(Ok(channel_response::exec::Frame::decode(&payload)?.owned(&payload)))
     }
 }

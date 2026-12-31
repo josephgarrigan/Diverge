@@ -1,7 +1,7 @@
 // What comes out of a terminal.
 
 import { z } from "zod";
-import { DecodeError, jsonOf, splitTag } from "../../../wire/decode.js";
+import { content, DecodeError, splitTag, valueOf } from "../../../wire/decode.js";
 import { json, tagged } from "../../../wire/encode.js";
 import { Error } from "../../error.js";
 
@@ -56,13 +56,13 @@ export function decode(bytes: Uint8Array): Frame {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case STDOUT:
-      return { stdout: rest };
+      return { stdout: content(rest) };
     case EXITED:
-      return { exited: i32.parse(jsonOf(rest)) };
+      return { exited: i32.parse(valueOf(rest)) };
     case SIGNALED:
-      return { signaled: i32.parse(jsonOf(rest)) };
+      return { signaled: i32.parse(valueOf(rest)) };
     case ERROR:
-      return { error: Error.parse(jsonOf(rest)) };
+      return { error: Error.parse(valueOf(rest)) };
     default:
       throw new DecodeError("unexpected_tag", tag);
   }

@@ -12,12 +12,14 @@ import { Tool } from "../../../../../../civilization/reference/tool.js";
  * the template has no tool under, are each `not_found`.
  */
 export const Frame = z.object({
-  /** The tool: its template by id, and whose it is. */
-  tool: Tool,
-  /** Whether the answer carries the template's arguments. Required, `true` or `false`, and never supposed. `true`, the template in the answer has its `arguments`, and the caller holds the `arguments` action over it beside the `get`: one who does not is answered `forbidden`. `false`, the template in the answer has none, and nothing beyond the `get` is asked. */
-  arguments: z.boolean(),
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+  /** The tool: its template by id, and whose it is. */
+  tool: Tool,
+  /** Whether the answer carries the template's arguments. Required, `true` or `false`, and never supposed. `true`, the template in the answer has its `arguments`; `false`, it has none. Either is judged by the `get` alone. */
+  arguments: z.boolean(),
 });
 export type Frame = z.infer<typeof Frame>;
 

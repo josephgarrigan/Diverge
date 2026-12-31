@@ -68,7 +68,7 @@ impl<'a> Decode<'a> for Frame<'a> {
         let (tag, rest) = bytes.split_first().ok_or(FrameError::Empty)?;
         match *tag {
             CLOSE => Ok(Frame::Close),
-            STDIN => Ok(Frame::Stdin(rest)),
+            STDIN => crate::wire::decode::content(rest).map(Frame::Stdin).map_err(FrameError::TooLarge),
             RESIZE => serde_json::from_slice(rest).map(Frame::Resize).map_err(FrameError::Body),
             tag => Err(FrameError::UnknownTag(tag)),
         }
@@ -84,12 +84,15 @@ pub enum FrameError {
     UnknownTag(u8),
     /// A size whose JSON did not parse.
     Body(serde_json::Error),
+    /// Its bytes are over [`CHUNK_SIZE`](crate::CHUNK_SIZE).
+    TooLarge(crate::wire::decode::TooLarge),
 }
 
 impl fmt::Display for FrameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             FrameError::Empty => f.write_str("tools terminal channel request frame is empty"),
+            FrameError::TooLarge(error) => write!(f, "content is not read: {error}"),
             FrameError::UnknownTag(tag) => write!(f, "unknown tools terminal channel request tag {tag}"),
             FrameError::Body(error) => write!(f, "tools terminal resize did not parse: {error}"),
         }
@@ -100,6 +103,7 @@ impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             FrameError::Body(error) => Some(error),
+            FrameError::TooLarge(error) => Some(error),
             FrameError::Empty | FrameError::UnknownTag(_) => None,
         }
     }

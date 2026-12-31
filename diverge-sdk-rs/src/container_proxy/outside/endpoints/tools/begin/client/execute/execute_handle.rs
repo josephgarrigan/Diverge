@@ -3,10 +3,10 @@
 use super::super::channel_request;
 use crate::wire::client::handle::{Handle, SendError};
 use crate::wire::encode::{Encode, Writer};
-use crate::provider::endpoints::containers::client::answered::{Civilization,     McpCallTool, McpCloseSession, McpListResources, McpListTools, McpNotifications, McpReadResource, Postgres,
+use crate::provider::endpoints::containers::client::answered::{Authorizer, Civilization, McpCallTool, McpCloseSession, McpListResources, McpListTools, McpNotifications, McpReadResource, Postgres,
 };
 use crate::provider::endpoints::containers::client::{Answered, ChannelStream, OpenError, UnaryError, unary};
-use crate::shared::containers::{civilization, postgres};
+use crate::shared::containers::{authorizer, civilization, postgres};
 use crate::shared::mcp;
 use crate::shared::mcp::attestation::Caller;
 use crate::shared::mcp::session::Sessioned;
@@ -105,6 +105,14 @@ impl ExecuteHandle {
         let request = Sessioned { session: session.clone(), request: mcp::close_session::request::Request };
         let payload = payload(&channel_request::Frame::McpCloseSession(request)).map_err(UnaryError::Request)?;
         unary::<McpCloseSession>(&self.handle, self.scope, &payload).await
+    }
+
+    /// Ask the program whether a request is authorized. Resolves once it
+    /// has answered, however long that takes; why it gave no answer is
+    /// [`Refused`](UnaryError::Refused).
+    pub async fn authorize(&self, request: authorizer::request::Request) -> Result<authorizer::response::Answer, UnaryError<Authorizer>> {
+        let payload = payload(&channel_request::Frame::Authorizer(request)).map_err(UnaryError::Request)?;
+        unary::<Authorizer>(&self.handle, self.scope, &payload).await
     }
 
     /// The server's half of a civilization connection the proxy announced,

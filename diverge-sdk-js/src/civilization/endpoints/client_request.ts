@@ -33,13 +33,6 @@ import * as accounts_delete from "./accounts/delete/client/request/index.js";
 import * as accounts_edit from "./accounts/edit/client/request/index.js";
 import * as accounts_tag from "./accounts/tag/client/request/index.js";
 import * as accounts_untag from "./accounts/untag/client/request/index.js";
-import * as roles_create from "./roles/create/client/request/index.js";
-import * as roles_get from "./roles/get/client/request/index.js";
-import * as roles_list from "./roles/list/client/request/index.js";
-import * as roles_delete from "./roles/delete/client/request/index.js";
-import * as roles_edit from "./roles/edit/client/request/index.js";
-import * as roles_tag from "./roles/tag/client/request/index.js";
-import * as roles_untag from "./roles/untag/client/request/index.js";
 import * as agents_download from "./agents/download/client/request/index.js";
 import * as agents_upload from "./agents/upload/client/request/index.js";
 import * as agents_transfer from "./agents/transfer/client/request/index.js";
@@ -51,6 +44,7 @@ import * as civilizations_list from "./civilizations/list/client/request/index.j
 import * as tools_list from "./tools/list/client/request/index.js";
 import * as tools_get from "./tools/get/client/request/index.js";
 import * as tools_tag from "./tools/tag/client/request/index.js";
+import * as tools_delete from "./tools/delete/client/request/index.js";
 import * as tools_untag from "./tools/untag/client/request/index.js";
 import * as tools_filetree from "./tools/filetree/client/request/index.js";
 import * as tools_download from "./tools/download/client/request/index.js";
@@ -58,7 +52,7 @@ import * as tools_upload from "./tools/upload/client/request/index.js";
 import * as tools_transfer from "./tools/transfer/client/request/index.js";
 import * as events_list from "./events/list/client/request/index.js";
 import * as info from "./info/client/request/index.js";
-import * as logs from "./logs/client/request/index.js";
+import * as logs_list from "./logs/list/client/request/index.js";
 import * as agents_exec from "./agents/exec/client/request/index.js";
 import * as tools_exec from "./tools/exec/client/request/index.js";
 import * as agents_terminal from "./agents/terminal/client/request/index.js";
@@ -105,6 +99,10 @@ import * as agents_memory_usage from "./agents/memory_usage/client/request/index
 import * as agents_disk_usage from "./agents/disk_usage/client/request/index.js";
 import * as tools_memory_usage from "./tools/memory_usage/client/request/index.js";
 import * as tools_disk_usage from "./tools/disk_usage/client/request/index.js";
+import * as logs_accounts_delete from "./logs/accounts/delete/client/request/index.js";
+import * as logs_tools_delete from "./logs/tools/delete/client/request/index.js";
+import * as logs_agents_delete from "./logs/agents/delete/client/request/index.js";
+import * as logs_size from "./logs/size/client/request/index.js";
 import * as tools_api from "./tools/api/client/request/index.js";
 
 /**
@@ -191,20 +189,6 @@ export type ClientRequest =
   | { readonly kind: "accounts_tag"; readonly frame: accounts_tag.Frame }
   /** Tag `51`. Take tags off an account. */
   | { readonly kind: "accounts_untag"; readonly frame: accounts_untag.Frame }
-  /** Tag `52`. Create a role. */
-  | { readonly kind: "roles_create"; readonly frame: roles_create.Frame }
-  /** Tag `53`. Get one role. */
-  | { readonly kind: "roles_get"; readonly frame: roles_get.Frame }
-  /** Tag `54`. List the roles, narrowed, and keep the list. */
-  | { readonly kind: "roles_list"; readonly frame: roles_list.Frame }
-  /** Tag `55`. Delete a role. */
-  | { readonly kind: "roles_delete"; readonly frame: roles_delete.Frame }
-  /** Tag `56`. Change a role. */
-  | { readonly kind: "roles_edit"; readonly frame: roles_edit.Frame }
-  /** Tag `57`. Put tags on a role. */
-  | { readonly kind: "roles_tag"; readonly frame: roles_tag.Frame }
-  /** Tag `58`. Take tags off a role. */
-  | { readonly kind: "roles_untag"; readonly frame: roles_untag.Frame }
   /** Tag `59`. Send the client files out of an agent's container. */
   | { readonly kind: "agents_download"; readonly frame: agents_download.Frame }
   /** Tag `60`. Put files into an agent's container. */
@@ -229,6 +213,7 @@ export type ClientRequest =
   | { readonly kind: "tools_tag"; readonly frame: tools_tag.Frame }
   /** Tag `93`. Take tags off a tool. */
   | { readonly kind: "tools_untag"; readonly frame: tools_untag.Frame }
+  | { readonly kind: "tools_delete"; readonly frame: tools_delete.Frame }
   /** Tag `94`. Watch a running tool's container whole. */
   | { readonly kind: "tools_filetree"; readonly frame: tools_filetree.Frame }
   /** Tag `95`. Download out of a running tool's container. */
@@ -242,7 +227,7 @@ export type ClientRequest =
   /** Tag `111`. Say what the civilization is: its version. */
   | { readonly kind: "info"; readonly frame: info.Frame }
   /** Tag `114`. Read an agent's or a tool's log, and perhaps watch it. */
-  | { readonly kind: "logs"; readonly frame: logs.Frame }
+  | { readonly kind: "logs_list"; readonly frame: logs_list.Frame }
   /** Tag `115`. Run one command in an agent's container, its output streamed. */
   | { readonly kind: "agents_exec"; readonly frame: agents_exec.Frame }
   /** Tag `117`. Run one command in a tool's container, its output streamed. */
@@ -330,6 +315,14 @@ export type ClientRequest =
   | { readonly kind: "tools_memory_usage"; readonly frame: tools_memory_usage.Frame }
   /** Tag `182`. How much of its own disk a tool's container is using. */
   | { readonly kind: "tools_disk_usage"; readonly frame: tools_disk_usage.Frame }
+  /** Tag `195`. Delete the oldest entries of accounts' logs, or all. */
+  | { readonly kind: "logs_accounts_delete"; readonly frame: logs_accounts_delete.Frame }
+  /** Tag `196`. Delete the oldest entries of tools' logs, or all. */
+  | { readonly kind: "logs_tools_delete"; readonly frame: logs_tools_delete.Frame }
+  /** Tag `197`. Delete the oldest entries of agents' logs, or all. */
+  | { readonly kind: "logs_agents_delete"; readonly frame: logs_agents_delete.Frame }
+  /** Tag `198`. How much disk logs take up: some, or all. */
+  | { readonly kind: "logs_size"; readonly frame: logs_size.Frame }
   /** Tag `174`. One HTTP request to a tool's API. */
   | { readonly kind: "tools_api"; readonly frame: tools_api.Frame }
   /** No tag of its own: what a payload becomes when no other variant can be made of it, carried verbatim. */
@@ -354,6 +347,7 @@ const TABLE: readonly Row[] = [
   { tag: 6, kind: "agents_rename", path: "agents/rename", request: agents_rename },
   { tag: 17, kind: "agents_attach", path: "agents/attach", request: agents_attach },
   { tag: 18, kind: "agents_detach", path: "agents/detach", request: agents_detach },
+  { tag: 19, kind: "tools_delete", path: "tools/delete", request: tools_delete },
   { tag: 7, kind: "agents_tag", path: "agents/tag", request: agents_tag },
   { tag: 8, kind: "agents_untag", path: "agents/untag", request: agents_untag },
   { tag: 9, kind: "agents_templates_create", path: "agents/templates/create", request: agents_templates_create },
@@ -379,13 +373,6 @@ const TABLE: readonly Row[] = [
   { tag: 49, kind: "accounts_edit", path: "accounts/edit", request: accounts_edit },
   { tag: 50, kind: "accounts_tag", path: "accounts/tag", request: accounts_tag },
   { tag: 51, kind: "accounts_untag", path: "accounts/untag", request: accounts_untag },
-  { tag: 52, kind: "roles_create", path: "roles/create", request: roles_create },
-  { tag: 53, kind: "roles_get", path: "roles/get", request: roles_get },
-  { tag: 54, kind: "roles_list", path: "roles/list", request: roles_list },
-  { tag: 55, kind: "roles_delete", path: "roles/delete", request: roles_delete },
-  { tag: 56, kind: "roles_edit", path: "roles/edit", request: roles_edit },
-  { tag: 57, kind: "roles_tag", path: "roles/tag", request: roles_tag },
-  { tag: 58, kind: "roles_untag", path: "roles/untag", request: roles_untag },
   { tag: 59, kind: "agents_download", path: "agents/download", request: agents_download },
   { tag: 60, kind: "agents_upload", path: "agents/upload", request: agents_upload },
   { tag: 61, kind: "agents_transfer", path: "agents/transfer", request: agents_transfer },
@@ -404,7 +391,7 @@ const TABLE: readonly Row[] = [
   { tag: 97, kind: "tools_transfer", path: "tools/transfer", request: tools_transfer },
   { tag: 109, kind: "events_list", path: "events/list", request: events_list },
   { tag: 111, kind: "info", path: "info", request: info },
-  { tag: 114, kind: "logs", path: "logs", request: logs },
+  { tag: 114, kind: "logs_list", path: "logs/list", request: logs_list },
   { tag: 115, kind: "agents_exec", path: "agents/exec", request: agents_exec },
   { tag: 117, kind: "tools_exec", path: "tools/exec", request: tools_exec },
   { tag: 118, kind: "agents_terminal", path: "agents/terminal", request: agents_terminal },
@@ -448,6 +435,10 @@ const TABLE: readonly Row[] = [
   { tag: 178, kind: "agents_disk_usage", path: "agents/disk_usage", request: agents_disk_usage },
   { tag: 181, kind: "tools_memory_usage", path: "tools/memory_usage", request: tools_memory_usage },
   { tag: 182, kind: "tools_disk_usage", path: "tools/disk_usage", request: tools_disk_usage },
+  { tag: 195, kind: "logs_accounts_delete", path: "logs/accounts/delete", request: logs_accounts_delete },
+  { tag: 196, kind: "logs_tools_delete", path: "logs/tools/delete", request: logs_tools_delete },
+  { tag: 197, kind: "logs_agents_delete", path: "logs/agents/delete", request: logs_agents_delete },
+  { tag: 198, kind: "logs_size", path: "logs/size", request: logs_size },
   { tag: 174, kind: "tools_api", path: "tools/api", request: tools_api },
 ];
 

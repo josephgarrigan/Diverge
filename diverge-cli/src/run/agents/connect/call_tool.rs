@@ -19,8 +19,9 @@ pub struct Arguments {
     #[arg(value_name = "BODY")]
     pub body: Option<String>,
     /// The MCP tool to call, by its name in the agent's list.
-    #[arg(long, value_name = "NAME")]
-    pub name: String,
+    /// Always there but beside a schema, which takes none.
+    #[arg(long, value_name = "NAME", required = true)]
+    pub name: Option<String>,
     /// The call's arguments, as a JSON object — the MCP tool's input
     /// as its schema names it. Absent, none.
     #[arg(long, value_name = "JSON")]
@@ -61,7 +62,7 @@ pub async fn run(
     }
     let request: request::Frame = body(arguments.body.as_deref())?;
     let handle = target.dial().await?;
-    let mut params = CallToolRequestParams::new(arguments.name);
+    let mut params = CallToolRequestParams::new(arguments.name.unwrap_or_default());
     if let Some(text) = arguments.arguments.as_deref() {
         params = params.with_arguments(json::<JsonObject>(text).map_err(Error::Arguments)?);
     }

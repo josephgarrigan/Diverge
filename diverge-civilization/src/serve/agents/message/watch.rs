@@ -3,7 +3,7 @@
 
 use diverge_sdk::civilization::agent_log::Item;
 use diverge_sdk::civilization::endpoints::agents::message::server::response::Frame;
-use diverge_sdk::civilization::endpoints::logs::server::response::Entry;
+use diverge_sdk::civilization::endpoints::logs::Entry;
 use tokio::sync::watch;
 
 use crate::containers::message::{Admitted, Fate};
@@ -43,6 +43,11 @@ use crate::store::AgentId;
 ///    going, and the agent's deletion. The message is not taken back.
 /// 5. **A log that cannot be read** is the civilization's error, after the
 ///    items sent.
+/// 5a. **The last deleted ends it**, unsent. A request may delete from
+///    the log what a slow client was not sent yet: what is gone is
+///    passed over, and where an `inactive` or an `undeployed` went with
+///    it, the run the message landed in is over: see
+///    [`last_ended`](crate::logs::last_ended).
 /// 6. **An error counted again is sent again**, whole, under the same
 ///    `logs_index`, as a logs read that watches sends it — see
 ///    [`Again`](crate::logs::Again) — and is never the last.
@@ -105,7 +110,13 @@ pub async fn watch(sink: &Sink<'_>, civilization: &Civilization, id: AgentId, ad
         if let Some(counted) = again.read(page.again, page.length) {
             sink.send(&Frame::Item(Entry::Agent(counted))).await;
         }
+        // The number the next item has, unless it was deleted.
+        let mut expected = next;
         for item in page.items {
+            if item.logs_index > expected && passed(civilization, id, expected).await {
+                return;
+            }
+            expected = item.logs_index + 1;
             let ended = last.is(&item);
             again.sent(&item, page.length);
             sink.send(&Frame::Item(Entry::Agent(item))).await;
@@ -116,6 +127,9 @@ pub async fn watch(sink: &Sink<'_>, civilization: &Civilization, id: AgentId, ad
         next = page.next;
         if page.more {
             continue;
+        }
+        if next > expected && passed(civilization, id, expected).await {
+            return;
         }
         // Rule 4.
         tokio::select! {
@@ -129,3 +143,11 @@ pub async fn watch(sink: &Sink<'_>, civilization: &Civilization, id: AgentId, ad
     }
 }
 
+
+/// Rule 5a: whether an end of a stretch numbered `from` or later was
+/// deleted. A record that cannot be read is taken to say so: a watch
+/// that ended early is asked again, and one that missed its end would
+/// wait for good.
+async fn passed(civilization: &Civilization, id: AgentId, from: u64) -> bool {
+    logs::last_ended(&civilization.store, id).await.map_or(true, |ended| ended >= from)
+}

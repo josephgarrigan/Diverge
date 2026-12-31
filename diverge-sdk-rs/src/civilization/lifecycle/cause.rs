@@ -13,13 +13,14 @@ use serde::{Deserialize, Serialize};
 /// eager agent's, or one of the six requests into its container: a
 /// download, an upload, a transfer, a file tree, a command, a
 /// terminal. A tool's run is
-/// deployed by a [`Registration`](Self::Registration), an
+/// deployed by an
 /// [`AgentDeployed`](Self::AgentDeployed), an
 /// [`AgentActive`](Self::AgentActive), an
 /// [`Attachment`](Self::Attachment), a [`Restart`](Self::Restart), a
 /// [`Connect`](Self::Connect) or one of the eight requests into its
 /// container: those six, a [`Frontend`](Self::Frontend) request and
-/// an [`Api`](Self::Api) request.
+/// an [`Api`](Self::Api) request; or by its being an
+/// [`Authorizer`](Self::Authorizer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -30,22 +31,16 @@ pub enum Cause {
     /// of a tool the agent is served, an exchange run as the agent on
     /// the scope that found the tool down.
     Connect,
-    /// An agent's container started and its program declared the tool
-    /// at its registration. A tool's alone.
-    Registration,
     /// An agent the tool is served to was deployed: every tool an
-    /// agent is served is deployed with it. A tool's the agent's
-    /// record lists; one the agent's
-    /// program declared is a [`Registration`](Self::Registration),
-    /// whether or not the record lists it too.
+    /// agent is served is deployed with it. A tool's alone.
     AgentDeployed,
     /// A tool an agent is served had gone down while the agent's
     /// container stayed up, and was brought back for the agent: before
     /// a message was delivered to it, or by an exchange of its own
     /// container that found the tool down. A tool's alone.
     AgentActive,
-    /// An agent came to have the tool: an eager tool an agent now
-    /// declares or lists, or any tool listed on an agent while that
+    /// An agent came to have the tool: an eager tool, by the agent's
+    /// create or an attach, or any tool attached to an agent while that
     /// agent's container runs. A tool's alone.
     Attachment,
     /// An eager agent, or an eager tool that is still held, was
@@ -75,4 +70,8 @@ pub enum Cause {
     Frontend,
     /// A request to the API the tool's program serves. A tool's alone.
     Api,
+    /// A request the tool was to authorize, or, of an eager tool, an
+    /// account or a template that came to name it its authorizer: see
+    /// [`authorizer`](crate::civilization::authorizer). A tool's alone.
+    Authorizer,
 }

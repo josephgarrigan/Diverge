@@ -1,4 +1,4 @@
-// Changing an account: a patch to its description and its roles.
+// Changing an account: a patch to its description and its authorizer.
 
 import { z } from "zod";
 import { json, tagged } from "../../../../../../wire/encode.js";
@@ -14,12 +14,14 @@ import { Patch } from "../../../../../../civilization/patch/operation.js";
  * account.
  */
 export const Frame = z.object({
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
+  /** Served by another civilization: see `Relay`. Absent, served here. */
+  relay: Relay.optional(),
   /** The account to change. */
   account: Reference,
   /** The patch, applied to the `Editable` document. Empty, nothing changes. */
   patch: Patch,
-  /** Served by another civilization: see `Relay`. Absent, served here. */
-  relay: Relay.optional(),
 });
 export type Frame = z.infer<typeof Frame>;
 

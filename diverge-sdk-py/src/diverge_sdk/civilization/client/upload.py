@@ -93,7 +93,7 @@ async def execute(
     with its error. The first frame on the scope's response receiver is the
     answer, whichever the civilization chose, and this returns it; a
     civilization that answers before asking for anything (an agent it cannot
-    find, forbidden) is read the same way, and no content is sent.
+    find, unauthorized) is read the same way, and no content is sent.
 
     Content channels are answered in tasks of their own, so files stream
     at once; one still streaming when the answer arrives ends with the

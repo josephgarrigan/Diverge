@@ -7,10 +7,12 @@ import { Tool } from "../../../../../../civilization/reference/tool.js";
 
 /** Ask the civilization how much memory a tool's container is using now. Nothing is started for it: see `civilization.usage`. */
 export const Frame = z.object({
-  /** The tool: its template, and whose it is. */
-  tool: Tool,
+  /** The justification for running this command: why it is being run, in the caller's words. Mostly for the caller's authorizer to read: see `civilization.authorizer`. Absent, none given. */
+  justification: z.string().optional(),
   /** Served by another civilization: see `Relay`. Absent, served here. */
   relay: Relay.optional(),
+  /** The tool: its template, and whose it is. */
+  tool: Tool,
 });
 export type Frame = z.infer<typeof Frame>;
 

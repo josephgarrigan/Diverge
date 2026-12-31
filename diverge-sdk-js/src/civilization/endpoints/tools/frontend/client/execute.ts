@@ -1,5 +1,6 @@
 // Performing the exchange: the answer, and the way in.
 
+import { CHUNK_SIZE } from "../../../../../limits.js";
 import { SendError } from "../../../../../wire/client/error.js";
 import type { Handle } from "../../../../../wire/client/handle.js";
 import * as stream from "../../../../../civilization/client/stream.js";
@@ -45,8 +46,11 @@ export class Frontend {
   }
 
   /** Send a piece of the body; resolves once the civilization has taken it. Send the next once this resolves. */
-  body(bytes: Uint8Array): Promise<void> {
-    return this.#send({ body: bytes }, true);
+  async body(bytes: Uint8Array): Promise<void> {
+    // Pieces of the size of one, in order.
+    for (let at = 0; at < bytes.length; at += CHUNK_SIZE) {
+      await this.#send({ body: bytes.subarray(at, at + CHUNK_SIZE) }, true);
+    }
   }
 
   /** End the body; resolves once the civilization has taken it. */

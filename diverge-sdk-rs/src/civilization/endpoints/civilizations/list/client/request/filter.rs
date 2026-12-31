@@ -8,8 +8,7 @@ use crate::civilization::endpoints::civilizations::CivilizationId;
 
 /// The filter over remote civilizations: every member optional, and every one
 /// given a condition a civilization passes or does not. In a list request it
-/// narrows what the civilization sends; in a grant it is how far the grant
-/// reaches. A filter with no member given passes every civilization.
+/// narrows what the civilization sends. A filter with no member given passes every civilization.
 ///
 /// # Any one of, every one of
 ///
@@ -43,12 +42,4 @@ pub struct Filter {
     /// Added at or before this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_to: Option<DateTime<Utc>>,
-}
-
-/// As a grant's `within`: `ids` names records, and
-/// `all_tags` and `any_tags` are the tags. Every other member narrows.
-impl crate::shared::permission::Only for Filter {
-    fn mixed(&self) -> Option<&'static str> {
-        crate::shared::permission::mixed(&[!self.ids.is_empty()], !self.all_tags.is_empty() || !self.any_tags.is_empty())
-    }
 }

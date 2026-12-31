@@ -1,4 +1,4 @@
-//! The get response: the compartment, no such compartment, forbidden,
+//! The get response: the compartment, no such compartment, unauthorized,
 //! or a failure.
 
 mod frame;

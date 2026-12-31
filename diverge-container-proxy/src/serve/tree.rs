@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use diverge_sdk::container_proxy::outside::endpoints::filesystem::tree::server::response;
+use diverge_sdk::wire::decode::over;
 use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::shared::error::Error;
 use diverge_sdk::shared::filetree;
@@ -35,7 +36,11 @@ pub async fn tree(scope: ScopeHandle) {
     loop {
         tokio::select! {
             next = frames.recv() => match next {
-                Some(Ok(frame)) => send(&scope, frame).await,
+                Some(Ok(frame)) => {
+                    if !send(&scope, frame).await {
+                        break;
+                    }
+                }
                 Some(Err(failure)) => {
                     error(&scope, failure.kind, &failure.reason).await;
                     return;
@@ -56,11 +61,21 @@ pub async fn tree(scope: ScopeHandle) {
     scope.send_response_finish().await;
 }
 
-/// One filetree frame, as the scope's response.
-async fn send(scope: &ScopeHandle, frame: filetree::response::Frame) {
-    if let Some(payload) = encoded(&response::Frame::Filetree(frame)) {
+/// One filetree frame, as the scope's response, and whether the tree
+/// goes on: a frame over the limit is `TooLarge` in its place, and the
+/// last, since the tree without it is not the tree.
+async fn send(scope: &ScopeHandle, frame: filetree::response::Frame) -> bool {
+    let Some(payload) = encoded(&response::Frame::Filetree(frame)) else {
+        return true;
+    };
+    if !over(&payload[1..]) {
+        scope.send_response(&payload).await;
+        return true;
+    }
+    if let Some(payload) = encoded(&response::Frame::TooLarge) {
         scope.send_response(&payload).await;
     }
+    false
 }
 
 /// The error, then the finish.

@@ -1,8 +1,8 @@
 """Listing the civilization's identities. One request, one answer: every
-identity signed in at the civilization that the filter lets through
-and the grants reach, each with its tags, in order - or forbidden, or
-a failure - and the scope finishes. The files are not watched, so the
-answer is a snapshot.
+identity signed in at the civilization that the filter lets through,
+each with its tags, in order - or unauthorized, or a failure - and the
+scope finishes. The files are not watched, so the answer is a
+snapshot.
 
 Split by who SENDS, as everywhere else. A client asks - so the
 question is in `client` - and the civilization answers, so the answer is

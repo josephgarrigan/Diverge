@@ -29,9 +29,9 @@ pub use crate::container_proxy::inside::Scope;
 /// | a tool whose owner is an agent | the tool: its template and that agent | its tool template | its image |
 /// | a tool whose owner is `template` | none: the connection is refused | its tool template | its image |
 ///
-/// A request names an agent either way, by name or by template and
-/// index; the civilization answers the form that always names, template and
-/// index. A filter and a grant match the answered form alone.
+/// A request names an agent either way, by name or by template and index;
+/// the civilization answers the form that always names, template and
+/// index. A filter matches the answered form alone.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[derive(schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]

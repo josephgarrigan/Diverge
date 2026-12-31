@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from ipaddress import IPv4Address, IPv6Address, ip_address
 
+from diverge_sdk import MAX_MESSAGE_SIZE
 from ..cancel import Protocol
 from ..connection import Connection
 from ..handshake import Authenticator, Peer, accept
@@ -93,7 +94,7 @@ async def listen(
         ping_interval=None,
         ping_timeout=None,
         close_timeout=None,
-        max_size=None,
+        max_size=MAX_MESSAGE_SIZE,
         max_queue=None,
     )
     bound = port

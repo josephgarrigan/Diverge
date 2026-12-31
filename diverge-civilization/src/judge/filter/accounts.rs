@@ -12,7 +12,6 @@ use diverge_sdk::shared::Identity;
 pub fn test(filter: &Filter, account: &Account, connected: bool, asker: Option<&Identity>) -> bool {
     (filter.identities.is_empty() || filter.identities.contains(&account.identity))
         && (!filter.own || asker == Some(&account.identity))
-        && (filter.roles.is_empty() || filter.roles.iter().any(|role| account.roles.contains(role)))
         && filter.connected.is_none_or(|wanted| connected == wanted)
         && (filter.creators.is_empty() || account.creator.as_ref().is_some_and(|creator| filter.creators.contains(creator)))
         && filter.all_tags.iter().all(|tag| account.tags.contains(tag))

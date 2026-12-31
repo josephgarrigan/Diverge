@@ -4,7 +4,7 @@
 //! container's whole tree — and then one
 //! frame per change, for as long as the scope lives, and finishes when
 //! the client cancels or the agent is deleted; or answers that no agent
-//! is the one named, forbidden, or that it failed, and finishes. The
+//! is the one named, unauthorized, or that it failed, and finishes. The
 //! tree is the provider protocol's
 //! [`filetree`](crate::shared::filetree) stream, passed on as it comes. An agent's container that is not running is started for the
 //! watch — with every tool the agent is served, any one of which failing to deploy fails the start and the request with it —

@@ -39,6 +39,7 @@ ExecuteErrorKind: TypeAlias = Literal[
     "response",
     "unsupported",
     "proof_failed",
+    "too_large",
     "provider",
 ]
 """Why a run never started."""
@@ -55,7 +56,7 @@ class ExecuteError(Exception):
     `misrouted`, a frame arrived that does not belong on the main stream;
     `response`, the response frame did not parse. The cause is beneath.
 
-    The last three are the provider saying so itself, and they are the
+    The last four are the provider saying so itself, and they are the
     only ones that mean the exchange worked:
 
     - `unsupported`: the provider runs no containers (its `containers`
@@ -64,6 +65,8 @@ class ExecuteError(Exception):
       the caller did not prove it holds it (see
       `shared.containers.oci.prove`). Nothing was run; answer the proof
       from the image's own bytes, or supply it another way, and ask again.
+    - `too_large`: what the program registered with, or refused with, is
+      over `MAX_VALUE_SIZE`; the container is not running.
     - `provider`: the provider could not run the container, and said so;
       its error is `error`."""
 
@@ -93,6 +96,7 @@ def _says(kind: ExecuteErrorKind) -> str:
         "response": "agents run answer did not parse",
         "unsupported": "the provider runs no containers",
         "proof_failed": "the caller did not prove it holds the image",
+        "too_large": "what the program answered is over the limit",
         "provider": "the provider could not run the container",
     }[kind]
 
@@ -116,9 +120,8 @@ async def execute(
 
     # The serving task starts before the first frame is read
 
-    The provider asks before it answers: the image's manifest and blobs, and the
-    container's registration (its dependencies deployed, its permissions held),
-    are all channels it opens on the scope before it sends the id. A run that
+    The provider asks before it answers: the image's manifest and blobs
+    are channels it opens on the scope before it sends the id. A run that
     read the id first and served the channels after would wait for an id the
     provider is waiting on it to earn, and neither would move. So the serving
     task starts right after the request goes out; a refusal ends it with the
@@ -149,8 +152,7 @@ async def execute(
         scope = await handle.send_request(payload)
     except Exception as cause:
         raise ExecuteError("send") from cause
-    # Served from here on: the provider's asks precede its id, and the
-    # registration among them is answered by this end.
+    # Served from here on: the provider's asks precede its id.
     writes = Writes()
     task = asyncio.get_running_loop().create_task(
         serve(
@@ -204,6 +206,8 @@ async def execute(
         raise ExecuteError("unsupported")
     if frame == "proof_failed":
         raise ExecuteError("proof_failed")
+    if frame == "too_large":
+        raise ExecuteError("too_large")
     # The agent speaks only after the id, and no loop runs before it; any
     # of the three first is a provider out of order, which is a frame this
     # end cannot place.

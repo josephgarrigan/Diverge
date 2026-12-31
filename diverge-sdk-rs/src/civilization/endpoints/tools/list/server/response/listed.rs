@@ -8,8 +8,7 @@ use crate::shared::listing::Keyed;
 use crate::civilization::creator::Creator;
 use crate::civilization::key;
 use crate::shared::containers::info::{Mode, Scope};
-use crate::shared::permission::Grant;
-use super::{Attached, Run};
+use super::Run;
 use crate::civilization::endpoints::tools::templates::Shown;
 
 /// One tool: its template and its owner,
@@ -36,12 +35,11 @@ pub struct Listed {
     /// How far the tool is shared, as its image's `scope` says: one
     /// per agent, or one for all. See [`Scope`].
     pub scope: Scope,
-    /// When the tool was made: by the first registration that declared
-    /// the template under this owner, or the first attach that listed
-    /// it. On the wire an RFC 3339 timestamp in UTC.
+    /// When the tool was made: by the create of the first agent whose
+    /// template lists it, the first attach of it, or the first naming of
+    /// it as an authorizer. On the wire an RFC 3339 timestamp in UTC.
     pub created: DateTime<Utc>,
-    /// Who made it: the agent whose registration first declared the
-    /// template under this owner, or whoever's attach first listed it.
+    /// Who made it: whoever's request that was.
     /// One [`Creator`](crate::civilization::creator::Creator), the direct
     /// maker; the maker's own maker is on the maker's list item.
     pub creator: Creator,
@@ -57,14 +55,11 @@ pub struct Listed {
     /// `"arguments": true`. See [`Shown`]. With the arguments it is
     /// the bytes the id is the hash of; without them it is not.
     pub template: Shown,
-    /// The agents that have it now — every agent whose LAST
-    /// registration declared the template under this owner, and every
-    /// agent whose record lists it, in the order they first had it,
-    /// each with how: see
-    /// [`Attached`]. At most one for a tool an agent owns. Absent when
-    /// empty.
+    /// The agents that have it now, by their templates or attached, in
+    /// the order they came to have it. At most one for a tool an agent
+    /// owns. Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub agents: Vec<Attached>,
+    pub agents: Vec<key::Agent>,
     /// Whether it is active now: working, a call or a read the civilization
     /// routed into it in flight — what its log marks `active`.
     pub active: bool,
@@ -84,13 +79,6 @@ pub struct Listed {
     /// does not run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<Run>,
-    /// What its container declared it may ask of the civilization, at its
-    /// registration when it last started: see [`Grant`]. Declared anew
-    /// at every start, so it changes as the image does. Absent when
-    /// empty — a tool whose container declared none, or has never
-    /// started.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub permissions: Vec<Grant>,
     /// What of it is reached at a public URL, as each of its
     /// template's exposures came to. See [`Exposure`]. Absent when
     /// empty.

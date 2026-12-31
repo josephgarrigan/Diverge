@@ -99,7 +99,7 @@ impl fmt::Display for ExecuteError {
             ExecuteError::InUse => f.write_str("a running container runs the image, and it was not deleted"),
             ExecuteError::PlatformNotHeld => f.write_str("a platform named is not held of the image, and nothing was deleted"),
             ExecuteError::Unsupported => f.write_str("the provider has no Store"),
-            ExecuteError::Provider(_) => f.write_str("the provider could not complete the image deletion"),
+            ExecuteError::Provider(error) => write!(f, "the provider could not complete the image deletion: {error}"),
         }
     }
 }

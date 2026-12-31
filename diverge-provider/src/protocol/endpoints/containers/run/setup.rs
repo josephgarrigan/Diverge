@@ -15,8 +15,6 @@ use super::own::Own;
 use super::meter::Meter;
 use super::render;
 use diverge_sdk::wire::client::handle::Handle;
-use diverge_sdk::wire::decode::Decode as _;
-use diverge_sdk::wire::server::answer::{Answer, answer};
 use crate::protocol::caller::Caller;
 use crate::protocol::container::{self, Container as _};
 use crate::protocol::release::Release;
@@ -29,7 +27,6 @@ use diverge_sdk::wire::server::scope_handle::ScopeHandle;
 use diverge_sdk::shared::containers::oci;
 use diverge_sdk::shared::containers::response::Source;
 use diverge_sdk::shared::containers::request::{Container, Image};
-use diverge_sdk::shared::containers::registration;
 use diverge_sdk::shared::error::Error;
 use diverge_sdk::provider::endpoints::info::server::response::ContainersCapabilities;
 
@@ -38,8 +35,8 @@ pub(crate) struct Prepared {
     /// Where the container's image was taken from: what the run
     /// answers beside the id.
     pub source: Source,
-    /// The id, minted here and entered in the directory before the
-    /// registration was asked for: what the run answers.
+    /// The id, minted here and entered in the directory: what the run
+    /// answers.
     pub id: String,
     /// The directory entry under [`id`](Self::id) taken out: the
     /// teardown's first step, and the drop's if it never gets there.
@@ -63,6 +60,8 @@ pub(crate) struct Prepared {
 pub(crate) enum Failed {
     /// The nonce check failed.
     ProofFailed,
+    /// What the program registered with is over the limit.
+    TooLarge,
     /// Anything else.
     Error(Error),
 }
@@ -86,21 +85,16 @@ impl From<Error> for Failed {
 /// 3. The proxy is dialled: one WebSocket, for the container's life,
 ///    its router's task kept to abort once the container is stopped.
 /// 4. The family's `begin` is opened on it — carrying the arguments,
-///    the template, which record of it the container is and the image of the request — and its `Begun` awaited, with what the
-///    container declared: the dependencies and the permissions, for
-///    an agent container, and the permissions, for a tool container.
+///    the template, which record of it the container is and the image of the request — and its `Begun` awaited.
+///    A program may take as long as it needs to register, so this ends
+///    with the scope as well: a run the caller cancelled, or whose
+///    connection ended, meanwhile is over, and its container stopped.
 /// 5. The id is minted and the container entered in the directory
 ///    under it — with its proxy connection and its begin scope — so
-///    that a request naming the id is answered from now. The id is
-///    not answered yet.
-/// 6. The container is registered with the caller
-///    — the family's [`register`](Runs::register), one ask carrying
-///    the dependencies to deploy and the permissions to hold, the id
-///    told with them, nothing asked when it declared neither, the
-///    caller's refusal the run's error.
+///    that a request naming the id is answered as soon as the caller
+///    has it. The id is not answered yet.
 ///
-/// Every failure after the deploy takes the container out of the
-/// directory, when it was entered, and stops it; the error is the
+/// Every failure after the deploy stops the container; the error is the
 /// run's. Nothing the caller opened has been read yet, and the id is
 /// not out.
 ///
@@ -150,16 +144,23 @@ where
         }
     };
 
-    let begun = match R::begin(&proxy, arguments, request.template.clone(), request.which.clone(), request.image.clone()).await {
+    let begin = R::begin(&proxy, arguments, request.template.clone(), request.which.clone(), request.image.clone());
+    let begun = tokio::select! {
+        begun = begin => begun,
+        _ = scope.over() => Err(render::over().into()),
+    };
+    let begun = match begun {
         Ok(begun) => begun,
         Err(error) => {
+            // A program that ended without registering is said so, and
+            // not by the connection that went with it.
+            let exited = container.exited().await;
             stop.now().await;
-            return Err(error.into());
+            return Err(exited.map_or(error, |status| render::exited(status).into()));
         }
     };
 
-    // The id is in the directory BEFORE the registration tells it to the
-    // caller: a request that names it — a transfer, an exposure — finds
+    // The id is in the directory BEFORE it is answered: a request that names it — a transfer, an exposure — finds
     // the container however soon after the id it arrives.
     let id = Directory::mint();
     directory.insert(id.clone(), Arc::clone(client_identity), proxy.clone()).await;
@@ -168,12 +169,6 @@ where
         let id = id.clone();
         async move { directory.remove(&id).await }
     });
-
-    if let Err(error) = R::register(scope, &id, &begun.dependencies, &begun.permissions).await {
-        removal.now().await;
-        stop.now().await;
-        return Err(error.into());
-    }
 
     Ok(Prepared {
         source,
@@ -200,31 +195,6 @@ where
             router.abort();
         }
     })
-}
-
-/// The caller's answer to a registration ask, read to the finish so
-/// its number comes back to the run: one frame back — the
-/// registration accepted; the caller's refusal is the run's error in
-/// the caller's words; a finish with nothing, or an answer this end
-/// cannot read, is the run's error too. Either family opens the ask
-/// when its container declared anything.
-pub(crate) async fn registered(scope: &ScopeHandle, payload: &[u8]) -> Result<(), Error> {
-    let mut channel = scope.send_channel_request(payload).await;
-    let mut outcome = Err(render::registration_unserved());
-    while let Some(bytes) = channel.response_receiver.recv().await {
-        match answer(&bytes) {
-            Some(Answer::Frame(payload)) => {
-                outcome = match registration::response::Frame::decode(&payload) {
-                    Ok(registration::response::Frame::Deployed) => Ok(()),
-                    Ok(registration::response::Frame::Error(error)) => Err(error),
-                    Err(error) => Err(render::registration_failed(error)),
-                };
-            }
-            Some(Answer::Finish) => break,
-            None => {}
-        }
-    }
-    outcome
 }
 
 /// The deployment, from the request: what the deployer is handed.

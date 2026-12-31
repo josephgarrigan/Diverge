@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { type Cancels, scope } from "../../../wire/cancel.js";
-import { DecodeError, splitTag } from "../../../wire/decode.js";
+import { content, DecodeError, splitTag } from "../../../wire/decode.js";
 import { tagged } from "../../../wire/encode.js";
 
 /** Tag for `body`. */
@@ -39,7 +39,7 @@ export function decode(bytes: Uint8Array): Input {
   const [tag, rest] = splitTag(bytes);
   switch (tag) {
     case BODY:
-      return { body: rest };
+      return { body: content(rest) };
     case END:
       return "end";
     case CANCEL:

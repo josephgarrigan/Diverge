@@ -15,9 +15,23 @@ from typing import Any, Literal, TypeAlias, TypeVar
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-__all__ = ["Decode", "DecodeError", "DecodeErrorKind", "split_tag", "text", "json_of", "parse"]
+from diverge_sdk import CHUNK_SIZE, MAX_VALUE_SIZE
 
-DecodeErrorKind = Literal["empty", "unexpected_tag", "body"]
+__all__ = [
+    "Decode",
+    "DecodeError",
+    "DecodeErrorKind",
+    "split_tag",
+    "text",
+    "json_of",
+    "parse",
+    "content",
+    "over",
+    "value",
+    "value_of",
+]
+
+DecodeErrorKind = Literal["empty", "unexpected_tag", "body", "too_large"]
 """Why a tagged payload could not be read."""
 
 T = TypeVar("T")
@@ -31,9 +45,10 @@ implements it."""
 
 class DecodeError(Exception):
     """A payload with no tag byte at all, a tag that names no variant
-    of the type being read, or a body that would not parse as what the
-    tag promised. The one decode failure every frame raises: the
-    parser's own error is its `__cause__`."""
+    of the type being read, a body that would not parse as what the
+    tag promised, or a payload over the limit of what it is
+    (`too_large`), which is not read at all. The one decode failure every
+    frame raises: the parser's own error is its `__cause__`."""
 
     kind: DecodeErrorKind
     """Which."""
@@ -46,6 +61,8 @@ class DecodeError(Exception):
             if kind == "empty"
             else f"the tag {tag} names no variant"
             if kind == "unexpected_tag"
+            else "the payload is over the limit of what it is"
+            if kind == "too_large"
             else "the body would not parse"
         )
         self.kind = kind
@@ -87,3 +104,37 @@ def parse(kind: type[T] | TypeAdapter[T], data: bytes) -> T:
         return TypeAdapter(kind).validate_json(data)
     except (ValidationError, ValueError) as cause:
         raise DecodeError("body") from cause
+
+
+def content(data: bytes) -> bytes:
+    """The bytes of a frame that carries content, `data` the whole of
+    them: refused over `CHUNK_SIZE`, the `too_large` error. Every
+    `decode` of content reads it with this, and so nobody reads more of
+    it than a frame may carry."""
+    if len(data) > CHUNK_SIZE:
+        raise DecodeError("too_large")
+    return data
+
+
+def over(data: bytes) -> bool:
+    """Whether `data`, the whole of a value, is over `MAX_VALUE_SIZE`.
+    What the `decode` of a frame that has a `"too_large"` asks first: a
+    value over it is read as the `"too_large"` that should have been
+    sent, so whoever reads the frame handles the two as one."""
+    return len(data) > MAX_VALUE_SIZE
+
+
+def value(data: bytes) -> bytes:
+    """`data`, the whole of a value: refused over `MAX_VALUE_SIZE`, the
+    `too_large` error."""
+    if over(data):
+        raise DecodeError("too_large")
+    return data
+
+
+def value_of(kind: type[T] | TypeAdapter[T], data: bytes) -> T:
+    """The JSON value of `kind` that `data` is the whole of, refused as
+    `value` does. Every `decode` of the provider's protocol and the
+    container proxy's reads JSON with this. The civilization's answers are
+    read with `parse`: a log's entry may hold two values."""
+    return parse(kind, value(data))

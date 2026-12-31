@@ -1,0 +1,28 @@
+---
+summary: 'The payload of the channel request: the tag byte 1 and the request of the channel.'
+files:
+  frame: diverge-sdk-rs/src/container_proxy/outside/endpoints/agents/begin/server/channel_request/frame.rs
+  request: diverge-sdk-rs/src/shared/mcp/list_tools/request/request.rs
+---
+
+```text
+[1][params JSON …]
+```
+
+- **The params.** The params of the MCP method `tools/list`, as JSON,
+  as the program sent them.
+- **`_meta`.** The server sets nothing under `_meta`. Every member of
+  `_meta`, and every other member of the params, is sent as the
+  program sent it.
+
+The channel request is defined by `diverge-sdk-rs/src/container_proxy/outside/endpoints/agents/begin/server/channel_request/frame.rs`:
+
+```rust
+{{ frame }}
+```
+
+and by `diverge-sdk-rs/src/shared/mcp/list_tools/request/request.rs`:
+
+```rust
+{{ request }}
+```

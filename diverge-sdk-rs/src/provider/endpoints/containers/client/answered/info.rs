@@ -2,7 +2,7 @@
 
 use bytes::Bytes;
 
-use super::Answered;
+use super::{Answered, Refused};
 use crate::wire::decode::Decode as _;
 use crate::shared::containers::info;
 use crate::shared::error::Error;
@@ -21,15 +21,15 @@ impl Answered for Info {
     type Error = info::response::FrameError;
     type Refusal = Error;
 
-    fn decode(payload: Bytes) -> Result<Result<Option<info::Document>, Error>, Self::Error> {
+    fn decode(payload: Bytes) -> Result<Result<Option<info::Document>, Refused<Error>>, Self::Error> {
         Ok(match info::response::Frame::decode(&payload)? {
             info::response::Frame::Info(document) => Ok(Some(document)),
             info::response::Frame::Missing => Ok(None),
-            info::response::Frame::Error(error) => Err(error),
-            info::response::Frame::TooLarge => Err(Error(serde_json::json!({
+            info::response::Frame::Error(error) => Err(Refused::With(error)),
+            info::response::Frame::TooLarge => Err(Refused::With(Error(serde_json::json!({
                 "kind": "info",
                 "error": format!("the image's document is larger than {} bytes", info::MAX_BYTES),
-            }))),
+            })))),
         })
     }
 }
